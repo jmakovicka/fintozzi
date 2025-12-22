@@ -1,0 +1,30 @@
+package dev.jmakovicka.fintozzi.db.entities
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "account")
+data class AccountEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "creation_date") val creationDate: Long,
+    @ColumnInfo(name = "currency_id") val currencyId: Long,
+    @ColumnInfo(name = "total_amount") val totalAmount: Long = 0,
+    @ColumnInfo(name = "type") val type: String = "CASH",
+    @ColumnInfo(name = "issuer") val issuer: String? = null,
+    @ColumnInfo(name = "number") val number: String? = null,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    @ColumnInfo(name = "is_active") val isActive: Boolean = true,
+    @ColumnInfo(name = "is_include_into_totals") val isIncludeIntoTotals: Boolean = true,
+    @ColumnInfo(name = "last_category_id") val lastCategoryId: Long = 0,
+    @ColumnInfo(name = "last_account_id") val lastAccountId: Long = 0,
+    @ColumnInfo(name = "total_limit") val totalLimit: Long = 0,
+    @ColumnInfo(name = "card_issuer") val cardIssuer: String? = null,
+    @ColumnInfo(name = "closing_day") val closingDay: Int = 0,
+    @ColumnInfo(name = "payment_day") val paymentDay: Int = 0,
+    @ColumnInfo(name = "note") val note: String? = null,
+    @ColumnInfo(name = "last_transaction_date") val lastTransactionDate: Long = 0,
+    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "remote_key") val remoteKey: String? = null
+)
