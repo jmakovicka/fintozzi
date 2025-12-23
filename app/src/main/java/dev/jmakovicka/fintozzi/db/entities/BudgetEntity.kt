@@ -1,0 +1,31 @@
+package dev.jmakovicka.fintozzi.db.entities
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "budget")
+data class BudgetEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "title") val title: String?,
+    @ColumnInfo(name = "category_id") val categoryId: Long,
+    @ColumnInfo(name = "currency_id") val currencyId: Long,
+    @ColumnInfo(name = "amount") val amount: Long,
+    @ColumnInfo(name = "include_subcategories") val includeSubcategories: Boolean = true,
+    @ColumnInfo(name = "start_date") val startDate: Long? = null,
+    @ColumnInfo(name = "end_date") val endDate: Long? = null,
+    @ColumnInfo(name = "repeat") val repeat: Int? = null,
+    @ColumnInfo(name = "recur") val recur: String? = null,
+    @ColumnInfo(name = "recur_num") val recurNum: Int = 0,
+    @ColumnInfo(name = "is_current") val isCurrent: Boolean = true,
+    @ColumnInfo(name = "parent_budget_id") val parentBudgetId: Long = 0,
+    @ColumnInfo(name = "project_id") val projectId: String? = null, // NOTE: SQL defined this as TEXT
+    @ColumnInfo(name = "expanded") val expanded: Boolean = false,
+    @ColumnInfo(name = "include_credit") val includeCredit: Boolean = true,
+    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
+    @ColumnInfo(name = "budget_account_id") val budgetAccountId: Long? = null,
+    @ColumnInfo(name = "budget_currency_id") val budgetCurrencyId: Long? = null,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0
+)

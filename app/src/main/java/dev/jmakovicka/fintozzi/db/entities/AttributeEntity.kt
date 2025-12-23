@@ -1,0 +1,19 @@
+package dev.jmakovicka.fintozzi.db.entities
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "attribute")
+data class AttributeEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "type") val type: Int = 1,
+    @ColumnInfo(name = "title") val title: String?,
+    @ColumnInfo(name = "list_values") val listValues: String? = null,
+    @ColumnInfo(name = "default_value") val defaultValue: String? = null,
+    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    @ColumnInfo(name = "is_active") val isActive: Boolean = true
+)
