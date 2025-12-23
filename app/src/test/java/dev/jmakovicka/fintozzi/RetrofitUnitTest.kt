@@ -14,31 +14,31 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.TreeMap
 
-// --- 1. Data Models ---
-
-data class FrankfurterResponse(
-    @SerializedName("amount") val amount: Double,
-    @SerializedName("base") val base: String,
-    @SerializedName("start_date") val startDate: String,
-    @SerializedName("end_date") val endDate: String,
-    // Maps Date (String) -> Currency (String) -> Rate (Double)
-    @SerializedName("rates") val rates: Map<String, Map<String, Double>>
-)
-
-// --- 2. Retrofit Interface ---
-
-interface FrankfurterApi {
-    // Endpoint format: /v1/{startDate}..{endDate}
-    @GET("v1/{startDate}..{endDate}")
-    suspend fun getDailyRates(
-        @Path("startDate") startDate: String,
-        @Path("endDate") endDate: String,
-        @Query("from") baseCurrency: String,
-        @Query("to") targetCurrency: String
-    ): FrankfurterResponse
-}
-
 class RetrofitUnitTest {
+    // --- 1. Data Models ---
+
+    data class FrankfurterResponse(
+        @SerializedName("amount") val amount: Double,
+        @SerializedName("base") val base: String,
+        @SerializedName("start_date") val startDate: String,
+        @SerializedName("end_date") val endDate: String,
+        // Maps Date (String) -> Currency (String) -> Rate (Double)
+        @SerializedName("rates") val rates: Map<String, Map<String, Double>>
+    )
+
+    // --- 2. Retrofit Interface ---
+
+    interface FrankfurterApi {
+        // Endpoint format: /v1/{startDate}..{endDate}
+        @GET("v1/{startDate}..{endDate}")
+        suspend fun getDailyRates(
+            @Path("startDate") startDate: String,
+            @Path("endDate") endDate: String,
+            @Query("from") baseCurrency: String,
+            @Query("to") targetCurrency: String
+        ): FrankfurterResponse
+    }
+
     @Ignore("Usage example only. Skip the test to avoid network requests.")
     @Test
     fun retrofit_example() {
