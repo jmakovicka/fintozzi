@@ -19,3 +19,10 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+-keepattributes RuntimeVisibleAnnotations
+-keepclassmembers class * {
+    @androidx.room.Entity *;
+    @androidx.room.ColumnInfo *;
+    @androidx.room.PrimaryKey *;
+}
