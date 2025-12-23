@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlin.time.Instant
 
 @Entity(tableName = "budget")
 data class BudgetEntity(
@@ -23,7 +24,7 @@ data class BudgetEntity(
     @ColumnInfo(name = "project_id") val projectId: String? = null, // NOTE: SQL defined this as TEXT
     @ColumnInfo(name = "expanded") val expanded: Boolean = false,
     @ColumnInfo(name = "include_credit") val includeCredit: Boolean = true,
-    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "budget_account_id") val budgetAccountId: Long? = null,
     @ColumnInfo(name = "budget_currency_id") val budgetCurrencyId: Long? = null,

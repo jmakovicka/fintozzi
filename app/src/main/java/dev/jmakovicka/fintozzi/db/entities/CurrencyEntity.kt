@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+import kotlin.time.Instant
+
 @Entity(tableName = "currency")
 data class CurrencyEntity(
     @PrimaryKey(autoGenerate = true)
@@ -16,7 +18,7 @@ data class CurrencyEntity(
     @ColumnInfo(name = "decimal_separator") val decimalSeparator: String? = null,
     @ColumnInfo(name = "group_separator") val groupSeparator: String? = null,
     @ColumnInfo(name = "symbol_format") val symbolFormat: String = "RS", // e.g., Rate/Symbol
-    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true

@@ -4,13 +4,15 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+import kotlin.time.Instant
+
 @Entity(tableName = "project")
 data class ProjectEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "title") val title: String?,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true,
-    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0
 )

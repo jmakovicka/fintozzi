@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+import kotlin.time.Instant
+
 @Entity(tableName = "attribute")
 data class AttributeEntity(
     @PrimaryKey(autoGenerate = true)
@@ -12,7 +14,7 @@ data class AttributeEntity(
     @ColumnInfo(name = "title") val title: String?,
     @ColumnInfo(name = "list_values") val listValues: String? = null,
     @ColumnInfo(name = "default_value") val defaultValue: String? = null,
-    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "update_datetime") val updatedOn: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true

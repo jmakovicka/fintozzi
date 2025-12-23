@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlin.time.Instant
 
 @Entity(tableName = "account")
 data class AccountEntity(
@@ -24,7 +25,7 @@ data class AccountEntity(
     @ColumnInfo(name = "closing_day") val closingDay: Int = 0,
     @ColumnInfo(name = "payment_day") val paymentDay: Int = 0,
     @ColumnInfo(name = "note") val note: String? = null,
-    @ColumnInfo(name = "last_transaction_date") val lastTransactionDate: Long = 0,
-    @ColumnInfo(name = "updated_on") val updatedOn: Long = 0,
+    @ColumnInfo(name = "last_transaction_datetime") val lastTransactionDatetime: Instant? = null,
+    @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null
 )
