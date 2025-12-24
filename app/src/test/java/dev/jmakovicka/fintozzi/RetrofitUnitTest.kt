@@ -1,12 +1,12 @@
 package dev.jmakovicka.fintozzi
 
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Disabled
 
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.Ignore
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -39,7 +39,7 @@ class RetrofitUnitTest {
         ): FrankfurterResponse
     }
 
-    @Ignore("Usage example only. Skip the test to avoid network requests.")
+    @Disabled("Usage example only. Skip the test to avoid network requests.")
     @Test
     fun retrofit_example() {
         fun downloader() = runBlocking {

@@ -1,6 +1,6 @@
 package dev.jmakovicka.fintozzi.db.converters
 
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class DateConverterTest {
 
