@@ -1,6 +1,13 @@
 package dev.jmakovicka.fintozzi.db
 
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.entities.AccountEntity
 import dev.jmakovicka.fintozzi.db.entities.AttributeEntity
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttributeEntity
@@ -13,12 +20,6 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectEntity
 import dev.jmakovicka.fintozzi.db.entities.SplitEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttributeEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
-
-import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
 
 @Database(
     entities = [
@@ -38,7 +39,8 @@ import androidx.room.TypeConverters
 )
 @TypeConverters(DateConverter::class)
 abstract class MainDatabase : RoomDatabase() {
-    // abstract fun accountDao(): AccountDao
+    abstract fun accountDao(): AccountDao
+    abstract fun currencyDao(): CurrencyDao
     // ... other DAOs
 
     companion object {
