@@ -4,12 +4,19 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Upsert
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 
 @Dao
 interface TransactionDao {
     @Insert
+    fun insert(transaction: TransactionEntity): Long
+
+    @Insert
     fun insertAll(vararg transactions: TransactionEntity): List<Long>
+
+    @Upsert
+    fun upsert(transaction: TransactionEntity): Long
 
     @Delete
     fun delete(transaction: TransactionEntity)

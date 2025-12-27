@@ -11,7 +11,6 @@ data class AccountEntity(
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "creation_datetime") val creationDatetime: Instant,
     @ColumnInfo(name = "currency_id") val currencyId: Long,
-    @ColumnInfo(name = "total_amount") val totalAmount: Long = 0,
     @ColumnInfo(name = "type") val type: String = "CASH",
     @ColumnInfo(name = "issuer") val issuer: String? = null,
     @ColumnInfo(name = "number") val number: String? = null,

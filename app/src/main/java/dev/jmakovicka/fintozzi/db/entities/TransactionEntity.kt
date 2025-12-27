@@ -64,7 +64,7 @@ import kotlin.time.Instant
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
-    @ColumnInfo(name = "from_account_id") val fromAccountId: Long,
+    @ColumnInfo(name = "from_account_id") val fromAccountId: Long? = null,
     @ColumnInfo(name = "to_account_id") val toAccountId: Long? = null,
     @ColumnInfo(name = "category_id") val categoryId: Long? = null,
     @ColumnInfo(name = "project_id") val projectId: Long? = null,
