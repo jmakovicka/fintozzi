@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 import kotlin.time.Instant
 
-@Entity(tableName = "transaction")
+@Entity(tableName = "transactions")
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "from_account_id") val fromAccountId: Long,
