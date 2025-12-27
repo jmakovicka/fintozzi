@@ -16,4 +16,22 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions")
     fun getAll(): List<TransactionEntity>
+
+    @Query(
+        """
+        SELECT
+            IFNULL((
+                SELECT SUM(
+                    CASE
+                        WHEN from_account_id = :accountId THEN from_amount
+                        WHEN to_account_id = :accountId THEN to_amount
+                        ELSE 0
+                    END
+                )
+                FROM transactions
+                WHERE from_account_id = :accountId OR to_account_id = :accountId
+            ), 0)
+        """
+    )
+    fun getTotalAmountForAccount(accountId: Long): Long
 }
