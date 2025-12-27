@@ -9,7 +9,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountEntity
 @Dao
 interface AccountDao {
     @Insert
-    fun insertAll(vararg accounts: AccountEntity)
+    fun insertAll(vararg accounts: AccountEntity): List<Long>
 
     @Delete
     fun delete(account: AccountEntity)

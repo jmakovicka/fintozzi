@@ -2,18 +2,73 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 import kotlin.time.Instant
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["from_account_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["to_account_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = ProjectEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["project_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = LocationEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["location_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = PayeeEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["payee_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = TransactionEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["parent_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+    ],
+    indices = [
+        // Index for querying by account (performance for Account Blotter)
+        Index(value = ["from_account_id"]),
+        Index(value = ["to_account_id"]),
+        // Index for sorting by date (Most recent transactions first)
+        Index(value = ["datetime"], orders = [Index.Order.DESC])
+    ]
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "from_account_id") val fromAccountId: Long,
-    @ColumnInfo(name = "to_account_id") val toAccountId: Long = 0,
-    @ColumnInfo(name = "category_id") val categoryId: Long = 0,
-    @ColumnInfo(name = "project_id") val projectId: Long = 0,
-    @ColumnInfo(name = "location_id") val locationId: Long = 0,
+    @ColumnInfo(name = "to_account_id") val toAccountId: Long? = null,
+    @ColumnInfo(name = "category_id") val categoryId: Long? = null,
+    @ColumnInfo(name = "project_id") val projectId: Long? = null,
+    @ColumnInfo(name = "location_id") val locationId: Long? = null,
     @ColumnInfo(name = "note") val note: String? = null,
     @ColumnInfo(name = "from_amount") val fromAmount: Long = 0,
     @ColumnInfo(name = "to_amount") val toAmount: Long = 0,
@@ -22,7 +77,6 @@ data class TransactionEntity(
     @ColumnInfo(name = "accuracy") val accuracy: Float = 0f,
     @ColumnInfo(name = "latitude") val latitude: Double = 0.0,
     @ColumnInfo(name = "longitude") val longitude: Double = 0.0,
-    @ColumnInfo(name = "payee") val payee: String? = null,
     @ColumnInfo(name = "is_template") val isTemplate: Int = 0, // 0=No, 1/2 used in logic
     @ColumnInfo(name = "template_name") val templateName: String? = null,
     @ColumnInfo(name = "recurrence") val recurrence: String? = null,
@@ -30,12 +84,12 @@ data class TransactionEntity(
     @ColumnInfo(name = "status") val status: String = "UR", // Unreconciled
     @ColumnInfo(name = "attached_picture") val attachedPicture: String? = null,
     @ColumnInfo(name = "is_ccard_payment") val isCCardPayment: Boolean = false,
-    @ColumnInfo(name = "last_recurrence") val lastRecurrence: Long = 0,
+    @ColumnInfo(name = "last_recurrence") val lastRecurrence: Long? = null,
     @ColumnInfo(name = "payee_id") val payeeId: Long? = null,
-    @ColumnInfo(name = "parent_id") val parentId: Long = 0, // For splits
+    @ColumnInfo(name = "parent_id") val parentId: Long? = null, // For splits
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
-    @ColumnInfo(name = "original_currency_id") val originalCurrencyId: Long = 0,
-    @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long = 0,
+    @ColumnInfo(name = "original_currency_id") val originalCurrencyId: Long? = null,
+    @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long? = null,
     @ColumnInfo(name = "blob_key") val blobKey: String? = null
 )

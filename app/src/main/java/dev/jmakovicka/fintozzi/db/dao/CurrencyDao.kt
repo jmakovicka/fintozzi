@@ -9,7 +9,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
 @Dao
 interface CurrencyDao {
     @Insert
-    fun insertAll(vararg currencies: CurrencyEntity)
+    fun insertAll(vararg currencies: CurrencyEntity): List<Long>
 
     @Delete
     fun delete(currency: CurrencyEntity)
