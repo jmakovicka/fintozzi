@@ -32,6 +32,12 @@ class AccountTest {
     private lateinit var categoryIds1: List<Long>
     private lateinit var categoryIds2: List<Long>
 
+    private fun assertAccountBalances(vararg expectedBalances: Pair<Long, Long>) {
+        for ((accountId, expectedBalance) in expectedBalances) {
+            assertEquals(expectedBalance, transactionDao.getTotalAmountForAccount(accountId))
+        }
+    }
+
     @Before
     fun createDb() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -71,93 +77,93 @@ class AccountTest {
     @Test
     fun shouldUpdateAccountTotalWhenCreditTransactionIsAdded() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1234))
-        assertEquals(2234, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 2234)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenDebitTransactionIsAdded() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = -1000))
-        assertEquals(-1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -1000)
 
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = -1234))
-        assertEquals(-2234, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -2234)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenCreditTransactionIsUpdatedWithBiggerAmount() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = 1234)
         transactionDao.upsert(transaction2)
-        assertEquals(1234, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1234)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenCreditTransactionIsUpdatedWithLesserAmount() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = 900)
         transactionDao.upsert(transaction2)
-        assertEquals(900, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 900)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenDebitTransactionIsUpdatedWithLesserAmount() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = -1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(-1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = -900)
         transactionDao.upsert(transaction2)
-        assertEquals(-900, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -900)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenDebitTransactionIsUpdatedWithBiggerAmount() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = -1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(-1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = -1920)
         transactionDao.upsert(transaction2)
-        assertEquals(-1920, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -1920)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenCreditTransactionIsConvertedToDebitAndBack() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = -550)
         transactionDao.upsert(transaction2)
-        assertEquals(-550, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -550)
 
         val transaction3 = transaction1.copy(id = transactionId, fromAmount = 226)
         transactionDao.upsert(transaction3)
-        assertEquals(226, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 226)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenDebitTransactionIsConvertedToCreditAndBack() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = -1000)
         val transactionId = transactionDao.insert(transaction1)
-        assertEquals(-1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -1000)
 
         val transaction2 = transaction1.copy(id = transactionId, fromAmount = 245)
         transactionDao.upsert(transaction2)
-        assertEquals(245, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 245)
 
         val transaction3 = transaction1.copy(id = transactionId, fromAmount = -110)
         transactionDao.upsert(transaction3)
-        assertEquals(-110, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to -110)
 
     }
 
@@ -165,52 +171,51 @@ class AccountTest {
     fun shouldUpdateAccountTotalAfterMixOfDebitAndCreditTransactions() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         val transactionId1 = transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = transaction1.copy(id = transactionId1, fromAmount = 900)
         transactionDao.upsert(transaction2)
-        assertEquals(900, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 900)
 
         val transaction3 = TransactionEntity(fromAccountId = accountId1, fromAmount = -123)
         val transactionId3 = transactionDao.insert(transaction3)
-        assertEquals(777, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 777)
 
         val transaction4 = transaction3.copy(id = transactionId3, fromAmount = -120)
         transactionDao.upsert(transaction4)
-        assertEquals(780, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 780)
 
         val transaction5 = TransactionEntity(fromAccountId = accountId1, fromAmount = 100)
         transactionDao.insert(transaction5)
-        assertEquals(880, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 880)
 
         val transaction6 = TransactionEntity(fromAccountId = accountId1, fromAmount = -80)
         transactionDao.insert(transaction6)
-        assertEquals(800, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 800)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenTransactionIsDeleted() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transactionId2 =
             transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1234))
-        assertEquals(2234, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 2234)
 
         val transaction3 = TransactionEntity(fromAccountId = accountId1, fromAmount = -234)
         transactionDao.insert(transaction3)
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 2000)
 
         transactionDao.delete(TransactionEntity(id = transactionId2))
-        assertEquals(766, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 766)
     }
 
     @Test
     fun shouldUpdateAccountsTotalWhenTransferIsAdded() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 2000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         val transaction3 = TransactionEntity(
             fromAccountId = accountId1,
@@ -219,8 +224,7 @@ class AccountTest {
             toAmount = 400
         )
         transactionDao.insert(transaction3)
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2400, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2400)
     }
 
     @Test
@@ -229,8 +233,7 @@ class AccountTest {
         transactionDao.insert(transaction1)
         val transaction2 = TransactionEntity(fromAccountId = accountId2, fromAmount = 2000)
         transactionDao.insert(transaction2)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         val transaction3 = TransactionEntity(
             fromAccountId = accountId1,
@@ -239,21 +242,18 @@ class AccountTest {
             toAmount = 400
         )
         val transactionId3 = transactionDao.insert(transaction3)
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2400, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2400)
 
         val transaction4 = transaction3.copy(id = transactionId3, fromAmount = -600, toAmount = 500)
         transactionDao.upsert(transaction4)
-        assertEquals(400, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2500, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 400, accountId2 to 2500)
     }
 
     @Test
     fun shouldUpdateAccountsTotalWhenTransferIsDeleted() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 2000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         val transaction3 = TransactionEntity(
             fromAccountId = accountId1,
@@ -262,19 +262,17 @@ class AccountTest {
             toAmount = 400
         )
         val transactionId3 = transactionDao.insert(transaction3)
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2400, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2400)
 
         transactionDao.delete(TransactionEntity(id = transactionId3))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenRegularSplitIsAdded() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         transactionDao.insertWithSplits(
             TransactionEntity(
@@ -295,14 +293,14 @@ class AccountTest {
             )
         )
 
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 500)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenRegularSplitIsUpdated() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = TransactionEntity(
             fromAccountId = accountId1,
@@ -323,7 +321,7 @@ class AccountTest {
                 )
             )
         )
-        assertEquals(1500, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1500)
 
         val splits = transactionDao.getSplitsForTransaction(transactionId2)
         assertEquals(2, splits.size)
@@ -331,14 +329,14 @@ class AccountTest {
         val transaction3 = transaction2.copy(id = transactionId2, fromAmount = 800)
         val splits3 = listOf(splits[0].copy(fromAmount = 500), splits[1].copy(fromAmount = 300))
         transactionDao.upsertWithSplits(transaction3, splits3)
-        assertEquals(1800, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1800)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenRegularSplitIsDeleted() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insert(transaction1)
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
 
         val transaction2 = TransactionEntity(
             fromAccountId = accountId1,
@@ -359,18 +357,17 @@ class AccountTest {
                 )
             )
         )
-        assertEquals(1500, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1500)
 
         transactionDao.delete(TransactionEntity(id = transactionId2))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
+        assertAccountBalances(accountId1 to 1000)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenTransferSplitIsAdded() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 2000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         transactionDao.insertWithSplits(
             TransactionEntity(
@@ -386,16 +383,14 @@ class AccountTest {
                 )
             )
         )
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2200, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2200)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenTransferSplitIsUpdated() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 2000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         val transaction3 = TransactionEntity(
             fromAccountId = accountId1,
@@ -413,8 +408,7 @@ class AccountTest {
                 )
             )
         )
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2200, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2200)
 
         val splits = transactionDao.getSplitsForTransaction(transactionId3)
         assertEquals(1, splits.size)
@@ -423,16 +417,14 @@ class AccountTest {
         val splits4 = listOf(splits[0].copy(fromAmount = -400, toAmount = 100))
         transactionDao.upsertWithSplits(transaction4, splits4)
 
-        assertEquals(600, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2100, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 600, accountId2 to 2100)
     }
 
     @Test
     fun shouldUpdateAccountTotalWhenTransferSplitIsDeleted() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 1000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 2000))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
 
         val transactionId3 = transactionDao.insertWithSplits(
             TransactionEntity(
@@ -448,19 +440,22 @@ class AccountTest {
                 )
             )
         )
-        assertEquals(500, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2200, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 500, accountId2 to 2200)
 
         transactionDao.delete(TransactionEntity(id = transactionId3))
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(2000, transactionDao.getTotalAmountForAccount(accountId2))
+        assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
     }
 
     @Test
-    fun should_update_account_total_when_transfer_split_with_multiple_transfers_is_added() {
+    fun shouldUpdateAccountTotalWhenTransferSplitWithMultipleTransfersIsAdded() {
         transactionDao.insert(TransactionEntity(fromAccountId = accountId1, fromAmount = 2000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId2, fromAmount = 3000))
         transactionDao.insert(TransactionEntity(fromAccountId = accountId3, fromAmount = 4000))
+        assertAccountBalances(
+            accountId1 to 2000,
+            accountId2 to 3000,
+            accountId3 to 4000
+        )
 
         transactionDao.insertWithSplits(
             TransactionEntity(
@@ -500,8 +495,10 @@ class AccountTest {
                 ),
             )
         )
-        assertEquals(1000, transactionDao.getTotalAmountForAccount(accountId1))
-        assertEquals(3180, transactionDao.getTotalAmountForAccount(accountId2))
-        assertEquals(4170, transactionDao.getTotalAmountForAccount(accountId3))
+        assertAccountBalances(
+            accountId1 to 1000,
+            accountId2 to 3180,
+            accountId3 to 4170
+        )
     }
 }
