@@ -16,7 +16,6 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.LocationDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
-import dev.jmakovicka.fintozzi.db.dao.SplitDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountEntity
@@ -29,7 +28,6 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRateEntity
 import dev.jmakovicka.fintozzi.db.entities.LocationEntity
 import dev.jmakovicka.fintozzi.db.entities.PayeeEntity
 import dev.jmakovicka.fintozzi.db.entities.ProjectEntity
-import dev.jmakovicka.fintozzi.db.entities.SplitEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttributeEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 
@@ -45,7 +43,6 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
         LocationEntity::class,
         PayeeEntity::class,
         ProjectEntity::class,
-        SplitEntity::class,
         TransactionAttributeEntity::class,
         TransactionEntity::class],
     version = 1
@@ -62,7 +59,6 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun locationDao(): LocationDao
     abstract fun payeeDao(): PayeeDao
     abstract fun projectDao(): ProjectDao
-    abstract fun splitDao(): SplitDao
     abstract fun transactionAttributeDao(): TransactionAttributeDao
     abstract fun transactionDao(): TransactionDao
 
