@@ -13,10 +13,31 @@ abstract class TransactionDao {
     @Insert
     abstract fun insert(transaction: TransactionEntity): Long
 
-    fun upsertSplits(parentId: Long, splits: List<TransactionEntity>) {
-        if (splits.isEmpty()) {
-            throw IllegalArgumentException("Splits are empty")
+    private fun checkSplits(transaction: TransactionEntity, splits: List<TransactionEntity>) {
+        // It doesn't make sense to have a split transaction with no splits.
+        require(splits.isNotEmpty()) {
+            "A split transaction must have at least one split."
         }
+
+        // A parent transaction for a split cannot have a destination account.
+        require(transaction.toAccountId == null) {
+            "Parent transaction for splits cannot have a toAccountId"
+        }
+
+        // All splits must have the same 'fromAccountId' as the parent transaction.
+        val mismatchedSplit = splits.find { it.fromAccountId != transaction.fromAccountId }
+        require(mismatchedSplit == null) {
+            "Split with fromAccountId (${mismatchedSplit?.fromAccountId}) does not match parent transaction's fromAccountId (${transaction.fromAccountId})."
+        }
+
+        // The sum of split amounts must equal the parent transaction's amount.
+        val fromAmountTotal = splits.sumOf { it.fromAmount }
+        require(fromAmountTotal == transaction.fromAmount) {
+            "Total of split amounts ($fromAmountTotal) does not match parent transaction amount (${transaction.fromAmount})."
+        }
+    }
+
+    private fun upsertSplits(parentId: Long, splits: List<TransactionEntity>) {
         deleteSplitsForTransaction(parentId)
         val splitsWithParentId = splits.map { it.copy(id = 0, parentId = parentId) }
         insertAll(splitsWithParentId)
@@ -24,9 +45,7 @@ abstract class TransactionDao {
 
     @Transaction
     open fun insertWithSplits(transaction: TransactionEntity, splits: List<TransactionEntity>): Long {
-        if (transaction.toAccountId != null) {
-            throw IllegalArgumentException("Parent transaction for splits cannot have a toAccountId")
-        }
+        checkSplits(transaction, splits)
         val parentId = insert(transaction)
         upsertSplits(parentId, splits)
         return parentId
@@ -34,9 +53,7 @@ abstract class TransactionDao {
 
     @Transaction
     open fun upsertWithSplits(transaction: TransactionEntity, splits: List<TransactionEntity>): Long {
-        if (transaction.toAccountId != null) {
-            throw IllegalArgumentException("Parent transaction for splits cannot have a toAccountId")
-        }
+        checkSplits(transaction, splits)
         val parentId = upsert(transaction)
         upsertSplits(if (parentId == -1L) transaction.id else parentId, splits)
         return parentId
