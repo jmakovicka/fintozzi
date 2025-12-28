@@ -9,6 +9,9 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
 @Dao
 interface CategoryDao {
     @Insert
+    fun insert(category: CategoryEntity): Long
+
+    @Insert
     fun insertAll(vararg categories: CategoryEntity): List<Long>
 
     @Delete

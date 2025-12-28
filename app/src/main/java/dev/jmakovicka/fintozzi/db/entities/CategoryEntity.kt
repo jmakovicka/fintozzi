@@ -11,8 +11,7 @@ data class CategoryEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "title") val title: String,
-    @ColumnInfo(name = "left") val left: Int = 0, // Nested Set Model
-    @ColumnInfo(name = "right") val right: Int = 0, // Nested Set Model
+    @ColumnInfo(name = "parent_id") val parentId: Long? = null,
     @ColumnInfo(name = "last_location_id") val lastLocationId: Long = 0,
     @ColumnInfo(name = "last_project_id") val lastProjectId: Long = 0,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
