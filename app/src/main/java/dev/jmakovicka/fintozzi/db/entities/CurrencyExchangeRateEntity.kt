@@ -2,12 +2,27 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 
 import kotlin.time.Instant
 
 @Entity(
     tableName = "currency_exchange_rate",
-    primaryKeys = ["from_currency_id", "to_currency_id", "rate_date"]
+    primaryKeys = ["from_currency_id", "to_currency_id", "rate_date"],
+    foreignKeys = [
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["from_currency_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["to_currency_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+    ],
 )
 data class CurrencyExchangeRateEntity(
     @ColumnInfo(name = "from_currency_id") val fromCurrencyId: Long,

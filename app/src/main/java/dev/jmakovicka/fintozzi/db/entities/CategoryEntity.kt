@@ -2,18 +2,41 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 
 import kotlin.time.Instant
 
-@Entity(tableName = "category")
+@Entity(
+    tableName = "category",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["parent_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = LocationEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["last_location_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = ProjectEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["last_project_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+    ]
+)
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "parent_id") val parentId: Long? = null,
-    @ColumnInfo(name = "last_location_id") val lastLocationId: Long = 0,
-    @ColumnInfo(name = "last_project_id") val lastProjectId: Long = 0,
+    @ColumnInfo(name = "last_location_id") val lastLocationId: Long? = null,
+    @ColumnInfo(name = "last_project_id") val lastProjectId: Long? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "type") val type: Int = 0, // Expense vs Income
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,

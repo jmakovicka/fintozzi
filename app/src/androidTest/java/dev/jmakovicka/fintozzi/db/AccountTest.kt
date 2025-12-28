@@ -29,6 +29,7 @@ class AccountTest {
     private var accountId2: Long = 0
     private var accountId3: Long = 0
 
+    private lateinit var currencyIds: List<Long>
     private lateinit var categoryIds1: List<Long>
     private lateinit var categoryIds2: List<Long>
 
@@ -50,11 +51,11 @@ class AccountTest {
         transactionDao = db.transactionDao()
 
         val currency = createDefaultCurrency()
-        currencyDao.insertAll(currency)
+        currencyIds = currencyDao.insertAll(currency)
 
-        accountId1 = accountDao.insertAll(createDefaultAccount(currency)).first()
-        accountId2 = accountDao.insertAll(createDefaultAccount(currency)).first()
-        accountId3 = accountDao.insertAll(createDefaultAccount(currency)).first()
+        accountId1 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
+        accountId2 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
+        accountId3 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
 
         categoryIds1 =
             categoryDao.insertAll(CategoryEntity(title = "A"), CategoryEntity(title = "B"))

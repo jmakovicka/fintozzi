@@ -2,9 +2,26 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room.ForeignKey
 
-@Entity(tableName = "transaction_attribute", primaryKeys = ["transaction_id", "attribute_id"])
+@Entity(
+    tableName = "transaction_attribute",
+    primaryKeys = ["transaction_id", "attribute_id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["transaction_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = AttributeEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["attribute_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+    ],
+)
 data class TransactionAttributeEntity(
     @ColumnInfo(name = "transaction_id") val transactionId: Long,
     @ColumnInfo(name = "attribute_id") val attributeId: Long,

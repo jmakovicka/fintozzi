@@ -7,9 +7,9 @@ import kotlin.time.Instant
 fun createDefaultCurrency() =
     CurrencyEntity(title = "Singapore Dollar", name = "SGD", symbol = "S$")
 
-fun createDefaultAccount(currencyEntity: CurrencyEntity) =
+fun createDefaultAccount(currencyId: Long) =
     AccountEntity(
         title = "Cash",
         creationDatetime = Instant.parse("2025-01-01T00:00:00Z"),
-        currencyId = currencyEntity.id
+        currencyId = currencyId
     )

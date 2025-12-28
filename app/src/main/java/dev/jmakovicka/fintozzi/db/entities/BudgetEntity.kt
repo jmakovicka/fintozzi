@@ -2,10 +2,45 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
-@Entity(tableName = "budget")
+@Entity(
+    tableName = "budget",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["currency_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = BudgetEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["parent_budget_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["budget_currency_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["budget_account_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+    ]
+)
 data class BudgetEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "_id") val id: Long = 0,
@@ -20,7 +55,7 @@ data class BudgetEntity(
     @ColumnInfo(name = "recur") val recur: String? = null,
     @ColumnInfo(name = "recur_num") val recurNum: Int = 0,
     @ColumnInfo(name = "is_current") val isCurrent: Boolean = true,
-    @ColumnInfo(name = "parent_budget_id") val parentBudgetId: Long = 0,
+    @ColumnInfo(name = "parent_budget_id") val parentBudgetId: Long? = null,
     @ColumnInfo(name = "project_id") val projectId: String? = null, // NOTE: SQL defined this as TEXT
     @ColumnInfo(name = "expanded") val expanded: Boolean = false,
     @ColumnInfo(name = "include_credit") val includeCredit: Boolean = true,

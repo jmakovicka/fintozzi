@@ -2,10 +2,27 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
-@Entity(tableName = "account")
+@Entity(
+    tableName = "account",
+    foreignKeys = [
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["currency_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["_id"],
+            childColumns = ["last_category_id"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+    ],
+)
 data class AccountEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
     @ColumnInfo(name = "title") val title: String,
@@ -17,7 +34,7 @@ data class AccountEntity(
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true,
     @ColumnInfo(name = "is_include_into_totals") val isIncludeIntoTotals: Boolean = true,
-    @ColumnInfo(name = "last_category_id") val lastCategoryId: Long = 0,
+    @ColumnInfo(name = "last_category_id") val lastCategoryId: Long? = null,
     @ColumnInfo(name = "total_limit") val totalLimit: Long = 0,
     @ColumnInfo(name = "card_issuer") val cardIssuer: String? = null,
     @ColumnInfo(name = "closing_day") val closingDay: Int = 0,
