@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.TransactionEntityKey
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -208,7 +209,7 @@ class AccountTest {
         transactionDao.insert(transaction3)
         assertAccountBalances(accountId1 to 2000)
 
-        transactionDao.delete(TransactionEntity(id = transactionId2))
+        transactionDao.delete(TransactionEntityKey(id = transactionId2))
         assertAccountBalances(accountId1 to 766)
     }
 
@@ -265,7 +266,7 @@ class AccountTest {
         val transactionId3 = transactionDao.insert(transaction3)
         assertAccountBalances(accountId1 to 500, accountId2 to 2400)
 
-        transactionDao.delete(TransactionEntity(id = transactionId3))
+        transactionDao.delete(TransactionEntityKey(id = transactionId3))
         assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
     }
 
@@ -360,7 +361,7 @@ class AccountTest {
         )
         assertAccountBalances(accountId1 to 1500)
 
-        transactionDao.delete(TransactionEntity(id = transactionId2))
+        transactionDao.delete(TransactionEntityKey(id = transactionId2))
         assertAccountBalances(accountId1 to 1000)
     }
 
@@ -443,7 +444,7 @@ class AccountTest {
         )
         assertAccountBalances(accountId1 to 500, accountId2 to 2200)
 
-        transactionDao.delete(TransactionEntity(id = transactionId3))
+        transactionDao.delete(TransactionEntityKey(id = transactionId3))
         assertAccountBalances(accountId1 to 1000, accountId2 to 2000)
     }
 

@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.TransactionEntityKey
 
 @Dao
 abstract class TransactionDao {
@@ -70,6 +71,9 @@ abstract class TransactionDao {
 
     @Delete
     abstract fun delete(transaction: TransactionEntity)
+
+    @Delete(entity = TransactionEntity::class)
+    abstract fun delete(transactionId: TransactionEntityKey)
 
     @Query("DELETE FROM transactions WHERE parent_id = :transactionId")
     abstract fun deleteSplitsForTransaction(transactionId: Long)
