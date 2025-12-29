@@ -59,7 +59,13 @@ import kotlin.time.Instant
         Index(value = ["from_account_id"]),
         Index(value = ["to_account_id"]),
         // Index for sorting by date (Most recent transactions first)
-        Index(value = ["datetime"], orders = [Index.Order.DESC])
+        Index(value = ["datetime"], orders = [Index.Order.DESC]),
+        // Foreign keys
+        Index(value = ["category_id"]),
+        Index(value = ["project_id"]),
+        Index(value = ["location_id"]),
+        Index(value = ["payee_id"]),
+        Index(value = ["parent_id"]),
     ]
 )
 data class TransactionEntity(

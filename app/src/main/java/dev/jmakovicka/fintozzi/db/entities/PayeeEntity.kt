@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
@@ -14,6 +15,9 @@ import kotlin.time.Instant
             childColumns = ["last_category_id"],
             onDelete = ForeignKey.SET_NULL
         ),
+    ],
+    indices = [
+        Index(value = ["last_category_id"]),
     ]
 )
 data class PayeeEntity(

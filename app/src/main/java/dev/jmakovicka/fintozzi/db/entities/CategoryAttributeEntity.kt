@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 
 @Entity(
     tableName = "category_attribute",
@@ -21,6 +22,10 @@ import androidx.room.ForeignKey
             onDelete = ForeignKey.CASCADE
         ),
     ],
+    indices = [
+        Index(value = ["category_id"]),
+        Index(value = ["attribute_id"]),
+    ]
 )
 data class CategoryAttributeEntity(
     @ColumnInfo(name = "category_id") val categoryId: Long,

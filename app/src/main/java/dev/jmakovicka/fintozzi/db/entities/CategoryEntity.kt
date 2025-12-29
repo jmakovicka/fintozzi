@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 import kotlin.time.Instant
@@ -28,6 +29,11 @@ import kotlin.time.Instant
             childColumns = ["last_project_id"],
             onDelete = ForeignKey.SET_NULL
         ),
+    ],
+    indices = [
+        Index(value = ["parent_id"]),
+        Index(value = ["last_location_id"]),
+        Index(value = ["last_project_id"]),
     ]
 )
 data class CategoryEntity(

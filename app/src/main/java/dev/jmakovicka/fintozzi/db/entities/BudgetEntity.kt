@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
@@ -39,6 +40,13 @@ import kotlin.time.Instant
             childColumns = ["budget_account_id"],
             onDelete = ForeignKey.SET_NULL
         ),
+    ],
+    indices = [
+        Index(value = ["category_id"]),
+        Index(value = ["currency_id"]),
+        Index(value = ["parent_budget_id"]),
+        Index(value = ["budget_currency_id"]),
+        Index(value = ["budget_account_id"]),
     ]
 )
 data class BudgetEntity(

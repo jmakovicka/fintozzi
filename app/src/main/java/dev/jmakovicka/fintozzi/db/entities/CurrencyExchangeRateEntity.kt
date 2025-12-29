@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 
 import kotlin.time.Instant
 
@@ -23,6 +24,10 @@ import kotlin.time.Instant
             onDelete = ForeignKey.CASCADE
         ),
     ],
+    indices = [
+        Index(value = ["from_currency_id"]),
+        Index(value = ["to_currency_id"]),
+    ]
 )
 data class CurrencyExchangeRateEntity(
     @ColumnInfo(name = "from_currency_id") val fromCurrencyId: Long,
