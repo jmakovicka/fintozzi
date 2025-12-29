@@ -14,6 +14,10 @@ kotlin {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "dev.jmakovicka.fintozzi"
     compileSdk {
