@@ -8,7 +8,6 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
-import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntityKey
 import org.junit.After
@@ -30,9 +29,8 @@ class AccountTest {
     private var accountId2: Long = 0
     private var accountId3: Long = 0
 
-    private lateinit var currencyIds: List<Long>
-    private lateinit var categoryIds1: List<Long>
-    private lateinit var categoryIds2: List<Long>
+    private var currencyId: Long = 0
+    private lateinit var categoryIds: Map<String, Long>
 
     private fun assertAccountBalances(vararg expectedBalances: Pair<Long, Long>) {
         for ((accountId, expectedBalance) in expectedBalances) {
@@ -51,23 +49,13 @@ class AccountTest {
         categoryDao = db.categoryDao()
         transactionDao = db.transactionDao()
 
-        val currency = createDefaultCurrency()
-        currencyIds = currencyDao.insertAll(currency)
+        currencyId = createDefaultCurrency(currencyDao)
 
-        accountId1 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
-        accountId2 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
-        accountId3 = accountDao.insertAll(createDefaultAccount(currencyIds[0])).first()
+        accountId1 = createDefaultAccount(accountDao, currencyId)
+        accountId2 = createDefaultAccount(accountDao, currencyId)
+        accountId3 = createDefaultAccount(accountDao, currencyId)
 
-        categoryIds1 =
-            categoryDao.insertAll(CategoryEntity(title = "A"), CategoryEntity(title = "B"))
-        categoryIds2 =
-            categoryDao.insertAll(
-                CategoryEntity(title = "A1", parentId = categoryIds1[0]),
-                CategoryEntity(title = "A2", parentId = categoryIds1[0])
-            )
-        categoryDao.insertAll(
-            CategoryEntity(title = "AA1", parentId = categoryIds2[0])
-        )
+        categoryIds = createDefaultCategories(categoryDao)
     }
 
     @After
@@ -285,12 +273,12 @@ class AccountTest {
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = -400,
-                    categoryId = categoryIds2[0]
+                    categoryId = categoryIds["A1"]
                 ),
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = -100,
-                    categoryId = categoryIds2[1]
+                    categoryId = categoryIds["A2"]
                 )
             )
         )
@@ -314,12 +302,12 @@ class AccountTest {
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = 400,
-                    categoryId = categoryIds2[0]
+                    categoryId = categoryIds["A1"]
                 ),
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = 100,
-                    categoryId = categoryIds2[1]
+                    categoryId = categoryIds["A2"]
                 )
             )
         )
@@ -350,12 +338,12 @@ class AccountTest {
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = 400,
-                    categoryId = categoryIds2[0]
+                    categoryId = categoryIds["A1"]
                 ),
                 TransactionEntity(
                     fromAccountId = accountId1,
                     fromAmount = 100,
-                    categoryId = categoryIds2[1]
+                    categoryId = categoryIds["A2"]
                 )
             )
         )
