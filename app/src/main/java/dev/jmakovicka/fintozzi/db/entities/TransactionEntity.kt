@@ -51,7 +51,7 @@ import kotlin.time.Instant
             entity = TransactionEntity::class,
             parentColumns = ["_id"],
             childColumns = ["parent_id"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.RESTRICT
         ),
     ],
     indices = [
@@ -78,7 +78,7 @@ data class TransactionEntity(
     @ColumnInfo(name = "note") val note: String? = null,
     @ColumnInfo(name = "from_amount") val fromAmount: Long = 0,
     @ColumnInfo(name = "to_amount") val toAmount: Long = 0,
-    @ColumnInfo(name = "datetime") val datetime: Instant? = null,
+    @ColumnInfo(name = "datetime") val datetime: Instant = Instant.fromEpochMilliseconds(0),
     @ColumnInfo(name = "provider") val provider: String? = null,
     @ColumnInfo(name = "accuracy") val accuracy: Float = 0f,
     @ColumnInfo(name = "latitude") val latitude: Double = 0.0,
@@ -98,8 +98,4 @@ data class TransactionEntity(
     @ColumnInfo(name = "original_currency_id") val originalCurrencyId: Long? = null,
     @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long? = null,
     @ColumnInfo(name = "blob_key") val blobKey: String? = null
-)
-
-data class TransactionEntityKey(
-    @ColumnInfo(name = "_id") val id: Long
 )

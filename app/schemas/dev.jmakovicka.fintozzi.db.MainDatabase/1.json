@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "078df66223b39d36f3f818fa451b3488",
+    "identityHash": "81d7b6b7d6a8d92d8c06f82e6e85508e",
     "entities": [
       {
         "tableName": "account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creation_datetime` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, `is_include_into_totals` INTEGER NOT NULL, `last_category_id` INTEGER, `total_limit` INTEGER NOT NULL, `card_issuer` TEXT, `closing_day` INTEGER NOT NULL, `payment_day` INTEGER NOT NULL, `note` TEXT, `last_transaction_datetime` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`last_category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creation_datetime` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `total_amount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, `is_include_into_totals` INTEGER NOT NULL, `last_category_id` INTEGER, `total_limit` INTEGER NOT NULL, `card_issuer` TEXT, `closing_day` INTEGER NOT NULL, `payment_day` INTEGER NOT NULL, `note` TEXT, `last_transaction_datetime` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`last_category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -29,6 +29,12 @@
           {
             "fieldPath": "currencyId",
             "columnName": "currency_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalAmount",
+            "columnName": "total_amount",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1043,6 +1049,67 @@
         }
       },
       {
+        "tableName": "running_balance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_id` INTEGER NOT NULL, `transaction_id` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`account_id`, `transaction_id`), FOREIGN KEY(`account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transaction_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "account_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionId",
+            "columnName": "transaction_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "datetime",
+            "columnName": "datetime",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "balance",
+            "columnName": "balance",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "account_id",
+            "transaction_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "account",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "account_id"
+            ],
+            "referencedColumns": [
+              "_id"
+            ]
+          },
+          {
+            "table": "transactions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "transaction_id"
+            ],
+            "referencedColumns": [
+              "_id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "transaction_attribute",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transaction_id` INTEGER NOT NULL, `attribute_id` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transaction_id`, `attribute_id`), FOREIGN KEY(`transaction_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attribute_id`) REFERENCES `attribute`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
@@ -1118,7 +1185,7 @@
       },
       {
         "tableName": "transactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_account_id` INTEGER NOT NULL, `to_account_id` INTEGER, `category_id` INTEGER, `project_id` INTEGER, `location_id` INTEGER, `note` TEXT, `from_amount` INTEGER NOT NULL, `to_amount` INTEGER NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `is_template` INTEGER NOT NULL, `template_name` TEXT, `recurrence` TEXT, `notification_options` TEXT, `status` TEXT NOT NULL, `attached_picture` TEXT, `is_ccard_payment` INTEGER NOT NULL, `last_recurrence` INTEGER, `payee_id` INTEGER, `parent_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `original_currency_id` INTEGER, `original_from_amount` INTEGER, `blob_key` TEXT, FOREIGN KEY(`from_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payee_id`) REFERENCES `payee`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parent_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_account_id` INTEGER NOT NULL, `to_account_id` INTEGER, `category_id` INTEGER, `project_id` INTEGER, `location_id` INTEGER, `note` TEXT, `from_amount` INTEGER NOT NULL, `to_amount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `is_template` INTEGER NOT NULL, `template_name` TEXT, `recurrence` TEXT, `notification_options` TEXT, `status` TEXT NOT NULL, `attached_picture` TEXT, `is_ccard_payment` INTEGER NOT NULL, `last_recurrence` INTEGER, `payee_id` INTEGER, `parent_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `original_currency_id` INTEGER, `original_from_amount` INTEGER, `blob_key` TEXT, FOREIGN KEY(`from_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payee_id`) REFERENCES `payee`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parent_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1172,7 +1239,8 @@
           {
             "fieldPath": "datetime",
             "columnName": "datetime",
-            "affinity": "INTEGER"
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "provider",
@@ -1427,7 +1495,7 @@
           },
           {
             "table": "transactions",
-            "onDelete": "CASCADE",
+            "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
               "parent_id"
@@ -1441,7 +1509,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '078df66223b39d36f3f818fa451b3488')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '81d7b6b7d6a8d92d8c06f82e6e85508e')"
     ]
   }
 }

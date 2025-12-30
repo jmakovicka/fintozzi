@@ -7,17 +7,72 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntityKey
+import kotlin.time.Instant
+
 
 @Dao
 abstract class TransactionDao {
     @Insert
-    abstract fun insert(transaction: TransactionEntity): Long
+    protected abstract fun insert(transaction: TransactionEntity): Long
+
+    @Upsert
+    protected abstract fun upsert(transaction: TransactionEntity): Long
+
+    @Delete
+    protected abstract fun delete(transaction: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE parent_id = :transactionId")
+    protected abstract fun deleteSplits(transactionId: Long)
+
+    @Query("UPDATE account SET total_amount = total_amount + :deltaAmount WHERE _id = :accountId")
+    protected abstract fun updateAccountBalance(accountId: Long, deltaAmount: Long)
+
+    @Query(
+        """
+        UPDATE account
+        SET last_transaction_datetime = (
+            SELECT datetime
+            FROM running_balance
+            WHERE account_id = :accountId
+            ORDER BY datetime DESC, transaction_id DESC
+            LIMIT 1
+        )
+        WHERE _id = :accountId
+    """
+    )
+    abstract fun recalculateLastTransactionDatetime(accountId: Long)
+
+    @Query("INSERT INTO running_balance(account_id,transaction_id,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
+    protected abstract fun insertRunningBalance(
+        accountId: Long,
+        transactionId: Long,
+        datetime: Instant,
+        balance: Long
+    )
+
+    @Query("""
+        UPDATE running_balance
+        SET balance = balance + :deltaAmount
+        WHERE account_id = :accountId AND (datetime > :datetime OR (datetime = :datetime AND transaction_id > :transactionId))
+        """
+    )
+    protected abstract fun updateRunningBalance(
+        accountId: Long,
+        transactionId: Long,
+        datetime: Instant,
+        deltaAmount: Long
+    )
+
+    @Query("DELETE FROM running_balance WHERE account_id = :accountId AND transaction_id = :transactionId")
+    protected abstract fun deleteRunningBalance(
+        accountId: Long,
+        transactionId: Long,
+    )
 
     private fun checkSplits(transaction: TransactionEntity, splits: List<TransactionEntity>) {
-        // It doesn't make sense to have a split transaction with no splits.
-        require(splits.isNotEmpty()) {
-            "A split transaction must have at least one split."
+        // Do not check the splits if there are none.
+        if (splits.isEmpty()) {
+            return
         }
 
         // A parent transaction for a split cannot have a destination account.
@@ -26,9 +81,15 @@ abstract class TransactionDao {
         }
 
         // All splits must have the same 'fromAccountId' as the parent transaction.
-        val mismatchedSplit = splits.find { it.fromAccountId != transaction.fromAccountId }
-        require(mismatchedSplit == null) {
-            "Split with fromAccountId (${mismatchedSplit?.fromAccountId}) does not match parent transaction's fromAccountId (${transaction.fromAccountId})."
+        val mismatchedSplitAccountId = splits.find { it.fromAccountId != transaction.fromAccountId }
+        require(mismatchedSplitAccountId == null) {
+            "Split with fromAccountId (${mismatchedSplitAccountId?.fromAccountId}) does not match parent transaction's fromAccountId (${transaction.fromAccountId})."
+        }
+
+        // All splits must have the same 'datetime' as the parent transaction.
+        val mismatchedSplitDatetime = splits.find { it.datetime != transaction.datetime }
+        require(mismatchedSplitDatetime == null) {
+            "Split with fromAccountId (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's fromAccountId (${transaction.datetime})."
         }
 
         // The sum of split amounts must equal the parent transaction's amount.
@@ -40,43 +101,179 @@ abstract class TransactionDao {
 
     private fun upsertSplits(parentId: Long, splits: List<TransactionEntity>) {
         deleteSplitsForTransaction(parentId)
-        val splitsWithParentId = splits.map { it.copy(id = 0, parentId = parentId) }
-        insertAll(splitsWithParentId)
+        insertSplitsForTransaction(parentId, splits)
     }
 
     @Transaction
-    open fun insertWithSplits(transaction: TransactionEntity, splits: List<TransactionEntity>): Long {
+    open fun deleteTransaction(transaction: TransactionEntity): Long {
+        val oldTransaction = getTransaction(transaction.id) ?: return 0
+        updateAccountBalance(oldTransaction, null)
+        deleteSplitsForTransaction(transaction.id)
+        delete(oldTransaction)
+        return 1
+    }
+
+    @Transaction
+    open fun insertTransaction(
+        transaction: TransactionEntity,
+        splits: List<TransactionEntity> = emptyList()
+    ): TransactionEntity {
         checkSplits(transaction, splits)
+
         val parentId = insert(transaction)
+        updateAccountBalance(null, transaction.copy(id = parentId))
+
         upsertSplits(parentId, splits)
-        return parentId
+        return transaction.copy(id = parentId)
     }
 
     @Transaction
-    open fun upsertWithSplits(transaction: TransactionEntity, splits: List<TransactionEntity>): Long {
+    open fun upsertTransaction(
+        transaction: TransactionEntity,
+        splits: List<TransactionEntity> = emptyList()
+    ): TransactionEntity {
         checkSplits(transaction, splits)
+
+        val oldTransaction = getTransaction(transaction.id)
         val parentId = upsert(transaction)
-        upsertSplits(if (parentId == -1L) transaction.id else parentId, splits)
-        return parentId
+        if (parentId == -1L) {
+            updateAccountBalance(oldTransaction, transaction)
+            upsertSplits(transaction.id, splits)
+            return transaction
+        } else {
+            updateAccountBalance(oldTransaction, transaction.copy(id = parentId))
+            upsertSplits(parentId, splits)
+            return transaction.copy(id = parentId)
+        }
     }
 
-    @Insert
-    abstract fun insertAll(transactions: List<TransactionEntity>): List<Long>
+    private fun insertAndUpdateRunningBalance(
+        accountId: Long,
+        transactionId: Long,
+        datetime: Instant,
+        amount: Long
+    ) {
+        val previousTransactionBalance: Long =
+            getAccountRunningBalance(accountId, datetime, transactionId)
+        insertRunningBalance(
+            accountId,
+            transactionId,
+            datetime,
+            previousTransactionBalance + amount
+        )
+        updateRunningBalance(accountId, transactionId, datetime, amount)
+    }
 
-    @Insert
-    abstract fun insertAll(vararg transactions: TransactionEntity): List<Long>
+    private fun deleteAndUpdateRunningBalance(
+        accountId: Long,
+        transactionId: Long,
+        datetime: Instant,
+        amount: Long
+    ) {
+        deleteRunningBalance(accountId, transactionId)
+        updateRunningBalance(accountId, transactionId, datetime, -amount)
+    }
 
-    @Upsert
-    abstract fun upsert(transaction: TransactionEntity): Long
+    private fun updateAccountBalance(
+        oldTransaction: TransactionEntity?,
+        newTransaction: TransactionEntity?
+    ) {
+        when {
+            // UPDATE
+            oldTransaction != null && newTransaction != null -> onTransactionUpdated(
+                oldTransaction,
+                newTransaction
+            )
+            // CREATE
+            newTransaction != null -> onTransactionCreated(newTransaction)
+            // DELETE
+            oldTransaction != null -> onTransactionDeleted(oldTransaction)
+        }
+    }
 
-    @Delete
-    abstract fun delete(transaction: TransactionEntity)
+    private fun onTransactionCreated(transaction: TransactionEntity) {
+        if (transaction.parentId == null) { // Not a split
+            updateAccountBalance(transaction.fromAccountId, transaction.fromAmount)
+            // Check for from == to special case to avoid (account_id, transaction_id) primary key collision
+            // Similar logic below for toAccount
+            if (transaction.fromAccountId != transaction.toAccountId) {
+                insertAndUpdateRunningBalance(
+                    transaction.fromAccountId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.fromAmount
+                )
+                recalculateLastTransactionDatetime(transaction.fromAccountId)
+            }
+        }
+        transaction.toAccountId?.let { toId ->
+            updateAccountBalance(toId, transaction.toAmount)
+            if (transaction.fromAccountId != transaction.toAccountId) {
+                insertAndUpdateRunningBalance(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount
+                )
+                recalculateLastTransactionDatetime(toId)
+            } else {
+                insertAndUpdateRunningBalance(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount + transaction.fromAmount
+                )
+                recalculateLastTransactionDatetime(toId)
+            }
+        }
+    }
 
-    @Delete(entity = TransactionEntity::class)
-    abstract fun delete(transactionId: TransactionEntityKey)
+    private fun onTransactionDeleted(transaction: TransactionEntity) {
+        if (transaction.parentId == null) { // Not a split
+            updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
+            deleteAndUpdateRunningBalance(
+                transaction.fromAccountId,
+                transaction.id,
+                transaction.datetime,
+                transaction.fromAmount
+            )
+            recalculateLastTransactionDatetime(transaction.fromAccountId)
+        }
+        transaction.toAccountId?.let { toId ->
+            updateAccountBalance(toId, -transaction.toAmount)
+            deleteAndUpdateRunningBalance(
+                toId,
+                transaction.id,
+                transaction.datetime,
+                transaction.toAmount
+            )
+            recalculateLastTransactionDatetime(toId)
+        }
+    }
 
-    @Query("DELETE FROM transactions WHERE parent_id = :transactionId")
-    abstract fun deleteSplitsForTransaction(transactionId: Long)
+    private fun onTransactionUpdated(old: TransactionEntity, new: TransactionEntity) {
+        onTransactionDeleted(old)
+        onTransactionCreated(new)
+    }
+
+    private fun deleteSplitsForTransaction(transactionId: Long) {
+        val splits = getSplitsForTransaction(transactionId)
+        for (split in splits) {
+            updateAccountBalance(split, null)
+        }
+        deleteSplits(transactionId)
+    }
+
+    private fun insertSplitsForTransaction(transactionId: Long, splits: List<TransactionEntity>) {
+        for (split in splits) {
+            val splitWithParentId = split.copy(parentId = transactionId)
+            val id = insert(splitWithParentId)
+            updateAccountBalance(null, splitWithParentId.copy(id = id))
+        }
+    }
+
+    @Query("SELECT * FROM transactions WHERE _id = :transactionId")
+    abstract fun getTransaction(transactionId: Long): TransactionEntity?
 
     @Query("SELECT * FROM transactions WHERE parent_id = :transactionId")
     abstract fun getSplitsForTransaction(transactionId: Long): List<TransactionEntity>
@@ -84,21 +281,32 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions")
     abstract fun getAll(): List<TransactionEntity>
 
-    @Query(
-        """
-        SELECT
-            IFNULL((
-                SELECT SUM(
-                    CASE
-                        WHEN from_account_id = :accountId AND is_template = 0 AND parent_id IS NULL THEN from_amount
-                        WHEN to_account_id = :accountId AND is_template = 0 THEN to_amount
-                        ELSE 0
-                    END
-                )
-                FROM transactions
-                WHERE from_account_id = :accountId OR to_account_id = :accountId
-            ), 0)
+    // Queries for running_balance
+
+    @Query("""
+        SELECT balance FROM running_balance
+            WHERE account_id = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transaction_id <= :transactionId))
+            ORDER BY datetime DESC, transaction_id DESC
+            LIMIT 1
         """
     )
+    abstract fun getAccountRunningBalance(
+        accountId: Long,
+        datetime: Instant,
+        transactionId: Long = Long.MAX_VALUE
+    ): Long
+
+    @Query("SELECT balance FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
+    abstract fun getLastAccountRunningBalance(accountId: Long): Long
+
+    @Query("SELECT datetime FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
+    abstract fun getLastAccountTransactionDatetime(accountId: Long): Instant
+
+    // Queries for cached values in account table
+
+    @Query("SELECT total_amount FROM account WHERE _id = :accountId")
     abstract fun getTotalAmountForAccount(accountId: Long): Long
+
+    @Query("SELECT last_transaction_datetime FROM account WHERE _id = :accountId")
+    abstract fun getLastTransactionDatetimeForAccount(accountId: Long): Instant
 }

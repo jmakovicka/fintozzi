@@ -28,6 +28,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRateEntity
 import dev.jmakovicka.fintozzi.db.entities.LocationEntity
 import dev.jmakovicka.fintozzi.db.entities.PayeeEntity
 import dev.jmakovicka.fintozzi.db.entities.ProjectEntity
+import dev.jmakovicka.fintozzi.db.entities.RunningBalanceEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttributeEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 
@@ -43,6 +44,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
         LocationEntity::class,
         PayeeEntity::class,
         ProjectEntity::class,
+        RunningBalanceEntity::class,
         TransactionAttributeEntity::class,
         TransactionEntity::class],
     version = 1
