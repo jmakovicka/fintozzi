@@ -24,7 +24,10 @@ fun createDefaultCategories(categoryDao: CategoryDao): Map<String, Long> {
     val categoryIdMap = mutableMapOf<String, Long>()
 
     fun createCategory(title: String, parentId: Long? = null) =
-        categoryIdMap.put(title, categoryDao.insert(CategoryEntity(title = title, parentId = parentId)))
+        categoryIdMap.put(
+            title,
+            categoryDao.insert(CategoryEntity(title = title, parentId = parentId))
+        )
 
     createCategory("A")
     createCategory("B")
