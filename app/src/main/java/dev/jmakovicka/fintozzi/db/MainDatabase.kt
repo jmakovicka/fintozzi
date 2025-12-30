@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
+import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
@@ -49,7 +50,10 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
         TransactionEntity::class],
     version = 1
 )
-@TypeConverters(DateConverter::class)
+@TypeConverters(
+    DateConverter::class,
+    DatetimeConverter::class,
+)
 abstract class MainDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun attributeDao(): AttributeDao

@@ -2,16 +2,17 @@ package dev.jmakovicka.fintozzi.db.converters
 
 import androidx.room.TypeConverter
 
-import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 class DateConverter {
     @TypeConverter
-    fun fromTimestamp(value: Long?): Instant? {
-        return value?.let { Instant.fromEpochMilliseconds(it) }
+    fun dateFromInt(value: Int?): LocalDate? {
+        return value?.let { LocalDate(value / 10000, (value / 100) % 100, value % 100) }
     }
 
     @TypeConverter
-    fun dateToTimestamp(date: Instant?): Long? {
-        return date?.toEpochMilliseconds()
+    fun dateToInt(datetime: LocalDate?): Int? {
+        return datetime?.let { datetime.year * 10000 + datetime.month.number * 100 + datetime.day }
     }
 }

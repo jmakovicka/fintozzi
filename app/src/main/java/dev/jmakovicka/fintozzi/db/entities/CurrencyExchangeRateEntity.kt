@@ -4,7 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 @Entity(
@@ -32,7 +32,7 @@ import kotlin.time.Instant
 data class CurrencyExchangeRateEntity(
     @ColumnInfo(name = "from_currency_id") val fromCurrencyId: Long,
     @ColumnInfo(name = "to_currency_id") val toCurrencyId: Long,
-    @ColumnInfo(name = "rate_date") val rateDate: Instant,
+    @ColumnInfo(name = "rate_date") val rateDate: LocalDate,
     @ColumnInfo(name = "rate") val rate: Float,
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null

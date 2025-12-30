@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
 
+    implementation(libs.kotlinx.datetime)
+
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
 
