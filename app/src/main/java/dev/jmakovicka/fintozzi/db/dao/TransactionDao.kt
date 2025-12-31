@@ -99,16 +99,33 @@ abstract class TransactionDao {
         }
     }
 
-    private fun upsertSplits(parentId: Long, splits: List<TransactionEntity>) {
-        deleteSplitsForTransaction(parentId)
-        insertSplitsForTransaction(parentId, splits)
+    private fun upsertSplits(parentId: Long, newSplits: List<TransactionEntity>) {
+        val oldSplits = getSplitsForTransaction(parentId)
+
+        // Delete old splits that are no longer present
+        val oldSplitsToDelete = oldSplits.filter { old -> newSplits.none { new -> new.id == old.id } }
+        for (splitToDelete in oldSplitsToDelete) {
+            updateAccountBalance(splitToDelete, null)
+            delete(splitToDelete)
+        }
+
+        // Upsert the new/updated splits
+        for (splitToUpsert in newSplits) {
+            val splitWithParent = splitToUpsert.copy(parentId = parentId)
+            val oldSplit = oldSplits.find { it.id == splitWithParent.id }
+
+            val newId = upsert(splitWithParent)
+            val newSplit = if (splitWithParent.id == 0L) splitWithParent.copy(id = newId) else splitWithParent
+
+            updateAccountBalance(oldSplit, newSplit)
+        }
     }
 
     @Transaction
     open fun deleteTransaction(transaction: TransactionEntity): Long {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
         updateAccountBalance(oldTransaction, null)
-        deleteSplitsForTransaction(transaction.id)
+        upsertSplits(transaction.id, emptyList())
         delete(oldTransaction)
         return 1
     }
@@ -262,22 +279,6 @@ abstract class TransactionDao {
     private fun onTransactionUpdated(old: TransactionEntity, new: TransactionEntity) {
         onTransactionDeleted(old)
         onTransactionCreated(new)
-    }
-
-    private fun deleteSplitsForTransaction(transactionId: Long) {
-        val splits = getSplitsForTransaction(transactionId)
-        for (split in splits) {
-            updateAccountBalance(split, null)
-        }
-        deleteSplits(transactionId)
-    }
-
-    private fun insertSplitsForTransaction(transactionId: Long, splits: List<TransactionEntity>) {
-        for (split in splits) {
-            val splitWithParentId = split.copy(parentId = transactionId)
-            val id = insert(splitWithParentId)
-            updateAccountBalance(null, splitWithParentId.copy(id = id))
-        }
     }
 
     @Query("SELECT * FROM transactions WHERE _id = :transactionId")
