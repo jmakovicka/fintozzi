@@ -193,10 +193,10 @@ abstract class TransactionDao {
 
     private fun onTransactionCreated(transaction: TransactionEntity) {
         if (transaction.parentId == null) { // Not a split
-            updateAccountBalance(transaction.fromAccountId, transaction.fromAmount)
             // Check for from == to special case to avoid (account_id, transaction_id) primary key collision
             // Similar logic below for toAccount
             if (transaction.fromAccountId != transaction.toAccountId) {
+                updateAccountBalance(transaction.fromAccountId, transaction.fromAmount)
                 insertAndUpdateRunningBalance(
                     transaction.fromAccountId,
                     transaction.id,
@@ -207,9 +207,44 @@ abstract class TransactionDao {
             }
         }
         transaction.toAccountId?.let { toId ->
-            updateAccountBalance(toId, transaction.toAmount)
             if (transaction.fromAccountId != transaction.toAccountId) {
+                updateAccountBalance(toId, transaction.toAmount)
                 insertAndUpdateRunningBalance(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount
+                )
+            } else {
+                updateAccountBalance(toId, transaction.toAmount + transaction.fromAmount)
+                insertAndUpdateRunningBalance(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount + transaction.fromAmount
+                )
+            }
+            recalculateLastTransactionDatetime(toId)
+        }
+    }
+
+    private fun onTransactionDeleted(transaction: TransactionEntity) {
+        if (transaction.parentId == null) { // Not a split
+            updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
+            if (transaction.fromAccountId != transaction.toAccountId) {
+                deleteAndUpdateRunningBalance(
+                    transaction.fromAccountId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.fromAmount
+                )
+                recalculateLastTransactionDatetime(transaction.fromAccountId)
+            }
+        }
+        transaction.toAccountId?.let { toId ->
+            if (transaction.fromAccountId != transaction.toAccountId) {
+                updateAccountBalance(toId, -transaction.toAmount)
+                deleteAndUpdateRunningBalance(
                     toId,
                     transaction.id,
                     transaction.datetime,
@@ -217,7 +252,8 @@ abstract class TransactionDao {
                 )
                 recalculateLastTransactionDatetime(toId)
             } else {
-                insertAndUpdateRunningBalance(
+                updateAccountBalance(toId, transaction.toAmount + transaction.fromAmount)
+                deleteAndUpdateRunningBalance(
                     toId,
                     transaction.id,
                     transaction.datetime,
@@ -225,29 +261,6 @@ abstract class TransactionDao {
                 )
                 recalculateLastTransactionDatetime(toId)
             }
-        }
-    }
-
-    private fun onTransactionDeleted(transaction: TransactionEntity) {
-        if (transaction.parentId == null) { // Not a split
-            updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
-            deleteAndUpdateRunningBalance(
-                transaction.fromAccountId,
-                transaction.id,
-                transaction.datetime,
-                transaction.fromAmount
-            )
-            recalculateLastTransactionDatetime(transaction.fromAccountId)
-        }
-        transaction.toAccountId?.let { toId ->
-            updateAccountBalance(toId, -transaction.toAmount)
-            deleteAndUpdateRunningBalance(
-                toId,
-                transaction.id,
-                transaction.datetime,
-                transaction.toAmount
-            )
-            recalculateLastTransactionDatetime(toId)
         }
     }
 

@@ -233,6 +233,17 @@ class RunningBalanceTest {
         assertFromAccountBalanceForTransaction(t3, 1000)
         assertAccountFinalBalance(accountId1, 1000)
         assertAccountFinalBalance(accountId2, 2000)
+
+        val t4 = transactionDao.insertTransaction(
+            TransactionEntity(
+                fromAccountId = accountId1, fromAmount = 700
+            )
+        )
+        assertFromAccountBalanceForTransaction(t4, 1700)
+        assertAccountFinalBalance(accountId1, 1700)
+        transactionDao.deleteTransaction(t3)
+        assertFromAccountBalanceForTransaction(t4, 1700)
+        assertAccountFinalBalance(accountId1, 1700)
     }
 
     @Test
