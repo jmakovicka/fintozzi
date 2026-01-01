@@ -6,12 +6,12 @@ import kotlin.time.Instant
 
 class DatetimeConverter {
     @TypeConverter
-    fun datetimeFromLong(value: Long?): Instant? {
+    fun fromTimestamp(value: Long?): Instant? {
         return value?.let { Instant.fromEpochMilliseconds(it) }
     }
 
     @TypeConverter
-    fun datetimeToLong(datetime: Instant?): Long? {
+    fun toTimestamp(datetime: Instant?): Long? {
         return datetime?.toEpochMilliseconds()
     }
 }
