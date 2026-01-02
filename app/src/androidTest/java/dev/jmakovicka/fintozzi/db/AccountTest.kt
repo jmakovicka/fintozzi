@@ -64,7 +64,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenCreditTransactionIsAdded() {
+    fun `should update account total when credit transaction is added`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -83,7 +83,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenDebitTransactionIsAdded() {
+    fun `should update account total when debit transaction is added`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -102,7 +102,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenCreditTransactionIsUpdatedWithBiggerAmount() {
+    fun `should update account total when credit transaction is updated with bigger amount`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -117,7 +117,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenCreditTransactionIsUpdatedWithLesserAmount() {
+    fun `should update account total when credit transaction is updated with lesser amount`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -132,7 +132,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenDebitTransactionIsUpdatedWithLesserAmount() {
+    fun `should update account total when debit transaction is updated with lesser amount`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -147,7 +147,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenDebitTransactionIsUpdatedWithBiggerAmount() {
+    fun `should update account total when debit transaction is updated with bigger amount`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -162,7 +162,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenCreditTransactionIsConvertedToDebitAndBack() {
+    fun `should update account total when credit transaction is converted to debit and back`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -181,7 +181,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenDebitTransactionIsConvertedToCreditAndBack() {
+    fun `should update account total when debit transaction is converted to credit and back`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -200,7 +200,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalAfterMixOfDebitAndCreditTransactions() {
+    fun `should update account total after mix of debit and credit transactions`() {
         val transaction1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -243,7 +243,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenTransactionIsDeleted() {
+    fun `should update account total when transaction is deleted`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -274,7 +274,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountsTotalWhenTransferIsAdded() {
+    fun `should update accounts total when transfer is added`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -300,7 +300,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountsTotalWhenTransferIsUpdated() {
+    fun `should update accounts total when transfer is updated`() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         val transaction2 = TransactionEntity(fromAccountId = accountId2, fromAmount = 2000)
@@ -323,7 +323,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountsTotalWhenTransferIsDeleted() {
+    fun `should update accounts total when transfer is deleted`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -353,7 +353,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenRegularSplitIsAdded() {
+    fun `should update account total when regular split is added`() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances(accountId1 to 1000)
@@ -381,7 +381,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenRegularSplitIsUpdated() {
+    fun `should update account total when regular split is updated`() {
         val transaction1 = TransactionEntity(fromAccountId = accountId1, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances(accountId1 to 1000)
@@ -416,7 +416,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenRegularSplitIsDeleted() {
+    fun `should update account total when regular split is deleted`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -450,7 +450,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenTransferSplitIsAdded() {
+    fun `should update account total when transfer split is added`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -483,7 +483,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenTransferSplitIsUpdated() {
+    fun `should update account total when transfer split is updated`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -525,7 +525,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenTransferSplitIsDeleted() {
+    fun `should update account total when transfer split is deleted`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
@@ -561,7 +561,7 @@ class AccountTest {
     }
 
     @Test
-    fun shouldUpdateAccountTotalWhenTransferSplitWithMultipleTransfersIsAdded() {
+    fun `should update account total when transfer split with multiple transfers is added`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1,
