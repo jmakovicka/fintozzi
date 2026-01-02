@@ -90,7 +90,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForSingleAccount() {
+    fun `should update running balance for single account`() {
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 1000
@@ -107,7 +107,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForSingleAccountWithTransactionsHavingExactlyTheSameDatetime() {
+    fun `should update running balance for single account with transactions having exactly the same datetime`() {
         val dt = Instant.parse("2025-01-01T00:00:00Z")
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
@@ -143,7 +143,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldNotDuplicateRunningBalanceWithSplits() {
+    fun `should not duplicate running balance with splits`() {
         // add new transaction before split
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
@@ -178,7 +178,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForTwoAccounts() {
+    fun `should update running balance for two accounts`() {
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 1000
@@ -206,7 +206,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForAccountWhichHasTransferToTheSameAccount() {
+    fun `should update running balance for account which has transfer to the same account`() {
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 1000
@@ -247,7 +247,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForTwoAccountsWithTransferSplit() {
+    fun `should update running balance for two accounts with transfer split`() {
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 1000
@@ -282,7 +282,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForTwoAccountsWithTransferSplitWithMultipleTransfers() {
+    fun `should update running balance for two accounts with transfer split with multiple transfers`() {
         transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 2000
@@ -347,7 +347,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceForTwoAccountsWhenUpdatingTransferSplit() {
+    fun `should update running balance for two accounts when updating transfer split`() {
         val datetime1 = Instant.parse("2025-01-01T00:00:00.000Z")
         val datetime2 = Instant.parse("2025-01-01T00:00:00.001Z")
         val datetime3 = Instant.parse("2025-01-01T00:00:00.002Z")
@@ -402,7 +402,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenDeletingTransferSplit() {
+    fun `should update running balance when deleting transfer split`() {
         val t1 = transactionDao.insertTransaction(
             TransactionEntity(
                 fromAccountId = accountId1, fromAmount = 1000
@@ -437,7 +437,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenInsertingNewTransaction() {
+    fun `should update running balance when inserting new transaction`() {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -531,7 +531,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingAmountOnExistingTransaction() {
+    fun `should update running balance when updating amount on existing transaction`() {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -595,7 +595,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingDatetimeOnExistingTransaction() {
+    fun `should update running balance when updating datetime on existing transaction`() {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -651,7 +651,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingAccountOnExistingTransaction() {
+    fun `should update running balance when updating account on existing transaction`() {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -708,7 +708,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenDeletingExistingTransaction() {
+    fun `should update running balance when deleting existing transaction`() {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -778,7 +778,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenInsertingNewTransfer() {
+    fun `should update running balance when inserting new transfer`() {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -882,7 +882,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingAmountOnExistingTransfer() {
+    fun `should update running balance when updating amount on existing transfer`() {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -967,7 +967,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingDatetimeOnExistingTransfer() {
+    fun `should update running balance when updating datetime on existing transfer`() {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -1053,7 +1053,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun shouldUpdateRunningBalanceWhenUpdatingAccountOnExistingTransfer() {
+    fun `should update running balance when updating account on existing transfer`() {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 12:30 | -100   | +900 -> A2
