@@ -84,6 +84,7 @@ data class TransactionEntity(
     @ColumnInfo(name = "latitude") val latitude: Double = 0.0,
     @ColumnInfo(name = "longitude") val longitude: Double = 0.0,
     @ColumnInfo(name = "is_template") val isTemplate: Int = 0, // 0=No, 1/2 used in logic
+    @ColumnInfo(name = "is_split_parent") val isSplitParent: Boolean = false,
     @ColumnInfo(name = "template_name") val templateName: String? = null,
     @ColumnInfo(name = "recurrence") val recurrence: String? = null,
     @ColumnInfo(name = "notification_options") val notificationOptions: String? = null,

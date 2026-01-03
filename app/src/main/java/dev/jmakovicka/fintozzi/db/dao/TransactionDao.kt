@@ -137,11 +137,12 @@ abstract class TransactionDao {
     ): TransactionEntity {
         checkSplits(transaction, splits)
 
-        val parentId = insert(transaction)
-        updateAccountBalance(null, transaction.copy(id = parentId))
+        val transactionToInsert = transaction.copy(isSplitParent = splits.isNotEmpty())
+        val parentId = insert(transactionToInsert)
+        updateAccountBalance(null, transactionToInsert.copy(id = parentId))
 
         upsertSplits(parentId, splits)
-        return transaction.copy(id = parentId)
+        return transactionToInsert.copy(id = parentId)
     }
 
     @Transaction
@@ -152,11 +153,15 @@ abstract class TransactionDao {
         checkSplits(transaction, splits)
 
         val oldTransaction = if (transaction.id != 0L) getTransaction(transaction.id) else null
-        val newId = upsert(transaction)
-        val newTransaction = if (transaction.id == 0L) transaction.copy(id = newId) else transaction
-        updateAccountBalance(oldTransaction, transaction)
-        upsertSplits(transaction.id, splits)
-        return newTransaction
+        val newTransaction = transaction.copy(isSplitParent = splits.isNotEmpty())
+        val newId = upsert(newTransaction)
+        val finalTransaction = if (transaction.id == 0L) transaction.copy(
+            id = newId,
+            isSplitParent = splits.isNotEmpty()
+        ) else transaction.copy(isSplitParent = splits.isNotEmpty())
+        updateAccountBalance(oldTransaction, finalTransaction)
+        upsertSplits(finalTransaction.id, splits)
+        return finalTransaction
     }
 
     private fun insertAndUpdateRunningBalance(
