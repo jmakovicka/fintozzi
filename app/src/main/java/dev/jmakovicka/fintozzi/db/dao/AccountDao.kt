@@ -16,7 +16,7 @@ interface AccountDao {
     fun upsert(account: AccountEntity): Long
 
     @Insert
-    fun insertAll(vararg accounts: AccountEntity): List<Long>
+    fun insertAll(accounts: List<AccountEntity>): List<Long>
 
     @Delete
     fun delete(account: AccountEntity)

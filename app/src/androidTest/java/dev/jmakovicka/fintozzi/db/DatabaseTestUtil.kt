@@ -8,17 +8,40 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
 import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
 import kotlin.time.Instant
 
-fun createDefaultCurrency(currencyDao: CurrencyDao) =
-    currencyDao.insert(CurrencyEntity(title = "Singapore Dollar", name = "SGD", symbol = "S$"))
+fun createCurrencies(
+    currencyDao: CurrencyDao,
+    currencies: List<CurrencyEntity>
+): Map<String, Long> {
+    val currencyIdMap = mutableMapOf<String, Long>()
 
-fun createDefaultAccount(accountDao: AccountDao, currencyId: Long) =
-    accountDao.insert(
+    for (currency in currencies) {
+        currencyIdMap[currency.name] = currencyDao.insert(currency)
+    }
+
+    return currencyIdMap
+}
+
+fun createAccounts(
+    accountDao: AccountDao,
+    accountCurrencies: Map<String, String>,
+    currencyIds: Map<String, Long>
+): Map<String, Long> {
+    val accountsToInsert = accountCurrencies.map { (accountName, currencyCode) ->
+        val currencyId = requireNotNull(currencyIds[currencyCode]) {
+            "No currency ID found for currency code: $currencyCode"
+        }
+
         AccountEntity(
-            title = "Cash",
+            title = accountName,
             creationDatetime = Instant.parse("2025-01-01T00:00:00Z"),
             currencyId = currencyId
         )
-    )
+    }
+
+    val insertedIds = accountDao.insertAll(accountsToInsert)
+
+    return accountsToInsert.map { it.title }.zip(insertedIds).toMap()
+}
 
 fun createDefaultCategories(categoryDao: CategoryDao): Map<String, Long> {
     val categoryIdMap = mutableMapOf<String, Long>()
