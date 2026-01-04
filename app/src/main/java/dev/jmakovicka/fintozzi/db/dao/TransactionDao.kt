@@ -91,7 +91,7 @@ abstract class TransactionDao {
         // All splits must have the same 'datetime' as the parent transaction.
         val mismatchedSplitDatetime = splits.find { it.datetime != transaction.datetime }
         require(mismatchedSplitDatetime == null) {
-            "Split with fromAccountId (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's fromAccountId (${transaction.datetime})."
+            "Split with fromAccountId (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's datetime (${transaction.datetime})."
         }
 
         // The sum of split amounts must equal the parent transaction's amount.
