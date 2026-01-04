@@ -97,6 +97,6 @@ data class TransactionEntity(
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "original_currency_id") val originalCurrencyId: CurrencyId? = null,
-    @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long? = null,
+    @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long = 0,
     @ColumnInfo(name = "blob_key") val blobKey: String? = null
 )

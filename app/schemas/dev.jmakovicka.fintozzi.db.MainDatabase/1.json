@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5af2fc052fa39a525cf335db174ba7bb",
+    "identityHash": "542ba3272feffd56e0f9b16630ff87b8",
     "entities": [
       {
         "tableName": "account",
@@ -1205,7 +1205,7 @@
       },
       {
         "tableName": "transactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_account_id` INTEGER NOT NULL, `to_account_id` INTEGER, `category_id` INTEGER, `project_id` INTEGER, `location_id` INTEGER, `note` TEXT, `from_amount` INTEGER NOT NULL, `to_amount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `is_template` INTEGER NOT NULL, `is_split_parent` INTEGER NOT NULL, `template_name` TEXT, `recurrence` TEXT, `notification_options` TEXT, `status` TEXT NOT NULL, `attached_picture` TEXT, `is_ccard_payment` INTEGER NOT NULL, `last_recurrence` INTEGER, `payee_id` INTEGER, `parent_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `original_currency_id` INTEGER, `original_from_amount` INTEGER, `blob_key` TEXT, FOREIGN KEY(`from_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payee_id`) REFERENCES `payee`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parent_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_account_id` INTEGER NOT NULL, `to_account_id` INTEGER, `category_id` INTEGER, `project_id` INTEGER, `location_id` INTEGER, `note` TEXT, `from_amount` INTEGER NOT NULL, `to_amount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `is_template` INTEGER NOT NULL, `is_split_parent` INTEGER NOT NULL, `template_name` TEXT, `recurrence` TEXT, `notification_options` TEXT, `status` TEXT NOT NULL, `attached_picture` TEXT, `is_ccard_payment` INTEGER NOT NULL, `last_recurrence` INTEGER, `payee_id` INTEGER, `parent_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `original_currency_id` INTEGER, `original_from_amount` INTEGER NOT NULL, `blob_key` TEXT, FOREIGN KEY(`from_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payee_id`) REFERENCES `payee`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parent_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1362,7 +1362,8 @@
           {
             "fieldPath": "originalFromAmount",
             "columnName": "original_from_amount",
-            "affinity": "INTEGER"
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "blobKey",
@@ -1535,7 +1536,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5af2fc052fa39a525cf335db174ba7bb')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '542ba3272feffd56e0f9b16630ff87b8')"
     ]
   }
 }
