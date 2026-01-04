@@ -69,12 +69,12 @@ import kotlin.time.Instant
     ]
 )
 data class TransactionEntity(
-    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
-    @ColumnInfo(name = "from_account_id") val fromAccountId: Long,
-    @ColumnInfo(name = "to_account_id") val toAccountId: Long? = null,
-    @ColumnInfo(name = "category_id") val categoryId: Long? = null,
-    @ColumnInfo(name = "project_id") val projectId: Long? = null,
-    @ColumnInfo(name = "location_id") val locationId: Long? = null,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: TransactionId = TransactionId(0),
+    @ColumnInfo(name = "from_account_id") val fromAccountId: AccountId,
+    @ColumnInfo(name = "to_account_id") val toAccountId: AccountId? = null,
+    @ColumnInfo(name = "category_id") val categoryId: CategoryId? = null,
+    @ColumnInfo(name = "project_id") val projectId: ProjectId? = null,
+    @ColumnInfo(name = "location_id") val locationId: LocationId? = null,
     @ColumnInfo(name = "note") val note: String? = null,
     @ColumnInfo(name = "from_amount") val fromAmount: Long = 0,
     @ColumnInfo(name = "to_amount") val toAmount: Long = 0,
@@ -92,11 +92,11 @@ data class TransactionEntity(
     @ColumnInfo(name = "attached_picture") val attachedPicture: String? = null,
     @ColumnInfo(name = "is_ccard_payment") val isCCardPayment: Boolean = false,
     @ColumnInfo(name = "last_recurrence") val lastRecurrence: Long? = null,
-    @ColumnInfo(name = "payee_id") val payeeId: Long? = null,
-    @ColumnInfo(name = "parent_id") val parentId: Long? = null, // For splits
+    @ColumnInfo(name = "payee_id") val payeeId: PayeeId? = null,
+    @ColumnInfo(name = "parent_id") val parentId: TransactionId? = null, // For splits
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
-    @ColumnInfo(name = "original_currency_id") val originalCurrencyId: Long? = null,
+    @ColumnInfo(name = "original_currency_id") val originalCurrencyId: CurrencyId? = null,
     @ColumnInfo(name = "original_from_amount") val originalFromAmount: Long? = null,
     @ColumnInfo(name = "blob_key") val blobKey: String? = null
 )

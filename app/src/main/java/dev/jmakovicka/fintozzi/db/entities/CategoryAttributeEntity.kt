@@ -28,6 +28,6 @@ import androidx.room.Index
     ]
 )
 data class CategoryAttributeEntity(
-    @ColumnInfo(name = "category_id") val categoryId: Long,
-    @ColumnInfo(name = "attribute_id") val attributeId: Long
+    @ColumnInfo(name = "category_id") val categoryId: CategoryId,
+    @ColumnInfo(name = "attribute_id") val attributeId: AttributeId
 )

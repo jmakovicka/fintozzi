@@ -30,8 +30,8 @@ import kotlin.time.Instant
     ]
 )
 data class CurrencyExchangeRateEntity(
-    @ColumnInfo(name = "from_currency_id") val fromCurrencyId: Long,
-    @ColumnInfo(name = "to_currency_id") val toCurrencyId: Long,
+    @ColumnInfo(name = "from_currency_id") val fromCurrencyId: CurrencyId,
+    @ColumnInfo(name = "to_currency_id") val toCurrencyId: CurrencyId,
     @ColumnInfo(name = "rate_date") val rateDate: LocalDate,
     @ColumnInfo(name = "rate") val rate: Float,
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,

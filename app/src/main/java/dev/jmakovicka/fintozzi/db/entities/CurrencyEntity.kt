@@ -9,7 +9,7 @@ import kotlin.time.Instant
 @Entity(tableName = "currency")
 data class CurrencyEntity(
     @PrimaryKey(autoGenerate = true)
-    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "_id") val id: CurrencyId = CurrencyId(0),
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "symbol") val symbol: String,

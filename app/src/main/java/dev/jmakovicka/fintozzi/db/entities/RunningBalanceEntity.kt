@@ -3,6 +3,8 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
+import kotlin.time.Instant
 
 @Entity(
     tableName = "running_balance",
@@ -20,11 +22,15 @@ import androidx.room.ForeignKey
             childColumns = ["transaction_id"],
             onDelete = ForeignKey.RESTRICT
         ),
+    ],
+    indices = [
+        Index(value = ["account_id"]),
+        Index(value = ["transaction_id"]),
     ]
 )
 data class RunningBalanceEntity(
-    @ColumnInfo(name = "account_id") val accountId: Long,
-    @ColumnInfo(name = "transaction_id") val transactionId: Long,
-    @ColumnInfo(name = "datetime") val datetime: Long,
+    @ColumnInfo(name = "account_id") val accountId: AccountId,
+    @ColumnInfo(name = "transaction_id") val transactionId: TransactionId,
+    @ColumnInfo(name = "datetime") val datetime: Instant,
     @ColumnInfo(name = "balance") val balance: Long
 )

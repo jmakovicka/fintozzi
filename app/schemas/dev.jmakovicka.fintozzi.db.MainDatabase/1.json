@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7e8bdf14ef1f24b1ea7d0c72a2414331",
+    "identityHash": "5af2fc052fa39a525cf335db174ba7bb",
     "entities": [
       {
         "tableName": "account",
@@ -235,7 +235,7 @@
       },
       {
         "tableName": "budget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `category_id` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `include_subcategories` INTEGER NOT NULL, `start_date` INTEGER, `end_date` INTEGER, `repeat` INTEGER, `recur` TEXT, `recur_num` INTEGER NOT NULL, `is_current` INTEGER NOT NULL, `parent_budget_id` INTEGER, `project_id` TEXT, `expanded` INTEGER NOT NULL, `include_credit` INTEGER NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `budget_account_id` INTEGER, `budget_currency_id` INTEGER, `sort_order` INTEGER NOT NULL, FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parent_budget_id`) REFERENCES `budget`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budget_currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budget_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `category_id` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `include_subcategories` INTEGER NOT NULL, `start_date` INTEGER, `end_date` INTEGER, `repeat` INTEGER, `recur` TEXT, `recur_num` INTEGER NOT NULL, `is_current` INTEGER NOT NULL, `parent_budget_id` INTEGER, `project_id` INTEGER, `expanded` INTEGER NOT NULL, `include_credit` INTEGER NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `budget_account_id` INTEGER, `budget_currency_id` INTEGER, `sort_order` INTEGER NOT NULL, FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parent_budget_id`) REFERENCES `budget`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budget_currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budget_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -312,7 +312,7 @@
           {
             "fieldPath": "projectId",
             "columnName": "project_id",
-            "affinity": "TEXT"
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "expanded",
@@ -1084,6 +1084,26 @@
             "transaction_id"
           ]
         },
+        "indices": [
+          {
+            "name": "index_running_balance_account_id",
+            "unique": false,
+            "columnNames": [
+              "account_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_account_id` ON `${TABLE_NAME}` (`account_id`)"
+          },
+          {
+            "name": "index_running_balance_transaction_id",
+            "unique": false,
+            "columnNames": [
+              "transaction_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_transaction_id` ON `${TABLE_NAME}` (`transaction_id`)"
+          }
+        ],
         "foreignKeys": [
           {
             "table": "account",
@@ -1515,7 +1535,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7e8bdf14ef1f24b1ea7d0c72a2414331')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5af2fc052fa39a525cf335db174ba7bb')"
     ]
   }
 }

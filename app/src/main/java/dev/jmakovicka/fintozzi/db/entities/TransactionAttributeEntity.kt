@@ -28,7 +28,7 @@ import androidx.room.Index
     ]
 )
 data class TransactionAttributeEntity(
-    @ColumnInfo(name = "transaction_id") val transactionId: Long,
-    @ColumnInfo(name = "attribute_id") val attributeId: Long,
+    @ColumnInfo(name = "transaction_id") val transactionId: TransactionId,
+    @ColumnInfo(name = "attribute_id") val attributeId: AttributeId,
     @ColumnInfo(name = "value") val value: String?
 )

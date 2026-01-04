@@ -30,10 +30,10 @@ import kotlin.time.Instant
     ]
 )
 data class AccountEntity(
-    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "_id") val id: AccountId = AccountId(0),
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "creation_datetime") val creationDatetime: Instant,
-    @ColumnInfo(name = "currency_id") val currencyId: Long,
+    @ColumnInfo(name = "currency_id") val currencyId: CurrencyId,
     @ColumnInfo(name = "total_amount") val totalAmount: Long = 0,
     @ColumnInfo(name = "type") val type: String = "CASH",
     @ColumnInfo(name = "issuer") val issuer: String? = null,

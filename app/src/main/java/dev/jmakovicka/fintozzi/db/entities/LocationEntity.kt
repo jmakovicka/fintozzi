@@ -8,7 +8,7 @@ import kotlin.time.Instant
 @Entity(tableName = "location")
 data class LocationEntity(
     @PrimaryKey(autoGenerate = true)
-    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "_id") val id: LocationId = LocationId(0),
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "datetime") val datetime: Instant? = null,
     @ColumnInfo(name = "provider") val provider: String? = null,

@@ -51,10 +51,10 @@ import kotlin.time.Instant
 )
 data class BudgetEntity(
     @PrimaryKey(autoGenerate = true)
-    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "_id") val id: BudgetId = BudgetId(0),
     @ColumnInfo(name = "title") val title: String?,
-    @ColumnInfo(name = "category_id") val categoryId: Long,
-    @ColumnInfo(name = "currency_id") val currencyId: Long,
+    @ColumnInfo(name = "category_id") val categoryId: CategoryId,
+    @ColumnInfo(name = "currency_id") val currencyId: CurrencyId,
     @ColumnInfo(name = "amount") val amount: Long,
     @ColumnInfo(name = "include_subcategories") val includeSubcategories: Boolean = true,
     @ColumnInfo(name = "start_date") val startDate: Instant? = null,
@@ -63,13 +63,13 @@ data class BudgetEntity(
     @ColumnInfo(name = "recur") val recur: String? = null,
     @ColumnInfo(name = "recur_num") val recurNum: Int = 0,
     @ColumnInfo(name = "is_current") val isCurrent: Boolean = true,
-    @ColumnInfo(name = "parent_budget_id") val parentBudgetId: Long? = null,
-    @ColumnInfo(name = "project_id") val projectId: String? = null, // NOTE: SQL defined this as TEXT
+    @ColumnInfo(name = "parent_budget_id") val parentBudgetId: BudgetId? = null,
+    @ColumnInfo(name = "project_id") val projectId: ProjectId? = null, // NOTE: SQL defined this as TEXT
     @ColumnInfo(name = "expanded") val expanded: Boolean = false,
     @ColumnInfo(name = "include_credit") val includeCredit: Boolean = true,
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
-    @ColumnInfo(name = "budget_account_id") val budgetAccountId: Long? = null,
-    @ColumnInfo(name = "budget_currency_id") val budgetCurrencyId: Long? = null,
+    @ColumnInfo(name = "budget_account_id") val budgetAccountId: AccountId? = null,
+    @ColumnInfo(name = "budget_currency_id") val budgetCurrencyId: CurrencyId? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0
 )

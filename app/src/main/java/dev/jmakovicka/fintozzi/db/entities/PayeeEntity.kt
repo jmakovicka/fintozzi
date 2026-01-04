@@ -22,9 +22,9 @@ import kotlin.time.Instant
 )
 data class PayeeEntity(
     @PrimaryKey(autoGenerate = true)
-    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "_id") val id: PayeeId = PayeeId(0),
     @ColumnInfo(name = "title") val title: String?,
-    @ColumnInfo(name = "last_category_id") val lastCategoryId: Long? = null,
+    @ColumnInfo(name = "last_category_id") val lastCategoryId: CategoryId? = null,
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,
     @ColumnInfo(name = "remote_key") val remoteKey: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,

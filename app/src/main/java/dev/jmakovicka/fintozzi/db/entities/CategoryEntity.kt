@@ -38,11 +38,11 @@ import kotlin.time.Instant
 )
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true)
-    @ColumnInfo(name = "_id") val id: Long = 0,
+    @ColumnInfo(name = "_id") val id: CategoryId = CategoryId(0),
     @ColumnInfo(name = "title") val title: String,
-    @ColumnInfo(name = "parent_id") val parentId: Long? = null,
-    @ColumnInfo(name = "last_location_id") val lastLocationId: Long? = null,
-    @ColumnInfo(name = "last_project_id") val lastProjectId: Long? = null,
+    @ColumnInfo(name = "parent_id") val parentId: CategoryId? = null,
+    @ColumnInfo(name = "last_location_id") val lastLocationId: LocationId? = null,
+    @ColumnInfo(name = "last_project_id") val lastProjectId: ProjectId? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "type") val type: Int = 0, // Expense vs Income
     @ColumnInfo(name = "update_datetime") val updateDatetime: Instant? = null,

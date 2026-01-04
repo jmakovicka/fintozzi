@@ -8,7 +8,10 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,9 +28,9 @@ class AccountTest {
     private lateinit var transactionDao: TransactionDao
     private lateinit var db: MainDatabase
 
-    private lateinit var accountIds: Map<String, Long>
-    private lateinit var currencyIds: Map<String, Long>
-    private lateinit var categoryIds: Map<String, Long>
+    private lateinit var accountIds: Map<String, AccountId>
+    private lateinit var currencyIds: Map<String, CurrencyId>
+    private lateinit var categoryIds: Map<String, CategoryId>
 
     private fun assertAccountBalances(vararg expectedBalances: Pair<String, Long>) {
         for ((accountName, expectedBalance) in expectedBalances) {
