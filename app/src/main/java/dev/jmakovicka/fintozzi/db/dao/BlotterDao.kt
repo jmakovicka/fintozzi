@@ -280,7 +280,7 @@ abstract class BlotterDao {
         // Determine the source currency and amount based on the account.
         val sourceCurrencyId: CurrencyId
         val sourceAmount: Long
-        if (accountId == null || accountId == transaction.fromAccountId) {
+        if ((accountId == null && entry.fromAccount.isIncludeIntoTotals) || accountId == transaction.fromAccountId) {
             sourceCurrencyId = entry.fromAccount.currencyId
             sourceAmount = transaction.fromAmount
         } else {
