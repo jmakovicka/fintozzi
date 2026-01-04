@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.db.converters.DateConverter
 import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
@@ -58,6 +59,7 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun attributeDao(): AttributeDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun blotterDao(): BlotterDao
     abstract fun categoryAttributeDao(): CategoryAttributeDao
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao

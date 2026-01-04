@@ -11,6 +11,9 @@ interface CurrencyExchangeRateDao {
     @Insert
     fun insertAll(vararg currencyExchangeRates: CurrencyExchangeRateEntity): List<Long>
 
+    @Insert
+    fun insert(currencyExchangeRate: CurrencyExchangeRateEntity): Long
+
     @Delete
     fun delete(currency: CurrencyExchangeRateEntity)
 
