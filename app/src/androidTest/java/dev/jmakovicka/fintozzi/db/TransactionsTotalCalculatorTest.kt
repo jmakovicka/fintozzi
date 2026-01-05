@@ -360,7 +360,7 @@ class TransactionsTotalCalculatorTest {
 
         //note that a1t3_20th is taken from the transfer without conversion
         assertEquals(
-            a1t1_09th.originalFromAmount!! + (r_c1c2_17th * a1t2_17th.fromAmount).roundToLong() - a1t3_20th.toAmount + (r_c1c2_18th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c2_18th * a1t5_23rd.fromAmount).roundToLong(),
+            a1t1_09th.originalFromAmount + (r_c1c2_17th * a1t2_17th.fromAmount).roundToLong() - a1t3_20th.toAmount + (r_c1c2_18th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c2_18th * a1t5_23rd.fromAmount).roundToLong(),
             runBlocking {
                 blotterDao.getAccountBalance(
                     currencyIds["EUR"]!!,
