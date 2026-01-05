@@ -32,9 +32,17 @@ abstract class BlotterDao {
             val categoryIds: Set<CategoryId>? = null,
         )
 
+        // Split amounts with from_account_id = :accountId are already included in the parent transaction
+        private const val V_ACCOUNT_FILTER = """
+            (transactions.from_account_id = :accountId AND transactions.parent_id IS NULL) OR
+            (transactions.to_account_id = :accountId AND
+                (transactions.parent_id IS NULL OR transactions.from_account_id != :accountId)
+            )
+        """
+
         private const val V_BLOTTER_FILTER = """
         (:periodStart IS NULL OR transactions.datetime BETWEEN :periodStart AND :periodEnd) AND
-        (:accountId IS NULL OR a1._id = :accountId OR a2._id = :accountId) AND
+        (:accountId IS NULL OR ($V_ACCOUNT_FILTER)) AND
         (:currencyId IS NULL OR a1.currency_id = :currencyId) AND
         (:categoryIds IS NULL OR cat._id IN (:categoryIds))
 """
@@ -86,9 +94,7 @@ abstract class BlotterDao {
         """
         $V_BLOTTER
         WHERE
-            (transactions.from_account_id = :accountId OR transactions.to_account_id = :accountId) AND
-            -- Split amounts with from_account_id = :accountId are already included in the parent transaction 
-            NOT (transactions.parent_id IS NOT NULL AND transactions.from_account_id = :accountId)
+            $V_ACCOUNT_FILTER
     """
     )
     abstract suspend fun getTransactionsForAccount(accountId: AccountId): List<BlotterEntry>
