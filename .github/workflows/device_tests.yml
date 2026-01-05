@@ -33,4 +33,5 @@ jobs:
         with:
           api-level: 30
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: ./gradlew connectedCheck
