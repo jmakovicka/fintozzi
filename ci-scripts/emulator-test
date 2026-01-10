@@ -2,8 +2,6 @@
 
 set -eu
 
-export ANDROID_AVD_HOME="$ANDROID_HOME/avd"
-
 API_LEVEL=34
 
 CMDLINE_TOOLS_PATH="$ANDROID_HOME/cmdline-tools"
@@ -14,7 +12,8 @@ EMULATOR="$ANDROID_HOME"/emulator/emulator
 ADB="$ANDROID_HOME"/platform-tools/adb
 EMUPORT=5554
 
-mkdir -p "${ANDROID_AVD_HOME}"
+mkdir -p "$HOME/.android/avd"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
 echo no | "${AVDMANAGER}" create avd --force -n test --abi "default/x86_64" --package "system-images;android-${API_LEVEL};default;x86_64"
 
 "${EMULATOR}" -port $EMUPORT -avd test $EMULATOR_OPTIONS &
