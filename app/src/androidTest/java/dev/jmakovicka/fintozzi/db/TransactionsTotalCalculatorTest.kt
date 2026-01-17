@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountEntity
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -36,6 +37,7 @@ class TransactionsTotalCalculatorTest {
     private lateinit var transactionDao: TransactionDao
     private lateinit var blotterDao: BlotterDao
     private lateinit var currencyExchangeRateDao: CurrencyExchangeRateDao
+    private lateinit var runningBalanceDao: RunningBalanceDao
 
     private lateinit var db: MainDatabase
 
@@ -103,13 +105,13 @@ class TransactionsTotalCalculatorTest {
     }
 
     private fun assertAccountFinalBalance(accountId: AccountId, expectedBalance: Long) {
-        assertEquals(expectedBalance, transactionDao.getLastAccountRunningBalance(accountId))
+        assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
     }
 
     private fun assertLastTransactionDatetime(accountId: AccountId, expectedDatetime: Instant) {
         assertEquals(
             expectedDatetime,
-            transactionDao.getLastTransactionDatetimeForAccount(accountId)
+            accountDao.getLastTransactionDatetimeForAccount(accountId)
         )
     }
 

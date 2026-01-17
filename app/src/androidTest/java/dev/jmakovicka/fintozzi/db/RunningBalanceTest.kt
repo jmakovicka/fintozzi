@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -26,6 +27,7 @@ class RunningBalanceTest {
     private lateinit var currencyDao: CurrencyDao
     private lateinit var accountDao: AccountDao
     private lateinit var categoryDao: CategoryDao
+    private lateinit var runningBalanceDao: RunningBalanceDao
     private lateinit var transactionDao: TransactionDao
     private lateinit var db: MainDatabase
 
@@ -55,14 +57,14 @@ class RunningBalanceTest {
 
     private fun assertAccountFinalBalance(accountName: String, expectedBalance: Long) {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
-        assertEquals(expectedBalance, transactionDao.getLastAccountRunningBalance(accountId))
+        assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
     }
 
     private fun assertLastTransactionDatetime(accountName: String, expectedDatetime: Instant) {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
         assertEquals(
             expectedDatetime,
-            transactionDao.getLastTransactionDatetimeForAccount(accountId)
+            accountDao.getLastTransactionDatetimeForAccount(accountId)
         )
     }
 
@@ -75,6 +77,7 @@ class RunningBalanceTest {
         accountDao = db.accountDao()
         currencyDao = db.currencyDao()
         categoryDao = db.categoryDao()
+        runningBalanceDao = db.runningBalanceDao()
         transactionDao = db.transactionDao()
 
         currencyIds = createCurrencies(

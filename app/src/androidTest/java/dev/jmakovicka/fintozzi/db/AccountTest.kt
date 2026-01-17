@@ -35,7 +35,7 @@ class AccountTest {
     private fun assertAccountBalances(vararg expectedBalances: Pair<String, Long>) {
         for ((accountName, expectedBalance) in expectedBalances) {
             val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
-            assertEquals(expectedBalance, transactionDao.getTotalAmountForAccount(accountId))
+            assertEquals(expectedBalance, accountDao.getTotalAmountForAccount(accountId))
         }
     }
 

@@ -311,18 +311,4 @@ abstract class TransactionDao {
         datetime: Instant,
         transactionId: TransactionId = TransactionId(Long.MAX_VALUE)
     ): Long
-
-    @Query("SELECT balance FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
-    abstract fun getLastAccountRunningBalance(accountId: AccountId): Long
-
-    @Query("SELECT datetime FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
-    abstract fun getLastAccountTransactionDatetime(accountId: AccountId): Instant
-
-    // Queries for cached values in account table
-
-    @Query("SELECT total_amount FROM account WHERE _id = :accountId")
-    abstract fun getTotalAmountForAccount(accountId: AccountId): Long
-
-    @Query("SELECT last_transaction_datetime FROM account WHERE _id = :accountId")
-    abstract fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant
 }

@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.LocationDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountEntity
@@ -67,6 +68,7 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun locationDao(): LocationDao
     abstract fun payeeDao(): PayeeDao
     abstract fun projectDao(): ProjectDao
+    abstract fun runningBalanceDao(): RunningBalanceDao
     abstract fun transactionAttributeDao(): TransactionAttributeDao
     abstract fun transactionDao(): TransactionDao
 

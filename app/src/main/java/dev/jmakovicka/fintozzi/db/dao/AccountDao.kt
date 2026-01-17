@@ -6,6 +6,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 import dev.jmakovicka.fintozzi.db.entities.AccountEntity
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import kotlin.time.Instant
 
 @Dao
 interface AccountDao {
@@ -23,4 +25,10 @@ interface AccountDao {
 
     @Query("SELECT * FROM account")
     fun getAll(): List<AccountEntity>
+
+    @Query("SELECT total_amount FROM account WHERE _id = :accountId")
+    fun getTotalAmountForAccount(accountId: AccountId): Long
+
+    @Query("SELECT last_transaction_datetime FROM account WHERE _id = :accountId")
+    fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant
 }
