@@ -8,13 +8,16 @@ CMDLINE_TOOLS_PATH="$ANDROID_HOME/cmdline-tools"
 EMULATOR_OPTIONS="-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics"
 
 AVDMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/avdmanager
+SDKMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/sdkmanager
 EMULATOR="$ANDROID_HOME"/emulator/emulator
 ADB="$ANDROID_HOME"/platform-tools/adb
 EMUPORT=5554
+SYSTEM_IMAGE="system-images;android-${API_LEVEL};default;x86_64"
 
 mkdir -p "$HOME/.android/avd"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
-echo no | "${AVDMANAGER}" create avd --force -n test --abi "default/x86_64" --package "system-images;android-${API_LEVEL};default;x86_64"
+"${SDKMANAGER}" --install "${SYSTEM_IMAGE}" --channel=0
+echo no | "${AVDMANAGER}" create avd --force -n test --abi "default/x86_64" --package "${SYSTEM_IMAGE}"
 
 "${EMULATOR}" -port $EMUPORT -avd test $EMULATOR_OPTIONS &
 

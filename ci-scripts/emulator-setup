@@ -20,4 +20,3 @@ mv "${CMDLINE_TOOLS_PATH}/cmdline-tools" "${CMDLINE_TOOLS_PATH}/latest"
 yes | "${SDKMANAGER}" --licenses > /dev/null || true
 "${SDKMANAGER}" --install "build-tools;${BUILD_TOOLS_VERSION}" "platform-tools" "platforms;android-${API_LEVEL}"
 "${SDKMANAGER}" --install emulator --channel=0
-"${SDKMANAGER}" --install "system-images;android-${API_LEVEL};default;x86_64" --channel=0
