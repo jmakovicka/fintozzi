@@ -1,9 +1,9 @@
 package dev.jmakovicka.fintozzi.db
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
@@ -18,28 +18,44 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRateEntity
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
+import javax.inject.Inject
 import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(AppModule::class)
 class TransactionsTotalCalculatorTest {
-    private lateinit var currencyDao: CurrencyDao
-    private lateinit var accountDao: AccountDao
-    private lateinit var categoryDao: CategoryDao
-    private lateinit var transactionDao: TransactionDao
-    private lateinit var blotterDao: BlotterDao
-    private lateinit var currencyExchangeRateDao: CurrencyExchangeRateDao
-    private lateinit var runningBalanceDao: RunningBalanceDao
 
-    private lateinit var db: MainDatabase
+    @get:Rule
+    var hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var db: MainDatabase
+    @Inject
+    lateinit var currencyDao: CurrencyDao
+    @Inject
+    lateinit var accountDao: AccountDao
+    @Inject
+    lateinit var categoryDao: CategoryDao
+    @Inject
+    lateinit var transactionDao: TransactionDao
+    @Inject
+    lateinit var blotterDao: BlotterDao
+    @Inject
+    lateinit var currencyExchangeRateDao: CurrencyExchangeRateDao
+    @Inject
+    lateinit var runningBalanceDao: RunningBalanceDao
 
     private lateinit var accountIds: Map<String, AccountId>
     private lateinit var currencyIds: Map<String, CurrencyId>
@@ -117,17 +133,7 @@ class TransactionsTotalCalculatorTest {
 
     @Before
     fun createDb() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-
-        db = Room.inMemoryDatabaseBuilder(
-            context, MainDatabase::class.java
-        ).build()
-        accountDao = db.accountDao()
-        currencyDao = db.currencyDao()
-        categoryDao = db.categoryDao()
-        transactionDao = db.transactionDao()
-        currencyExchangeRateDao = db.currencyExchangeRateDao()
-        blotterDao = db.blotterDao()
+        hiltRule.inject()
 
         currencyIds = createCurrencies(
             currencyDao, listOf(
