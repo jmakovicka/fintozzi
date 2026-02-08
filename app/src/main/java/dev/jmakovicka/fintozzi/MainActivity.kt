@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jmakovicka.fintozzi.ui.menu.MenuScreen
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 @AndroidEntryPoint
@@ -68,15 +69,20 @@ fun FintozziApp() {
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Column(Modifier.padding(8.dp)) {
-                Greeting(
-                    name = "Android " + currentDestination.label,
-                    modifier = Modifier.padding(innerPadding)
-                )
-                Greeting(
-                    name = "Android " + currentDestination.label,
-                    modifier = Modifier.padding(innerPadding)
-                )
+            when (currentDestination) {
+                AppDestinations.MENU -> MenuScreen(Modifier.padding(innerPadding))
+                else -> {
+                    Column(Modifier.padding(8.dp)) {
+                        Greeting(
+                            name = "Android " + currentDestination.label,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        Greeting(
+                            name = "Android " + currentDestination.label,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    }
+                }
             }
         }
     }
@@ -90,7 +96,7 @@ enum class AppDestinations(
     BLOTTER("Blotter", Icons.AutoMirrored.Filled.List),
     BUDGETS("Budgets", Icons.Default.ShoppingCart),
     FAVORITES("Reports", Icons.Default.Info),
-    PROFILE("Menu", Icons.Default.Menu),
+    MENU("Menu", Icons.Default.Menu),
 }
 
 @Composable
@@ -101,8 +107,7 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
     )
 }
 
-@Preview(showBackground = true, showSystemUi = false
-)
+@Preview(showBackground = true, showSystemUi = false)
 @Composable
 fun GreetingPreview() {
     FintozziTheme {
