@@ -6,7 +6,6 @@ import androidx.room.Insert
 import androidx.room.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.RunningBalanceEntity
-import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlin.time.Instant
 
 @Dao
