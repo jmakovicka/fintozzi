@@ -13,8 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -24,6 +22,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jmakovicka.fintozzi.ui.Navigator
 import dev.jmakovicka.fintozzi.ui.TopNavKey
 import dev.jmakovicka.fintozzi.ui.TopNavKey.Companion.AppDestination
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
@@ -40,12 +39,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var entryBuilders: Set<@JvmSuppressWildcards EntryProviderScope<NavKey>.() -> Unit>
 
+    @Inject
+    lateinit var navigator: Navigator
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             FintozziTheme {
-                FintozziApp(entryBuilders)
+                FintozziApp(entryBuilders, navigator)
             }
         }
     }
@@ -53,21 +55,19 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FintozziApp(
-    entryBuilders: Set<@JvmSuppressWildcards EntryProviderScope<NavKey>.() -> Unit>
+    entryBuilders: Set<@JvmSuppressWildcards EntryProviderScope<NavKey>.() -> Unit>,
+    navigator: Navigator
 ) {
     val entryProvider = entryProvider { entryBuilders.forEach { builder -> builder() } }
-    FintozziApp(entryProvider = entryProvider)
+    FintozziApp(entryProvider = entryProvider, navigator = navigator)
 }
 
 @Composable
 fun FintozziApp(
-    entryProvider: (NavKey) -> NavEntry<NavKey>
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+    navigator: Navigator,
 ) {
-    val backStack = remember {
-        mutableStateListOf<NavKey>(AccountNavKey)
-    }
-
-    val currentScreen = backStack.lastOrNull()
+    val currentScreen = navigator.backStack.lastOrNull()
 
     NavigationSuiteScaffold(
         layoutType = when (currentScreen) {
@@ -92,23 +92,23 @@ fun FintozziApp(
                             selected = it == currentScreen.destination,
                             onClick = {
                                 when (it) {
-                                    AppDestination.ACCOUNTS -> backStack.add(
+                                    AppDestination.ACCOUNTS -> navigator.navigate(
                                         AccountNavKey
                                     )
 
-                                    AppDestination.BLOTTER -> backStack.add(
+                                    AppDestination.BLOTTER -> navigator.navigate(
                                         BlotterNavKey
                                     )
 
-                                    AppDestination.BUDGETS -> backStack.add(
+                                    AppDestination.BUDGETS -> navigator.navigate(
                                         BudgetsNavKey
                                     )
 
-                                    AppDestination.REPORTS -> backStack.add(
+                                    AppDestination.REPORTS -> navigator.navigate(
                                         ReportsNavKey
                                     )
 
-                                    AppDestination.MENU -> backStack.add(
+                                    AppDestination.MENU -> navigator.navigate(
                                         MenuNavKey
                                     )
                                 }
@@ -121,12 +121,8 @@ fun FintozziApp(
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             NavDisplay(
-                backStack = backStack,
-                onBack = {
-                    if (backStack.size > 1) {
-                        backStack.removeLastOrNull()
-                    }
-                },
+                backStack = navigator.backStack,
+                onBack = navigator::navigateBack,
                 modifier = Modifier.padding(innerPadding),
                 entryProvider = entryProvider
             )
@@ -174,6 +170,6 @@ fun FintozziAppPreview() {
             }
 
         }
-        FintozziApp(entryProvider = previewEntryProvider)
+        FintozziApp(previewEntryProvider, Navigator())
     }
 }

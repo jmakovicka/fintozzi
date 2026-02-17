@@ -10,8 +10,8 @@ import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 
 fun EntryProviderScope<NavKey>.accountEntryBuilder() {
-    entry< AccountNavKey> {
-        //TODO: Screen()
+    entry<AccountNavKey> {
+        AccountScreen()
     }
 }
 
@@ -21,7 +21,7 @@ object AccountModule {
 
     @IntoSet
     @Provides
-    fun provideAccountEntryBuilder() : EntryProviderScope<NavKey>.() -> Unit = {
+    fun provideAccountEntryBuilder(): EntryProviderScope<NavKey>.() -> Unit = {
         accountEntryBuilder()
     }
 }
