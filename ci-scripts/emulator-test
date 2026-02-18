@@ -16,7 +16,7 @@ SYSTEM_IMAGE="system-images;android-${API_LEVEL};default;x86_64"
 
 mkdir -p "$HOME/.android/avd"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
-"${SDKMANAGER}" --install "${SYSTEM_IMAGE}" --channel=0
+"${SDKMANAGER}" --install "${SYSTEM_IMAGE}" --channel=0 > /dev/null
 echo no | "${AVDMANAGER}" create avd --force -n test --abi "default/x86_64" --package "${SYSTEM_IMAGE}"
 
 "${EMULATOR}" -port $EMUPORT -avd test $EMULATOR_OPTIONS &
