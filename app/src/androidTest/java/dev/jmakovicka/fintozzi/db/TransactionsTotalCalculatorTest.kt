@@ -87,9 +87,9 @@ class TransactionsTotalCalculatorTest {
         rateDate: LocalDate
     ) {
         val fromCurrencyId =
-            requireNotNull(currencyIds[fromCurrency], { "Currency $fromCurrency not found" })
+            requireNotNull(currencyIds[fromCurrency]) { "Currency $fromCurrency not found" }
         val toCurrencyId =
-            requireNotNull(currencyIds[toCurrency], { "Currency $toCurrency not found" })
+            requireNotNull(currencyIds[toCurrency]) { "Currency $toCurrency not found" }
         currencyExchangeRateDao.insert(
             CurrencyExchangeRateEntity(
                 fromCurrencyId = fromCurrencyId,
@@ -284,8 +284,8 @@ class TransactionsTotalCalculatorTest {
         )
 
         val splits = transactionDao.getSplitsForTransaction(a1t5_23rd.id)
-        a1t5_23rd_s1 = splits.get(0)
-        a1t5_23rd_s2 = splits.get(1)
+        a1t5_23rd_s1 = splits[0]
+        a1t5_23rd_s2 = splits[1]
     }
 
     @After
