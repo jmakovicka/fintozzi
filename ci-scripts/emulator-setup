@@ -1,6 +1,6 @@
 #!/bin/sh
 
-set -eu
+set -eux
 
 API_LEVEL=34
 BUILD_TOOLS_VERSION="36.1.0"
@@ -13,10 +13,10 @@ CMDLINE_TOOLS_PATH="$ANDROID_HOME/cmdline-tools"
 SDKMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/sdkmanager
 
 mkdir -p "${CMDLINE_TOOLS_PATH}"
-curl -o "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" ${CMDLINE_TOOLS_URL}
-unzip -q "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" -d "${CMDLINE_TOOLS_PATH}"
+curl -s -o "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" ${CMDLINE_TOOLS_URL}
+unzip -qn "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" -d "${CMDLINE_TOOLS_PATH}"
 mv "${CMDLINE_TOOLS_PATH}/cmdline-tools" "${CMDLINE_TOOLS_PATH}/latest"
 
-yes | "${SDKMANAGER}" --licenses > /dev/null || true
+yes 2> /dev/null | "${SDKMANAGER}" --licenses > /dev/null || true
 "${SDKMANAGER}" --install "build-tools;${BUILD_TOOLS_VERSION}" "platform-tools" "platforms;android-${API_LEVEL}" > /dev/null
 "${SDKMANAGER}" --install emulator --channel=0 > /dev/null
