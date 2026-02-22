@@ -20,9 +20,5 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
--keepattributes RuntimeVisibleAnnotations
--keepclassmembers class * {
-    @androidx.room.Entity *;
-    @androidx.room.ColumnInfo *;
-    @androidx.room.PrimaryKey *;
-}
+# Reflection used in EntitySerialization
+-keep class dev.jmakovicka.fintozzi.db.entities.** { *; }
