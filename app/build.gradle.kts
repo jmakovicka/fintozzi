@@ -18,13 +18,13 @@ val android = extensions.getByType<com.android.build.api.dsl.ApplicationExtensio
 android.apply {
     namespace = "dev.jmakovicka.fintozzi"
     compileSdk {
-        version = release(36)
+        version = release(37)
     }
 
     defaultConfig {
         applicationId = "dev.jmakovicka.fintozzi"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -74,10 +74,8 @@ dependencies {
     implementation(libs.androidx.paging.runtime.ktx)
     implementation(libs.androidx.paging.compose)
 
-    ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    implementation(libs.androidx.room.paging)
+    ksp(libs.androidx.room3.compiler)
+    implementation(libs.androidx.room3.runtime)
 
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)

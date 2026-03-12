@@ -1,6 +1,6 @@
 package dev.jmakovicka.fintozzi.db.converters
 
-import androidx.room.TypeConverter
+import androidx.room3.TypeConverter
 
 import kotlin.time.Instant
 

@@ -1,7 +1,7 @@
 package dev.jmakovicka.fintozzi.di
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

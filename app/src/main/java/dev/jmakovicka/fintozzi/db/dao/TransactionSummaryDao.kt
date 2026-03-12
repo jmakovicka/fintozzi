@@ -1,7 +1,7 @@
 package dev.jmakovicka.fintozzi.db.dao
 
-import androidx.room.Dao
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 import dev.jmakovicka.fintozzi.db.entities.TransactionId

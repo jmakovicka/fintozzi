@@ -1,7 +1,7 @@
 package dev.jmakovicka.fintozzi.db.views
 
-import androidx.room.ColumnInfo
-import androidx.room.Embedded
+import androidx.room3.ColumnInfo
+import androidx.room3.Embedded
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
@@ -10,7 +10,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
  * Represents a single row in the financial blotter (v_blotter_for_account_with_splits).
  *
  * This class combines a transaction with its related entities (accounts, category, etc.)
- * into a flattened structure that can be directly queried from Room. The `@Embedded`
+ * into a flattened structure that can be directly queried from room. The `@Embedded`
  * annotation is used to avoid redefining fields that already exist in the base entities.
  */
 
