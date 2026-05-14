@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
-import androidx.room3.TypeConverters
+import androidx.room3.ColumnTypeConverters
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
 import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -52,7 +52,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
         TransactionEntity::class],
     version = 1
 )
-@TypeConverters(
+@ColumnTypeConverters(
     DateConverter::class,
     DatetimeConverter::class,
 )

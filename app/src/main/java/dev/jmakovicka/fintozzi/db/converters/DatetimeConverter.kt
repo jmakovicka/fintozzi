@@ -1,16 +1,16 @@
 package dev.jmakovicka.fintozzi.db.converters
 
-import androidx.room3.TypeConverter
+import androidx.room3.ColumnTypeConverter
 
 import kotlin.time.Instant
 
 class DatetimeConverter {
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTimestamp(value: Long?): Instant? {
         return value?.let { Instant.fromEpochMilliseconds(it) }
     }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTimestamp(datetime: Instant?): Long? {
         return datetime?.toEpochMilliseconds()
     }
