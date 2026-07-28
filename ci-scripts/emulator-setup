@@ -3,20 +3,19 @@
 set -eux
 
 API_LEVEL=34
-BUILD_TOOLS_VERSION="36.1.0"
+BUILD_TOOLS_VERSION="37.0.0"
 
 ANDROID_REPOSITORY_URL="https://dl.google.com/android/repository"
-CMDLINE_TOOLS_FILENAME=commandlinetools-linux-12266719_latest.zip
+CMDLINE_TOOLS_FILENAME=commandlinetools-linux-15859902_latest.zip
 CMDLINE_TOOLS_URL="$ANDROID_REPOSITORY_URL/$CMDLINE_TOOLS_FILENAME"
 CMDLINE_TOOLS_PATH="$ANDROID_HOME/cmdline-tools"
 
-SDKMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/sdkmanager
+ANDROIDCLI="$CMDLINE_TOOLS_PATH"/latest-my/bin/android
 
 mkdir -p "${CMDLINE_TOOLS_PATH}"
 curl -s -o "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" ${CMDLINE_TOOLS_URL}
 unzip -qn "${CMDLINE_TOOLS_PATH}/${CMDLINE_TOOLS_FILENAME}" -d "${CMDLINE_TOOLS_PATH}"
-mv "${CMDLINE_TOOLS_PATH}/cmdline-tools" "${CMDLINE_TOOLS_PATH}/latest"
+mv "${CMDLINE_TOOLS_PATH}/cmdline-tools" "${CMDLINE_TOOLS_PATH}/latest-my"
 
-yes 2> /dev/null | "${SDKMANAGER}" --licenses > /dev/null || true
-"${SDKMANAGER}" --install "build-tools;${BUILD_TOOLS_VERSION}" "platform-tools" "platforms;android-${API_LEVEL}" > /dev/null
-"${SDKMANAGER}" --install emulator --channel=0 > /dev/null
+"${ANDROIDCLI}" sdk install "build-tools;${BUILD_TOOLS_VERSION}" "platform-tools" "platforms;android-${API_LEVEL}" > /dev/null
+"${ANDROIDCLI}" sdk install emulator > /dev/null

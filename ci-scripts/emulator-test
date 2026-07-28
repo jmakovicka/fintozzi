@@ -7,8 +7,7 @@ API_LEVEL=34
 CMDLINE_TOOLS_PATH="$ANDROID_HOME/cmdline-tools"
 EMULATOR_OPTIONS="-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics"
 
-AVDMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/avdmanager
-SDKMANAGER="$CMDLINE_TOOLS_PATH"/latest/bin/sdkmanager
+ANDROIDCLI="$CMDLINE_TOOLS_PATH"/latest-my/bin/android
 EMULATOR="$ANDROID_HOME"/emulator/emulator
 ADB="$ANDROID_HOME"/platform-tools/adb
 EMUPORT=5554
@@ -16,12 +15,12 @@ SYSTEM_IMAGE="system-images;android-${API_LEVEL};default;x86_64"
 
 mkdir -p "$HOME/.android/avd"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
-"${SDKMANAGER}" --install "${SYSTEM_IMAGE}" --channel=0 > /dev/null
-echo no | "${AVDMANAGER}" create avd --force -n test --abi "default/x86_64" --package "${SYSTEM_IMAGE}" > /dev/null
+"${ANDROIDCLI}" sdk install "${SYSTEM_IMAGE}" > /dev/null
+"${ANDROIDCLI}" emulator create medium_phone
 
-"${EMULATOR}" -port $EMUPORT -avd test $EMULATOR_OPTIONS &
+"${EMULATOR}" -port $EMUPORT -avd medium_phone $EMULATOR_OPTIONS &
 
-./gradlew --console plain  packageDebugAndroidTest
+./gradlew --console plain packageDebugAndroidTest
 
 "${ADB}" -s emulator-$EMUPORT wait-for-device shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 1; done; input keyevent 82'
 "${ADB}" -s emulator-$EMUPORT shell settings put global window_animation_scale 0.0
