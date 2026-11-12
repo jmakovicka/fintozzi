@@ -21,7 +21,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @Delete
     protected abstract fun delete(transaction: TransactionEntity)
 
-    @Query("DELETE FROM transactions WHERE parent_id = :transactionId")
+    @Query("DELETE FROM transactions WHERE parentId = :transactionId")
     protected abstract fun deleteSplits(transactionId: TransactionId)
 
     private fun checkSplits(transaction: TransactionEntity, splits: List<TransactionEntity>) {
@@ -129,10 +129,10 @@ abstract class TransactionDao : TransactionSummaryDao() {
         newTransaction?.let(::onTransactionCreated)
     }
 
-    @Query("SELECT * FROM transactions WHERE _id = :transactionId")
+    @Query("SELECT * FROM transactions WHERE id = :transactionId")
     abstract fun getTransaction(transactionId: TransactionId): TransactionEntity?
 
-    @Query("SELECT * FROM transactions WHERE parent_id = :transactionId")
+    @Query("SELECT * FROM transactions WHERE parentId = :transactionId")
     abstract fun getSplitsForTransaction(transactionId: TransactionId): List<TransactionEntity>
 
     @Query("SELECT * FROM transactions")

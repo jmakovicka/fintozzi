@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.db.views
 
-import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -44,30 +43,30 @@ data class BlotterEntry(
 ) {
     companion object {
         data class Account(
-            @ColumnInfo(name = "title") val title: String,
-            @ColumnInfo(name = "currency_id") val currencyId: CurrencyId,
-            @ColumnInfo(name = "is_include_into_totals") val isIncludeIntoTotals: Boolean,
+            val title: String,
+            val currencyId: CurrencyId,
+            val isIncludeIntoTotals: Boolean,
         )
 
         data class Category(
-            @ColumnInfo(name = "title") val title: String,
-            @ColumnInfo(name = "parent_id") val parentId: CategoryId,
-            @ColumnInfo(name = "type") val type: Int,
+            val title: String,
+            val parentId: CategoryId,
+            val type: Int,
         )
 
         const val V_BLOTTER_ENTRY_COLUMNS = """
     transactions.*,
 
     a1.title as from_account_title,
-    a1.currency_id as from_account_currency_id,
-    a1.is_include_into_totals as from_account_is_include_into_totals,
+    a1.currencyId as from_account_currencyId,
+    a1.isIncludeIntoTotals as from_account_isIncludeIntoTotals,
     
     a2.title as to_account_title,
-    a2.currency_id as to_account_currency_id,
-    a2.is_include_into_totals as to_account_is_include_into_totals,
+    a2.currencyId as to_account_currencyId,
+    a2.isIncludeIntoTotals as to_account_isIncludeIntoTotals,
     
     cat.title as category_title,
-    cat.parent_id as category_parent_id,
+    cat.parentId as category_parentId,
     cat.type as category_type,
 
     p.title as projectTitle,
@@ -79,19 +78,19 @@ data class BlotterEntry(
 """
 
         const val V_BLOTTER_ENTRY_COMMON_JOINS = """
-    INNER JOIN account as a1 ON a1._id=transactions.from_account_id
-    LEFT OUTER JOIN category as cat ON cat._id=transactions.category_id
-    LEFT OUTER JOIN running_balance as frb ON frb.transaction_id=(
+    INNER JOIN account as a1 ON a1.id=transactions.fromAccountId
+    LEFT OUTER JOIN category as cat ON cat.id=transactions.categoryId
+    LEFT OUTER JOIN running_balance as frb ON frb.transactionId=(
         CASE
-            WHEN transactions.parent_id IS NULL
-            THEN transactions._id
-            ELSE transactions.parent_id END
-        ) AND frb.account_id=transactions.from_account_id
-    LEFT OUTER JOIN running_balance as trb ON trb.transaction_id=transactions._id AND trb.account_id=transactions.to_account_id
-    LEFT OUTER JOIN account as a2 ON a2._id=transactions.to_account_id
-    LEFT OUTER JOIN location as loc ON loc._id=transactions.location_id
-    LEFT OUTER JOIN project as p ON p._id=transactions.project_id
-    LEFT OUTER JOIN payee as pp ON pp._id=transactions.payee_id
+            WHEN transactions.parentId IS NULL
+            THEN transactions.id
+            ELSE transactions.parentId END
+        ) AND frb.accountId=transactions.fromAccountId
+    LEFT OUTER JOIN running_balance as trb ON trb.transactionId=transactions.id AND trb.accountId=transactions.toAccountId
+    LEFT OUTER JOIN account as a2 ON a2.id=transactions.toAccountId
+    LEFT OUTER JOIN location as loc ON loc.id=transactions.locationId
+    LEFT OUTER JOIN project as p ON p.id=transactions.projectId
+    LEFT OUTER JOIN payee as pp ON pp.id=transactions.payeeId
 """
 
 

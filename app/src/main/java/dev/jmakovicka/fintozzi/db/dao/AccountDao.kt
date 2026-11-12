@@ -26,9 +26,9 @@ interface AccountDao {
     @Query("SELECT * FROM account")
     fun getAll(): List<AccountEntity>
 
-    @Query("SELECT total_amount FROM account WHERE _id = :accountId")
+    @Query("SELECT totalAmount FROM account WHERE id = :accountId")
     fun getTotalAmountForAccount(accountId: AccountId): Long
 
-    @Query("SELECT last_transaction_datetime FROM account WHERE _id = :accountId")
+    @Query("SELECT lastTransactionDatetime FROM account WHERE id = :accountId")
     fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant
 }

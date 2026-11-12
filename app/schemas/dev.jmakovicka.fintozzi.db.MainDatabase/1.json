@@ -2,15 +2,15 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "542ba3272feffd56e0f9b16630ff87b8",
+    "identityHash": "954df0d38a0e5cabe455219c0a62492e",
     "entities": [
       {
         "tableName": "account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creation_datetime` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `total_amount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, `is_include_into_totals` INTEGER NOT NULL, `last_category_id` INTEGER, `total_limit` INTEGER NOT NULL, `card_issuer` TEXT, `closing_day` INTEGER NOT NULL, `payment_day` INTEGER NOT NULL, `note` TEXT, `last_transaction_datetime` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`last_category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `cardIssuer` TEXT, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -22,19 +22,19 @@
           },
           {
             "fieldPath": "creationDatetime",
-            "columnName": "creation_datetime",
+            "columnName": "creationDatetime",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "currencyId",
-            "columnName": "currency_id",
+            "columnName": "currencyId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "totalAmount",
-            "columnName": "total_amount",
+            "columnName": "totalAmount",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -56,47 +56,47 @@
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isIncludeIntoTotals",
-            "columnName": "is_include_into_totals",
+            "columnName": "isIncludeIntoTotals",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "lastCategoryId",
-            "columnName": "last_category_id",
+            "columnName": "lastCategoryId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "totalLimit",
-            "columnName": "total_limit",
+            "columnName": "totalLimit",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "cardIssuer",
-            "columnName": "card_issuer",
+            "columnName": "cardIssuer",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "closingDay",
-            "columnName": "closing_day",
+            "columnName": "closingDay",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "paymentDay",
-            "columnName": "payment_day",
+            "columnName": "paymentDay",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -107,44 +107,44 @@
           },
           {
             "fieldPath": "lastTransactionDatetime",
-            "columnName": "last_transaction_datetime",
+            "columnName": "lastTransactionDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           }
         ],
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_account_currency_id",
+            "name": "index_account_currencyId",
             "unique": false,
             "columnNames": [
-              "currency_id"
+              "currencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_currency_id` ON `${TABLE_NAME}` (`currency_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
           },
           {
-            "name": "index_account_last_category_id",
+            "name": "index_account_lastCategoryId",
             "unique": false,
             "columnNames": [
-              "last_category_id"
+              "lastCategoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_last_category_id` ON `${TABLE_NAME}` (`last_category_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
           }
         ],
         "foreignKeys": [
@@ -153,10 +153,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "currency_id"
+              "currencyId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -164,21 +164,21 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "last_category_id"
+              "lastCategoryId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `list_values` TEXT, `default_value` TEXT, `update_datetime` INTEGER, `remote_key` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updatedOn` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -195,33 +195,33 @@
           },
           {
             "fieldPath": "listValues",
-            "columnName": "list_values",
+            "columnName": "listValues",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "defaultValue",
-            "columnName": "default_value",
+            "columnName": "defaultValue",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "updatedOn",
-            "columnName": "update_datetime",
+            "columnName": "updatedOn",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -229,17 +229,17 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         }
       },
       {
         "tableName": "budget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `category_id` INTEGER NOT NULL, `currency_id` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `include_subcategories` INTEGER NOT NULL, `start_date` INTEGER, `end_date` INTEGER, `repeat` INTEGER, `recur` TEXT, `recur_num` INTEGER NOT NULL, `is_current` INTEGER NOT NULL, `parent_budget_id` INTEGER, `project_id` INTEGER, `expanded` INTEGER NOT NULL, `include_credit` INTEGER NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `budget_account_id` INTEGER, `budget_currency_id` INTEGER, `sort_order` INTEGER NOT NULL, FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parent_budget_id`) REFERENCES `budget`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budget_currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budget_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `categoryId` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `projectId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parentBudgetId`) REFERENCES `budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -250,13 +250,13 @@
           },
           {
             "fieldPath": "categoryId",
-            "columnName": "category_id",
+            "columnName": "categoryId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "currencyId",
-            "columnName": "currency_id",
+            "columnName": "currencyId",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -268,18 +268,18 @@
           },
           {
             "fieldPath": "includeSubcategories",
-            "columnName": "include_subcategories",
+            "columnName": "includeSubcategories",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "startDate",
-            "columnName": "start_date",
+            "columnName": "startDate",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "endDate",
-            "columnName": "end_date",
+            "columnName": "endDate",
             "affinity": "INTEGER"
           },
           {
@@ -294,24 +294,24 @@
           },
           {
             "fieldPath": "recurNum",
-            "columnName": "recur_num",
+            "columnName": "recurNum",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isCurrent",
-            "columnName": "is_current",
+            "columnName": "isCurrent",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "parentBudgetId",
-            "columnName": "parent_budget_id",
+            "columnName": "parentBudgetId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "projectId",
-            "columnName": "project_id",
+            "columnName": "projectId",
             "affinity": "INTEGER"
           },
           {
@@ -322,33 +322,33 @@
           },
           {
             "fieldPath": "includeCredit",
-            "columnName": "include_credit",
+            "columnName": "includeCredit",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "budgetAccountId",
-            "columnName": "budget_account_id",
+            "columnName": "budgetAccountId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "budgetCurrencyId",
-            "columnName": "budget_currency_id",
+            "columnName": "budgetCurrencyId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -356,54 +356,54 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_budget_category_id",
+            "name": "index_budget_categoryId",
             "unique": false,
             "columnNames": [
-              "category_id"
+              "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_category_id` ON `${TABLE_NAME}` (`category_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_budget_currency_id",
+            "name": "index_budget_currencyId",
             "unique": false,
             "columnNames": [
-              "currency_id"
+              "currencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_currency_id` ON `${TABLE_NAME}` (`currency_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
           },
           {
-            "name": "index_budget_parent_budget_id",
+            "name": "index_budget_parentBudgetId",
             "unique": false,
             "columnNames": [
-              "parent_budget_id"
+              "parentBudgetId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_parent_budget_id` ON `${TABLE_NAME}` (`parent_budget_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_parentBudgetId` ON `${TABLE_NAME}` (`parentBudgetId`)"
           },
           {
-            "name": "index_budget_budget_currency_id",
+            "name": "index_budget_budgetCurrencyId",
             "unique": false,
             "columnNames": [
-              "budget_currency_id"
+              "budgetCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budget_currency_id` ON `${TABLE_NAME}` (`budget_currency_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budgetCurrencyId` ON `${TABLE_NAME}` (`budgetCurrencyId`)"
           },
           {
-            "name": "index_budget_budget_account_id",
+            "name": "index_budget_budgetAccountId",
             "unique": false,
             "columnNames": [
-              "budget_account_id"
+              "budgetAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budget_account_id` ON `${TABLE_NAME}` (`budget_account_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budgetAccountId` ON `${TABLE_NAME}` (`budgetAccountId`)"
           }
         ],
         "foreignKeys": [
@@ -412,10 +412,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "category_id"
+              "categoryId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -423,10 +423,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "currency_id"
+              "currencyId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -434,10 +434,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "parent_budget_id"
+              "parentBudgetId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -445,10 +445,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "budget_currency_id"
+              "budgetCurrencyId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -456,27 +456,27 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "budget_account_id"
+              "budgetAccountId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "category_attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`category_id` INTEGER NOT NULL, `attribute_id` INTEGER NOT NULL, PRIMARY KEY(`category_id`, `attribute_id`), FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attribute_id`) REFERENCES `attribute`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`categoryId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, PRIMARY KEY(`categoryId`, `attributeId`), FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "categoryId",
-            "columnName": "category_id",
+            "columnName": "categoryId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "attributeId",
-            "columnName": "attribute_id",
+            "columnName": "attributeId",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -484,28 +484,28 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "category_id",
-            "attribute_id"
+            "categoryId",
+            "attributeId"
           ]
         },
         "indices": [
           {
-            "name": "index_category_attribute_category_id",
+            "name": "index_category_attribute_categoryId",
             "unique": false,
             "columnNames": [
-              "category_id"
+              "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_category_id` ON `${TABLE_NAME}` (`category_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_category_attribute_attribute_id",
+            "name": "index_category_attribute_attributeId",
             "unique": false,
             "columnNames": [
-              "attribute_id"
+              "attributeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_attribute_id` ON `${TABLE_NAME}` (`attribute_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
           }
         ],
         "foreignKeys": [
@@ -514,10 +514,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "category_id"
+              "categoryId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -525,21 +525,21 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "attribute_id"
+              "attributeId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "category",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parent_id` INTEGER, `last_location_id` INTEGER, `last_project_id` INTEGER, `sort_order` INTEGER NOT NULL, `type` INTEGER NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `is_active` INTEGER NOT NULL, FOREIGN KEY(`parent_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`last_location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`last_project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -551,22 +551,22 @@
           },
           {
             "fieldPath": "parentId",
-            "columnName": "parent_id",
+            "columnName": "parentId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastLocationId",
-            "columnName": "last_location_id",
+            "columnName": "lastLocationId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastProjectId",
-            "columnName": "last_project_id",
+            "columnName": "lastProjectId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -578,17 +578,17 @@
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -596,36 +596,36 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_category_parent_id",
+            "name": "index_category_parentId",
             "unique": false,
             "columnNames": [
-              "parent_id"
+              "parentId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_parent_id` ON `${TABLE_NAME}` (`parent_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_parentId` ON `${TABLE_NAME}` (`parentId`)"
           },
           {
-            "name": "index_category_last_location_id",
+            "name": "index_category_lastLocationId",
             "unique": false,
             "columnNames": [
-              "last_location_id"
+              "lastLocationId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_last_location_id` ON `${TABLE_NAME}` (`last_location_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_lastLocationId` ON `${TABLE_NAME}` (`lastLocationId`)"
           },
           {
-            "name": "index_category_last_project_id",
+            "name": "index_category_lastProjectId",
             "unique": false,
             "columnNames": [
-              "last_project_id"
+              "lastProjectId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_last_project_id` ON `${TABLE_NAME}` (`last_project_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_lastProjectId` ON `${TABLE_NAME}` (`lastProjectId`)"
           }
         ],
         "foreignKeys": [
@@ -634,10 +634,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "parent_id"
+              "parentId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -645,10 +645,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "last_location_id"
+              "lastLocationId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -656,21 +656,21 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "last_project_id"
+              "lastProjectId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "currency",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `title` TEXT NOT NULL, `symbol` TEXT NOT NULL, `is_default` INTEGER NOT NULL, `decimals` INTEGER NOT NULL, `decimal_separator` TEXT, `group_separator` TEXT, `symbol_format` TEXT NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `title` TEXT NOT NULL, `symbol` TEXT NOT NULL, `isDefault` INTEGER NOT NULL, `decimals` INTEGER NOT NULL, `decimalSeparator` TEXT, `groupSeparator` TEXT, `symbolFormat` TEXT NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -694,7 +694,7 @@
           },
           {
             "fieldPath": "isDefault",
-            "columnName": "is_default",
+            "columnName": "isDefault",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -706,39 +706,39 @@
           },
           {
             "fieldPath": "decimalSeparator",
-            "columnName": "decimal_separator",
+            "columnName": "decimalSeparator",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "groupSeparator",
-            "columnName": "group_separator",
+            "columnName": "groupSeparator",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "symbolFormat",
-            "columnName": "symbol_format",
+            "columnName": "symbolFormat",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -746,29 +746,29 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         }
       },
       {
         "tableName": "currency_exchange_rate",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`from_currency_id` INTEGER NOT NULL, `to_currency_id` INTEGER NOT NULL, `rate_date` INTEGER NOT NULL, `rate` REAL NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, PRIMARY KEY(`from_currency_id`, `to_currency_id`, `rate_date`), FOREIGN KEY(`from_currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_currency_id`) REFERENCES `currency`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fromCurrencyId` INTEGER NOT NULL, `toCurrencyId` INTEGER NOT NULL, `rateDate` INTEGER NOT NULL, `rate` REAL NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, PRIMARY KEY(`fromCurrencyId`, `toCurrencyId`, `rateDate`), FOREIGN KEY(`fromCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "fromCurrencyId",
-            "columnName": "from_currency_id",
+            "columnName": "fromCurrencyId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "toCurrencyId",
-            "columnName": "to_currency_id",
+            "columnName": "toCurrencyId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "rateDate",
-            "columnName": "rate_date",
+            "columnName": "rateDate",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -780,41 +780,41 @@
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "from_currency_id",
-            "to_currency_id",
-            "rate_date"
+            "fromCurrencyId",
+            "toCurrencyId",
+            "rateDate"
           ]
         },
         "indices": [
           {
-            "name": "index_currency_exchange_rate_from_currency_id",
+            "name": "index_currency_exchange_rate_fromCurrencyId",
             "unique": false,
             "columnNames": [
-              "from_currency_id"
+              "fromCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_from_currency_id` ON `${TABLE_NAME}` (`from_currency_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_fromCurrencyId` ON `${TABLE_NAME}` (`fromCurrencyId`)"
           },
           {
-            "name": "index_currency_exchange_rate_to_currency_id",
+            "name": "index_currency_exchange_rate_toCurrencyId",
             "unique": false,
             "columnNames": [
-              "to_currency_id"
+              "toCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_to_currency_id` ON `${TABLE_NAME}` (`to_currency_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_toCurrencyId` ON `${TABLE_NAME}` (`toCurrencyId`)"
           }
         ],
         "foreignKeys": [
@@ -823,10 +823,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "from_currency_id"
+              "fromCurrencyId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -834,21 +834,21 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "to_currency_id"
+              "toCurrencyId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "location",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `is_payee` INTEGER NOT NULL, `resolved_address` TEXT, `update_datetime` INTEGER, `remote_key` TEXT, `title` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `isPayee` INTEGER NOT NULL, `resolvedAddress` TEXT, `updateDatetime` INTEGER, `remoteKey` TEXT, `title` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -885,23 +885,23 @@
           },
           {
             "fieldPath": "isPayee",
-            "columnName": "is_payee",
+            "columnName": "isPayee",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "resolvedAddress",
-            "columnName": "resolved_address",
+            "columnName": "resolvedAddress",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
@@ -911,13 +911,13 @@
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -925,17 +925,17 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         }
       },
       {
         "tableName": "payee",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `last_category_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `sort_order` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, FOREIGN KEY(`last_category_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `lastCategoryId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, FOREIGN KEY(`lastCategoryId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -946,28 +946,28 @@
           },
           {
             "fieldPath": "lastCategoryId",
-            "columnName": "last_category_id",
+            "columnName": "lastCategoryId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -975,18 +975,18 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_payee_last_category_id",
+            "name": "index_payee_lastCategoryId",
             "unique": false,
             "columnNames": [
-              "last_category_id"
+              "lastCategoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_payee_last_category_id` ON `${TABLE_NAME}` (`last_category_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_payee_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
           }
         ],
         "foreignKeys": [
@@ -995,21 +995,21 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "last_category_id"
+              "lastCategoryId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "project",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `is_active` INTEGER NOT NULL, `update_datetime` INTEGER, `remote_key` TEXT, `sort_order` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1020,23 +1020,23 @@
           },
           {
             "fieldPath": "isActive",
-            "columnName": "is_active",
+            "columnName": "isActive",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
-            "columnName": "sort_order",
+            "columnName": "sortOrder",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -1044,23 +1044,23 @@
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         }
       },
       {
         "tableName": "running_balance",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_id` INTEGER NOT NULL, `transaction_id` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`account_id`, `transaction_id`), FOREIGN KEY(`account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transaction_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `transactionId` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `transactionId`), FOREIGN KEY(`accountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transactionId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "accountId",
-            "columnName": "account_id",
+            "columnName": "accountId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "transactionId",
-            "columnName": "transaction_id",
+            "columnName": "transactionId",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1080,28 +1080,28 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "account_id",
-            "transaction_id"
+            "accountId",
+            "transactionId"
           ]
         },
         "indices": [
           {
-            "name": "index_running_balance_account_id",
+            "name": "index_running_balance_accountId",
             "unique": false,
             "columnNames": [
-              "account_id"
+              "accountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_account_id` ON `${TABLE_NAME}` (`account_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_accountId` ON `${TABLE_NAME}` (`accountId`)"
           },
           {
-            "name": "index_running_balance_transaction_id",
+            "name": "index_running_balance_transactionId",
             "unique": false,
             "columnNames": [
-              "transaction_id"
+              "transactionId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_transaction_id` ON `${TABLE_NAME}` (`transaction_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
           }
         ],
         "foreignKeys": [
@@ -1110,10 +1110,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "account_id"
+              "accountId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1121,27 +1121,27 @@
             "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
-              "transaction_id"
+              "transactionId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "transaction_attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transaction_id` INTEGER NOT NULL, `attribute_id` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transaction_id`, `attribute_id`), FOREIGN KEY(`transaction_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attribute_id`) REFERENCES `attribute`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transactionId`, `attributeId`), FOREIGN KEY(`transactionId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "transactionId",
-            "columnName": "transaction_id",
+            "columnName": "transactionId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "attributeId",
-            "columnName": "attribute_id",
+            "columnName": "attributeId",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1154,28 +1154,28 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "transaction_id",
-            "attribute_id"
+            "transactionId",
+            "attributeId"
           ]
         },
         "indices": [
           {
-            "name": "index_transaction_attribute_transaction_id",
+            "name": "index_transaction_attribute_transactionId",
             "unique": false,
             "columnNames": [
-              "transaction_id"
+              "transactionId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_transaction_id` ON `${TABLE_NAME}` (`transaction_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
           },
           {
-            "name": "index_transaction_attribute_attribute_id",
+            "name": "index_transaction_attribute_attributeId",
             "unique": false,
             "columnNames": [
-              "attribute_id"
+              "attributeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_attribute_id` ON `${TABLE_NAME}` (`attribute_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
           }
         ],
         "foreignKeys": [
@@ -1184,10 +1184,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "transaction_id"
+              "transactionId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1195,48 +1195,48 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "attribute_id"
+              "attributeId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
       },
       {
         "tableName": "transactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_account_id` INTEGER NOT NULL, `to_account_id` INTEGER, `category_id` INTEGER, `project_id` INTEGER, `location_id` INTEGER, `note` TEXT, `from_amount` INTEGER NOT NULL, `to_amount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `is_template` INTEGER NOT NULL, `is_split_parent` INTEGER NOT NULL, `template_name` TEXT, `recurrence` TEXT, `notification_options` TEXT, `status` TEXT NOT NULL, `attached_picture` TEXT, `is_ccard_payment` INTEGER NOT NULL, `last_recurrence` INTEGER, `payee_id` INTEGER, `parent_id` INTEGER, `update_datetime` INTEGER, `remote_key` TEXT, `original_currency_id` INTEGER, `original_from_amount` INTEGER NOT NULL, `blob_key` TEXT, FOREIGN KEY(`from_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_account_id`) REFERENCES `account`(`_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`category_id`) REFERENCES `category`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`project_id`) REFERENCES `project`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`location_id`) REFERENCES `location`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payee_id`) REFERENCES `payee`(`_id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parent_id`) REFERENCES `transactions`(`_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `isTemplate` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `attachedPicture` TEXT, `isCCardPayment` INTEGER NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, `blobKey` TEXT, FOREIGN KEY(`fromAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
-            "columnName": "_id",
+            "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "fromAccountId",
-            "columnName": "from_account_id",
+            "columnName": "fromAccountId",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "toAccountId",
-            "columnName": "to_account_id",
+            "columnName": "toAccountId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "categoryId",
-            "columnName": "category_id",
+            "columnName": "categoryId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "projectId",
-            "columnName": "project_id",
+            "columnName": "projectId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "locationId",
-            "columnName": "location_id",
+            "columnName": "locationId",
             "affinity": "INTEGER"
           },
           {
@@ -1246,13 +1246,13 @@
           },
           {
             "fieldPath": "fromAmount",
-            "columnName": "from_amount",
+            "columnName": "fromAmount",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "toAmount",
-            "columnName": "to_amount",
+            "columnName": "toAmount",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1287,19 +1287,19 @@
           },
           {
             "fieldPath": "isTemplate",
-            "columnName": "is_template",
+            "columnName": "isTemplate",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "isSplitParent",
-            "columnName": "is_split_parent",
+            "columnName": "isSplitParent",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "templateName",
-            "columnName": "template_name",
+            "columnName": "templateName",
             "affinity": "TEXT"
           },
           {
@@ -1309,7 +1309,7 @@
           },
           {
             "fieldPath": "notificationOptions",
-            "columnName": "notification_options",
+            "columnName": "notificationOptions",
             "affinity": "TEXT"
           },
           {
@@ -1320,81 +1320,81 @@
           },
           {
             "fieldPath": "attachedPicture",
-            "columnName": "attached_picture",
+            "columnName": "attachedPicture",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "isCCardPayment",
-            "columnName": "is_ccard_payment",
+            "columnName": "isCCardPayment",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "lastRecurrence",
-            "columnName": "last_recurrence",
+            "columnName": "lastRecurrence",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "payeeId",
-            "columnName": "payee_id",
+            "columnName": "payeeId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "parentId",
-            "columnName": "parent_id",
+            "columnName": "parentId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "updateDatetime",
-            "columnName": "update_datetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "remoteKey",
-            "columnName": "remote_key",
+            "columnName": "remoteKey",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "originalCurrencyId",
-            "columnName": "original_currency_id",
+            "columnName": "originalCurrencyId",
             "affinity": "INTEGER"
           },
           {
             "fieldPath": "originalFromAmount",
-            "columnName": "original_from_amount",
+            "columnName": "originalFromAmount",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "blobKey",
-            "columnName": "blob_key",
+            "columnName": "blobKey",
             "affinity": "TEXT"
           }
         ],
         "primaryKey": {
           "autoGenerate": true,
           "columnNames": [
-            "_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_transactions_from_account_id",
+            "name": "index_transactions_fromAccountId",
             "unique": false,
             "columnNames": [
-              "from_account_id"
+              "fromAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_from_account_id` ON `${TABLE_NAME}` (`from_account_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_fromAccountId` ON `${TABLE_NAME}` (`fromAccountId`)"
           },
           {
-            "name": "index_transactions_to_account_id",
+            "name": "index_transactions_toAccountId",
             "unique": false,
             "columnNames": [
-              "to_account_id"
+              "toAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_to_account_id` ON `${TABLE_NAME}` (`to_account_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_toAccountId` ON `${TABLE_NAME}` (`toAccountId`)"
           },
           {
             "name": "index_transactions_datetime",
@@ -1408,49 +1408,49 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_datetime` ON `${TABLE_NAME}` (`datetime` DESC)"
           },
           {
-            "name": "index_transactions_category_id",
+            "name": "index_transactions_categoryId",
             "unique": false,
             "columnNames": [
-              "category_id"
+              "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_category_id` ON `${TABLE_NAME}` (`category_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_transactions_project_id",
+            "name": "index_transactions_projectId",
             "unique": false,
             "columnNames": [
-              "project_id"
+              "projectId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_project_id` ON `${TABLE_NAME}` (`project_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_projectId` ON `${TABLE_NAME}` (`projectId`)"
           },
           {
-            "name": "index_transactions_location_id",
+            "name": "index_transactions_locationId",
             "unique": false,
             "columnNames": [
-              "location_id"
+              "locationId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_location_id` ON `${TABLE_NAME}` (`location_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_locationId` ON `${TABLE_NAME}` (`locationId`)"
           },
           {
-            "name": "index_transactions_payee_id",
+            "name": "index_transactions_payeeId",
             "unique": false,
             "columnNames": [
-              "payee_id"
+              "payeeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_payee_id` ON `${TABLE_NAME}` (`payee_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_payeeId` ON `${TABLE_NAME}` (`payeeId`)"
           },
           {
-            "name": "index_transactions_parent_id",
+            "name": "index_transactions_parentId",
             "unique": false,
             "columnNames": [
-              "parent_id"
+              "parentId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_parent_id` ON `${TABLE_NAME}` (`parent_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_parentId` ON `${TABLE_NAME}` (`parentId`)"
           }
         ],
         "foreignKeys": [
@@ -1459,10 +1459,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "from_account_id"
+              "fromAccountId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1470,10 +1470,10 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "to_account_id"
+              "toAccountId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1481,10 +1481,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "category_id"
+              "categoryId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1492,10 +1492,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "project_id"
+              "projectId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1503,10 +1503,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "location_id"
+              "locationId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1514,10 +1514,10 @@
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
-              "payee_id"
+              "payeeId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           },
           {
@@ -1525,10 +1525,10 @@
             "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
-              "parent_id"
+              "parentId"
             ],
             "referencedColumns": [
-              "_id"
+              "id"
             ]
           }
         ]
@@ -1536,7 +1536,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '542ba3272feffd56e0f9b16630ff87b8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '954df0d38a0e5cabe455219c0a62492e')"
     ]
   }
 }

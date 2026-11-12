@@ -1,34 +1,33 @@
 package dev.jmakovicka.fintozzi.db.entities
 
-import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 
 @Entity(
     tableName = "transaction_attribute",
-    primaryKeys = ["transaction_id", "attribute_id"],
+    primaryKeys = ["transactionId", "attributeId"],
     foreignKeys = [
         ForeignKey(
             entity = CategoryEntity::class,
-            parentColumns = ["_id"],
-            childColumns = ["transaction_id"],
+            parentColumns = ["id"],
+            childColumns = ["transactionId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
             entity = AttributeEntity::class,
-            parentColumns = ["_id"],
-            childColumns = ["attribute_id"],
+            parentColumns = ["id"],
+            childColumns = ["attributeId"],
             onDelete = ForeignKey.CASCADE
         ),
     ],
     indices = [
-        Index(value = ["transaction_id"]),
-        Index(value = ["attribute_id"]),
+        Index(value = ["transactionId"]),
+        Index(value = ["attributeId"]),
     ]
 )
 data class TransactionAttributeEntity(
-    @ColumnInfo(name = "transaction_id") val transactionId: TransactionId,
-    @ColumnInfo(name = "attribute_id") val attributeId: AttributeId,
-    @ColumnInfo(name = "value") val value: String?
+    val transactionId: TransactionId,
+    val attributeId: AttributeId,
+    val value: String?
 )

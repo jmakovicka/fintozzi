@@ -10,25 +10,25 @@ import kotlin.time.Instant
 
 @Dao
 abstract class TransactionSummaryDao {
-    @Query("UPDATE account SET total_amount = total_amount + :deltaAmount WHERE _id = :accountId")
+    @Query("UPDATE account SET totalAmount = totalAmount + :deltaAmount WHERE id = :accountId")
     protected abstract fun updateAccountBalance(accountId: AccountId, deltaAmount: Long)
 
     @Query(
         """
         UPDATE account
-        SET last_transaction_datetime = (
+        SET lastTransactionDatetime = (
             SELECT datetime
             FROM running_balance
-            WHERE account_id = :accountId
-            ORDER BY datetime DESC, transaction_id DESC
+            WHERE accountId = :accountId
+            ORDER BY datetime DESC, transactionId DESC
             LIMIT 1
         )
-        WHERE _id = :accountId
+        WHERE id = :accountId
     """
     )
     abstract fun recalculateLastTransactionDatetime(accountId: AccountId)
 
-    @Query("INSERT INTO running_balance(account_id,transaction_id,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
+    @Query("INSERT INTO running_balance(accountId,transactionId,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
     protected abstract fun insertRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
@@ -39,7 +39,7 @@ abstract class TransactionSummaryDao {
     @Query("""
         UPDATE running_balance
         SET balance = balance + :deltaAmount
-        WHERE account_id = :accountId AND (datetime > :datetime OR (datetime = :datetime AND transaction_id > :transactionId))
+        WHERE accountId = :accountId AND (datetime > :datetime OR (datetime = :datetime AND transactionId > :transactionId))
         """
     )
     protected abstract fun updateRunningBalance(
@@ -49,7 +49,7 @@ abstract class TransactionSummaryDao {
         deltaAmount: Long
     )
 
-    @Query("DELETE FROM running_balance WHERE account_id = :accountId AND transaction_id = :transactionId")
+    @Query("DELETE FROM running_balance WHERE accountId = :accountId AND transactionId = :transactionId")
     protected abstract fun deleteRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
@@ -159,8 +159,8 @@ abstract class TransactionSummaryDao {
 
     @Query("""
         SELECT balance FROM running_balance
-            WHERE account_id = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transaction_id <= :transactionId))
-            ORDER BY datetime DESC, transaction_id DESC
+            WHERE accountId = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transactionId <= :transactionId))
+            ORDER BY datetime DESC, transactionId DESC
             LIMIT 1
         """
     )

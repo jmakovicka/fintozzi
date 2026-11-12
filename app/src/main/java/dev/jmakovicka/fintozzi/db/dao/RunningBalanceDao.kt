@@ -19,9 +19,9 @@ interface RunningBalanceDao {
     @Query("SELECT * FROM running_balance")
     fun getAll(): List<RunningBalanceEntity>
 
-    @Query("SELECT balance FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
+    @Query("SELECT balance FROM running_balance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     fun getLastAccountRunningBalance(accountId: AccountId): Long
 
-    @Query("SELECT datetime FROM running_balance WHERE account_id=:accountId ORDER BY datetime DESC, transaction_id DESC limit 1")
+    @Query("SELECT datetime FROM running_balance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     fun getLastAccountTransactionDatetime(accountId: AccountId): Instant
 }

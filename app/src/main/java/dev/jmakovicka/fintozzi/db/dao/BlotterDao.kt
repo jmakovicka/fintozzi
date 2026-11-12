@@ -32,19 +32,19 @@ abstract class BlotterDao {
             val categoryIds: Set<CategoryId>? = null,
         )
 
-        // Split amounts with from_account_id = :accountId are already included in the parent transaction
+        // Split amounts with fromAccountId = :accountId are already included in the parent transaction
         private const val V_ACCOUNT_FILTER = """
-            (transactions.from_account_id = :accountId AND transactions.parent_id IS NULL) OR
-            (transactions.to_account_id = :accountId AND
-                (transactions.parent_id IS NULL OR transactions.from_account_id != :accountId)
+            (transactions.fromAccountId = :accountId AND transactions.parentId IS NULL) OR
+            (transactions.toAccountId = :accountId AND
+                (transactions.parentId IS NULL OR transactions.fromAccountId != :accountId)
             )
         """
 
         private const val V_BLOTTER_FILTER = """
         (:periodStart IS NULL OR transactions.datetime BETWEEN :periodStart AND :periodEnd) AND
         (:accountId IS NULL OR ($V_ACCOUNT_FILTER)) AND
-        (:currencyId IS NULL OR a1.currency_id = :currencyId) AND
-        (:categoryIds IS NULL OR cat._id IN (:categoryIds))
+        (:currencyId IS NULL OR a1.currencyId = :currencyId) AND
+        (:categoryIds IS NULL OR cat.id IN (:categoryIds))
 """
 
         data class TotalByCurrency(
@@ -72,16 +72,16 @@ abstract class BlotterDao {
 
     }
 
-    @Query("SELECT * FROM currency WHERE is_default = 1 LIMIT 1")
+    @Query("SELECT * FROM currency WHERE isDefault = 1 LIMIT 1")
     abstract fun getHomeCurrency(): CurrencyEntity?
 
     @Query(
         """
-    SELECT rate_date as rateDate, rate from currency_exchange_rate
+    SELECT rateDate, rate from currency_exchange_rate
     WHERE
-        from_currency_id = :fromCurrencyId AND
-        to_currency_id = :toCurrencyId AND 
-        rate_date <= :endRateDate
+        fromCurrencyId = :fromCurrencyId AND
+        toCurrencyId = :toCurrencyId AND 
+        rateDate <= :endRateDate
         """
     )
     abstract fun getCurrencyExchangeRatesUpTo(
@@ -103,7 +103,7 @@ abstract class BlotterDao {
         """
         $V_BLOTTER
         WHERE
-            transactions.is_split_parent = 0
+            transactions.isSplitParent = 0
     """
     )
     abstract suspend fun getAllTransactionsExcludeSplits(): List<BlotterEntry>
@@ -134,16 +134,16 @@ abstract class BlotterDao {
     @Query(
         """
         SELECT
-            a1.currency_id as currencyId,
-            SUM(from_amount) as total
+            a1.currencyId as currencyId,
+            SUM(fromAmount) as total
         FROM
             transactions
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
         WHERE
             $V_BLOTTER_FILTER
-            AND a1.is_include_into_totals = 1 AND transactions.is_split_parent = 0
+            AND a1.isIncludeIntoTotals = 1 AND transactions.isSplitParent = 0
         GROUP BY
-            a1.currency_id
+            a1.currencyId
     """
     )
     protected abstract fun getTransactionsSumByCurrencyFrom(
@@ -156,17 +156,17 @@ abstract class BlotterDao {
     @Query(
         """
         SELECT
-            a2.currency_id as currencyId,
-            SUM(to_amount) as total
+            a2.currencyId as currencyId,
+            SUM(toAmount) as total
         FROM
             transactions
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
         WHERE
-            transactions.to_account_id IS NOT NULL AND
+            transactions.toAccountId IS NOT NULL AND
             $V_BLOTTER_FILTER
-            AND a2.is_include_into_totals = 1 AND transactions.is_split_parent = 0
+            AND a2.isIncludeIntoTotals = 1 AND transactions.isSplitParent = 0
         GROUP BY
-            a2.currency_id
+            a2.currencyId
     """
     )
     protected abstract fun getTransactionsSumByCurrencyTo(
