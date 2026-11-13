@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.80"
+        android:scaleY="0.80">
+
+        <!-- Credit card rotated 45 degrees at top of wallet -->
+        <group
+            android:pivotX="51.5"
+            android:pivotY="24"
+            android:rotation="45">
+            <!-- All-white card body -->
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M55,24h26c1.93,0 3.5,1.57 3.5,3.5v22c0,1.93 -1.57,3.5 -3.5,3.5h-26c-1.93,0 -3.5,-1.57 -3.5,-3.5v-22c0,-1.93 1.57,-3.5 3.5,-3.5z" />
+            <!-- Black magnetic strip -->
+            <path
+                android:fillColor="#FF1C1C1E"
+                android:pathData="M51.5,29.5h33v6.5h-33z" />
+            <!-- Card outline -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M55,24h26c1.93,0 3.5,1.57 3.5,3.5v22c0,1.93 -1.57,3.5 -3.5,3.5h-26c-1.93,0 -3.5,-1.57 -3.5,-3.5v-22c0,-1.93 1.57,-3.5 3.5,-3.5z"
+                android:strokeWidth="1.8"
+                android:strokeColor="#FF3C3C3E" />
+        </group>
+
+        <!-- Main brown leather wallet body -->
+        <path
+            android:pathData="M34.5,42h42c3.04,0 5.5,2.46 5.5,5.5v28c0,3.04 -2.46,5.5 -5.5,5.5h-42c-3.04,0 -5.5,-2.46 -5.5,-5.5v-28c0,-3.04 2.46,-5.5 5.5,-5.5z"
+            android:strokeWidth="2"
+            android:strokeColor="#FF52290A">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="55.5"
+                    android:endY="81"
+                    android:startX="55.5"
+                    android:startY="42"
+                    android:type="linear">
+                    <item
+                        android:color="#FF9C5722"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#FF7A3E10"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Subtle top-left leather highlight (matching Financisto icon) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M33.5,51v-3.5c0,-1.1 0.9,-2 2,-2h39"
+            android:strokeWidth="1.5"
+            android:strokeColor="#44FFE0C0"
+            android:strokeLineCap="round" />
+
+        <!-- Left leather clip / clasp -->
+        <path
+            android:pathData="M29.5,54h9.5c2.21,0 4,1.79 4,4v7c0,2.21 -1.79,4 -4,4h-9.5c-1.93,0 -3.5,-1.57 -3.5,-3.5v-8c0,-1.93 1.57,-3.5 3.5,-3.5z"
+            android:strokeWidth="2"
+            android:strokeColor="#FF4A2408">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="34.5"
+                    android:endY="69"
+                    android:startX="34.5"
+                    android:startY="54"
+                    android:type="linear">
+                    <item
+                        android:color="#FFA6602A"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#FF7F4212"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Gold snap button on the clip -->
+        <path
+            android:fillColor="#FFFFC914"
+            android:pathData="M34.5,61.5m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0"
+            android:strokeWidth="1.2"
+            android:strokeColor="#FF6B3808" />
+        <!-- Specular highlight on button -->
+        <path
+            android:fillColor="#FFFFF3B0"
+            android:pathData="M33.5,60.5m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    </group>
+</vector>
