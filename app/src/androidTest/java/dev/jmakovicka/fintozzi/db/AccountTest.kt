@@ -10,9 +10,9 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.di.AppModule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,7 +59,7 @@ class AccountTest {
 
         currencyIds = createCurrencies(
             currencyDao, listOf(
-                CurrencyEntity(
+                Currency(
                     title = "Singapore Dollar",
                     name = "SGD",
                     symbol = "S$"
@@ -85,7 +85,7 @@ class AccountTest {
     @Test
     fun `should update account total when credit transaction is added`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -93,7 +93,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1234
             )
@@ -104,7 +104,7 @@ class AccountTest {
     @Test
     fun `should update account total when debit transaction is added`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1000
             )
@@ -112,7 +112,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to -1000)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1234
             )
@@ -123,7 +123,7 @@ class AccountTest {
     @Test
     fun `should update account total when credit transaction is updated with bigger amount`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -138,7 +138,7 @@ class AccountTest {
     @Test
     fun `should update account total when credit transaction is updated with lesser amount`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -153,7 +153,7 @@ class AccountTest {
     @Test
     fun `should update account total when debit transaction is updated with lesser amount`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1000
             )
@@ -168,7 +168,7 @@ class AccountTest {
     @Test
     fun `should update account total when debit transaction is updated with bigger amount`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1000
             )
@@ -183,7 +183,7 @@ class AccountTest {
     @Test
     fun `should update account total when credit transaction is converted to debit and back`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -202,7 +202,7 @@ class AccountTest {
     @Test
     fun `should update account total when debit transaction is converted to credit and back`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1000
             )
@@ -221,7 +221,7 @@ class AccountTest {
     @Test
     fun `should update account total after mix of debit and credit transactions`() {
         val transaction1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -233,7 +233,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 900)
 
         val transaction3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -123
             )
@@ -245,7 +245,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 780)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 100
             )
@@ -253,7 +253,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 880)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -80
             )
@@ -264,7 +264,7 @@ class AccountTest {
     @Test
     fun `should update account total when transaction is deleted`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -273,7 +273,7 @@ class AccountTest {
 
         val transaction2 =
             transactionDao.insertTransaction(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = 1234
                 )
@@ -281,7 +281,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 2234)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -234
             )
@@ -295,20 +295,20 @@ class AccountTest {
     @Test
     fun `should update accounts total when transfer is added`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 2000
             )
         )
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
-        val transaction3 = TransactionEntity(
+        val transaction3 = Transaction(
             fromAccountId = accountIds["Cash1"]!!,
             fromAmount = -500,
             toAccountId = accountIds["Cash2"]!!,
@@ -320,14 +320,14 @@ class AccountTest {
 
     @Test
     fun `should update accounts total when transfer is updated`() {
-        val transaction1 = TransactionEntity(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
+        val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
-        val transaction2 = TransactionEntity(fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000)
+        val transaction2 = Transaction(fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000)
         transactionDao.insertTransaction(transaction2)
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
         val transaction3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 toAccountId = accountIds["Cash2"]!!,
@@ -344,13 +344,13 @@ class AccountTest {
     @Test
     fun `should update accounts total when transfer is deleted`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 2000
             )
@@ -358,7 +358,7 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
         val transaction3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 toAccountId = accountIds["Cash2"]!!,
@@ -373,22 +373,22 @@ class AccountTest {
 
     @Test
     fun `should update account total when regular split is added`() {
-        val transaction1 = TransactionEntity(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
+        val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances("Cash1" to 1000)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -400,
                     categoryId = categoryIds["A1"]
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     categoryId = categoryIds["A2"]
@@ -401,22 +401,22 @@ class AccountTest {
 
     @Test
     fun `should update account total when regular split is updated`() {
-        val transaction1 = TransactionEntity(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
+        val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances("Cash1" to 1000)
 
         val transaction2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = 400,
                     categoryId = categoryIds["A1"]
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = 100,
                     categoryId = categoryIds["A2"]
@@ -437,7 +437,7 @@ class AccountTest {
     @Test
     fun `should update account total when regular split is deleted`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
@@ -445,17 +445,17 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000)
 
         val transaction2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = 400,
                     categoryId = categoryIds["A1"]
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = 100,
                     categoryId = categoryIds["A2"]
@@ -471,13 +471,13 @@ class AccountTest {
     @Test
     fun `should update account total when transfer split is added`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 2000
             )
@@ -485,12 +485,12 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -500,
                     toAccountId = accountIds["Cash2"]!!,
@@ -504,13 +504,13 @@ class AccountTest {
     @Test
     fun `should update account total when transfer split is updated`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 2000
             )
@@ -518,12 +518,12 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
         val transaction3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -500,
                     toAccountId = accountIds["Cash2"]!!,
@@ -546,13 +546,13 @@ class AccountTest {
     @Test
     fun `should update account total when transfer split is deleted`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 2000
             )
@@ -560,12 +560,12 @@ class AccountTest {
         assertAccountBalances("Cash1" to 1000, "Cash2" to 2000)
 
         val transaction3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -500,
                     toAccountId = accountIds["Cash2"]!!,
@@ -582,19 +582,19 @@ class AccountTest {
     @Test
     fun `should update account total when transfer split with multiple transfers is added`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 2000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 3000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash3"]!!,
                 fromAmount = 4000
             )
@@ -606,36 +606,36 @@ class AccountTest {
         )
 
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -1000
             ),
             listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 50,
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -200,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 60,
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -300,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 70,
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash3"]!!,
                     toAmount = 80,
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -300,
                     toAccountId = accountIds["Cash3"]!!,

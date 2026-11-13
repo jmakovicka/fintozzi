@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.BudgetEntity
+import dev.jmakovicka.fintozzi.db.entities.Budget
 
 @Dao
 interface BudgetDao {
     @Insert
-    fun insertAll(vararg budgets: BudgetEntity): List<Long>
+    fun insertAll(vararg budgets: Budget): List<Long>
 
     @Delete
-    fun delete(budget: BudgetEntity)
+    fun delete(budget: Budget)
 
-    @Query("SELECT * FROM budget")
-    fun getAll(): List<BudgetEntity>
+    @Query("SELECT * FROM Budget")
+    fun getAll(): List<Budget>
 }

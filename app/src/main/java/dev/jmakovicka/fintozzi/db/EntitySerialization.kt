@@ -165,7 +165,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
     }
 
     companion object {
-        // Inline factory so you can instantiate via EntitySerialization<LocationEntity>()
+        // Inline factory so you can instantiate via EntitySerialization<Location>()
         inline operator fun <reified T : Any> invoke(): EntitySerialization<T> {
             return EntitySerialization(T::class)
         }

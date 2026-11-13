@@ -5,22 +5,22 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
-import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
+import dev.jmakovicka.fintozzi.db.entities.Category
 
 @Dao
 interface CategoryDao {
     @Insert
-    fun insert(category: CategoryEntity): Long
+    fun insert(category: Category): Long
 
     @Upsert
-    fun upsert(category: CategoryEntity): Long
+    fun upsert(category: Category): Long
 
     @Insert
-    fun insertAll(vararg categories: CategoryEntity): List<Long>
+    fun insertAll(vararg categories: Category): List<Long>
 
     @Delete
-    fun delete(category: CategoryEntity)
+    fun delete(category: Category)
 
-    @Query("SELECT * FROM category")
-    fun getAll(): List<CategoryEntity>
+    @Query("SELECT * FROM Category")
+    fun getAll(): List<Category>
 }

@@ -2,11 +2,10 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
-
 import kotlin.time.Instant
 
-@Entity(tableName = "attribute")
-data class AttributeEntity(
+@Entity
+data class Attribute(
     @PrimaryKey(autoGenerate = true)
     val id: AttributeId = AttributeId(0),
     val type: Int = 1,

@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.LocationEntity
+import dev.jmakovicka.fintozzi.db.entities.Location
 
 @Dao
 interface LocationDao {
     @Insert
-    fun insertAll(vararg locations: LocationEntity): List<Long>
+    fun insertAll(vararg locations: Location): List<Long>
 
     @Delete
-    fun delete(location: LocationEntity)
+    fun delete(location: Location)
 
-    @Query("SELECT * FROM location")
-    fun getAll(): List<LocationEntity>
+    @Query("SELECT * FROM Location")
+    fun getAll(): List<Location>
 }

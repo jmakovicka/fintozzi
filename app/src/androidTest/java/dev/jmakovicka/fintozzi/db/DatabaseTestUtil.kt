@@ -3,17 +3,17 @@ package dev.jmakovicka.fintozzi.db
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
-import dev.jmakovicka.fintozzi.db.entities.AccountEntity
+import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
+import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlin.time.Instant
 
 fun createCurrencies(
     currencyDao: CurrencyDao,
-    currencies: List<CurrencyEntity>
+    currencies: List<Currency>
 ): Map<String, CurrencyId> {
     val currencyIdMap = mutableMapOf<String, CurrencyId>()
 
@@ -34,7 +34,7 @@ fun createAccounts(
             "No currency ID found for currency code: $currencyCode"
         }
 
-        AccountEntity(
+        Account(
             title = accountName,
             creationDatetime = Instant.parse("2025-01-01T00:00:00Z"),
             currencyId = currencyId
@@ -52,7 +52,7 @@ fun createDefaultCategories(categoryDao: CategoryDao): Map<String, CategoryId> {
     fun createCategory(title: String, parentId: CategoryId? = null) =
         categoryIdMap.put(
             title,
-            CategoryId(categoryDao.insert(CategoryEntity(title = title, parentId = parentId)))
+            CategoryId(categoryDao.insert(Category(title = title, parentId = parentId)))
         )
 
     createCategory("A")

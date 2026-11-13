@@ -3,22 +3,22 @@ package dev.jmakovicka.fintozzi.db.dao
 import androidx.room3.Dao
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlin.time.Instant
 
 
 @Dao
 abstract class TransactionSummaryDao {
-    @Query("UPDATE account SET totalAmount = totalAmount + :deltaAmount WHERE id = :accountId")
+    @Query("UPDATE Account SET totalAmount = totalAmount + :deltaAmount WHERE id = :accountId")
     protected abstract fun updateAccountBalance(accountId: AccountId, deltaAmount: Long)
 
     @Query(
         """
-        UPDATE account
+        UPDATE Account
         SET lastTransactionDatetime = (
             SELECT datetime
-            FROM running_balance
+            FROM RunningBalance
             WHERE accountId = :accountId
             ORDER BY datetime DESC, transactionId DESC
             LIMIT 1
@@ -28,7 +28,7 @@ abstract class TransactionSummaryDao {
     )
     abstract fun recalculateLastTransactionDatetime(accountId: AccountId)
 
-    @Query("INSERT INTO running_balance(accountId,transactionId,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
+    @Query("INSERT INTO RunningBalance(accountId,transactionId,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
     protected abstract fun insertRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
@@ -37,7 +37,7 @@ abstract class TransactionSummaryDao {
     )
 
     @Query("""
-        UPDATE running_balance
+        UPDATE RunningBalance
         SET balance = balance + :deltaAmount
         WHERE accountId = :accountId AND (datetime > :datetime OR (datetime = :datetime AND transactionId > :transactionId))
         """
@@ -49,7 +49,7 @@ abstract class TransactionSummaryDao {
         deltaAmount: Long
     )
 
-    @Query("DELETE FROM running_balance WHERE accountId = :accountId AND transactionId = :transactionId")
+    @Query("DELETE FROM RunningBalance WHERE accountId = :accountId AND transactionId = :transactionId")
     protected abstract fun deleteRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
@@ -82,7 +82,7 @@ abstract class TransactionSummaryDao {
         updateRunningBalance(accountId, transactionId, datetime, -amount)
     }
 
-    protected fun onTransactionCreated(transaction: TransactionEntity) {
+    protected fun onTransactionCreated(transaction: Transaction) {
         if (transaction.parentId == null) { // Not a split
             // Check for from == to special case to avoid (account_id, transaction_id) primary key collision
             // Similar logic below for toAccount
@@ -119,7 +119,7 @@ abstract class TransactionSummaryDao {
         }
     }
 
-    protected fun onTransactionDeleted(transaction: TransactionEntity) {
+    protected fun onTransactionDeleted(transaction: Transaction) {
         if (transaction.parentId == null) { // Not a split
             updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
             if (transaction.fromAccountId != transaction.toAccountId) {
@@ -158,7 +158,7 @@ abstract class TransactionSummaryDao {
     // Queries for running_balance
 
     @Query("""
-        SELECT balance FROM running_balance
+        SELECT balance FROM RunningBalance
             WHERE accountId = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transactionId <= :transactionId))
             ORDER BY datetime DESC, transactionId DESC
             LIMIT 1

@@ -7,17 +7,16 @@ import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 @Entity(
-    tableName = "currency_exchange_rate",
     primaryKeys = ["fromCurrencyId", "toCurrencyId", "rateDate"],
     foreignKeys = [
         ForeignKey(
-            entity = CurrencyEntity::class,
+            entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["fromCurrencyId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = CurrencyEntity::class,
+            entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["toCurrencyId"],
             onDelete = ForeignKey.CASCADE
@@ -28,7 +27,7 @@ import kotlin.time.Instant
         Index(value = ["toCurrencyId"]),
     ]
 )
-data class CurrencyExchangeRateEntity(
+data class CurrencyExchangeRate(
     val fromCurrencyId: CurrencyId,
     val toCurrencyId: CurrencyId,
     val rateDate: LocalDate,

@@ -3,31 +3,32 @@ package dev.jmakovicka.fintozzi.db.entities
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
+import kotlin.time.Instant
 
 @Entity(
-    tableName = "transaction_attribute",
-    primaryKeys = ["transactionId", "attributeId"],
+    primaryKeys = ["accountId", "transactionId"],
     foreignKeys = [
         ForeignKey(
-            entity = CategoryEntity::class,
+            entity = Account::class,
             parentColumns = ["id"],
-            childColumns = ["transactionId"],
+            childColumns = ["accountId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = AttributeEntity::class,
+            entity = Transaction::class,
             parentColumns = ["id"],
-            childColumns = ["attributeId"],
-            onDelete = ForeignKey.CASCADE
+            childColumns = ["transactionId"],
+            onDelete = ForeignKey.RESTRICT
         ),
     ],
     indices = [
+        Index(value = ["accountId"]),
         Index(value = ["transactionId"]),
-        Index(value = ["attributeId"]),
     ]
 )
-data class TransactionAttributeEntity(
+data class RunningBalance(
+    val accountId: AccountId,
     val transactionId: TransactionId,
-    val attributeId: AttributeId,
-    val value: String?
+    val datetime: Instant,
+    val balance: Long
 )

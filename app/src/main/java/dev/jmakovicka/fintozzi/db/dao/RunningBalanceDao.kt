@@ -5,23 +5,23 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.RunningBalanceEntity
+import dev.jmakovicka.fintozzi.db.entities.RunningBalance
 import kotlin.time.Instant
 
 @Dao
 interface RunningBalanceDao {
     @Insert
-    fun insertAll(vararg runningBalances: RunningBalanceEntity): List<Long>
+    fun insertAll(vararg runningBalances: RunningBalance): List<Long>
 
     @Delete
-    fun delete(runningBalance: RunningBalanceEntity)
+    fun delete(runningBalance: RunningBalance)
 
-    @Query("SELECT * FROM running_balance")
-    fun getAll(): List<RunningBalanceEntity>
+    @Query("SELECT * FROM RunningBalance")
+    fun getAll(): List<RunningBalance>
 
-    @Query("SELECT balance FROM running_balance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
+    @Query("SELECT balance FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     fun getLastAccountRunningBalance(accountId: AccountId): Long
 
-    @Query("SELECT datetime FROM running_balance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
+    @Query("SELECT datetime FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     fun getLastAccountTransactionDatetime(accountId: AccountId): Instant
 }

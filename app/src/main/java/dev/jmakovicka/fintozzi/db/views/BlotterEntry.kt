@@ -3,7 +3,7 @@ package dev.jmakovicka.fintozzi.db.views
 import androidx.room3.Embedded
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 
 /**
  * Represents a single row in the financial blotter (v_blotter_for_account_with_splits).
@@ -16,7 +16,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
 data class BlotterEntry(
     // Embed the core transaction fields.
     @Embedded
-    val transaction: TransactionEntity,
+    val transaction: Transaction,
 
     // Embed the "from" account details, using a prefix to avoid column name conflicts.
     @Embedded(prefix = "from_account_")
@@ -55,7 +55,7 @@ data class BlotterEntry(
         )
 
         const val V_BLOTTER_ENTRY_COLUMNS = """
-    transactions.*,
+    `Transaction`.*,
 
     a1.title as from_account_title,
     a1.currencyId as from_account_currencyId,
@@ -78,19 +78,19 @@ data class BlotterEntry(
 """
 
         const val V_BLOTTER_ENTRY_COMMON_JOINS = """
-    INNER JOIN account as a1 ON a1.id=transactions.fromAccountId
-    LEFT OUTER JOIN category as cat ON cat.id=transactions.categoryId
-    LEFT OUTER JOIN running_balance as frb ON frb.transactionId=(
+    INNER JOIN Account as a1 ON a1.id=`Transaction`.fromAccountId
+    LEFT OUTER JOIN Category as cat ON cat.id=`Transaction`.categoryId
+    LEFT OUTER JOIN RunningBalance as frb ON frb.transactionId=(
         CASE
-            WHEN transactions.parentId IS NULL
-            THEN transactions.id
-            ELSE transactions.parentId END
-        ) AND frb.accountId=transactions.fromAccountId
-    LEFT OUTER JOIN running_balance as trb ON trb.transactionId=transactions.id AND trb.accountId=transactions.toAccountId
-    LEFT OUTER JOIN account as a2 ON a2.id=transactions.toAccountId
-    LEFT OUTER JOIN location as loc ON loc.id=transactions.locationId
-    LEFT OUTER JOIN project as p ON p.id=transactions.projectId
-    LEFT OUTER JOIN payee as pp ON pp.id=transactions.payeeId
+            WHEN `Transaction`.parentId IS NULL
+            THEN `Transaction`.id
+            ELSE `Transaction`.parentId END
+        ) AND frb.accountId=`Transaction`.fromAccountId
+    LEFT OUTER JOIN RunningBalance as trb ON trb.transactionId=`Transaction`.id AND trb.accountId=`Transaction`.toAccountId
+    LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
+    LEFT OUTER JOIN Location as loc ON loc.id=`Transaction`.locationId
+    LEFT OUTER JOIN Project as p ON p.id=`Transaction`.projectId
+    LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId
 """
 
 

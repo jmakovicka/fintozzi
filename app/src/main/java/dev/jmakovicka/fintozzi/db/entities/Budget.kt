@@ -7,34 +7,33 @@ import androidx.room3.PrimaryKey
 import kotlin.time.Instant
 
 @Entity(
-    tableName = "budget",
     foreignKeys = [
         ForeignKey(
-            entity = CategoryEntity::class,
+            entity = Category::class,
             parentColumns = ["id"],
             childColumns = ["categoryId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = CurrencyEntity::class,
+            entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["currencyId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = BudgetEntity::class,
+            entity = Budget::class,
             parentColumns = ["id"],
             childColumns = ["parentBudgetId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = CurrencyEntity::class,
+            entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["budgetCurrencyId"],
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = AccountEntity::class,
+            entity = Account::class,
             parentColumns = ["id"],
             childColumns = ["budgetAccountId"],
             onDelete = ForeignKey.SET_NULL
@@ -48,7 +47,7 @@ import kotlin.time.Instant
         Index(value = ["budgetAccountId"]),
     ]
 )
-data class BudgetEntity(
+data class Budget(
     @PrimaryKey(autoGenerate = true)
     val id: BudgetId = BudgetId(0),
     val title: String?,

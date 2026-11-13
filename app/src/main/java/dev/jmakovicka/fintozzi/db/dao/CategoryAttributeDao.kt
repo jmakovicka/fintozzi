@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.CategoryAttributeEntity
+import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 
 @Dao
 interface CategoryAttributeDao {
     @Insert
-    fun insertAll(vararg categoryAttributes: CategoryAttributeEntity): List<Long>
+    fun insertAll(vararg categoryAttributes: CategoryAttribute): List<Long>
 
     @Delete
-    fun delete(category: CategoryAttributeEntity)
+    fun delete(category: CategoryAttribute)
 
-    @Query("SELECT * FROM category_attribute")
-    fun getAll(): List<CategoryAttributeEntity>
+    @Query("SELECT * FROM CategoryAttribute")
+    fun getAll(): List<CategoryAttribute>
 }

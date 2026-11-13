@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "954df0d38a0e5cabe455219c0a62492e",
+    "identityHash": "500b27637f5a2daf5de635b5987a4a66",
     "entities": [
       {
-        "tableName": "account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `cardIssuer` TEXT, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "tableName": "Account",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `cardIssuer` TEXT, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -129,27 +129,27 @@
         },
         "indices": [
           {
-            "name": "index_account_currencyId",
+            "name": "index_Account_currencyId",
             "unique": false,
             "columnNames": [
               "currencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Account_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
           },
           {
-            "name": "index_account_lastCategoryId",
+            "name": "index_Account_lastCategoryId",
             "unique": false,
             "columnNames": [
               "lastCategoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_account_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Account_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "currency",
+            "table": "Currency",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -160,7 +160,7 @@
             ]
           },
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -173,7 +173,7 @@
         ]
       },
       {
-        "tableName": "attribute",
+        "tableName": "Attribute",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updatedOn` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
@@ -234,8 +234,8 @@
         }
       },
       {
-        "tableName": "budget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `categoryId` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `projectId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parentBudgetId`) REFERENCES `budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "tableName": "Budget",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `categoryId` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `projectId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parentBudgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -361,54 +361,54 @@
         },
         "indices": [
           {
-            "name": "index_budget_categoryId",
+            "name": "index_Budget_categoryId",
             "unique": false,
             "columnNames": [
               "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Budget_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_budget_currencyId",
+            "name": "index_Budget_currencyId",
             "unique": false,
             "columnNames": [
               "currencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Budget_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
           },
           {
-            "name": "index_budget_parentBudgetId",
+            "name": "index_Budget_parentBudgetId",
             "unique": false,
             "columnNames": [
               "parentBudgetId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_parentBudgetId` ON `${TABLE_NAME}` (`parentBudgetId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Budget_parentBudgetId` ON `${TABLE_NAME}` (`parentBudgetId`)"
           },
           {
-            "name": "index_budget_budgetCurrencyId",
+            "name": "index_Budget_budgetCurrencyId",
             "unique": false,
             "columnNames": [
               "budgetCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budgetCurrencyId` ON `${TABLE_NAME}` (`budgetCurrencyId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Budget_budgetCurrencyId` ON `${TABLE_NAME}` (`budgetCurrencyId`)"
           },
           {
-            "name": "index_budget_budgetAccountId",
+            "name": "index_Budget_budgetAccountId",
             "unique": false,
             "columnNames": [
               "budgetAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_budget_budgetAccountId` ON `${TABLE_NAME}` (`budgetAccountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Budget_budgetAccountId` ON `${TABLE_NAME}` (`budgetAccountId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -419,7 +419,7 @@
             ]
           },
           {
-            "table": "currency",
+            "table": "Currency",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -430,7 +430,7 @@
             ]
           },
           {
-            "table": "budget",
+            "table": "Budget",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -441,7 +441,7 @@
             ]
           },
           {
-            "table": "currency",
+            "table": "Currency",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -452,7 +452,7 @@
             ]
           },
           {
-            "table": "account",
+            "table": "Account",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -465,8 +465,8 @@
         ]
       },
       {
-        "tableName": "category_attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`categoryId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, PRIMARY KEY(`categoryId`, `attributeId`), FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "CategoryAttribute",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`categoryId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, PRIMARY KEY(`categoryId`, `attributeId`), FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `Attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "categoryId",
@@ -490,27 +490,27 @@
         },
         "indices": [
           {
-            "name": "index_category_attribute_categoryId",
+            "name": "index_CategoryAttribute_categoryId",
             "unique": false,
             "columnNames": [
               "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CategoryAttribute_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_category_attribute_attributeId",
+            "name": "index_CategoryAttribute_attributeId",
             "unique": false,
             "columnNames": [
               "attributeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_attribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CategoryAttribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -521,7 +521,7 @@
             ]
           },
           {
-            "table": "attribute",
+            "table": "Attribute",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -534,8 +534,8 @@
         ]
       },
       {
-        "tableName": "category",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "tableName": "Category",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -601,36 +601,36 @@
         },
         "indices": [
           {
-            "name": "index_category_parentId",
+            "name": "index_Category_parentId",
             "unique": false,
             "columnNames": [
               "parentId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_parentId` ON `${TABLE_NAME}` (`parentId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_parentId` ON `${TABLE_NAME}` (`parentId`)"
           },
           {
-            "name": "index_category_lastLocationId",
+            "name": "index_Category_lastLocationId",
             "unique": false,
             "columnNames": [
               "lastLocationId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_lastLocationId` ON `${TABLE_NAME}` (`lastLocationId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_lastLocationId` ON `${TABLE_NAME}` (`lastLocationId`)"
           },
           {
-            "name": "index_category_lastProjectId",
+            "name": "index_Category_lastProjectId",
             "unique": false,
             "columnNames": [
               "lastProjectId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_category_lastProjectId` ON `${TABLE_NAME}` (`lastProjectId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_lastProjectId` ON `${TABLE_NAME}` (`lastProjectId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -641,7 +641,7 @@
             ]
           },
           {
-            "table": "location",
+            "table": "Location",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -652,7 +652,7 @@
             ]
           },
           {
-            "table": "project",
+            "table": "Project",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -665,7 +665,7 @@
         ]
       },
       {
-        "tableName": "currency",
+        "tableName": "Currency",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `title` TEXT NOT NULL, `symbol` TEXT NOT NULL, `isDefault` INTEGER NOT NULL, `decimals` INTEGER NOT NULL, `decimalSeparator` TEXT, `groupSeparator` TEXT, `symbolFormat` TEXT NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
@@ -751,8 +751,8 @@
         }
       },
       {
-        "tableName": "currency_exchange_rate",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fromCurrencyId` INTEGER NOT NULL, `toCurrencyId` INTEGER NOT NULL, `rateDate` INTEGER NOT NULL, `rate` REAL NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, PRIMARY KEY(`fromCurrencyId`, `toCurrencyId`, `rateDate`), FOREIGN KEY(`fromCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toCurrencyId`) REFERENCES `currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "CurrencyExchangeRate",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fromCurrencyId` INTEGER NOT NULL, `toCurrencyId` INTEGER NOT NULL, `rateDate` INTEGER NOT NULL, `rate` REAL NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, PRIMARY KEY(`fromCurrencyId`, `toCurrencyId`, `rateDate`), FOREIGN KEY(`fromCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "fromCurrencyId",
@@ -799,27 +799,27 @@
         },
         "indices": [
           {
-            "name": "index_currency_exchange_rate_fromCurrencyId",
+            "name": "index_CurrencyExchangeRate_fromCurrencyId",
             "unique": false,
             "columnNames": [
               "fromCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_fromCurrencyId` ON `${TABLE_NAME}` (`fromCurrencyId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CurrencyExchangeRate_fromCurrencyId` ON `${TABLE_NAME}` (`fromCurrencyId`)"
           },
           {
-            "name": "index_currency_exchange_rate_toCurrencyId",
+            "name": "index_CurrencyExchangeRate_toCurrencyId",
             "unique": false,
             "columnNames": [
               "toCurrencyId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_currency_exchange_rate_toCurrencyId` ON `${TABLE_NAME}` (`toCurrencyId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_CurrencyExchangeRate_toCurrencyId` ON `${TABLE_NAME}` (`toCurrencyId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "currency",
+            "table": "Currency",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -830,7 +830,7 @@
             ]
           },
           {
-            "table": "currency",
+            "table": "Currency",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -843,7 +843,7 @@
         ]
       },
       {
-        "tableName": "location",
+        "tableName": "Location",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `isPayee` INTEGER NOT NULL, `resolvedAddress` TEXT, `updateDatetime` INTEGER, `remoteKey` TEXT, `title` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
@@ -930,8 +930,8 @@
         }
       },
       {
-        "tableName": "payee",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `lastCategoryId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, FOREIGN KEY(`lastCategoryId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "tableName": "Payee",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `lastCategoryId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, FOREIGN KEY(`lastCategoryId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -980,18 +980,18 @@
         },
         "indices": [
           {
-            "name": "index_payee_lastCategoryId",
+            "name": "index_Payee_lastCategoryId",
             "unique": false,
             "columnNames": [
               "lastCategoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_payee_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Payee_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "location",
+            "table": "Location",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1004,7 +1004,7 @@
         ]
       },
       {
-        "tableName": "project",
+        "tableName": "Project",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL)",
         "fields": [
           {
@@ -1049,8 +1049,8 @@
         }
       },
       {
-        "tableName": "running_balance",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `transactionId` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `transactionId`), FOREIGN KEY(`accountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transactionId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "tableName": "RunningBalance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `transactionId` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `transactionId`), FOREIGN KEY(`accountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transactionId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "accountId",
@@ -1086,27 +1086,27 @@
         },
         "indices": [
           {
-            "name": "index_running_balance_accountId",
+            "name": "index_RunningBalance_accountId",
             "unique": false,
             "columnNames": [
               "accountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_accountId` ON `${TABLE_NAME}` (`accountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_RunningBalance_accountId` ON `${TABLE_NAME}` (`accountId`)"
           },
           {
-            "name": "index_running_balance_transactionId",
+            "name": "index_RunningBalance_transactionId",
             "unique": false,
             "columnNames": [
               "transactionId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_running_balance_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_RunningBalance_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "account",
+            "table": "Account",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1117,7 +1117,7 @@
             ]
           },
           {
-            "table": "transactions",
+            "table": "Transaction",
             "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1130,8 +1130,8 @@
         ]
       },
       {
-        "tableName": "transaction_attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transactionId`, `attributeId`), FOREIGN KEY(`transactionId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "TransactionAttribute",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transactionId`, `attributeId`), FOREIGN KEY(`transactionId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `Attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "transactionId",
@@ -1160,27 +1160,27 @@
         },
         "indices": [
           {
-            "name": "index_transaction_attribute_transactionId",
+            "name": "index_TransactionAttribute_transactionId",
             "unique": false,
             "columnNames": [
               "transactionId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_TransactionAttribute_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
           },
           {
-            "name": "index_transaction_attribute_attributeId",
+            "name": "index_TransactionAttribute_attributeId",
             "unique": false,
             "columnNames": [
               "attributeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transaction_attribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_TransactionAttribute_attributeId` ON `${TABLE_NAME}` (`attributeId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1191,7 +1191,7 @@
             ]
           },
           {
-            "table": "attribute",
+            "table": "Attribute",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1204,8 +1204,8 @@
         ]
       },
       {
-        "tableName": "transactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `isTemplate` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `attachedPicture` TEXT, `isCCardPayment` INTEGER NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, `blobKey` TEXT, FOREIGN KEY(`fromAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "tableName": "Transaction",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `isTemplate` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `attachedPicture` TEXT, `isCCardPayment` INTEGER NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, `blobKey` TEXT, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1379,25 +1379,25 @@
         },
         "indices": [
           {
-            "name": "index_transactions_fromAccountId",
+            "name": "index_Transaction_fromAccountId",
             "unique": false,
             "columnNames": [
               "fromAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_fromAccountId` ON `${TABLE_NAME}` (`fromAccountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_fromAccountId` ON `${TABLE_NAME}` (`fromAccountId`)"
           },
           {
-            "name": "index_transactions_toAccountId",
+            "name": "index_Transaction_toAccountId",
             "unique": false,
             "columnNames": [
               "toAccountId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_toAccountId` ON `${TABLE_NAME}` (`toAccountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_toAccountId` ON `${TABLE_NAME}` (`toAccountId`)"
           },
           {
-            "name": "index_transactions_datetime",
+            "name": "index_Transaction_datetime",
             "unique": false,
             "columnNames": [
               "datetime"
@@ -1405,57 +1405,57 @@
             "orders": [
               "DESC"
             ],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_datetime` ON `${TABLE_NAME}` (`datetime` DESC)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_datetime` ON `${TABLE_NAME}` (`datetime` DESC)"
           },
           {
-            "name": "index_transactions_categoryId",
+            "name": "index_Transaction_categoryId",
             "unique": false,
             "columnNames": [
               "categoryId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_transactions_projectId",
+            "name": "index_Transaction_projectId",
             "unique": false,
             "columnNames": [
               "projectId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_projectId` ON `${TABLE_NAME}` (`projectId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_projectId` ON `${TABLE_NAME}` (`projectId`)"
           },
           {
-            "name": "index_transactions_locationId",
+            "name": "index_Transaction_locationId",
             "unique": false,
             "columnNames": [
               "locationId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_locationId` ON `${TABLE_NAME}` (`locationId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_locationId` ON `${TABLE_NAME}` (`locationId`)"
           },
           {
-            "name": "index_transactions_payeeId",
+            "name": "index_Transaction_payeeId",
             "unique": false,
             "columnNames": [
               "payeeId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_payeeId` ON `${TABLE_NAME}` (`payeeId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_payeeId` ON `${TABLE_NAME}` (`payeeId`)"
           },
           {
-            "name": "index_transactions_parentId",
+            "name": "index_Transaction_parentId",
             "unique": false,
             "columnNames": [
               "parentId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_parentId` ON `${TABLE_NAME}` (`parentId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_parentId` ON `${TABLE_NAME}` (`parentId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "account",
+            "table": "Account",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1466,7 +1466,7 @@
             ]
           },
           {
-            "table": "account",
+            "table": "Account",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1477,7 +1477,7 @@
             ]
           },
           {
-            "table": "category",
+            "table": "Category",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1488,7 +1488,7 @@
             ]
           },
           {
-            "table": "project",
+            "table": "Project",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1499,7 +1499,7 @@
             ]
           },
           {
-            "table": "location",
+            "table": "Location",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1510,7 +1510,7 @@
             ]
           },
           {
-            "table": "payee",
+            "table": "Payee",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1521,7 +1521,7 @@
             ]
           },
           {
-            "table": "transactions",
+            "table": "Transaction",
             "onDelete": "RESTRICT",
             "onUpdate": "NO ACTION",
             "columns": [
@@ -1536,7 +1536,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '954df0d38a0e5cabe455219c0a62492e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '500b27637f5a2daf5de635b5987a4a66')"
     ]
   }
 }

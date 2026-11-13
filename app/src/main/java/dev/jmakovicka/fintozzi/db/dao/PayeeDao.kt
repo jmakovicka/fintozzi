@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.PayeeEntity
+import dev.jmakovicka.fintozzi.db.entities.Payee
 
 @Dao
 interface PayeeDao {
     @Insert
-    fun insertAll(vararg payees: PayeeEntity): List<Long>
+    fun insertAll(vararg payees: Payee): List<Long>
 
     @Delete
-    fun delete(payee: PayeeEntity)
+    fun delete(payee: Payee)
 
-    @Query("SELECT * FROM payee")
-    fun getAll(): List<PayeeEntity>
+    @Query("SELECT * FROM Payee")
+    fun getAll(): List<Payee>
 }

@@ -4,27 +4,27 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import androidx.room3.Transaction
+import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Upsert
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 
 
 @Dao
 abstract class TransactionDao : TransactionSummaryDao() {
     @Insert
-    protected abstract fun insert(transaction: TransactionEntity): Long
+    protected abstract fun insert(transaction: Transaction): Long
 
     @Upsert
-    protected abstract fun upsert(transaction: TransactionEntity): Long
+    protected abstract fun upsert(transaction: Transaction): Long
 
     @Delete
-    protected abstract fun delete(transaction: TransactionEntity)
+    protected abstract fun delete(transaction: Transaction)
 
-    @Query("DELETE FROM transactions WHERE parentId = :transactionId")
+    @Query("DELETE FROM `Transaction` WHERE parentId = :transactionId")
     protected abstract fun deleteSplits(transactionId: TransactionId)
 
-    private fun checkSplits(transaction: TransactionEntity, splits: List<TransactionEntity>) {
+    private fun checkSplits(transaction: Transaction, splits: List<Transaction>) {
         // Do not check the splits if there are none.
         if (splits.isEmpty()) {
             return
@@ -54,7 +54,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
     }
 
-    private fun upsertSplits(parentId: TransactionId, newSplits: List<TransactionEntity>) {
+    private fun upsertSplits(parentId: TransactionId, newSplits: List<Transaction>) {
         val oldSplits = getSplitsForTransaction(parentId)
 
         // Delete old splits that are no longer present
@@ -76,8 +76,8 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
     }
 
-    @Transaction
-    open fun deleteTransaction(transaction: TransactionEntity): Int {
+    @RoomTransaction
+    open fun deleteTransaction(transaction: Transaction): Int {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
         updateAccountBalance(oldTransaction, null)
         upsertSplits(transaction.id, emptyList())
@@ -85,11 +85,11 @@ abstract class TransactionDao : TransactionSummaryDao() {
         return 1
     }
 
-    @Transaction
+    @RoomTransaction
     open fun insertTransaction(
-        transaction: TransactionEntity,
-        splits: List<TransactionEntity> = emptyList()
-    ): TransactionEntity {
+        transaction: Transaction,
+        splits: List<Transaction> = emptyList()
+    ): Transaction {
         checkSplits(transaction, splits)
 
         val transactionToInsert = transaction.copy(isSplitParent = splits.isNotEmpty())
@@ -100,11 +100,11 @@ abstract class TransactionDao : TransactionSummaryDao() {
         return transactionToInsert.copy(id = parentId)
     }
 
-    @Transaction
+    @RoomTransaction
     open fun upsertTransaction(
-        transaction: TransactionEntity,
-        splits: List<TransactionEntity> = emptyList()
-    ): TransactionEntity {
+        transaction: Transaction,
+        splits: List<Transaction> = emptyList()
+    ): Transaction {
         checkSplits(transaction, splits)
 
         val oldTransaction = if (transaction.id != TransactionId(0)) getTransaction(transaction.id) else null
@@ -120,8 +120,8 @@ abstract class TransactionDao : TransactionSummaryDao() {
     }
 
     private fun updateAccountBalance(
-        oldTransaction: TransactionEntity?,
-        newTransaction: TransactionEntity?
+        oldTransaction: Transaction?,
+        newTransaction: Transaction?
     ) {
         // DELETE & UPDATE
         oldTransaction?.let(::onTransactionDeleted)
@@ -129,12 +129,12 @@ abstract class TransactionDao : TransactionSummaryDao() {
         newTransaction?.let(::onTransactionCreated)
     }
 
-    @Query("SELECT * FROM transactions WHERE id = :transactionId")
-    abstract fun getTransaction(transactionId: TransactionId): TransactionEntity?
+    @Query("SELECT * FROM `Transaction` WHERE id = :transactionId")
+    abstract fun getTransaction(transactionId: TransactionId): Transaction?
 
-    @Query("SELECT * FROM transactions WHERE parentId = :transactionId")
-    abstract fun getSplitsForTransaction(transactionId: TransactionId): List<TransactionEntity>
+    @Query("SELECT * FROM `Transaction` WHERE parentId = :transactionId")
+    abstract fun getSplitsForTransaction(transactionId: TransactionId): List<Transaction>
 
-    @Query("SELECT * FROM transactions")
-    abstract fun getAll(): List<TransactionEntity>
+    @Query("SELECT * FROM `Transaction`")
+    abstract fun getAll(): List<Transaction>
 }

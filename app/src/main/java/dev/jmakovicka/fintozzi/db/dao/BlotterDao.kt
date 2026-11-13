@@ -4,7 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
@@ -34,14 +34,14 @@ abstract class BlotterDao {
 
         // Split amounts with fromAccountId = :accountId are already included in the parent transaction
         private const val V_ACCOUNT_FILTER = """
-            (transactions.fromAccountId = :accountId AND transactions.parentId IS NULL) OR
-            (transactions.toAccountId = :accountId AND
-                (transactions.parentId IS NULL OR transactions.fromAccountId != :accountId)
+            (`Transaction`.fromAccountId = :accountId AND `Transaction`.parentId IS NULL) OR
+            (`Transaction`.toAccountId = :accountId AND
+                (`Transaction`.parentId IS NULL OR `Transaction`.fromAccountId != :accountId)
             )
         """
 
         private const val V_BLOTTER_FILTER = """
-        (:periodStart IS NULL OR transactions.datetime BETWEEN :periodStart AND :periodEnd) AND
+        (:periodStart IS NULL OR `Transaction`.datetime BETWEEN :periodStart AND :periodEnd) AND
         (:accountId IS NULL OR ($V_ACCOUNT_FILTER)) AND
         (:currencyId IS NULL OR a1.currencyId = :currencyId) AND
         (:categoryIds IS NULL OR cat.id IN (:categoryIds))
@@ -66,18 +66,18 @@ abstract class BlotterDao {
     SELECT
         ${BlotterEntry.V_BLOTTER_ENTRY_COLUMNS}
     FROM
-        transactions
+        `Transaction`
         ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
 """
 
     }
 
-    @Query("SELECT * FROM currency WHERE isDefault = 1 LIMIT 1")
-    abstract fun getHomeCurrency(): CurrencyEntity?
+    @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
+    abstract fun getHomeCurrency(): Currency?
 
     @Query(
         """
-    SELECT rateDate, rate from currency_exchange_rate
+    SELECT rateDate, rate from CurrencyExchangeRate
     WHERE
         fromCurrencyId = :fromCurrencyId AND
         toCurrencyId = :toCurrencyId AND 
@@ -103,7 +103,7 @@ abstract class BlotterDao {
         """
         $V_BLOTTER
         WHERE
-            transactions.isSplitParent = 0
+            `Transaction`.isSplitParent = 0
     """
     )
     abstract suspend fun getAllTransactionsExcludeSplits(): List<BlotterEntry>
@@ -113,7 +113,7 @@ abstract class BlotterDao {
         $V_BLOTTER
         WHERE
             $V_BLOTTER_FILTER
-        ORDER BY transactions.datetime DESC
+        ORDER BY `Transaction`.datetime DESC
     """
     )
     protected abstract suspend fun getTransactionsForAccountFiltered(
@@ -126,7 +126,7 @@ abstract class BlotterDao {
     @Query(
         """
         $V_BLOTTER
-        ORDER BY transactions.datetime DESC
+        ORDER BY `Transaction`.datetime DESC
     """
     )
     protected abstract suspend fun getAllTransactions(): List<BlotterEntry>
@@ -137,11 +137,11 @@ abstract class BlotterDao {
             a1.currencyId as currencyId,
             SUM(fromAmount) as total
         FROM
-            transactions
+            `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
         WHERE
             $V_BLOTTER_FILTER
-            AND a1.isIncludeIntoTotals = 1 AND transactions.isSplitParent = 0
+            AND a1.isIncludeIntoTotals = 1 AND `Transaction`.isSplitParent = 0
         GROUP BY
             a1.currencyId
     """
@@ -159,12 +159,12 @@ abstract class BlotterDao {
             a2.currencyId as currencyId,
             SUM(toAmount) as total
         FROM
-            transactions
+            `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
         WHERE
-            transactions.toAccountId IS NOT NULL AND
+            `Transaction`.toAccountId IS NOT NULL AND
             $V_BLOTTER_FILTER
-            AND a2.isIncludeIntoTotals = 1 AND transactions.isSplitParent = 0
+            AND a2.isIncludeIntoTotals = 1 AND `Transaction`.isSplitParent = 0
         GROUP BY
             a2.currencyId
     """

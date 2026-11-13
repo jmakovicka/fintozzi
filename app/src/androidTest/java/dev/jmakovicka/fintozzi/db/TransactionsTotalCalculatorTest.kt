@@ -11,13 +11,13 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
-import dev.jmakovicka.fintozzi.db.entities.AccountEntity
+import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
-import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRateEntity
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -69,16 +69,16 @@ class TransactionsTotalCalculatorTest {
     private val r_c2c1_17th = 1f / r_c1c2_17th
     private val r_c2c1_18th = 1f / r_c1c2_18th
 
-    private lateinit var a1t1_09th: TransactionEntity
-    private lateinit var a3t1_10th: TransactionEntity
-    private lateinit var a1t2_17th: TransactionEntity
-    private lateinit var a2t1_17th: TransactionEntity
-    private lateinit var a2t2_18th: TransactionEntity
-    private lateinit var a1t3_20th: TransactionEntity
-    private lateinit var a1t4_22nd: TransactionEntity
-    private lateinit var a1t5_23rd: TransactionEntity
-    private lateinit var a1t5_23rd_s1: TransactionEntity
-    private lateinit var a1t5_23rd_s2: TransactionEntity
+    private lateinit var a1t1_09th: Transaction
+    private lateinit var a3t1_10th: Transaction
+    private lateinit var a1t2_17th: Transaction
+    private lateinit var a2t1_17th: Transaction
+    private lateinit var a2t2_18th: Transaction
+    private lateinit var a1t3_20th: Transaction
+    private lateinit var a1t4_22nd: Transaction
+    private lateinit var a1t5_23rd: Transaction
+    private lateinit var a1t5_23rd_s1: Transaction
+    private lateinit var a1t5_23rd_s2: Transaction
 
     private fun createExchangeRate(
         fromCurrency: String,
@@ -91,7 +91,7 @@ class TransactionsTotalCalculatorTest {
         val toCurrencyId =
             requireNotNull(currencyIds[toCurrency]) { "Currency $toCurrency not found" }
         currencyExchangeRateDao.insert(
-            CurrencyExchangeRateEntity(
+            CurrencyExchangeRate(
                 fromCurrencyId = fromCurrencyId,
                 toCurrencyId = toCurrencyId,
                 rate = rate,
@@ -101,7 +101,7 @@ class TransactionsTotalCalculatorTest {
     }
 
     private fun assertFromAccountBalanceForTransaction(
-        transaction: TransactionEntity, expectedBalance: Long
+        transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
             expectedBalance, transactionDao.getAccountRunningBalance(
@@ -111,7 +111,7 @@ class TransactionsTotalCalculatorTest {
     }
 
     private fun assertToAccountBalanceForTransaction(
-        transaction: TransactionEntity, expectedBalance: Long
+        transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
             expectedBalance, transactionDao.getAccountRunningBalance(
@@ -137,23 +137,23 @@ class TransactionsTotalCalculatorTest {
 
         currencyIds = createCurrencies(
             currencyDao, listOf(
-                CurrencyEntity(
+                Currency(
                     title = "Dollar",
                     name = "USD",
                     symbol = "S$",
                     isDefault = true
                 ),
-                CurrencyEntity(
+                Currency(
                     title = "Euro",
                     name = "EUR",
                     symbol = "€"
                 ),
-                CurrencyEntity(
+                Currency(
                     title = "Singapore Dollar",
                     name = "SGD",
                     symbol = "S$"
                 ),
-                CurrencyEntity(
+                Currency(
                     title = "Russian Ruble",
                     name = "RUB",
                     symbol = "₽"
@@ -171,7 +171,7 @@ class TransactionsTotalCalculatorTest {
 
         accountIds2["Cash2"] = AccountId(
             accountDao.insert(
-                AccountEntity(
+                Account(
                     title = "Cash2",
                     creationDatetime = Instant.parse("2012-01-01T00:00:00Z"),
                     currencyId = currencyIds["USD"]!!,
@@ -204,7 +204,7 @@ class TransactionsTotalCalculatorTest {
          */
 
         a1t1_09th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2012-01-09T12:00:00Z"),
@@ -214,7 +214,7 @@ class TransactionsTotalCalculatorTest {
         )
 
         a3t1_10th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 555,
                 datetime = Instant.parse("2012-01-10T12:00:00Z")
@@ -222,14 +222,14 @@ class TransactionsTotalCalculatorTest {
         )
 
         a1t2_17th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = 100,
                 datetime = Instant.parse("2012-01-17T13:30:00Z")
             )
         )
         a2t1_17th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Bank"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2012-01-17T13:30:00Z")
@@ -237,7 +237,7 @@ class TransactionsTotalCalculatorTest {
         )
 
         a2t2_18th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Bank"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2012-01-18T18:40:00Z")
@@ -245,7 +245,7 @@ class TransactionsTotalCalculatorTest {
         )
 
         a1t3_20th = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = -50,
                 toAccountId = accountIds["Bank"]!!,
@@ -255,7 +255,7 @@ class TransactionsTotalCalculatorTest {
         )
 
         a1t4_22nd = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = -450,
                 datetime = Instant.parse("2012-01-22T00:00:00Z")
@@ -263,17 +263,17 @@ class TransactionsTotalCalculatorTest {
         )
 
         a1t5_23rd = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = -200,
                 datetime = Instant.parse("2012-01-23T00:00:00Z")
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash"]!!,
                     fromAmount = -50,
                     categoryId = categoryIds["A1"],
                     datetime = Instant.parse("2012-01-23T00:00:00Z")
-                ), TransactionEntity(
+                ), Transaction(
                     fromAccountId = accountIds["Cash"]!!,
                     fromAmount = -150,
                     toAccountId = accountIds["Bank"]!!,
@@ -297,7 +297,7 @@ class TransactionsTotalCalculatorTest {
     @Test
     fun `should return error if exchange rate not available`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = 1,
                 datetime = Instant.parse("2012-01-10T00:00:00Z")
@@ -423,7 +423,7 @@ class TransactionsTotalCalculatorTest {
     @Test
     fun `should calculate account total in home currency with big amounts`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 fromAmount = 45000000000L,
                 datetime = Instant.parse("2012-01-10T00:00:00Z")

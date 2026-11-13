@@ -7,16 +7,15 @@ import androidx.room3.PrimaryKey
 import kotlin.time.Instant
 
 @Entity(
-    tableName = "account",
     foreignKeys = [
         ForeignKey(
-            entity = CurrencyEntity::class,
+            entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["currencyId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = CategoryEntity::class,
+            entity = Category::class,
             parentColumns = ["id"],
             childColumns = ["lastCategoryId"],
             onDelete = ForeignKey.SET_NULL
@@ -28,7 +27,7 @@ import kotlin.time.Instant
         Index(value = ["lastCategoryId"]),
     ]
 )
-data class AccountEntity(
+data class Account(
     @PrimaryKey(autoGenerate = true) val id: AccountId = AccountId(0),
     val title: String,
     val creationDatetime: Instant,

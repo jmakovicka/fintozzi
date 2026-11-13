@@ -2,7 +2,7 @@ package dev.jmakovicka.fintozzi.db
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -11,9 +11,9 @@ class EntitySerializationTest {
 
     @Test
     fun `serialize entity to map`() {
-        val transactionSerializer = EntitySerialization<TransactionEntity>()
+        val transactionSerializer = EntitySerialization<Transaction>()
 
-        val transaction = TransactionEntity(
+        val transaction = Transaction(
             id = TransactionId(1),
             // Mandatory fields
             fromAccountId = AccountId(1),
@@ -38,9 +38,9 @@ class EntitySerializationTest {
 
     @Test
     fun `deserialize map to entity`() {
-        val transactionSerializer = EntitySerialization<TransactionEntity>()
+        val transactionSerializer = EntitySerialization<Transaction>()
 
-        val expectedTransaction = TransactionEntity(
+        val expectedTransaction = Transaction(
             id = TransactionId(1),
             // Mandatory fields
             fromAccountId = AccountId(1),

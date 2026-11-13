@@ -6,10 +6,10 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import kotlin.time.Instant
 
-@Entity(tableName = "payee",
+@Entity(
     foreignKeys = [
         ForeignKey(
-            entity = LocationEntity::class,
+            entity = Location::class,
             parentColumns = ["id"],
             childColumns = ["lastCategoryId"],
             onDelete = ForeignKey.SET_NULL
@@ -19,7 +19,7 @@ import kotlin.time.Instant
         Index(value = ["lastCategoryId"]),
     ]
 )
-data class PayeeEntity(
+data class Payee(
     @PrimaryKey(autoGenerate = true)
     val id: PayeeId = PayeeId(0),
     val title: String?,

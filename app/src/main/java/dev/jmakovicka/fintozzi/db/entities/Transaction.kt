@@ -4,50 +4,48 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
-
 import kotlin.time.Instant
 
 @Entity(
-    tableName = "transactions",
     foreignKeys = [
         ForeignKey(
-            entity = AccountEntity::class,
+            entity = Account::class,
             parentColumns = ["id"],
             childColumns = ["fromAccountId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = AccountEntity::class,
+            entity = Account::class,
             parentColumns = ["id"],
             childColumns = ["toAccountId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = CategoryEntity::class,
+            entity = Category::class,
             parentColumns = ["id"],
             childColumns = ["categoryId"],
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = ProjectEntity::class,
+            entity = Project::class,
             parentColumns = ["id"],
             childColumns = ["projectId"],
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = LocationEntity::class,
+            entity = Location::class,
             parentColumns = ["id"],
             childColumns = ["locationId"],
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = PayeeEntity::class,
+            entity = Payee::class,
             parentColumns = ["id"],
             childColumns = ["payeeId"],
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = TransactionEntity::class,
+            entity = Transaction::class,
             parentColumns = ["id"],
             childColumns = ["parentId"],
             onDelete = ForeignKey.RESTRICT
@@ -67,7 +65,7 @@ import kotlin.time.Instant
         Index(value = ["parentId"]),
     ]
 )
-data class TransactionEntity(
+data class Transaction(
     @PrimaryKey(autoGenerate = true) val id: TransactionId = TransactionId(0),
     val fromAccountId: AccountId,
     val toAccountId: AccountId? = null,

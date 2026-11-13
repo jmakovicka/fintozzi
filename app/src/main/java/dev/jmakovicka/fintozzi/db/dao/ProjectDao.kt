@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.ProjectEntity
+import dev.jmakovicka.fintozzi.db.entities.Project
 
 @Dao
 interface ProjectDao {
     @Insert
-    fun insertAll(vararg projects: ProjectEntity): List<Long>
+    fun insertAll(vararg projects: Project): List<Long>
 
     @Delete
-    fun delete(project: ProjectEntity)
+    fun delete(project: Project)
 
-    @Query("SELECT * FROM project")
-    fun getAll(): List<ProjectEntity>
+    @Query("SELECT * FROM Project")
+    fun getAll(): List<Project>
 }

@@ -21,35 +21,35 @@ import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
-import dev.jmakovicka.fintozzi.db.entities.AccountEntity
-import dev.jmakovicka.fintozzi.db.entities.AttributeEntity
-import dev.jmakovicka.fintozzi.db.entities.BudgetEntity
-import dev.jmakovicka.fintozzi.db.entities.CategoryAttributeEntity
-import dev.jmakovicka.fintozzi.db.entities.CategoryEntity
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
-import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRateEntity
-import dev.jmakovicka.fintozzi.db.entities.LocationEntity
-import dev.jmakovicka.fintozzi.db.entities.PayeeEntity
-import dev.jmakovicka.fintozzi.db.entities.ProjectEntity
-import dev.jmakovicka.fintozzi.db.entities.RunningBalanceEntity
-import dev.jmakovicka.fintozzi.db.entities.TransactionAttributeEntity
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.RunningBalance
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 
 @Database(
     entities = [
-        AccountEntity::class,
-        AttributeEntity::class,
-        BudgetEntity::class,
-        CategoryAttributeEntity::class,
-        CategoryEntity::class,
-        CurrencyEntity::class,
-        CurrencyExchangeRateEntity::class,
-        LocationEntity::class,
-        PayeeEntity::class,
-        ProjectEntity::class,
-        RunningBalanceEntity::class,
-        TransactionAttributeEntity::class,
-        TransactionEntity::class],
+        Account::class,
+        Attribute::class,
+        Budget::class,
+        CategoryAttribute::class,
+        Category::class,
+        Currency::class,
+        CurrencyExchangeRate::class,
+        Location::class,
+        Payee::class,
+        Project::class,
+        RunningBalance::class,
+        TransactionAttribute::class,
+        Transaction::class],
     version = 1
 )
 @ColumnTypeConverters(

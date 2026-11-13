@@ -5,30 +5,30 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
-import dev.jmakovicka.fintozzi.db.entities.AccountEntity
+import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import kotlin.time.Instant
 
 @Dao
 interface AccountDao {
     @Insert
-    fun insert(account: AccountEntity): Long
+    fun insert(account: Account): Long
 
     @Upsert
-    fun upsert(account: AccountEntity): Long
+    fun upsert(account: Account): Long
 
     @Insert
-    fun insertAll(accounts: List<AccountEntity>): List<Long>
+    fun insertAll(accounts: List<Account>): List<Long>
 
     @Delete
-    fun delete(account: AccountEntity)
+    fun delete(account: Account)
 
-    @Query("SELECT * FROM account")
-    fun getAll(): List<AccountEntity>
+    @Query("SELECT * FROM Account")
+    fun getAll(): List<Account>
 
-    @Query("SELECT totalAmount FROM account WHERE id = :accountId")
+    @Query("SELECT totalAmount FROM Account WHERE id = :accountId")
     fun getTotalAmountForAccount(accountId: AccountId): Long
 
-    @Query("SELECT lastTransactionDatetime FROM account WHERE id = :accountId")
+    @Query("SELECT lastTransactionDatetime FROM Account WHERE id = :accountId")
     fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant
 }

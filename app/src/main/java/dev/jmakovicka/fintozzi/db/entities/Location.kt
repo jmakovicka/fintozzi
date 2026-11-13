@@ -4,8 +4,8 @@ import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import kotlin.time.Instant
 
-@Entity(tableName = "location")
-data class LocationEntity(
+@Entity
+data class Location(
     @PrimaryKey(autoGenerate = true)
     val id: LocationId = LocationId(0),
     val name: String,

@@ -5,28 +5,28 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 
 @Entity(
-    tableName = "category_attribute",
-    primaryKeys = ["categoryId", "attributeId"],
+    primaryKeys = ["transactionId", "attributeId"],
     foreignKeys = [
         ForeignKey(
-            entity = CategoryEntity::class,
+            entity = Category::class,
             parentColumns = ["id"],
-            childColumns = ["categoryId"],
+            childColumns = ["transactionId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
-            entity = AttributeEntity::class,
+            entity = Attribute::class,
             parentColumns = ["id"],
             childColumns = ["attributeId"],
             onDelete = ForeignKey.CASCADE
         ),
     ],
     indices = [
-        Index(value = ["categoryId"]),
+        Index(value = ["transactionId"]),
         Index(value = ["attributeId"]),
     ]
 )
-data class CategoryAttributeEntity(
-    val categoryId: CategoryId,
-    val attributeId: AttributeId
+data class TransactionAttribute(
+    val transactionId: TransactionId,
+    val attributeId: AttributeId,
+    val value: String?
 )

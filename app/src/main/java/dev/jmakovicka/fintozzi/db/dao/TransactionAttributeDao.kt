@@ -4,16 +4,16 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import dev.jmakovicka.fintozzi.db.entities.TransactionAttributeEntity
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 
 @Dao
 interface TransactionAttributeDao {
     @Insert
-    fun insertAll(vararg transactionAttributes: TransactionAttributeEntity): List<Long>
+    fun insertAll(vararg transactionAttributes: TransactionAttribute): List<Long>
 
     @Delete
-    fun delete(transaction: TransactionAttributeEntity)
+    fun delete(transaction: TransactionAttribute)
 
-    @Query("SELECT * FROM transaction_attribute")
-    fun getAll(): List<TransactionAttributeEntity>
+    @Query("SELECT * FROM TransactionAttribute")
+    fun getAll(): List<TransactionAttribute>
 }

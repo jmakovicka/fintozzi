@@ -11,9 +11,9 @@ import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyEntity
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.TransactionEntity
+import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.di.AppModule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -51,7 +51,7 @@ class RunningBalanceTest {
     private lateinit var categoryIds: Map<String, CategoryId>
 
     private fun assertFromAccountBalanceForTransaction(
-        transaction: TransactionEntity, expectedBalance: Long
+        transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
             expectedBalance, transactionDao.getAccountRunningBalance(
@@ -61,7 +61,7 @@ class RunningBalanceTest {
     }
 
     private fun assertToAccountBalanceForTransaction(
-        transaction: TransactionEntity, expectedBalance: Long
+        transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
             expectedBalance, transactionDao.getAccountRunningBalance(
@@ -89,7 +89,7 @@ class RunningBalanceTest {
 
         currencyIds = createCurrencies(
             currencyDao, listOf(
-                CurrencyEntity(
+                Currency(
                     title = "Singapore Dollar",
                     name = "SGD",
                     symbol = "S$"
@@ -115,12 +115,12 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance for single account`() {
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1234
             )
         )
@@ -133,27 +133,27 @@ class RunningBalanceTest {
     fun `should update running balance for single account with transactions having exactly the same datetime`() {
         val dt = Instant.parse("2025-01-01T00:00:00Z")
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000, datetime = dt
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 2000, datetime = dt
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 3000, datetime = dt
             )
         )
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 4000, datetime = dt
             )
         )
         val t5 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 5000, datetime = dt
             )
         )
@@ -169,18 +169,18 @@ class RunningBalanceTest {
     fun `should not duplicate running balance with splits`() {
         // add new transaction before split
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 2000
             )
         )
         // insert new split
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!, fromAmount = 600, categoryId = categoryIds["A"]
-                ), TransactionEntity(
+                ), Transaction(
                     fromAccountId = accountIds["Cash1"]!!, fromAmount = 400, categoryId = categoryIds["B"]
                 )
             )
@@ -190,7 +190,7 @@ class RunningBalanceTest {
         assertAccountFinalBalance("Cash1", 3000)
         // add new transaction after split
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -1500
             )
         )
@@ -203,17 +203,17 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance for two accounts`() {
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 toAccountId = accountIds["Cash2"]!!,
@@ -231,17 +231,17 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance for account which has transfer to the same account`() {
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 toAccountId = accountIds["Cash1"]!!,
@@ -258,7 +258,7 @@ class RunningBalanceTest {
         assertAccountFinalBalance("Cash2", 2000)
 
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 700
             )
         )
@@ -272,20 +272,20 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance for two accounts with transfer split`() {
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -100
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash2"]!!,
@@ -307,49 +307,49 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance for two accounts with transfer split with multiple transfers`() {
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 2000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 3000
             )
         )
         transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash3"]!!, fromAmount = 4000
             )
         )
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -1000
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 50
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -200,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 60
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -300,
                     toAccountId = accountIds["Cash2"]!!,
                     toAmount = 70
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash3"]!!,
                     toAmount = 80
                 ),
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -300,
                     toAccountId = accountIds["Cash3"]!!,
@@ -375,20 +375,20 @@ class RunningBalanceTest {
         val datetime2 = Instant.parse("2025-01-01T00:00:00.001Z")
         val datetime3 = Instant.parse("2025-01-01T00:00:00.002Z")
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000, datetime = datetime1
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000, datetime = datetime1
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -100, datetime = datetime2
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -100,
                     toAccountId = accountIds["Cash2"]!!,
@@ -398,12 +398,12 @@ class RunningBalanceTest {
             )
         )
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -100, datetime = datetime3
             )
         )
         val t5 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = -100, datetime = datetime3
             )
         )
@@ -427,22 +427,22 @@ class RunningBalanceTest {
     @Test
     fun `should update running balance when deleting transfer split`() {
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000
             )
         )
         assertAccountFinalBalance("Cash1", 1000)
         assertAccountFinalBalance("Cash2", 2000)
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = -200
             ), listOf(
-                TransactionEntity(
+                Transaction(
                     fromAccountId = accountIds["Cash1"]!!,
                     fromAmount = -200,
                     toAccountId = accountIds["Cash2"]!!,
@@ -466,21 +466,21 @@ class RunningBalanceTest {
         // t2 | 11:05 | -500   | +500
         // t3 | 12:00 | -250   | +250
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
@@ -497,7 +497,7 @@ class RunningBalanceTest {
         // t3 | 12:00 | -250   | +250
         // t4 | 13:20 | +100   | +350 <- insert at the bottom
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 100,
                 datetime = Instant.parse("2025-01-01T13:20:00Z")
@@ -516,7 +516,7 @@ class RunningBalanceTest {
         // t3 | 12:00 | -250   | +200
         // t4 | 13:20 | +100   | +300
         val t5 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -50,
                 datetime = Instant.parse("2025-01-01T11:10:00Z")
@@ -537,7 +537,7 @@ class RunningBalanceTest {
         // t3 | 12:00 | -250   | +350
         // t4 | 13:20 | +100   | +450
         val t6 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 150,
                 datetime = Instant.parse("2025-01-01T10:00:00Z")
@@ -560,21 +560,21 @@ class RunningBalanceTest {
         // t2 | 11:05 | -500   | +500
         // t3 | 12:00 | -250   | +250
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
@@ -624,21 +624,21 @@ class RunningBalanceTest {
         // t2 | 11:05 | -500   | +500
         // t3 | 12:00 | -250   | +250
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
@@ -682,28 +682,28 @@ class RunningBalanceTest {
         // t21 | 11:00 | +900   | +900
         // t22 | 12:00 | -100   | +800
         val t11 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t12 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t21 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 900,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t22 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
@@ -738,28 +738,28 @@ class RunningBalanceTest {
         // t3 | 12:00 | -250   | +250
         // t4 | 13:00 | -50    | +200
         val t1 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t2 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t3 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
             )
         )
         val t4 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -50,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
@@ -810,21 +810,21 @@ class RunningBalanceTest {
         // t21 | 11:00 | +900   | +900
         // t22 | 12:00 | -100   | +800
         val t11 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t12 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t13 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
@@ -835,14 +835,14 @@ class RunningBalanceTest {
         assertFromAccountBalanceForTransaction(t13, 250)
         assertAccountFinalBalance("Cash1", 250)
         val t21 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 900,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t22 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
@@ -861,7 +861,7 @@ class RunningBalanceTest {
         // t14 | 12:30 | +100   | +1000 <- A1
         // t22 | 13:00 | -100   | +900
         val t14 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -100,
                 toAccountId = accountIds["Cash2"]!!,
@@ -890,7 +890,7 @@ class RunningBalanceTest {
         // t22 | 13:00 | -100   | +900
         // t15 | 13:30 | +20    | +920 <- A1
         val t15 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -50,
                 toAccountId = accountIds["Cash2"]!!,
@@ -916,42 +916,42 @@ class RunningBalanceTest {
         // t14 | 12:30 | +100   | +1000 <- A1
         // t22 | 13:00 | -100   | +900
         val t11 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t12 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t13 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
             )
         )
         val t21 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 900,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t22 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
             )
         )
         val t14 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -100,
                 toAccountId = accountIds["Cash2"]!!,
@@ -1001,42 +1001,42 @@ class RunningBalanceTest {
         // t14 | 12:30 | +100   | +1000 <- A1
         // t22 | 13:00 | -100   | +900
         val t11 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t12 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -500,
                 datetime = Instant.parse("2025-01-01T11:05:00Z")
             )
         )
         val t13 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -250,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
             )
         )
         val t21 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 900,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
             )
         )
         val t22 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = -100,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
             )
         )
         val t14 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -100,
                 toAccountId = accountIds["Cash2"]!!,
@@ -1086,21 +1086,21 @@ class RunningBalanceTest {
         // A3  | time  | amount | balance
         // t31 | 13:00 | +100   | +100
         val t11 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = 1000,
                 datetime = Instant.parse("2025-01-01T11:00:00Z")
             )
         )
         val t21 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
                 fromAmount = 500,
                 datetime = Instant.parse("2025-01-01T12:00:00Z")
             )
         )
         val t12 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
                 fromAmount = -100,
                 toAccountId = accountIds["Cash2"]!!,
@@ -1109,7 +1109,7 @@ class RunningBalanceTest {
             )
         )
         val t31 = transactionDao.insertTransaction(
-            TransactionEntity(
+            Transaction(
                 fromAccountId = accountIds["Cash3"]!!,
                 fromAmount = 100,
                 datetime = Instant.parse("2025-01-01T13:00:00Z")
