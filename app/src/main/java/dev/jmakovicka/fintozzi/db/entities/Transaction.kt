@@ -85,7 +85,7 @@ data class Transaction(
     val templateName: String? = null,
     val recurrence: String? = null,
     val notificationOptions: String? = null,
-    val status: String = "UR", // Unreconciled
+    val status: TransactionStatus = TransactionStatus.UNRECONCILED,
     val attachedPicture: String? = null,
     val isCCardPayment: Boolean = false,
     val lastRecurrence: Long? = null,
