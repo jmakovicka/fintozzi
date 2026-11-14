@@ -44,6 +44,11 @@ android.apply {
                 "proguard-rules.pro"
             )
         }
+        create("releaseLocal") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
