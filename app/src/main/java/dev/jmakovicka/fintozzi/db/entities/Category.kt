@@ -41,7 +41,7 @@ data class Category(
     val lastLocationId: LocationId? = null,
     val lastProjectId: ProjectId? = null,
     val sortOrder: Int = 0,
-    val type: Int = 0, // Expense vs Income
+    val type: CategoryType = CategoryType.EXPENSE,
     val updateDatetime: Instant? = null,
     val remoteKey: String? = null,
     val isActive: Boolean = true

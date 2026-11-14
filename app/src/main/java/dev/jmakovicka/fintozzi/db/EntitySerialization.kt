@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.db
 
 import android.util.Log
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlin.reflect.KClass
@@ -136,6 +137,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
             Double::class -> value.toDouble()
             Boolean::class -> value.toBooleanStrictOrNull() ?: (value == "1")
             AccountType::class -> AccountType.valueOf(value)
+            CategoryType::class -> CategoryType.fromCode(value.toInt())
             TransactionStatus::class -> TransactionStatus.fromCode(value)
             TransactionType::class -> TransactionType.fromCode(value.toInt())
             else -> throw IllegalArgumentException("Unsupported type for deserialization: $classifier")
@@ -167,6 +169,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
             String::class -> value as String
             Int::class, Long::class, Float::class, Double::class, Boolean::class -> value.toString()
             AccountType::class -> (value as AccountType).name
+            CategoryType::class -> (value as CategoryType).code.toString()
             TransactionStatus::class -> (value as TransactionStatus).code
             TransactionType::class -> (value as TransactionType).code.toString()
             else -> throw IllegalArgumentException("Unsupported type for serialization: $classifier")

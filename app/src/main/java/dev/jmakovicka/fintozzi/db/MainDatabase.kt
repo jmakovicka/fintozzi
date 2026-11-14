@@ -6,6 +6,7 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.ColumnTypeConverters
 import dev.jmakovicka.fintozzi.db.converters.AccountTypeConverter
+import dev.jmakovicka.fintozzi.db.converters.CategoryTypeConverter
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
 import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
 import dev.jmakovicka.fintozzi.db.converters.TransactionStatusConverter
@@ -57,6 +58,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 )
 @ColumnTypeConverters(
     AccountTypeConverter::class,
+    CategoryTypeConverter::class,
     DateConverter::class,
     DatetimeConverter::class,
     TransactionStatusConverter::class,

@@ -1,6 +1,9 @@
 package dev.jmakovicka.fintozzi.db
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -71,5 +74,29 @@ class EntitySerializationTest {
         val transaction = transactionSerializer.deserialize(serializedTransaction)
 
         assertEquals(expectedTransaction, transaction)
+    }
+
+    @Test
+    fun `serialize and deserialize category with CategoryType`() {
+        val categorySerializer = EntitySerialization<Category>()
+
+        val category = Category(
+            id = CategoryId(5),
+            title = "Salary",
+            type = CategoryType.INCOME,
+        )
+
+        val serialized = categorySerializer.serialize(category)
+        assertEquals(
+            mapOf(
+                "_id" to "5",
+                "title" to "Salary",
+                "type" to "1",
+            ),
+            serialized
+        )
+
+        val deserialized = categorySerializer.deserialize(serialized)
+        assertEquals(category, deserialized)
     }
 }

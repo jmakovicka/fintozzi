@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.db.views
 
 import androidx.room3.Embedded
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 
@@ -51,7 +52,7 @@ data class BlotterEntry(
         data class Category(
             val title: String,
             val parentId: CategoryId,
-            val type: Int,
+            val type: CategoryType,
         )
 
         const val V_BLOTTER_ENTRY_COLUMNS = """
