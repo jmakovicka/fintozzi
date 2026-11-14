@@ -11,7 +11,7 @@ data class Location(
     val name: String,
     val datetime: Instant? = null,
     val provider: String? = null,
-    val accuracy: Float? = null,
+    val accuracy: Double? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     val isPayee: Boolean = false, // Integer 0/1 in DB

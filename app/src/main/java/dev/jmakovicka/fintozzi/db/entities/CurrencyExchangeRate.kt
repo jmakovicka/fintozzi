@@ -31,7 +31,7 @@ data class CurrencyExchangeRate(
     val fromCurrencyId: CurrencyId,
     val toCurrencyId: CurrencyId,
     val rateDate: LocalDate,
-    val rate: Float,
+    val rate: Double,
     val updateDatetime: Instant? = null,
     val remoteKey: String? = null
 )

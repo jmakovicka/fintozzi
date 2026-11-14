@@ -77,7 +77,7 @@ data class Transaction(
     val toAmount: Long = 0,
     val datetime: Instant = Instant.fromEpochMilliseconds(0),
     val provider: String? = null,
-    val accuracy: Float = 0f,
+    val accuracy: Double = 0.0,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
     val type: TransactionType = TransactionType.REGULAR,

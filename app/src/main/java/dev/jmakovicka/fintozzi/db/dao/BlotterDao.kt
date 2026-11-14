@@ -54,7 +54,7 @@ abstract class BlotterDao {
 
         data class ExchangeRateByDate(
             val rateDate: LocalDate,
-            val rate: Float
+            val rate: Double
         )
 
         private data class ExchangeRateRequest(
@@ -232,7 +232,7 @@ abstract class BlotterDao {
         toCurrencyId: CurrencyId,
         accountId: AccountId?,
         entry: BlotterEntry,
-        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Float?)? = null
+        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null
     ): Long? {
         val transaction = entry.transaction
 
@@ -276,7 +276,7 @@ abstract class BlotterDao {
         toCurrencyId: CurrencyId,
         accountId: AccountId?,
         entry: BlotterEntry,
-        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Float?)?
+        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)?
     ): Long? {
         // If rateGetter is not provided, we cannot proceed.
         if (rateGetter == null) return null
@@ -365,8 +365,8 @@ abstract class BlotterDao {
      */
     private fun buildRateCache(
         transactionsByRequest: Map<ExchangeRateRequest, List<BlotterEntry>>
-    ): Map<ExchangeRateRequest, SortedMap<LocalDate, Float>> {
-        val rateCache = mutableMapOf<ExchangeRateRequest, SortedMap<LocalDate, Float>>()
+    ): Map<ExchangeRateRequest, SortedMap<LocalDate, Double>> {
+        val rateCache = mutableMapOf<ExchangeRateRequest, SortedMap<LocalDate, Double>>()
 
         transactionsByRequest.forEach { (request, entries) ->
             val dateRange = findDateRange(entries)
@@ -390,11 +390,11 @@ abstract class BlotterDao {
      * It intelligently handles both direct (e.g., USD->EUR) and inverse (EUR->USD) rates.
      */
     private fun findRate(
-        rateCache: Map<ExchangeRateRequest, SortedMap<LocalDate, Float>>,
+        rateCache: Map<ExchangeRateRequest, SortedMap<LocalDate, Double>>,
         from: CurrencyId,
         to: CurrencyId,
         date: LocalDate
-    ): Float? {
+    ): Double? {
         // Try the direct rate first (e.g., USD -> EUR)
         val directRequest = ExchangeRateRequest(from, to)
         rateCache[directRequest]?.let { rates ->
@@ -407,7 +407,7 @@ abstract class BlotterDao {
         val inverseRequest = ExchangeRateRequest(to, from)
         rateCache[inverseRequest]?.let { rates ->
             val rateDate = rates.headMap(date.plus(1, DateTimeUnit.DAY)).keys.lastOrNull()
-            if (rateDate != null) return 1f / rates[rateDate]!!
+            if (rateDate != null) return 1.0 / rates[rateDate]!!
         }
 
         return null // No rate found in either direction
@@ -421,7 +421,7 @@ abstract class BlotterDao {
         from: CurrencyId,
         to: CurrencyId,
         range: ClosedRange<LocalDate>
-    ): SortedMap<LocalDate, Float> {
+    ): SortedMap<LocalDate, Double> {
         // A single, more robust query to get all rates up to the max date.
         val rates = getCurrencyExchangeRatesUpTo(
             fromCurrencyId = from,

@@ -61,13 +61,13 @@ class TransactionsTotalCalculatorTest {
     private lateinit var currencyIds: Map<String, CurrencyId>
     private lateinit var categoryIds: Map<String, CategoryId>
 
-    private val r_c1c2_17th = 0.78592f
-    private val r_c1c2_18th = 0.78635f
-    private val r_c1c3_5th = 0.62510f
-    private val r_c2c3_5th = 0.12453f
+    private val r_c1c2_17th = 0.78592
+    private val r_c1c2_18th = 0.78635
+    private val r_c1c3_5th = 0.62510
+    private val r_c2c3_5th = 0.12453
 
-    private val r_c2c1_17th = 1f / r_c1c2_17th
-    private val r_c2c1_18th = 1f / r_c1c2_18th
+    private val r_c2c1_17th = 1.0 / r_c1c2_17th
+    private val r_c2c1_18th = 1.0 / r_c1c2_18th
 
     private lateinit var a1t1_09th: Transaction
     private lateinit var a3t1_10th: Transaction
@@ -83,7 +83,7 @@ class TransactionsTotalCalculatorTest {
     private fun createExchangeRate(
         fromCurrency: String,
         toCurrency: String,
-        rate: Float,
+        rate: Double,
         rateDate: LocalDate
     ) {
         val fromCurrencyId =
@@ -331,7 +331,7 @@ class TransactionsTotalCalculatorTest {
     @Test
     fun `should calculate blotter total in home currency`() {
         assertEquals(
-            (-100f + 100f - (1f / r_c1c2_17th) * 100f - (1f / r_c1c2_18th) * 250f - 50f + 50f - 450f - 50f - 150f + 150f).roundToLong(),
+            (-100.0 + 100.0 - (1.0 / r_c1c2_17th) * 100.0 - (1.0 / r_c1c2_18th) * 250.0 - 50.0 + 50.0 - 450.0 - 50.0 - 150.0 + 150.0).roundToLong(),
             runBlocking { blotterDao.getBlotterBalance(currencyIds["USD"]!!) }
         )
         assertEquals(
