@@ -18,7 +18,7 @@ room3 = "3.0.3"
 nav3Core = "1.2.1"
 lifecycleViewmodelNav3 = "2.11.0"
 kotlinSerialization = "2.4.21"
-kotlinxSerializationCore = "1.12.0"
+kotlinxSerializationCore = "1.13.0"
 material3AdaptiveNav3 = "1.3.0"
 
 retrofit = "3.0.0"
