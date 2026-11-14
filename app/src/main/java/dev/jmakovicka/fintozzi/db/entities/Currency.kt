@@ -15,7 +15,7 @@ data class Currency(
     val decimals: Int = 2,
     val decimalSeparator: String? = null,
     val groupSeparator: String? = null,
-    val symbolFormat: String = "RS", // e.g., Rate/Symbol
+    val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
     val updateDatetime: Instant? = null,
     val remoteKey: String? = null,
     val sortOrder: Int = 0,

@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.db.converters.AccountTypeConverter
 import dev.jmakovicka.fintozzi.db.converters.CategoryTypeConverter
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
 import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
+import dev.jmakovicka.fintozzi.db.converters.SymbolFormatConverter
 import dev.jmakovicka.fintozzi.db.converters.TransactionStatusConverter
 import dev.jmakovicka.fintozzi.db.converters.TransactionTypeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -61,6 +62,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
     CategoryTypeConverter::class,
     DateConverter::class,
     DatetimeConverter::class,
+    SymbolFormatConverter::class,
     TransactionStatusConverter::class,
     TransactionTypeConverter::class,
 )

@@ -4,6 +4,9 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -98,5 +101,33 @@ class EntitySerializationTest {
 
         val deserialized = categorySerializer.deserialize(serialized)
         assertEquals(category, deserialized)
+    }
+
+    @Test
+    fun `serialize and deserialize currency with SymbolFormat`() {
+        val currencySerializer = EntitySerialization<Currency>()
+
+        val currency = Currency(
+            id = CurrencyId(1),
+            name = "USD",
+            title = "US Dollar",
+            symbol = "$",
+            symbolFormat = SymbolFormat.LEFT_SPACE,
+        )
+
+        val serialized = currencySerializer.serialize(currency)
+        assertEquals(
+            mapOf(
+                "_id" to "1",
+                "name" to "USD",
+                "title" to "US Dollar",
+                "symbol" to "$",
+                "symbol_format" to "LS",
+            ),
+            serialized
+        )
+
+        val deserialized = currencySerializer.deserialize(serialized)
+        assertEquals(currency, deserialized)
     }
 }
