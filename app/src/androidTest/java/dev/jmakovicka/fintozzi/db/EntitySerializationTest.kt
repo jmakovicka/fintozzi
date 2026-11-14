@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,6 +22,7 @@ class EntitySerializationTest {
             // Optional fields
             fromAmount = 100,
             toAmount = 200,
+            type = TransactionType.TEMPLATE,
             status = TransactionStatus.CLEARED,
         )
 
@@ -30,6 +32,7 @@ class EntitySerializationTest {
             "to_account_id" to "2",
             "from_amount" to "100",
             "to_amount" to "200",
+            "type" to "1",
             "status" to "CL",
         )
 
@@ -50,6 +53,7 @@ class EntitySerializationTest {
             // Optional fields
             fromAmount = 100,
             toAmount = 200,
+            type = TransactionType.SCHEDULED,
             status = TransactionStatus.RECONCILED,
         )
 
@@ -59,6 +63,7 @@ class EntitySerializationTest {
             "to_account_id" to "2",
             "from_amount" to "100",
             "to_amount" to "200",
+            "type" to "2",
             "status" to "RC",
             "foobar" to "baz", // Ignored
             )

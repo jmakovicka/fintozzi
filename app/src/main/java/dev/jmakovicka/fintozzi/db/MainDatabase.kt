@@ -8,6 +8,7 @@ import androidx.room3.ColumnTypeConverters
 import dev.jmakovicka.fintozzi.db.converters.DateConverter
 import dev.jmakovicka.fintozzi.db.converters.DatetimeConverter
 import dev.jmakovicka.fintozzi.db.converters.TransactionStatusConverter
+import dev.jmakovicka.fintozzi.db.converters.TransactionTypeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
@@ -57,6 +58,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
     DateConverter::class,
     DatetimeConverter::class,
     TransactionStatusConverter::class,
+    TransactionTypeConverter::class,
 )
 abstract class MainDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao

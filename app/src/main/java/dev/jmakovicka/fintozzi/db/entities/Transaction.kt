@@ -80,7 +80,7 @@ data class Transaction(
     val accuracy: Float = 0f,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
-    val isTemplate: Int = 0, // 0=No, 1/2 used in logic
+    val type: TransactionType = TransactionType.REGULAR,
     val isSplitParent: Boolean = false,
     val templateName: String? = null,
     val recurrence: String? = null,
