@@ -33,7 +33,7 @@ data class Account(
     val creationDatetime: Instant,
     val currencyId: CurrencyId,
     val totalAmount: Long = 0,
-    val type: String = "CASH",
+    val type: AccountType = AccountType.CASH,
     val issuer: String? = null,
     val number: String? = null,
     val sortOrder: Int = 0,
