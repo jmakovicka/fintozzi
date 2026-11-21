@@ -25,6 +25,14 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    fun provideBudgetCategoryDao(db: MainDatabase) = db.budgetCategoryDao()
+
+    @Provides
+    @Singleton
+    fun provideBudgetProjectDao(db: MainDatabase) = db.budgetProjectDao()
+
+    @Provides
+    @Singleton
     fun provideBlotterDao(db: MainDatabase) = db.blotterDao()
 
     @Provides

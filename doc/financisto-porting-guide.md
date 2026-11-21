@@ -52,7 +52,7 @@ This document is the primary architectural and functional reference for porting 
 ### 1.2 Already Implemented in Fintozzi
 
 - **Room 3 Database & Bookkeeping** ([`MainDatabase.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/MainDatabase.kt)):
-  - Entities: `Account`, `Attribute`, `Budget`, `Category`, `CategoryAttribute`, `Currency`, `CurrencyExchangeRate`, `Location`, `Payee`, `Project`, `RunningBalance`, `Transaction`, `TransactionAttribute` with type-safe value-class IDs ([`EntityId.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/EntityId.kt)).
+  - Entities: `Account`, `Attribute`, `Budget`, `BudgetCategory`, `BudgetProject`, `Category`, `CategoryAttribute`, `Currency`, `CurrencyExchangeRate`, `Location`, `Payee`, `Project`, `RunningBalance`, `Transaction`, `TransactionAttribute` with type-safe value-class IDs ([`EntityId.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/EntityId.kt)).
   - Core bookkeeping DAOs and repository with tests: [`TransactionDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionDao.kt) (insert/upsert/delete + split validation + account balance updates), [`TransactionSummaryDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionSummaryDao.kt) (running balance & `lastTransactionDatetime` updates), [`BlotterDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BlotterDao.kt) (blotter view & filtered queries), and [`BlotterRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BlotterRepository.kt) (multi-currency totals with rate caching).
 - **App Shell & DI**:
   - Hilt DI ([`AppModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/AppModule.kt), [`DatabaseModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/DatabaseModule.kt)).
@@ -429,7 +429,8 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
    - `currency_exchange_rate`:
      - `rate_date` is epoch milliseconds at midnight → convert via `DateConverter` (`LocalDate`).
    - `budget`:
-     - **Important Schema Mismatch:** In Financisto `.backup`, `budget.category_id` and `budget.project_id` are **comma-separated ID strings** (e.g., `"12,15"` or `""`), and `currency_id` can be `0` when the budget targets an account via `budget_account_id`. Fintozzi's current [`Budget.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Budget.kt) declares single non-null `categoryId: CategoryId` and `currencyId: CurrencyId` FKs. Either update `Budget` (e.g. join tables or redesigned schema) before importing budgets, or adapt/skip incompatible budget rows gracefully.
+     - In Financisto `.backup`, `budget.category_id` and `budget.project_id` are **comma-separated ID strings** (e.g., `"12,15"` or `""`), and `currency_id` can be `0` or `-1` when the budget targets an account via `budget_account_id`.
+     - Map `currency_id <= 0` → `null` on [`Budget.currencyId`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Budget.kt), split `category_id` into [`BudgetCategory`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/BudgetCategory.kt) rows, and split `project_id` into [`BudgetProject`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/BudgetProject.kt) rows (skipping any missing referenced IDs).
 3. **Topological Insertion Order (for Room FK integrity):**
    Inside a single database transaction (after clearing existing tables in reverse order):
    1. `Currency`
@@ -443,6 +444,7 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
    9. `TransactionAttribute` (skip system attributes like `attributeId == -1` if `Attribute` doesn't have `-1`, or handle separately)
    10. `CurrencyExchangeRate`
    11. `Budget` (parents `parentBudgetId == null` before children)
+   12. `BudgetCategory`, `BudgetProject` (skip rows referencing missing budget, category, or project)
 4. **Post-Import Rebuild (`IntegrityFix` equivalent):**
    - Recalculate `account.totalAmount` and `account.lastTransactionDatetime` from imported `REGULAR` transactions.
    - Rebuild the entire `running_balance` table.
@@ -497,7 +499,7 @@ Fintozzi should store settings in **Jetpack DataStore** (Preferences DataStore) 
   - Tapping a budget opens `BudgetBlotterActivity` showing the matching transactions.
 - **Redesign Notes:**
   - Consider replacing pre-materialized recurring rows with rule-based dynamic period computation (e.g., monthly/weekly rolling envelopes) while keeping read-only compatibility for imported Financisto budgets.
-  - Address the `Budget` multi-category / multi-project schema mismatch noted in [§3.6](#36-backup-restore--importexport).
+  - Multi-category and multi-project associations are already normalized via `BudgetCategory` and `BudgetProject` join tables (see [§3.6](#36-backup-restore--importexport)).
 
 ### 4.2 Reports
 

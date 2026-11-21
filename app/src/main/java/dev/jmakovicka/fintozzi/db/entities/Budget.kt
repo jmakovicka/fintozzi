@@ -9,16 +9,10 @@ import kotlin.time.Instant
 @Entity(
     foreignKeys = [
         ForeignKey(
-            entity = Category::class,
-            parentColumns = ["id"],
-            childColumns = ["categoryId"],
-            onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
             entity = Currency::class,
             parentColumns = ["id"],
             childColumns = ["currencyId"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
             entity = Budget::class,
@@ -40,7 +34,6 @@ import kotlin.time.Instant
         ),
     ],
     indices = [
-        Index(value = ["categoryId"]),
         Index(value = ["currencyId"]),
         Index(value = ["parentBudgetId"]),
         Index(value = ["budgetCurrencyId"]),
@@ -51,8 +44,7 @@ data class Budget(
     @PrimaryKey(autoGenerate = true)
     val id: BudgetId = BudgetId(0),
     val title: String?,
-    val categoryId: CategoryId,
-    val currencyId: CurrencyId,
+    val currencyId: CurrencyId? = null,
     val amount: Long,
     val includeSubcategories: Boolean = true,
     val startDate: Instant? = null,
@@ -62,7 +54,6 @@ data class Budget(
     val recurNum: Int = 0,
     val isCurrent: Boolean = true,
     val parentBudgetId: BudgetId? = null,
-    val projectId: ProjectId? = null, // NOTE: SQL defined this as TEXT
     val expanded: Boolean = false,
     val includeCredit: Boolean = true,
     val updateDatetime: Instant? = null,

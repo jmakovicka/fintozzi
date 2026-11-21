@@ -16,7 +16,9 @@ import dev.jmakovicka.fintozzi.db.converters.TransactionTypeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetCategoryDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetProjectDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -30,6 +32,8 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
+import dev.jmakovicka.fintozzi.db.entities.BudgetProject
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -46,6 +50,8 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
         Account::class,
         Attribute::class,
         Budget::class,
+        BudgetCategory::class,
+        BudgetProject::class,
         CategoryAttribute::class,
         Category::class,
         Currency::class,
@@ -72,6 +78,8 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun attributeDao(): AttributeDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun budgetCategoryDao(): BudgetCategoryDao
+    abstract fun budgetProjectDao(): BudgetProjectDao
     abstract fun blotterDao(): BlotterDao
     abstract fun categoryAttributeDao(): CategoryAttributeDao
     abstract fun categoryDao(): CategoryDao
