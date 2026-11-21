@@ -1,7 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.account.impl
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,13 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Lock
@@ -50,10 +48,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +61,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.FloatingTotalPill
+import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import java.time.ZoneId
@@ -101,8 +101,14 @@ internal fun AccountScreenContent(
             .withLocale(locale)
             .withZone(ZoneId.systemDefault())
     }
+    val listState = rememberLazyListState()
+    val scrollVisibility = rememberScrollAwareVisibilityState(listState = listState)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollVisibility.nestedScrollConnection),
+    ) {
         if (!uiState.isLoading && uiState.accounts.isEmpty()) {
             EmptyAccountsState(
                 modifier = Modifier
@@ -112,6 +118,7 @@ internal fun AccountScreenContent(
             )
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
             ) {
@@ -135,36 +142,37 @@ internal fun AccountScreenContent(
             }
         }
 
-        // Floating bottom controls: currency total pill (bottom-start) + standard FAB (bottom-end)
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.BottomStart,
-            ) {
+        FloatingBottomBar(
+            visible = scrollVisibility.isVisible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            leadingContent = {
                 if (uiState.total != null) {
-                    AccountTotalPill(
-                        total = uiState.total,
+                    val (valueText, valueColor) = when (val total = uiState.total) {
+                        is AccountsTotalUiModel.Value -> total.formattedAmount to amountColor(total.sign)
+                        is AccountsTotalUiModel.MissingRate -> {
+                            stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
+                        }
+                    }
+                    FloatingTotalPill(
+                        label = stringResource(R.string.account_total_label),
+                        valueText = valueText,
+                        valueColor = valueColor,
+                        contentDescription = stringResource(R.string.account_total_content_description),
                         onClick = onTotalClick,
                     )
                 }
-            }
-
-            FloatingActionButton(
-                onClick = onCreateAccountClick,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.account_create),
-                )
-            }
-        }
+            },
+            trailingContent = {
+                FloatingActionButton(
+                    onClick = onCreateAccountClick,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.account_create),
+                    )
+                }
+            },
+        )
     }
 }
 
@@ -333,75 +341,6 @@ private fun AccountTypeIconBadge(
                     modifier = Modifier.size(11.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AccountTotalPill(
-    total: AccountsTotalUiModel,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val pillDescription = stringResource(R.string.account_total_content_description)
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .defaultMinSize(minHeight = 56.dp)
-            .semantics { contentDescription = pillDescription },
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(
-            width = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = stringResource(R.string.account_total_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                when (total) {
-                    is AccountsTotalUiModel.Value -> {
-                        Text(
-                            text = total.formattedAmount,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = amountColor(total.sign),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    is AccountsTotalUiModel.MissingRate -> {
-                        Text(
-                            text = stringResource(R.string.account_total_not_available),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }
