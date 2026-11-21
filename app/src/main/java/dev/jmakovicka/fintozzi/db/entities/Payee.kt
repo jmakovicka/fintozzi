@@ -9,7 +9,7 @@ import kotlin.time.Instant
 @Entity(
     foreignKeys = [
         ForeignKey(
-            entity = Location::class,
+            entity = Category::class,
             parentColumns = ["id"],
             childColumns = ["lastCategoryId"],
             onDelete = ForeignKey.SET_NULL

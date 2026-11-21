@@ -8,7 +8,7 @@ import androidx.room3.Index
     primaryKeys = ["transactionId", "attributeId"],
     foreignKeys = [
         ForeignKey(
-            entity = Category::class,
+            entity = Transaction::class,
             parentColumns = ["id"],
             childColumns = ["transactionId"],
             onDelete = ForeignKey.CASCADE
