@@ -8,7 +8,7 @@ This file contains the main points for new contributors and AI assistants
 ## Repository Overview
 -   **Porting Reference Guide**: [`doc/financisto-porting-guide.md`](./doc/financisto-porting-guide.md) documents the original Financisto architecture, UI screens, control flow, backup import compatibility rules, and bookkeeping invariants, with links into the sibling `../financisto` checkout. **Consult this guide before porting or designing any screen or feature.**
 -   **Source Code**: `app/src/main/java/dev/jmakovicka/fintozzi/` contains the primary application source code, organized by layer and feature:
-    -   `db/` — Room 3 database, entities, DAOs (`suspend` and `Flow`), converters, and serialization helpers.
+    -   `db/` — Room 3 database, entities, DAOs (`suspend` and `Flow`), and type converters.
     -   `data/repository/` — Repositories encapsulating multi-DAO orchestration, rate caching, and business logic.
     -   `ui/navigation/` — Navigation 3 `NavigationState`, `Navigator`, and `TopNavKey`/`AppDestination` definitions.
     -   `ui/<feature>/api/` and `ui/<feature>/impl/` — Public `@Serializable` navigation keys (`api`) and `internal` Compose screens, ViewModels, and Hilt entry-provider bindings (`impl`).

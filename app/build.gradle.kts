@@ -91,7 +91,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.datetime)
 
     implementation(libs.retrofit)
