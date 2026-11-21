@@ -39,7 +39,7 @@ data class Account(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val isIncludeIntoTotals: Boolean = true,
-    val lastCategoryId: Long? = null,
+    val lastCategoryId: CategoryId? = null,
     val totalLimit: Long = 0,
     val cardIssuer: String? = null,
     val closingDay: Int = 0,
