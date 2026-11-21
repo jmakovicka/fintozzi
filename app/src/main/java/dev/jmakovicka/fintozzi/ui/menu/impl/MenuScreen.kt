@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.menu.impl
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,23 +22,61 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 private enum class MenuItem(
-    val title: String,
-    val description: String,
-    val icon: ImageVector
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+    val icon: ImageVector,
 ) {
-    PREFERENCES("Preferences", "Application settings", Icons.Default.Settings),
-    ENTITIES("Entities", "Accounts, categories, payees, etc.", Icons.Default.Category),
-    BACKUP("Backup database", "Save database to external storage", Icons.Default.Backup),
-    RESTORE("Restore database", "Restore database from external storage", Icons.Default.Restore),
-    IMPORT_EXPORT("Import/Export", "Import or export data in various formats", Icons.Default.ImportExport),
-    MASS_OPERATIONS("Mass operations", "Perform operations on multiple transactions", Icons.Default.DoneAll),
-    SCHEDULED("Scheduled", "Manage scheduled transactions", Icons.Default.Schedule),
-    PLANNER("Planner", "Plan your future finances", Icons.Default.DateRange),
-    ABOUT("About", "Application version and license", Icons.Default.Info),
+    PREFERENCES(
+        R.string.menu_preferences_title,
+        R.string.menu_preferences_description,
+        Icons.Default.Settings,
+    ),
+    ENTITIES(
+        R.string.menu_entities_title,
+        R.string.menu_entities_description,
+        Icons.Default.Category,
+    ),
+    BACKUP(
+        R.string.menu_backup_title,
+        R.string.menu_backup_description,
+        Icons.Default.Backup,
+    ),
+    RESTORE(
+        R.string.menu_restore_title,
+        R.string.menu_restore_description,
+        Icons.Default.Restore,
+    ),
+    IMPORT_EXPORT(
+        R.string.menu_import_export_title,
+        R.string.menu_import_export_description,
+        Icons.Default.ImportExport,
+    ),
+    MASS_OPERATIONS(
+        R.string.menu_mass_operations_title,
+        R.string.menu_mass_operations_description,
+        Icons.Default.DoneAll,
+    ),
+    SCHEDULED(
+        R.string.menu_scheduled_title,
+        R.string.menu_scheduled_description,
+        Icons.Default.Schedule,
+    ),
+    PLANNER(
+        R.string.menu_planner_title,
+        R.string.menu_planner_description,
+        Icons.Default.DateRange,
+    ),
+    ABOUT(
+        R.string.menu_about_title,
+        R.string.menu_about_description,
+        Icons.Default.Info,
+    ),
 }
 
 @Composable
@@ -45,12 +84,12 @@ internal fun MenuScreen(modifier: Modifier = Modifier) {
     LazyColumn(modifier = modifier.fillMaxSize()) {
         items(MenuItem.entries) { item ->
             ListItem(
-                headlineContent = { Text(item.title) },
-                supportingContent = { Text(item.description) },
+                headlineContent = { Text(stringResource(item.titleRes)) },
+                supportingContent = { Text(stringResource(item.descriptionRes)) },
                 leadingContent = {
                     Icon(
                         item.icon,
-                        contentDescription = item.title
+                        contentDescription = null,
                     )
                 },
                 modifier = Modifier.clickable { /* TODO: Handle click */ }

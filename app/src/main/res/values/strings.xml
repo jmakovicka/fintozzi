@@ -1,3 +1,33 @@
 <resources>
     <string name="app_name">Fintozzi</string>
+
+    <!-- Top-level navigation destinations -->
+    <string name="nav_accounts">Accounts</string>
+    <string name="nav_blotter">Blotter</string>
+    <string name="nav_budgets">Budgets</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_menu">Menu</string>
+
+    <!-- Account screen -->
+    <string name="account_go_to_blotter">Go to Blotter</string>
+
+    <!-- Menu screen -->
+    <string name="menu_preferences_title">Preferences</string>
+    <string name="menu_preferences_description">Application settings</string>
+    <string name="menu_entities_title">Entities</string>
+    <string name="menu_entities_description">Accounts, categories, payees, etc.</string>
+    <string name="menu_backup_title">Backup database</string>
+    <string name="menu_backup_description">Save database to external storage</string>
+    <string name="menu_restore_title">Restore database</string>
+    <string name="menu_restore_description">Restore database from external storage</string>
+    <string name="menu_import_export_title">Import/Export</string>
+    <string name="menu_import_export_description">Import or export data in various formats</string>
+    <string name="menu_mass_operations_title">Mass operations</string>
+    <string name="menu_mass_operations_description">Perform operations on multiple transactions</string>
+    <string name="menu_scheduled_title">Scheduled</string>
+    <string name="menu_scheduled_description">Manage scheduled transactions</string>
+    <string name="menu_planner_title">Planner</string>
+    <string name="menu_planner_description">Plan your future finances</string>
+    <string name="menu_about_title">About</string>
+    <string name="menu_about_description">Application version and license</string>
 </resources>

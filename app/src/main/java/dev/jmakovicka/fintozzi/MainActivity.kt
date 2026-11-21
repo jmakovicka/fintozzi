@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -102,10 +103,10 @@ fun FintozziApp(
                         icon = {
                             Icon(
                                 destination.icon,
-                                contentDescription = destination.label,
+                                contentDescription = null,
                             )
                         },
-                        label = { Text(destination.label) },
+                        label = { Text(stringResource(destination.labelRes)) },
                         selected = route == navigator.state.topLevelRoute,
                         onClick = { navigator.navigate(route) },
                     )
