@@ -218,11 +218,8 @@ internal fun AccountScreenContent(
         AccountActionsBottomSheet(
             account = selectedAccount,
             onDismiss = { actionsAccount = null },
-            onActionClick = { action ->
+            onActionClick = {
                 actionsAccount = null
-                if (action == AccountQuickAction.BLOTTER) {
-                    onAccountClick(selectedAccount.id, selectedAccount.title)
-                }
             },
         )
     }

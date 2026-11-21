@@ -11,13 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoDelete
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -52,10 +50,8 @@ internal enum class AccountQuickAction {
     NEW_TRANSACTION,
     NEW_TRANSFER,
     UPDATE_BALANCE,
-    BLOTTER,
     EDIT,
     TOGGLE_ACTIVE,
-    PURGE_OLD_TRANSACTIONS,
     DELETE,
 }
 
@@ -207,11 +203,6 @@ internal fun AccountActionsSheetContent(
         }
 
         AccountActionItem(
-            labelRes = R.string.account_action_blotter,
-            icon = Icons.Default.Receipt,
-            onClick = { onActionClick(AccountQuickAction.BLOTTER) },
-        )
-        AccountActionItem(
             labelRes = R.string.account_action_edit,
             icon = Icons.Default.Edit,
             onClick = { onActionClick(AccountQuickAction.EDIT) },
@@ -232,11 +223,6 @@ internal fun AccountActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        AccountActionItem(
-            labelRes = R.string.account_action_purge,
-            icon = Icons.Default.AutoDelete,
-            onClick = { onActionClick(AccountQuickAction.PURGE_OLD_TRANSACTIONS) },
-        )
         AccountActionItem(
             labelRes = R.string.account_action_delete,
             icon = Icons.Default.Delete,
