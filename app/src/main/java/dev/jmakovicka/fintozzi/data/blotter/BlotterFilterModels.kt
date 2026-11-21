@@ -1,0 +1,243 @@
+package dev.jmakovicka.fintozzi.data.blotter
+
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateRange
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+enum class PeriodPreset {
+    TODAY,
+    YESTERDAY,
+    THIS_WEEK,
+    THIS_MONTH,
+    LAST_WEEK,
+    LAST_MONTH,
+    THIS_AND_LAST_WEEK,
+    THIS_AND_LAST_MONTH,
+    CUSTOM,
+}
+
+sealed interface BlotterPeriod {
+    data class Preset(val preset: PeriodPreset) : BlotterPeriod {
+        init {
+            require(preset != PeriodPreset.CUSTOM) { "Use BlotterPeriod.Custom for custom date ranges" }
+        }
+    }
+
+    data class Custom(
+        val startDate: LocalDate,
+        val endDate: LocalDate,
+    ) : BlotterPeriod
+
+    fun toDateRange(today: LocalDate): LocalDateRange = when (this) {
+        is Custom -> {
+            if (startDate <= endDate) startDate..endDate else endDate..startDate
+        }
+        is Preset -> preset.resolveDateRange(today)
+    }
+}
+
+fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this) {
+    PeriodPreset.TODAY -> today..today
+    PeriodPreset.YESTERDAY -> {
+        val yesterday = today.minus(1, DateTimeUnit.DAY)
+        yesterday..yesterday
+    }
+    PeriodPreset.THIS_WEEK -> {
+        val weekStart = today.startOfIsoWeek()
+        weekStart..weekStart.plus(6, DateTimeUnit.DAY)
+    }
+    PeriodPreset.THIS_MONTH -> {
+        val monthStart = LocalDate(today.year, today.month, 1)
+        val monthEnd = monthStart.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+        monthStart..monthEnd
+    }
+    PeriodPreset.LAST_WEEK -> {
+        val lastWeekStart = today.startOfIsoWeek().minus(7, DateTimeUnit.DAY)
+        lastWeekStart..lastWeekStart.plus(6, DateTimeUnit.DAY)
+    }
+    PeriodPreset.LAST_MONTH -> {
+        val lastMonthStart = LocalDate(today.year, today.month, 1).minus(1, DateTimeUnit.MONTH)
+        val lastMonthEnd = lastMonthStart.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+        lastMonthStart..lastMonthEnd
+    }
+    PeriodPreset.THIS_AND_LAST_WEEK -> {
+        val start = today.startOfIsoWeek().minus(7, DateTimeUnit.DAY)
+        val end = today.startOfIsoWeek().plus(6, DateTimeUnit.DAY)
+        start..end
+    }
+    PeriodPreset.THIS_AND_LAST_MONTH -> {
+        val start = LocalDate(today.year, today.month, 1).minus(1, DateTimeUnit.MONTH)
+        val end = LocalDate(today.year, today.month, 1)
+            .plus(1, DateTimeUnit.MONTH)
+            .minus(1, DateTimeUnit.DAY)
+        start..end
+    }
+    PeriodPreset.CUSTOM -> today..today
+}
+
+private fun LocalDate.startOfIsoWeek(): LocalDate {
+    val daysSinceMonday = when (dayOfWeek) {
+        DayOfWeek.MONDAY -> 0
+        DayOfWeek.TUESDAY -> 1
+        DayOfWeek.WEDNESDAY -> 2
+        DayOfWeek.THURSDAY -> 3
+        DayOfWeek.FRIDAY -> 4
+        DayOfWeek.SATURDAY -> 5
+        DayOfWeek.SUNDAY -> 6
+    }
+    return minus(daysSinceMonday, DateTimeUnit.DAY)
+}
+
+data class BlotterFilterCriteria(
+    val period: BlotterPeriod? = null,
+    val accountId: AccountId? = null,
+    val currencyId: CurrencyId? = null,
+    val categoryIds: Set<CategoryId> = emptySet(),
+    val payeeIds: Set<PayeeId> = emptySet(),
+    val projectIds: Set<ProjectId> = emptySet(),
+    val locationIds: Set<LocationId> = emptySet(),
+    val noteQuery: String? = null,
+    val status: TransactionStatus? = null,
+) {
+    val normalizedNoteQuery: String?
+        get() = noteQuery?.trim()?.takeIf(String::isNotEmpty)
+
+    val activeCount: Int
+        get() = listOf(
+            period != null,
+            accountId != null,
+            currencyId != null,
+            categoryIds.isNotEmpty(),
+            payeeIds.isNotEmpty(),
+            projectIds.isNotEmpty(),
+            locationIds.isNotEmpty(),
+            normalizedNoteQuery != null,
+            status != null,
+        ).count { it }
+
+    val isActive: Boolean
+        get() = activeCount > 0
+
+    /**
+     * When filtering by category or project, expand split transactions into their child items
+     * because split parents do not carry per-split categories or projects.
+     */
+    val shouldExpandSplits: Boolean
+        get() = categoryIds.isNotEmpty() || projectIds.isNotEmpty()
+
+    companion object {
+        val EMPTY = BlotterFilterCriteria()
+    }
+}
+
+data class CategoryTreeNode(
+    val category: Category,
+    val depth: Int,
+)
+
+object BlotterFilterUtils {
+
+    private val whitespaceRegex = Regex("\\s+")
+
+    /**
+     * Builds a lowercase SQLite `LIKE` pattern (using `\` as the escape character) matching all
+     * whitespace-separated tokens in order, mirroring Financisto's note filter.
+     */
+    fun buildNoteLikePattern(rawQuery: String?): String? {
+        val trimmed = rawQuery?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val escapedTokens = trimmed.split(whitespaceRegex)
+            .filter(String::isNotEmpty)
+            .map { token ->
+                token.lowercase()
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_")
+            }
+        if (escapedTokens.isEmpty()) return null
+        return "%${escapedTokens.joinToString("%")}%"
+    }
+
+    /**
+     * Expands [selectedIds] to include every descendant category in [allCategories].
+     */
+    fun expandCategoryIds(
+        selectedIds: Set<CategoryId>,
+        allCategories: List<Category>,
+    ): Set<CategoryId> {
+        if (selectedIds.isEmpty()) return emptySet()
+
+        val childrenByParent = allCategories.groupBy { it.parentId }
+        val expanded = LinkedHashSet<CategoryId>()
+        val queue = ArrayDeque<CategoryId>()
+
+        for (id in selectedIds) {
+            if (expanded.add(id)) {
+                queue.addLast(id)
+            }
+        }
+
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            for (child in childrenByParent[current].orEmpty()) {
+                if (expanded.add(child.id)) {
+                    queue.addLast(child.id)
+                }
+            }
+        }
+
+        return expanded
+    }
+
+    /**
+     * Flattens [categories] into pre-order tree depth order for hierarchical selection UIs.
+     */
+    fun flattenCategoryTree(categories: List<Category>): List<CategoryTreeNode> {
+        if (categories.isEmpty()) return emptyList()
+
+        val byId = categories.associateBy { it.id }
+        val comparator = compareBy<Category> { it.type.ordinal }
+            .thenBy { it.sortOrder }
+            .thenBy { it.title.lowercase() }
+
+        val childrenByParent = categories.groupBy { category ->
+            val parentId = category.parentId
+            if (parentId != null && parentId in byId && parentId != category.id) parentId else null
+        }
+
+        val result = ArrayList<CategoryTreeNode>(categories.size)
+        val visited = HashSet<CategoryId>(categories.size)
+
+        fun visit(parentId: CategoryId?, depth: Int) {
+            val children = childrenByParent[parentId].orEmpty().sortedWith(comparator)
+            for (child in children) {
+                if (visited.add(child.id)) {
+                    result.add(CategoryTreeNode(category = child, depth = depth))
+                    visit(child.id, depth + 1)
+                }
+            }
+        }
+
+        visit(parentId = null, depth = 0)
+
+        // Append any categories stuck in a cycle so nothing is lost.
+        categories.filter { it.id !in visited }
+            .sortedWith(comparator)
+            .forEach { orphan ->
+                result.add(CategoryTreeNode(category = orphan, depth = 0))
+            }
+
+        return result
+    }
+}

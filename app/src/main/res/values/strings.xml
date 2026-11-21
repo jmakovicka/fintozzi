@@ -47,6 +47,51 @@
     <string name="blotter_no_category">No category</string>
     <string name="blotter_empty_title">No transactions yet</string>
     <string name="blotter_empty_subtitle">Tap + to record a transaction, or restore a backup from Menu.</string>
+    <string name="blotter_empty_filtered_title">No matching transactions</string>
+    <string name="blotter_empty_filtered_subtitle">Try adjusting or clearing the active filters.</string>
+
+    <!-- Blotter filter -->
+    <string name="blotter_filter_title">Filter</string>
+    <string name="blotter_filter_no_filter">No filter</string>
+    <string name="blotter_filter_apply">Apply</string>
+    <string name="blotter_filter_cancel">Cancel</string>
+    <string name="blotter_filter_clear">Clear</string>
+    <string name="blotter_filter_clear_all">Clear all</string>
+    <string name="blotter_filter_done">Done</string>
+    <string name="blotter_filter_back">Back</string>
+    <string name="blotter_filter_remove">Remove filter</string>
+    <string name="blotter_filter_search_placeholder">Search…</string>
+    <string name="blotter_filter_empty_options">No items available</string>
+    <string name="blotter_filter_period">Period</string>
+    <string name="blotter_filter_account">Account</string>
+    <string name="blotter_filter_currency">Currency</string>
+    <string name="blotter_filter_categories">Categories</string>
+    <string name="blotter_filter_categories_hint">Selecting a parent category also includes its subcategories.</string>
+    <string name="blotter_filter_payees">Payees</string>
+    <string name="blotter_filter_projects">Projects</string>
+    <string name="blotter_filter_locations">Locations</string>
+    <string name="blotter_filter_note">Note</string>
+    <string name="blotter_filter_note_placeholder">Text contained in note</string>
+    <string name="blotter_filter_note_hint">Matches transactions whose note contains all entered words.</string>
+    <string name="blotter_filter_note_summary">Contains \"%1$s\"</string>
+    <string name="blotter_filter_status">Status</string>
+    <string name="blotter_filter_period_today">Today</string>
+    <string name="blotter_filter_period_yesterday">Yesterday</string>
+    <string name="blotter_filter_period_this_week">This week</string>
+    <string name="blotter_filter_period_this_month">This month</string>
+    <string name="blotter_filter_period_last_week">Last week</string>
+    <string name="blotter_filter_period_last_month">Last month</string>
+    <string name="blotter_filter_period_this_and_last_week">This and last week</string>
+    <string name="blotter_filter_period_this_and_last_month">This and last month</string>
+    <string name="blotter_filter_period_custom">Custom range</string>
+    <string name="blotter_filter_period_from">From</string>
+    <string name="blotter_filter_period_to">To</string>
+    <string name="blotter_filter_multi_summary">%1$s +%2$d</string>
+    <string name="transaction_status_restored">Restored</string>
+    <string name="transaction_status_pending">Pending</string>
+    <string name="transaction_status_unreconciled">Unreconciled</string>
+    <string name="transaction_status_cleared">Cleared</string>
+    <string name="transaction_status_reconciled">Reconciled</string>
 
     <!-- Menu screen -->
     <string name="menu_preferences_title">Preferences</string>

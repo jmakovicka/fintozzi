@@ -6,6 +6,10 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +50,22 @@ interface BlotterDao {
             FROM
                 `Transaction`
                 ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
+        """
+
+        private const val V_FILTERED_BLOTTER_COMMON = """
+            `Transaction`.type = :type AND
+            (:periodStart IS NULL OR `Transaction`.datetime >= :periodStart) AND
+            (:periodEndExclusive IS NULL OR `Transaction`.datetime < :periodEndExclusive) AND
+            (:currencyId IS NULL OR a1.currencyId = :currencyId) AND
+            (:hasCategoryFilter = 0 OR `Transaction`.categoryId IN (:categoryIds)) AND
+            (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
+            (:hasProjectFilter = 0 OR `Transaction`.projectId IN (:projectIds)) AND
+            (:hasLocationFilter = 0 OR COALESCE(`Transaction`.locationId, parent_tx.locationId) IN (:locationIds)) AND
+            (:notePattern IS NULL OR
+                LOWER(COALESCE(`Transaction`.note, '')) LIKE :notePattern ESCAPE '\' OR
+                LOWER(COALESCE(parent_tx.note, '')) LIKE :notePattern ESCAPE '\'
+            ) AND
+            (:status IS NULL OR `Transaction`.status = :status)
         """
     }
 
@@ -91,17 +111,76 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
+        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         WHERE
-            `Transaction`.type = :type AND
-            `Transaction`.parentId IS NULL
+            $V_FILTERED_BLOTTER_COMMON AND
+            (
+                (:expandSplits = 0 AND (
+                    (:accountId IS NULL AND `Transaction`.parentId IS NULL) OR
+                    (:accountId IS NOT NULL AND ($V_ACCOUNT_FILTER))
+                ))
+                OR
+                (:expandSplits = 1 AND `Transaction`.isSplitParent = 0 AND (
+                    :accountId IS NULL OR
+                    `Transaction`.fromAccountId = :accountId OR
+                    `Transaction`.toAccountId = :accountId
+                ))
+            )
         ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
         LIMIT :limit OFFSET :offset
         """
     )
-    suspend fun getGlobalBlotterPage(
+    suspend fun getFilteredBlotterPage(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasProjectFilter: Boolean,
+        projectIds: List<ProjectId>,
+        hasLocationFilter: Boolean,
+        locationIds: List<LocationId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        expandSplits: Boolean,
         limit: Int,
         offset: Int,
-        type: TransactionType = TransactionType.REGULAR
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterEntry>
+
+    @Query(
+        """
+        $V_BLOTTER
+        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        WHERE
+            $V_FILTERED_BLOTTER_COMMON AND
+            `Transaction`.isSplitParent = 0 AND
+            (
+                :accountId IS NULL OR
+                `Transaction`.fromAccountId = :accountId OR
+                `Transaction`.toAccountId = :accountId
+            )
+        """
+    )
+    suspend fun getFilteredTransactionsForTotal(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasProjectFilter: Boolean,
+        projectIds: List<ProjectId>,
+        hasLocationFilter: Boolean,
+        locationIds: List<LocationId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
     @Query(

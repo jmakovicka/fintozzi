@@ -7,32 +7,54 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.LocationDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 internal enum class BlotterEntryKind {
@@ -79,43 +101,275 @@ internal sealed interface BlotterTotalUiModel {
     data object MissingRate : BlotterTotalUiModel
 }
 
+internal data class AccountFilterOption(
+    val id: AccountId,
+    val title: String,
+    val currencySymbol: String,
+    val isActive: Boolean,
+)
+
+internal data class CurrencyFilterOption(
+    val id: CurrencyId,
+    val name: String,
+    val title: String,
+    val symbol: String,
+)
+
+internal data class CategoryFilterOption(
+    val id: CategoryId,
+    val title: String,
+    val depth: Int,
+    val type: CategoryType,
+    val isActive: Boolean,
+)
+
+internal data class PayeeFilterOption(
+    val id: PayeeId,
+    val title: String,
+    val isActive: Boolean,
+)
+
+internal data class ProjectFilterOption(
+    val id: ProjectId,
+    val title: String,
+    val isActive: Boolean,
+)
+
+internal data class LocationFilterOption(
+    val id: LocationId,
+    val name: String,
+    val isActive: Boolean,
+)
+
+internal data class BlotterFilterOptions(
+    val accounts: List<AccountFilterOption> = emptyList(),
+    val currencies: List<CurrencyFilterOption> = emptyList(),
+    val categories: List<CategoryFilterOption> = emptyList(),
+    val payees: List<PayeeFilterOption> = emptyList(),
+    val projects: List<ProjectFilterOption> = emptyList(),
+    val locations: List<LocationFilterOption> = emptyList(),
+)
+
+private data class ReferenceEntities(
+    val accounts: List<Account>,
+    val currencies: List<Currency>,
+    val categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
+    val payees: List<Payee>,
+    val projects: List<Project>,
+    val locations: List<Location>,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class BlotterViewModel @Inject constructor(
     private val blotterRepository: BlotterRepository,
+    accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
+    private val categoryDao: CategoryDao,
+    payeeDao: PayeeDao,
+    projectDao: ProjectDao,
+    locationDao: LocationDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
 ) : ViewModel() {
 
     private val currentPagingSource = AtomicReference<BlotterPagingSource<BlotterListItemUiModel>?>(null)
 
-    val items: Flow<PagingData<BlotterListItemUiModel>> = Pager(
-        config = PagingConfig(
-            pageSize = PAGE_SIZE,
-            initialLoadSize = PAGE_SIZE,
-            prefetchDistance = PREFETCH_DISTANCE,
-            enablePlaceholders = false,
-        ),
-        pagingSourceFactory = {
-            var cachedCurrencies: Map<CurrencyId, Currency>? = null
-            BlotterPagingSource { limit, offset ->
-                val currencies = cachedCurrencies ?: currencyDao.getAll()
-                    .associateBy { it.id }
-                    .also { cachedCurrencies = it }
-                blotterRepository.getGlobalBlotterPage(limit = limit, offset = offset)
-                    .map { entry -> entry.toBlotterListItemUiModel(currencies) }
-            }.also { currentPagingSource.set(it) }
-        },
-    ).flow.cachedIn(viewModelScope)
+    private val _filter = MutableStateFlow(BlotterFilterCriteria.EMPTY)
+    val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
+
+    private val primaryReferenceEntities = combine(
+        accountDao.observeAll(),
+        currencyDao.observeAll(),
+        categoryDao.observeAll(),
+    ) { accounts, currencies, categories ->
+        Triple(accounts, currencies, categories)
+    }
+
+    private val secondaryReferenceEntities = combine(
+        payeeDao.observeAll(),
+        projectDao.observeAll(),
+        locationDao.observeAll(),
+    ) { payees, projects, locations ->
+        Triple(payees, projects, locations)
+    }
+
+    private val referenceEntities: Flow<ReferenceEntities> = combine(
+        primaryReferenceEntities,
+        secondaryReferenceEntities,
+    ) { (accounts, currencies, categories), (payees, projects, locations) ->
+        ReferenceEntities(
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            payees = payees,
+            projects = projects,
+            locations = locations,
+        )
+    }
+
+    val filterOptions: StateFlow<BlotterFilterOptions> = referenceEntities
+        .mapLatest { refs ->
+            withContext(Dispatchers.Default) {
+                val currencyById = refs.currencies.associateBy { it.id }
+
+                val accountOptions = refs.accounts
+                    .sortedWith(
+                        compareByDescending<Account> { it.isActive }
+                            .thenByDescending { it.sortOrder }
+                            .thenBy { it.title.lowercase() }
+                    )
+                    .map { account ->
+                        AccountFilterOption(
+                            id = account.id,
+                            title = account.title,
+                            currencySymbol = currencyById[account.currencyId]?.symbol.orEmpty(),
+                            isActive = account.isActive,
+                        )
+                    }
+
+                val currencyOptions = refs.currencies
+                    .sortedWith(
+                        compareByDescending<Currency> { it.isDefault }
+                            .thenBy { it.name.lowercase() }
+                    )
+                    .map { currency ->
+                        CurrencyFilterOption(
+                            id = currency.id,
+                            name = currency.name,
+                            title = currency.title,
+                            symbol = currency.symbol,
+                        )
+                    }
+
+                val categoryOptions = BlotterFilterUtils.flattenCategoryTree(refs.categories)
+                    .map { node ->
+                        CategoryFilterOption(
+                            id = node.category.id,
+                            title = node.category.title,
+                            depth = node.depth,
+                            type = node.category.type,
+                            isActive = node.category.isActive,
+                        )
+                    }
+
+                val payeeOptions = refs.payees
+                    .mapNotNull { payee ->
+                        val title = payee.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                        PayeeFilterOption(id = payee.id, title = title, isActive = payee.isActive)
+                    }
+                    .sortedWith(
+                        compareByDescending<PayeeFilterOption> { it.isActive }
+                            .thenBy { it.title.lowercase() }
+                    )
+
+                val projectOptions = refs.projects
+                    .mapNotNull { project ->
+                        val title = project.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                        ProjectFilterOption(id = project.id, title = title, isActive = project.isActive)
+                    }
+                    .sortedWith(
+                        compareByDescending<ProjectFilterOption> { it.isActive }
+                            .thenBy { it.title.lowercase() }
+                    )
+
+                val locationOptions = refs.locations
+                    .mapNotNull { location ->
+                        val name = location.name.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                        LocationFilterOption(id = location.id, name = name, isActive = location.isActive)
+                    }
+                    .sortedWith(
+                        compareByDescending<LocationFilterOption> { it.isActive }
+                            .thenBy { it.name.lowercase() }
+                    )
+
+                BlotterFilterOptions(
+                    accounts = accountOptions,
+                    currencies = currencyOptions,
+                    categories = categoryOptions,
+                    payees = payeeOptions,
+                    projects = projectOptions,
+                    locations = locationOptions,
+                )
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = BlotterFilterOptions(),
+        )
+
+    val items: Flow<PagingData<BlotterListItemUiModel>> = _filter
+        .flatMapLatest { criteria ->
+            Pager(
+                config = PagingConfig(
+                    pageSize = PAGE_SIZE,
+                    initialLoadSize = PAGE_SIZE,
+                    prefetchDistance = PREFETCH_DISTANCE,
+                    enablePlaceholders = false,
+                ),
+                pagingSourceFactory = {
+                    var cachedCurrencies: Map<CurrencyId, Currency>? = null
+                    var cachedExpandedCategories: Set<CategoryId>? = null
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
+
+                    BlotterPagingSource { limit, offset ->
+                        val currencies = cachedCurrencies ?: currencyDao.getAll()
+                            .associateBy { it.id }
+                            .also { cachedCurrencies = it }
+                        val expandedCategoryIds = cachedExpandedCategories ?: run {
+                            if (criteria.categoryIds.isEmpty()) {
+                                emptySet()
+                            } else {
+                                BlotterFilterUtils.expandCategoryIds(
+                                    selectedIds = criteria.categoryIds,
+                                    allCategories = categoryDao.getAll(),
+                                )
+                            }
+                        }.also { cachedExpandedCategories = it }
+
+                        blotterRepository.getFilteredBlotterPage(
+                            criteria = criteria,
+                            expandedCategoryIds = expandedCategoryIds,
+                            today = today,
+                            limit = limit,
+                            offset = offset,
+                        ).map { entry -> entry.toBlotterListItemUiModel(currencies) }
+                    }.also { currentPagingSource.set(it) }
+                },
+            ).flow
+        }
+        .cachedIn(viewModelScope)
 
     val total: StateFlow<BlotterTotalUiModel?> = combine(
+        _filter,
         blotterRepository.observeGlobalBlotterCount(),
-        currencyDao.observeAll(),
+        primaryReferenceEntities,
         currencyExchangeRateDao.observeAll(),
-    ) { _, _, _ -> }
-        .mapLatest {
+    ) { criteria, _, (accounts, currencies, categories), _ ->
+        Triple(criteria, accounts to currencies, categories)
+    }
+        .mapLatest { (criteria, accountsAndCurrencies, categories) ->
             withContext(Dispatchers.Default) {
-                when (val result = blotterRepository.getBlotterTotalInHomeCurrency()) {
+                val (accounts, currencies) = accountsAndCurrencies
+                val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
+                    emptySet()
+                } else {
+                    BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                }
+                val today = Clock.System.now()
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .date
+                when (
+                    val result = blotterRepository.getFilteredBlotterTotal(
+                        criteria = criteria,
+                        expandedCategoryIds = expandedCategoryIds,
+                        accounts = accounts.associateBy { it.id },
+                        currencies = currencies.associateBy { it.id },
+                        today = today,
+                    )
+                ) {
                     BlotterTotalResult.Empty -> null
                     BlotterTotalResult.MissingExchangeRate -> BlotterTotalUiModel.MissingRate
                     is BlotterTotalResult.Value -> BlotterTotalUiModel.Value(
@@ -142,6 +396,14 @@ internal class BlotterViewModel @Inject constructor(
                     currentPagingSource.get()?.invalidate()
                 }
         }
+    }
+
+    fun applyFilter(criteria: BlotterFilterCriteria) {
+        _filter.value = criteria.copy(noteQuery = criteria.normalizedNoteQuery)
+    }
+
+    fun clearFilter() {
+        _filter.value = BlotterFilterCriteria.EMPTY
     }
 
     private companion object {

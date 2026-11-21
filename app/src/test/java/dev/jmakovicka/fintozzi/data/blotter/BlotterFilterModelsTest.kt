@@ -1,0 +1,168 @@
+package dev.jmakovicka.fintozzi.data.blotter
+
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import kotlinx.datetime.LocalDate
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class BlotterFilterModelsTest {
+
+    // Wednesday, 2026-03-04 (leap-year non-leap February boundary check too)
+    private val refWednesday = LocalDate(2026, 3, 4)
+
+    @Test
+    fun `period presets resolve expected inclusive date ranges`() {
+        assertEquals(
+            LocalDate(2026, 3, 4)..LocalDate(2026, 3, 4),
+            PeriodPreset.TODAY.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 3, 3)..LocalDate(2026, 3, 3),
+            PeriodPreset.YESTERDAY.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 3, 2)..LocalDate(2026, 3, 8),
+            PeriodPreset.THIS_WEEK.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 23)..LocalDate(2026, 3, 1),
+            PeriodPreset.LAST_WEEK.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 23)..LocalDate(2026, 3, 8),
+            PeriodPreset.THIS_AND_LAST_WEEK.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 3, 1)..LocalDate(2026, 3, 31),
+            PeriodPreset.THIS_MONTH.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 1)..LocalDate(2026, 2, 28),
+            PeriodPreset.LAST_MONTH.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 1)..LocalDate(2026, 3, 31),
+            PeriodPreset.THIS_AND_LAST_MONTH.resolveDateRange(refWednesday),
+        )
+    }
+
+    @Test
+    fun `this week handles Sunday as end of ISO week`() {
+        val sunday = LocalDate(2026, 3, 8)
+        assertEquals(
+            LocalDate(2026, 3, 2)..LocalDate(2026, 3, 8),
+            PeriodPreset.THIS_WEEK.resolveDateRange(sunday),
+        )
+    }
+
+    @Test
+    fun `custom period normalizes reversed start and end dates`() {
+        val reversed = BlotterPeriod.Custom(
+            startDate = LocalDate(2026, 5, 20),
+            endDate = LocalDate(2026, 5, 10),
+        )
+        assertEquals(
+            LocalDate(2026, 5, 10)..LocalDate(2026, 5, 20),
+            reversed.toDateRange(refWednesday),
+        )
+    }
+
+    @Test
+    fun `buildNoteLikePattern escapes wildcards and joins tokens with percent`() {
+        assertNull(BlotterFilterUtils.buildNoteLikePattern(null))
+        assertNull(BlotterFilterUtils.buildNoteLikePattern("   "))
+        assertEquals("%coffee%", BlotterFilterUtils.buildNoteLikePattern("Coffee"))
+        assertEquals("%morning%espresso%", BlotterFilterUtils.buildNoteLikePattern("  Morning   Espresso "))
+        assertEquals(
+            "%50\\%\\_off\\\\deal%",
+            BlotterFilterUtils.buildNoteLikePattern("50%_off\\deal"),
+        )
+    }
+
+    @Test
+    fun `expandCategoryIds includes all nested descendants and handles cycles`() {
+        val categories = listOf(
+            Category(id = CategoryId(1), title = "Food", parentId = null),
+            Category(id = CategoryId(2), title = "Groceries", parentId = CategoryId(1)),
+            Category(id = CategoryId(3), title = "Organic", parentId = CategoryId(2)),
+            Category(id = CategoryId(4), title = "Transport", parentId = null),
+            Category(id = CategoryId(5), title = "CycleA", parentId = CategoryId(6)),
+            Category(id = CategoryId(6), title = "CycleB", parentId = CategoryId(5)),
+        )
+
+        assertEquals(
+            setOf(CategoryId(1), CategoryId(2), CategoryId(3)),
+            BlotterFilterUtils.expandCategoryIds(setOf(CategoryId(1)), categories),
+        )
+        assertEquals(
+            setOf(CategoryId(2), CategoryId(3), CategoryId(4)),
+            BlotterFilterUtils.expandCategoryIds(setOf(CategoryId(2), CategoryId(4)), categories),
+        )
+        assertEquals(
+            setOf(CategoryId(5), CategoryId(6)),
+            BlotterFilterUtils.expandCategoryIds(setOf(CategoryId(5)), categories),
+        )
+    }
+
+    @Test
+    fun `flattenCategoryTree orders parents before indented children`() {
+        val categories = listOf(
+            Category(id = CategoryId(3), title = "Supermarket", parentId = CategoryId(1), type = CategoryType.EXPENSE),
+            Category(id = CategoryId(2), title = "Salary", parentId = null, type = CategoryType.INCOME),
+            Category(id = CategoryId(1), title = "Food", parentId = null, type = CategoryType.EXPENSE),
+            Category(id = CategoryId(4), title = "Bakery", parentId = CategoryId(1), type = CategoryType.EXPENSE),
+        )
+
+        val flattened = BlotterFilterUtils.flattenCategoryTree(categories)
+        assertEquals(
+            listOf(
+                "Food" to 0,
+                "Bakery" to 1,
+                "Supermarket" to 1,
+                "Salary" to 0,
+            ),
+            flattened.map { it.category.title to it.depth },
+        )
+    }
+
+    @Test
+    fun `filter criteria tracks active count and split expansion`() {
+        assertFalse(BlotterFilterCriteria.EMPTY.isActive)
+        assertEquals(0, BlotterFilterCriteria.EMPTY.activeCount)
+        assertFalse(BlotterFilterCriteria.EMPTY.shouldExpandSplits)
+
+        val accountAndStatus = BlotterFilterCriteria(
+            accountId = AccountId(1),
+            status = TransactionStatus.CLEARED,
+            noteQuery = "   ",
+        )
+        assertTrue(accountAndStatus.isActive)
+        assertEquals(2, accountAndStatus.activeCount)
+        assertFalse(accountAndStatus.shouldExpandSplits)
+
+        val full = BlotterFilterCriteria(
+            period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
+            accountId = AccountId(1),
+            currencyId = CurrencyId(1),
+            categoryIds = setOf(CategoryId(2)),
+            payeeIds = setOf(PayeeId(3)),
+            projectIds = setOf(ProjectId(4)),
+            locationIds = setOf(LocationId(5)),
+            noteQuery = "trip",
+            status = TransactionStatus.RECONCILED,
+        )
+        assertEquals(9, full.activeCount)
+        assertTrue(full.shouldExpandSplits)
+    }
+}

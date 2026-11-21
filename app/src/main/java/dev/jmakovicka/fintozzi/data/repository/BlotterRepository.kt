@@ -1,11 +1,17 @@
 package dev.jmakovicka.fintozzi.data.repository
 
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
+import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -114,8 +120,39 @@ class BlotterRepository @Inject constructor(
         return calculateTotalBalance(toCurrencyId, transactions)
     }
 
-    suspend fun getGlobalBlotterPage(limit: Int, offset: Int): List<BlotterEntry> =
-        blotterDao.getGlobalBlotterPage(limit = limit, offset = offset)
+    suspend fun getFilteredBlotterPage(
+        criteria: BlotterFilterCriteria,
+        expandedCategoryIds: Set<CategoryId>,
+        today: LocalDate,
+        limit: Int,
+        offset: Int,
+    ): List<BlotterEntry> {
+        val (periodStart, periodEndExclusive) = dateRangeToInstants(criteria.period?.toDateRange(today))
+        val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
+        val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
+        val hasProjectFilter = criteria.projectIds.isNotEmpty()
+        val hasLocationFilter = criteria.locationIds.isNotEmpty()
+
+        return blotterDao.getFilteredBlotterPage(
+            periodStart = periodStart,
+            periodEndExclusive = periodEndExclusive,
+            accountId = criteria.accountId,
+            currencyId = criteria.currencyId,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = if (hasCategoryFilter) expandedCategoryIds.toList() else SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = hasPayeeFilter,
+            payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else SENTINEL_PAYEE_IDS,
+            hasProjectFilter = hasProjectFilter,
+            projectIds = if (hasProjectFilter) criteria.projectIds.toList() else SENTINEL_PROJECT_IDS,
+            hasLocationFilter = hasLocationFilter,
+            locationIds = if (hasLocationFilter) criteria.locationIds.toList() else SENTINEL_LOCATION_IDS,
+            notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
+            status = criteria.status,
+            expandSplits = criteria.shouldExpandSplits,
+            limit = limit,
+            offset = offset,
+        )
+    }
 
     fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
 
@@ -126,14 +163,54 @@ class BlotterRepository @Inject constructor(
         return calculateTotalBalance(homeCurrency.id, transactions)
     }
 
-    suspend fun getBlotterTotalInHomeCurrency(): BlotterTotalResult {
-        val homeCurrency = blotterDao.getHomeCurrency() ?: return BlotterTotalResult.Empty
-        val transactions = blotterDao.getAllTransactionsExcludeSplits()
+    suspend fun getFilteredBlotterTotal(
+        criteria: BlotterFilterCriteria,
+        expandedCategoryIds: Set<CategoryId>,
+        accounts: Map<AccountId, Account>,
+        currencies: Map<CurrencyId, Currency>,
+        today: LocalDate,
+    ): BlotterTotalResult {
+        val targetCurrency = when {
+            criteria.accountId != null -> accounts[criteria.accountId]?.currencyId?.let { currencies[it] }
+                ?: currencies.values.firstOrNull { it.isDefault }
+                ?: blotterDao.getHomeCurrency()
+            criteria.currencyId != null -> currencies[criteria.currencyId]
+                ?: currencies.values.firstOrNull { it.isDefault }
+                ?: blotterDao.getHomeCurrency()
+            else -> currencies.values.firstOrNull { it.isDefault }
+                ?: blotterDao.getHomeCurrency()
+        } ?: return BlotterTotalResult.Empty
+
+        val (periodStart, periodEndExclusive) = dateRangeToInstants(criteria.period?.toDateRange(today))
+        val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
+        val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
+        val hasProjectFilter = criteria.projectIds.isNotEmpty()
+        val hasLocationFilter = criteria.locationIds.isNotEmpty()
+
+        val transactions = blotterDao.getFilteredTransactionsForTotal(
+            periodStart = periodStart,
+            periodEndExclusive = periodEndExclusive,
+            accountId = criteria.accountId,
+            currencyId = criteria.currencyId,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = if (hasCategoryFilter) expandedCategoryIds.toList() else SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = hasPayeeFilter,
+            payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else SENTINEL_PAYEE_IDS,
+            hasProjectFilter = hasProjectFilter,
+            projectIds = if (hasProjectFilter) criteria.projectIds.toList() else SENTINEL_PROJECT_IDS,
+            hasLocationFilter = hasLocationFilter,
+            locationIds = if (hasLocationFilter) criteria.locationIds.toList() else SENTINEL_LOCATION_IDS,
+            notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
+            status = criteria.status,
+        )
         if (transactions.isEmpty()) return BlotterTotalResult.Empty
 
-        val total = calculateTotalBalance(homeCurrency.id, transactions)
-            ?: return BlotterTotalResult.MissingExchangeRate
-        return BlotterTotalResult.Value(amount = total, currency = homeCurrency)
+        val total = calculateTotalBalance(
+            targetCurrencyId = targetCurrency.id,
+            transactions = transactions,
+            accountId = criteria.accountId,
+        ) ?: return BlotterTotalResult.MissingExchangeRate
+        return BlotterTotalResult.Value(amount = total, currency = targetCurrency)
     }
 
     private fun getConvertedAmount(
@@ -324,5 +401,12 @@ class BlotterRepository @Inject constructor(
         val minDate = entries.minOf { it.transaction.datetime }.toLocalDateTime(TimeZone.UTC).date
         val maxDate = entries.maxOf { it.transaction.datetime }.toLocalDateTime(TimeZone.UTC).date
         return minDate..maxDate
+    }
+
+    private companion object {
+        val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
+        val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
+        val SENTINEL_PROJECT_IDS = listOf(ProjectId(-1))
+        val SENTINEL_LOCATION_IDS = listOf(LocationId(-1))
     }
 }
