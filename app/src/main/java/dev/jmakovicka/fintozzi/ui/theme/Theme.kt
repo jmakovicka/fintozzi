@@ -30,16 +30,22 @@ private val LightColorScheme = lightColorScheme(
 data class FintozziExtendedColors(
     val positiveAmount: Color,
     val negativeAmount: Color,
+    val positiveAmountMuted: Color,
+    val negativeAmountMuted: Color,
 )
 
 private val LightExtendedColors = FintozziExtendedColors(
     positiveAmount = PositiveAmountLight,
     negativeAmount = NegativeAmountLight,
+    positiveAmountMuted = PositiveAmountMutedLight,
+    negativeAmountMuted = NegativeAmountMutedLight,
 )
 
 private val DarkExtendedColors = FintozziExtendedColors(
     positiveAmount = PositiveAmountDark,
     negativeAmount = NegativeAmountDark,
+    positiveAmountMuted = PositiveAmountMutedDark,
+    negativeAmountMuted = NegativeAmountMutedDark,
 )
 
 val LocalFintozziColors = staticCompositionLocalOf { LightExtendedColors }

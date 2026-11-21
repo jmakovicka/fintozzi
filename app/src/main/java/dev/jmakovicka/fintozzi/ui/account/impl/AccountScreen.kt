@@ -230,6 +230,7 @@ private fun AccountListRow(
                 )
             }
 
+            val isAmountMuted = !item.isIncludeIntoTotals || !item.isActive
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -237,10 +238,10 @@ private fun AccountListRow(
                 Text(
                     text = item.formattedPrimaryAmount,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (isAmountMuted) FontWeight.Medium else FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = amountColor(item.primaryAmountSign),
+                    color = amountColor(item.primaryAmountSign, muted = isAmountMuted),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -250,7 +251,7 @@ private fun AccountListRow(
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFeatureSettings = "tnum",
                         ),
-                        color = amountColor(item.secondaryAmountSign),
+                        color = amountColor(item.secondaryAmountSign, muted = isAmountMuted),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -446,9 +447,17 @@ private fun EmptyAccountsState(
 }
 
 @Composable
-private fun amountColor(sign: AmountSign): Color = when (sign) {
-    AmountSign.POSITIVE -> LocalFintozziColors.current.positiveAmount
-    AmountSign.NEGATIVE -> LocalFintozziColors.current.negativeAmount
+private fun amountColor(sign: AmountSign, muted: Boolean = false): Color = when (sign) {
+    AmountSign.POSITIVE -> if (muted) {
+        LocalFintozziColors.current.positiveAmountMuted
+    } else {
+        LocalFintozziColors.current.positiveAmount
+    }
+    AmountSign.NEGATIVE -> if (muted) {
+        LocalFintozziColors.current.negativeAmountMuted
+    } else {
+        LocalFintozziColors.current.negativeAmount
+    }
     AmountSign.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -550,6 +559,19 @@ private val previewAccountsState = AccountListUiState(
         ),
         AccountListItemUiModel(
             id = AccountId(4),
+            title = "Emergency Reserve",
+            type = AccountType.ASSET,
+            cardIssuer = null,
+            issuer = "Demo Bank",
+            number = null,
+            isActive = true,
+            isIncludeIntoTotals = false,
+            displayDate = Instant.fromEpochMilliseconds(1763424000000L),
+            formattedPrimaryAmount = "2,500.00 €",
+            primaryAmountSign = AmountSign.POSITIVE,
+        ),
+        AccountListItemUiModel(
+            id = AccountId(5),
             title = "Online Wallet",
             type = AccountType.ELECTRONIC,
             cardIssuer = "PAYPAL",
@@ -562,7 +584,7 @@ private val previewAccountsState = AccountListUiState(
             primaryAmountSign = AmountSign.ZERO,
         ),
         AccountListItemUiModel(
-            id = AccountId(5),
+            id = AccountId(6),
             title = "Old Savings Account",
             type = AccountType.ASSET,
             cardIssuer = null,
