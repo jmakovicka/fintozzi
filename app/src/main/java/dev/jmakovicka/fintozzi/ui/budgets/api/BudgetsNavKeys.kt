@@ -1,5 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.budgets.api
 
-import dev.jmakovicka.fintozzi.ui.TopNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.AppDestination
+import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
+import kotlinx.serialization.Serializable
 
-data object BudgetsNavKey : TopNavKey(Companion.AppDestination.BUDGETS)
+@Serializable
+data object BudgetsNavKey : TopNavKey {
+    override val destination: AppDestination = AppDestination.BUDGETS
+}

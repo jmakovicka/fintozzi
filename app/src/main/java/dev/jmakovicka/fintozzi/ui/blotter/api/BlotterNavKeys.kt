@@ -1,5 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.blotter.api
 
-import dev.jmakovicka.fintozzi.ui.TopNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.AppDestination
+import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
+import kotlinx.serialization.Serializable
 
-data object BlotterNavKey : TopNavKey(Companion.AppDestination.BLOTTER)
+@Serializable
+data object BlotterNavKey : TopNavKey {
+    override val destination: AppDestination = AppDestination.BLOTTER
+}

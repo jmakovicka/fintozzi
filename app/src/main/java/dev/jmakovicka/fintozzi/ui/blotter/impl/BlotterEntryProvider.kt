@@ -8,10 +8,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 
-fun EntryProviderScope<NavKey>.blotterEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.blotterEntryBuilder() {
     entry<BlotterNavKey> {
-        //TODO: Screen()
+        // TODO: BlotterScreen()
     }
 }
 
@@ -21,7 +22,7 @@ object BlotterModule {
 
     @IntoSet
     @Provides
-    fun provideBlotterEntryBuilder() : EntryProviderScope<NavKey>.() -> Unit = {
+    fun provideBlotterEntryBuilder(): EntryProviderInstaller = { _ ->
         blotterEntryBuilder()
     }
 }

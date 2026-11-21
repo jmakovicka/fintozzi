@@ -10,44 +10,52 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
-import dev.jmakovicka.fintozzi.ui.Navigator
-import dev.jmakovicka.fintozzi.ui.TopNavKey
-import dev.jmakovicka.fintozzi.ui.TopNavKey.Companion.AppDestination
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
+import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.rememberNavigationState
 import dev.jmakovicka.fintozzi.ui.reports.api.ReportsNavKey
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import javax.inject.Inject
+
+private val TOP_LEVEL_ROUTES: List<TopNavKey> = listOf(
+    AccountNavKey,
+    BlotterNavKey,
+    BudgetsNavKey,
+    ReportsNavKey,
+    MenuNavKey,
+)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var entryBuilders: Set<@JvmSuppressWildcards EntryProviderScope<NavKey>.() -> Unit>
-
-    @Inject
-    lateinit var navigator: Navigator
+    lateinit var entryBuilders: Set<@JvmSuppressWildcards EntryProviderInstaller>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             FintozziTheme {
-                FintozziApp(entryBuilders, navigator)
+                FintozziApp(entryBuilders = entryBuilders)
             }
         }
     }
@@ -55,10 +63,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FintozziApp(
-    entryBuilders: Set<@JvmSuppressWildcards EntryProviderScope<NavKey>.() -> Unit>,
-    navigator: Navigator
+    entryBuilders: Set<@JvmSuppressWildcards EntryProviderInstaller>,
 ) {
-    val entryProvider = entryProvider { entryBuilders.forEach { builder -> builder() } }
+    val navigationState = rememberNavigationState(
+        startRoute = AccountNavKey,
+        topLevelRoutes = TOP_LEVEL_ROUTES,
+    )
+    val navigator = remember(navigationState) { Navigator(navigationState) }
+    val entryProvider = remember(entryBuilders, navigator) {
+        entryProvider {
+            entryBuilders.forEach { builder -> builder(navigator) }
+        }
+    }
     FintozziApp(entryProvider = entryProvider, navigator = navigator)
 }
 
@@ -67,64 +83,41 @@ fun FintozziApp(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     navigator: Navigator,
 ) {
-    val currentScreen = navigator.backStack.lastOrNull()
+    val currentScreen = navigator.state.currentKey
+    val adaptiveLayoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(
+        currentWindowAdaptiveInfoV2()
+    )
 
     NavigationSuiteScaffold(
-        layoutType = when (currentScreen) {
-            // show the navigation bar for top screens
-            is TopNavKey -> NavigationSuiteType.NavigationBar
-            // hide it elsewhere
-            else -> NavigationSuiteType.None
+        layoutType = if (currentScreen is TopNavKey) {
+            adaptiveLayoutType
+        } else {
+            NavigationSuiteType.None
         },
         navigationSuiteItems = {
-            when (currentScreen) {
-                // show the navigation bar for top screens
-                is TopNavKey -> {
-                    AppDestination.entries.forEach {
-                        item(
-                            icon = {
-                                Icon(
-                                    it.icon,
-                                    contentDescription = it.label
-                                )
-                            },
-                            label = { Text(it.label) },
-                            selected = it == currentScreen.destination,
-                            onClick = {
-                                when (it) {
-                                    AppDestination.ACCOUNTS -> navigator.navigate(
-                                        AccountNavKey
-                                    )
-
-                                    AppDestination.BLOTTER -> navigator.navigate(
-                                        BlotterNavKey
-                                    )
-
-                                    AppDestination.BUDGETS -> navigator.navigate(
-                                        BudgetsNavKey
-                                    )
-
-                                    AppDestination.REPORTS -> navigator.navigate(
-                                        ReportsNavKey
-                                    )
-
-                                    AppDestination.MENU -> navigator.navigate(
-                                        MenuNavKey
-                                    )
-                                }
-                            }
-                        )
-                    }
+            if (currentScreen is TopNavKey) {
+                TOP_LEVEL_ROUTES.forEach { route ->
+                    val destination = route.destination
+                    item(
+                        icon = {
+                            Icon(
+                                destination.icon,
+                                contentDescription = destination.label,
+                            )
+                        },
+                        label = { Text(destination.label) },
+                        selected = route == navigator.state.topLevelRoute,
+                        onClick = { navigator.navigate(route) },
+                    )
                 }
             }
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             NavDisplay(
-                backStack = navigator.backStack,
+                entries = navigator.state.toDecoratedEntries(entryProvider),
                 onBack = navigator::navigateBack,
                 modifier = Modifier.padding(innerPadding),
-                entryProvider = entryProvider
             )
         }
     }
@@ -134,42 +127,47 @@ fun FintozziApp(
 @Composable
 fun FintozziAppPreview() {
     FintozziTheme {
-        // Create a dummy entry provider for the preview
-        val previewEntryProvider: (NavKey) -> NavEntry<NavKey> = entryProvider {
-            entry<AccountNavKey> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "Preview of Account Screen")
+        val navigationState = rememberNavigationState(
+            startRoute = AccountNavKey,
+            topLevelRoutes = TOP_LEVEL_ROUTES,
+        )
+        val navigator = remember(navigationState) { Navigator(navigationState) }
+        val previewEntryProvider: (NavKey) -> NavEntry<NavKey> = remember {
+            entryProvider {
+                entry<AccountNavKey> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Preview of Account Screen")
+                    }
+                }
+                entry<BlotterNavKey> {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        Alignment.Center
+                    ) { Text("Blotter Preview") }
+                }
+                entry<BudgetsNavKey> {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        Alignment.Center
+                    ) { Text("Budgets Preview") }
+                }
+                entry<ReportsNavKey> {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        Alignment.Center
+                    ) { Text("Reports Preview") }
+                }
+                entry<MenuNavKey> {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        Alignment.Center
+                    ) { Text("Menu Preview") }
                 }
             }
-            entry<BlotterNavKey> {
-                Box(
-                    Modifier.fillMaxSize(),
-                    Alignment.Center
-                ) { Text("Blotter Preview") }
-            }
-            entry<BudgetsNavKey> {
-                Box(
-                    Modifier.fillMaxSize(),
-                    Alignment.Center
-                ) { Text("Budgets Preview") }
-            }
-            entry<ReportsNavKey> {
-                Box(
-                    Modifier.fillMaxSize(),
-                    Alignment.Center
-                ) { Text("Reports Preview") }
-            }
-            entry<MenuNavKey> {
-                Box(
-                    Modifier.fillMaxSize(),
-                    Alignment.Center
-                ) { Text("Menu Preview") }
-            }
-
         }
-        FintozziApp(previewEntryProvider, Navigator())
+        FintozziApp(previewEntryProvider, navigator)
     }
 }

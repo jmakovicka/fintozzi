@@ -1,5 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.reports.api
 
-import dev.jmakovicka.fintozzi.ui.TopNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.AppDestination
+import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
+import kotlinx.serialization.Serializable
 
-data object ReportsNavKey : TopNavKey(Companion.AppDestination.REPORTS)
+@Serializable
+data object ReportsNavKey : TopNavKey {
+    override val destination: AppDestination = AppDestination.REPORTS
+}

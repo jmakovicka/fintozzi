@@ -8,10 +8,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 
-fun EntryProviderScope<NavKey>.budgetsEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder() {
     entry<BudgetsNavKey> {
-        //TODO: Screen()
+        // TODO: BudgetsScreen()
     }
 }
 
@@ -21,7 +22,7 @@ object BudgetsModule {
 
     @IntoSet
     @Provides
-    fun provideBudgetsEntryBuilder() : EntryProviderScope<NavKey>.() -> Unit = {
+    fun provideBudgetsEntryBuilder(): EntryProviderInstaller = { _ ->
         budgetsEntryBuilder()
     }
 }

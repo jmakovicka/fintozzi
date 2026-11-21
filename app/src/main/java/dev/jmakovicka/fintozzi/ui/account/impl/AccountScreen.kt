@@ -10,12 +10,16 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 @Composable
-fun AccountScreen(viewModel: AccountViewModel = hiltViewModel()) {
+internal fun AccountScreen(
+    onGoToBlotter: () -> Unit,
+    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") viewModel: AccountViewModel = hiltViewModel(),
+) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Button(onClick = { viewModel.onGoToBlotterClicked() }) {
+        Button(onClick = onGoToBlotter) {
             Text("Go to Blotter")
         }
     }

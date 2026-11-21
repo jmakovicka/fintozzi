@@ -41,7 +41,7 @@ private enum class MenuItem(
 }
 
 @Composable
-fun MenuScreen(modifier: Modifier = Modifier) {
+internal fun MenuScreen(modifier: Modifier = Modifier) {
     LazyColumn(modifier = modifier.fillMaxSize()) {
         items(MenuItem.entries) { item ->
             ListItem(

@@ -7,11 +7,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.reports.api.ReportsNavKey
 
-fun EntryProviderScope<NavKey>.reportsEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.reportsEntryBuilder() {
     entry<ReportsNavKey> {
-        //TODO: Screen()
+        // TODO: ReportsScreen()
     }
 }
 
@@ -21,7 +22,7 @@ object ReportsModule {
 
     @IntoSet
     @Provides
-    fun provideReportsEntryBuilder() : EntryProviderScope<NavKey>.() -> Unit = {
+    fun provideReportsEntryBuilder(): EntryProviderInstaller = { _ ->
         reportsEntryBuilder()
     }
 }

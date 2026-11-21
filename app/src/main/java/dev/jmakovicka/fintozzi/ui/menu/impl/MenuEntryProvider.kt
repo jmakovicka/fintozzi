@@ -8,8 +8,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
+import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 
-fun EntryProviderScope<NavKey>.menuEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.menuEntryBuilder() {
     entry<MenuNavKey> {
         MenuScreen()
     }
@@ -21,7 +22,7 @@ object MenuModule {
 
     @IntoSet
     @Provides
-    fun provideMenuEntryBuilder() : EntryProviderScope<NavKey>.() -> Unit = {
+    fun provideMenuEntryBuilder(): EntryProviderInstaller = { _ ->
         menuEntryBuilder()
     }
 }
