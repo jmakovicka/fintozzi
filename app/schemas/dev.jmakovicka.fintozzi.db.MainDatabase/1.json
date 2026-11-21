@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "0b25879077541d118ae15475b5affb4c",
+    "identityHash": "4e5bebd640ec091fe6d5b15c4b3475d2",
     "entities": [
       {
         "tableName": "Account",
@@ -174,7 +174,7 @@
       },
       {
         "tableName": "Attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updatedOn` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -204,8 +204,8 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "updatedOn",
-            "columnName": "updatedOn",
+            "fieldPath": "updateDatetime",
+            "columnName": "updateDatetime",
             "affinity": "INTEGER"
           },
           {
@@ -1556,7 +1556,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0b25879077541d118ae15475b5affb4c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4e5bebd640ec091fe6d5b15c4b3475d2')"
     ]
   }
 }
