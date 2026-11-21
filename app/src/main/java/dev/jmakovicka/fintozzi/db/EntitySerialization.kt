@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.db
 
-import android.util.Log
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -13,7 +12,10 @@ import kotlin.reflect.KProperty1
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 
-open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
+open class EntitySerialization<T : Any>(
+    private val kClass: KClass<T>,
+    private val onUnknownKeys: (entityName: String, unknownKeys: List<String>) -> Unit = { _, _ -> }
+) {
 
     // Helper data class to hold cached reflection metadata for each property
     private data class ParamMeta(
@@ -70,10 +72,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
 
         val unknownKeys = map.keys.filterNot { it in validColumnNames }
         if (unknownKeys.isNotEmpty()) {
-            Log.d(
-                "RoomEntityMapper",
-                "Deserializing ${kClass.simpleName}: ignored unknown keys in map -> $unknownKeys"
-            )
+            onUnknownKeys(kClass.simpleName.orEmpty(), unknownKeys)
         }
 
         return constructor.callBy(args)
@@ -184,8 +183,10 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
 
     companion object {
         // Inline factory so you can instantiate via EntitySerialization<Location>()
-        inline operator fun <reified T : Any> invoke(): EntitySerialization<T> {
-            return EntitySerialization(T::class)
+        inline operator fun <reified T : Any> invoke(
+            noinline onUnknownKeys: (entityName: String, unknownKeys: List<String>) -> Unit = { _, _ -> }
+        ): EntitySerialization<T> {
+            return EntitySerialization(T::class, onUnknownKeys)
         }
     }
 }

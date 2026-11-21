@@ -14,8 +14,8 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class EntitySerializationTest {
 
@@ -52,7 +52,10 @@ class EntitySerializationTest {
 
     @Test
     fun `deserialize map to entity`() {
-        val transactionSerializer = EntitySerialization<Transaction>()
+        val reportedUnknown = mutableListOf<Pair<String, List<String>>>()
+        val transactionSerializer = EntitySerialization<Transaction> { name, keys ->
+            reportedUnknown += name to keys
+        }
 
         val expectedTransaction = Transaction(
             id = TransactionId(1),
@@ -75,11 +78,12 @@ class EntitySerializationTest {
             "type" to "2",
             "status" to "RC",
             "foobar" to "baz", // Ignored
-            )
+        )
 
         val transaction = transactionSerializer.deserialize(serializedTransaction)
 
         assertEquals(expectedTransaction, transaction)
+        assertEquals(listOf("Transaction" to listOf("foobar")), reportedUnknown)
     }
 
     @Test
