@@ -6,6 +6,7 @@ finance tracker to Android of today.
 This file contains the main points for new contributors and AI assistants
 
 ## Repository Overview
+-   **Porting Reference Guide**: [`doc/financisto-porting-guide.md`](./doc/financisto-porting-guide.md) documents the original Financisto architecture, UI screens, control flow, backup import compatibility rules, and bookkeeping invariants, with links into the sibling `../financisto` checkout. **Consult this guide before porting or designing any screen or feature.**
 -   **Source Code**: `app/src/main/` contains the primary application source code, organized by feature or layer.
 -   **Unit Tests**: `app/src/test/` contains unit tests that run on the local JVM. These are for testing logic that doesn't require an Android device, such as ViewModels or utility functions.
 -   **Android Tests**: `app/src/androidTest/` contains instrumented tests that run on an Android device or emulator. Use these for testing UI with Compose or database interactions with Room.
