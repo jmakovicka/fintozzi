@@ -8,15 +8,14 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
-import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
-internal fun EntryProviderScope<NavKey>.accountEntryBuilder(navigator: Navigator) {
+internal fun EntryProviderScope<NavKey>.accountEntryBuilder(
+    @Suppress("UNUSED_PARAMETER") navigator: Navigator,
+) {
     entry<AccountNavKey> {
-        AccountScreen(
-            onGoToBlotter = { navigator.navigate(BlotterNavKey) }
-        )
+        AccountScreen()
     }
 }
 

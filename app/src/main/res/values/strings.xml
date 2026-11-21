@@ -9,7 +9,21 @@
     <string name="nav_menu">Menu</string>
 
     <!-- Account screen -->
-    <string name="account_go_to_blotter">Go to Blotter</string>
+    <string name="account_type_cash">Cash</string>
+    <string name="account_type_bank">Bank</string>
+    <string name="account_type_debit_card">Debit card</string>
+    <string name="account_type_credit_card">Credit card</string>
+    <string name="account_type_electronic">Electronic</string>
+    <string name="account_type_asset">Asset</string>
+    <string name="account_type_liability">Liability</string>
+    <string name="account_type_other">Other</string>
+    <string name="account_create">Create account</string>
+    <string name="account_total_label">Total</string>
+    <string name="account_total_not_available">N/A</string>
+    <string name="account_total_content_description">Total balance, view currency breakdown</string>
+    <string name="account_empty_title">No accounts yet</string>
+    <string name="account_empty_subtitle">Tap + to create an account, or restore a backup from Menu.</string>
+    <string name="account_closed_label">Closed</string>
 
     <!-- Menu screen -->
     <string name="menu_preferences_title">Preferences</string>
