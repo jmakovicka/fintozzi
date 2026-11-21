@@ -22,7 +22,7 @@ import kotlin.time.Instant
         ),
     ],
     indices = [
-        Index(value = ["accountId"]),
+        Index(value = ["accountId", "datetime", "transactionId"]),
         Index(value = ["transactionId"]),
     ]
 )

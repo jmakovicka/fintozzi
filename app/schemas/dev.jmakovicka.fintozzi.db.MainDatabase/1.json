@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "4e5bebd640ec091fe6d5b15c4b3475d2",
+    "identityHash": "14fcaa38a7600ff50d8af64aa9e35e1c",
     "entities": [
       {
         "tableName": "Account",
@@ -1086,13 +1086,15 @@
         },
         "indices": [
           {
-            "name": "index_RunningBalance_accountId",
+            "name": "index_RunningBalance_accountId_datetime_transactionId",
             "unique": false,
             "columnNames": [
-              "accountId"
+              "accountId",
+              "datetime",
+              "transactionId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_RunningBalance_accountId` ON `${TABLE_NAME}` (`accountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_RunningBalance_accountId_datetime_transactionId` ON `${TABLE_NAME}` (`accountId`, `datetime`, `transactionId`)"
           },
           {
             "name": "index_RunningBalance_transactionId",
@@ -1556,7 +1558,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4e5bebd640ec091fe6d5b15c4b3475d2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '14fcaa38a7600ff50d8af64aa9e35e1c')"
     ]
   }
 }
