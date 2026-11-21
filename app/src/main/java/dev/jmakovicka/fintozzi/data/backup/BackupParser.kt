@@ -593,8 +593,9 @@ class BackupParser(
             val parentId = tx.parentId ?: return@mapNotNull null
             val parent = parentById[parentId] ?: return@mapNotNull null
             // Legacy 20110903_0129_alter_template_splits.sql fix: inherit parent's TEMPLATE/SCHEDULED type
-            if (parent.type != TransactionType.REGULAR && tx.type != parent.type) {
-                tx.copy(type = parent.type)
+            val normalizedType = if (parent.type != TransactionType.REGULAR) parent.type else tx.type
+            if (tx.type != normalizedType || tx.isSplitParent) {
+                tx.copy(type = normalizedType, isSplitParent = false)
             } else {
                 tx
             }
@@ -602,8 +603,9 @@ class BackupParser(
 
         val parentIdsWithChildren = validChildren.mapNotNullTo(HashSet()) { it.parentId }
         val normalizedParents = parents.map { parent ->
-            if (!parent.isSplitParent && parent.id in parentIdsWithChildren) {
-                parent.copy(isSplitParent = true)
+            val hasChildren = parent.id in parentIdsWithChildren
+            if (parent.isSplitParent != hasChildren) {
+                parent.copy(isSplitParent = hasChildren)
             } else {
                 parent
             }

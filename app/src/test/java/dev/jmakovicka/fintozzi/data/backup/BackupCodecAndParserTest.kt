@@ -552,6 +552,68 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `normalizes split parent flag based on actual split children`() {
+        val backupText = """
+            PACKAGE:ru.orangesoftware.financisto
+            VERSION_CODE:105
+            VERSION_NAME:1.6.11
+            DATABASE_VERSION:217
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:CZK
+            title:Czech Koruna
+            symbol:Kč
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:10
+            title:Bank
+            currency_id:1
+            type:BANK
+            creation_date:1600000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:100
+            from_account_id:10
+            category_id:-1
+            from_amount:-214380
+            datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:200
+            from_account_id:10
+            category_id:0
+            from_amount:-1000
+            datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:201
+            parent_id:200
+            from_account_id:10
+            category_id:-1
+            from_amount:-1000
+            datetime:1312149600000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(backupText.toByteArray(StandardCharsets.UTF_8)))
+        val txById = parsed.snapshot.transactions.associateBy { it.id }
+
+        val childlessSplit = txById[TransactionId(100)]!!
+        assertFalse(childlessSplit.isSplitParent)
+        assertNull(childlessSplit.categoryId)
+
+        val parentWithChild = txById[TransactionId(200)]!!
+        assertTrue(parentWithChild.isSplitParent)
+
+        val childTx = txById[TransactionId(201)]!!
+        assertFalse(childTx.isSplitParent)
+        assertEquals(200L, childTx.parentId?.value)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {
