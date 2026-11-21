@@ -50,6 +50,12 @@ import kotlin.time.Instant
             childColumns = ["parentId"],
             onDelete = ForeignKey.RESTRICT
         ),
+        ForeignKey(
+            entity = Currency::class,
+            parentColumns = ["id"],
+            childColumns = ["originalCurrencyId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
     ],
     indices = [
         // Index for querying by account (performance for Account Blotter)
@@ -63,6 +69,7 @@ import kotlin.time.Instant
         Index(value = ["locationId"]),
         Index(value = ["payeeId"]),
         Index(value = ["parentId"]),
+        Index(value = ["originalCurrencyId"]),
     ]
 )
 data class Transaction(

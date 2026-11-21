@@ -110,4 +110,31 @@ class ForeignKeyTest {
         transactionDao.deleteTransaction(transaction)
         assertThat(transactionAttributeDao.getAll()).isEmpty()
     }
+
+    @Test
+    fun `transaction originalCurrencyId references Currency and sets null on delete`() {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "Euro", name = "EUR", symbol = "€"),
+                Currency(title = "US Dollar", name = "USD", symbol = "$")
+            )
+        )
+        val accountIds = createAccounts(accountDao, mapOf("Cash" to "EUR"), currencyIds)
+        val usdId = currencyIds["USD"]!!
+        val transaction = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash"]!!,
+                fromAmount = -900,
+                originalCurrencyId = usdId,
+                originalFromAmount = -1000
+            )
+        )
+
+        assertThat(transactionDao.getTransaction(transaction.id)?.originalCurrencyId).isEqualTo(usdId)
+
+        currencyDao.delete(Currency(id = usdId, title = "US Dollar", name = "USD", symbol = "$"))
+
+        assertThat(transactionDao.getTransaction(transaction.id)?.originalCurrencyId).isNull()
+    }
 }

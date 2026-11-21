@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "864769f840ab559458487902a2bb7c24",
+    "identityHash": "0b25879077541d118ae15475b5affb4c",
     "entities": [
       {
         "tableName": "Account",
@@ -1205,7 +1205,7 @@
       },
       {
         "tableName": "Transaction",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `attachedPicture` TEXT, `isCCardPayment` INTEGER NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, `blobKey` TEXT, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `provider` TEXT, `accuracy` REAL NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `attachedPicture` TEXT, `isCCardPayment` INTEGER NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, `blobKey` TEXT, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`originalCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1451,6 +1451,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_parentId` ON `${TABLE_NAME}` (`parentId`)"
+          },
+          {
+            "name": "index_Transaction_originalCurrencyId",
+            "unique": false,
+            "columnNames": [
+              "originalCurrencyId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_originalCurrencyId` ON `${TABLE_NAME}` (`originalCurrencyId`)"
           }
         ],
         "foreignKeys": [
@@ -1530,13 +1539,24 @@
             "referencedColumns": [
               "id"
             ]
+          },
+          {
+            "table": "Currency",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "originalCurrencyId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '864769f840ab559458487902a2bb7c24')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0b25879077541d118ae15475b5affb4c')"
     ]
   }
 }
