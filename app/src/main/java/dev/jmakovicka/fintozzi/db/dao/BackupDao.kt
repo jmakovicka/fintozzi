@@ -49,7 +49,17 @@ abstract class BackupDao {
     @Query("SELECT * FROM CategoryAttribute ORDER BY categoryId ASC, attributeId ASC")
     protected abstract suspend fun getAllCategoryAttributes(): List<CategoryAttribute>
 
-    @Query("SELECT * FROM `Transaction` ORDER BY CASE WHEN parentId IS NULL THEN 0 ELSE 1 END, id ASC")
+    @Query(
+        """
+        SELECT t.* FROM `Transaction` t
+        LEFT JOIN `Transaction` p ON p.id = t.parentId
+        ORDER BY
+            COALESCE(p.datetime, t.datetime) ASC,
+            COALESCE(t.parentId, t.id) ASC,
+            CASE WHEN t.parentId IS NULL THEN 0 ELSE 1 END ASC,
+            t.id ASC
+        """
+    )
     protected abstract suspend fun getAllTransactions(): List<Transaction>
 
     @Query("SELECT * FROM TransactionAttribute ORDER BY transactionId ASC, attributeId ASC")

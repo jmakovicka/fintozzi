@@ -274,6 +274,79 @@ class BackupRestoreTest {
         }
     }
 
+    @Test
+    fun exportsTransactionsChronologicallyWithSplitChildrenFollowingParent() {
+        runBlocking {
+            val currencyIds = createCurrencies(
+                currencyDao,
+                listOf(Currency(title = "Euro", name = "EUR", symbol = "€", isDefault = true)),
+            )
+            val accountIds = createAccounts(
+                accountDao,
+                mapOf("Wallet" to "EUR", "Savings" to "EUR"),
+                currencyIds,
+            )
+            val walletId = accountIds["Wallet"]!!
+            val savingsId = accountIds["Savings"]!!
+
+            // Insert intentionally out of chronological order (newest first, then middle split, then oldest)
+            val newest = transactionDao.insertTransaction(
+                Transaction(
+                    fromAccountId = walletId,
+                    fromAmount = -300,
+                    datetime = Instant.fromEpochMilliseconds(3000),
+                )
+            )
+            val middleSplit = transactionDao.insertTransaction(
+                Transaction(
+                    fromAccountId = walletId,
+                    fromAmount = -200,
+                    datetime = Instant.fromEpochMilliseconds(2000),
+                ),
+                splits = listOf(
+                    Transaction(
+                        fromAccountId = walletId,
+                        fromAmount = -120,
+                        datetime = Instant.fromEpochMilliseconds(2000),
+                    ),
+                    Transaction(
+                        fromAccountId = walletId,
+                        toAccountId = savingsId,
+                        fromAmount = -80,
+                        toAmount = 80,
+                        datetime = Instant.fromEpochMilliseconds(2000),
+                    ),
+                ),
+            )
+            val middleChildren = transactionDao.getSplitsForTransaction(middleSplit.id)
+                .sortedBy { it.id.value }
+            val oldest = transactionDao.insertTransaction(
+                Transaction(
+                    fromAccountId = walletId,
+                    fromAmount = 1000,
+                    datetime = Instant.fromEpochMilliseconds(1000),
+                )
+            )
+
+            val exportedBytes = ByteArrayOutputStream()
+            backupRepository.backupToStream(exportedBytes, useGzip = false)
+            val plainText = exportedBytes.toString(StandardCharsets.UTF_8.name())
+
+            val exportedTxIds = Regex("\\\$ENTITY:transaction\\R(?:[^\\r\\n]*\\R)*?id:(\\d+)")
+                .findAll(plainText)
+                .map { it.groupValues[1].toLong() }
+                .toList()
+
+            assertThat(exportedTxIds).containsExactly(
+                oldest.id.value,
+                middleSplit.id.value,
+                middleChildren[0].id.value,
+                middleChildren[1].id.value,
+                newest.id.value,
+            ).inOrder()
+        }
+    }
+
     private fun gzip(text: String): ByteArray {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { gz ->
