@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.db
 
 import android.util.Log
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -138,6 +139,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
             Double::class -> value.toDouble()
             Boolean::class -> value.toBooleanStrictOrNull() ?: (value == "1")
             AccountType::class -> AccountType.valueOf(value)
+            AttributeType::class -> AttributeType.fromCode(value.toInt())
             CategoryType::class -> CategoryType.fromCode(value.toInt())
             SymbolFormat::class -> SymbolFormat.fromCode(value)
             TransactionStatus::class -> TransactionStatus.fromCode(value)
@@ -171,6 +173,7 @@ open class EntitySerialization<T : Any>(private val kClass: KClass<T>) {
             String::class -> value as String
             Int::class, Long::class, Float::class, Double::class, Boolean::class -> value.toString()
             AccountType::class -> (value as AccountType).name
+            AttributeType::class -> (value as AttributeType).code.toString()
             CategoryType::class -> (value as CategoryType).code.toString()
             SymbolFormat::class -> (value as SymbolFormat).code
             TransactionStatus::class -> (value as TransactionStatus).code

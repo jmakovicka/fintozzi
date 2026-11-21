@@ -1,6 +1,9 @@
 package dev.jmakovicka.fintozzi.db
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -129,5 +132,29 @@ class EntitySerializationTest {
 
         val deserialized = currencySerializer.deserialize(serialized)
         assertEquals(currency, deserialized)
+    }
+
+    @Test
+    fun `serialize and deserialize attribute with AttributeType`() {
+        val attributeSerializer = EntitySerialization<Attribute>()
+
+        val attribute = Attribute(
+            id = AttributeId(3),
+            title = "Receipt",
+            type = AttributeType.CHECKBOX,
+        )
+
+        val serialized = attributeSerializer.serialize(attribute)
+        assertEquals(
+            mapOf(
+                "_id" to "3",
+                "title" to "Receipt",
+                "type" to "4",
+            ),
+            serialized
+        )
+
+        val deserialized = attributeSerializer.deserialize(serialized)
+        assertEquals(attribute, deserialized)
     }
 }

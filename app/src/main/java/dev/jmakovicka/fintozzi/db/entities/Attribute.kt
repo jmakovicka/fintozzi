@@ -8,7 +8,7 @@ import kotlin.time.Instant
 data class Attribute(
     @PrimaryKey(autoGenerate = true)
     val id: AttributeId = AttributeId(0),
-    val type: Int = 1,
+    val type: AttributeType = AttributeType.TEXT,
     val title: String?,
     val listValues: String? = null,
     val defaultValue: String? = null,
