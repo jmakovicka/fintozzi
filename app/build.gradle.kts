@@ -18,7 +18,9 @@ val android = extensions.getByType<com.android.build.api.dsl.ApplicationExtensio
 android.apply {
     namespace = "dev.jmakovicka.fintozzi"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
