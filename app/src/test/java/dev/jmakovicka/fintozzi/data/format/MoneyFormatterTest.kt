@@ -64,4 +64,47 @@ class MoneyFormatterTest {
         // Rounding small negative value to zero should not emit "-0¥"
         assertEquals("0¥", MoneyFormatter.formatAmount(-10L, jpy, locale = Locale.US))
     }
+
+    @Test
+    fun `formats editable amounts without symbols or grouping`() {
+        val eur = Currency(
+            id = CurrencyId(1),
+            name = "EUR",
+            title = "Euro",
+            symbol = "€",
+            decimals = 2,
+        )
+        val jpy = Currency(
+            id = CurrencyId(3),
+            name = "JPY",
+            title = "Yen",
+            symbol = "¥",
+            decimals = 0,
+        )
+
+        assertEquals("2000.00", MoneyFormatter.formatEditableAmount(200000L, eur))
+        assertEquals("1234.56", MoneyFormatter.formatEditableAmount(123456L, eur))
+        assertEquals("0.00", MoneyFormatter.formatEditableAmount(0L, eur))
+        assertEquals("2000", MoneyFormatter.formatEditableAmount(200000L, jpy))
+    }
+
+    @Test
+    fun `parses decimal and grouped amounts into scale-2 minor units`() {
+        assertEquals(0L, MoneyFormatter.parseAmountToMinorUnits(""))
+        assertEquals(0L, MoneyFormatter.parseAmountToMinorUnits("   "))
+        assertEquals(200000L, MoneyFormatter.parseAmountToMinorUnits("2000"))
+        assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1234.5"))
+        assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1234,50"))
+        assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1 234,50"))
+        assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1,234.50"))
+        assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1.234,50"))
+        assertEquals(100000000L, MoneyFormatter.parseAmountToMinorUnits("1,000,000"))
+        assertEquals(-4525L, MoneyFormatter.parseAmountToMinorUnits("-45.25"))
+        assertEquals(1235L, MoneyFormatter.parseAmountToMinorUnits("12.345"))
+
+        assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("abc"))
+        assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("12..34"))
+        assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("1.2.3"))
+        assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("."))
+    }
 }

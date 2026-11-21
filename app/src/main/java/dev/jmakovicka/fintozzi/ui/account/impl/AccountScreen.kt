@@ -82,6 +82,8 @@ import kotlin.time.Instant
 @Composable
 internal fun AccountScreen(
     onAccountClick: (AccountId, String) -> Unit,
+    onCreateAccountClick: () -> Unit,
+    onEditAccountClick: (AccountId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
@@ -90,7 +92,8 @@ internal fun AccountScreen(
     AccountScreenContent(
         uiState = uiState,
         onAccountClick = onAccountClick,
-        onCreateAccountClick = {},
+        onCreateAccountClick = onCreateAccountClick,
+        onEditAccountClick = onEditAccountClick,
         onTotalClick = {},
         modifier = modifier,
     )
@@ -102,6 +105,7 @@ internal fun AccountScreenContent(
     uiState: AccountListUiState,
     onAccountClick: (AccountId, String) -> Unit,
     onCreateAccountClick: () -> Unit,
+    onEditAccountClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -218,8 +222,11 @@ internal fun AccountScreenContent(
         AccountActionsBottomSheet(
             account = selectedAccount,
             onDismiss = { actionsAccount = null },
-            onActionClick = {
+            onActionClick = { action ->
                 actionsAccount = null
+                if (action == AccountQuickAction.EDIT) {
+                    onEditAccountClick(selectedAccount.id)
+                }
             },
         )
     }
@@ -618,6 +625,7 @@ private fun AccountScreenLightPreview() {
                 uiState = previewAccountsState,
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
+                onEditAccountClick = {},
                 onTotalClick = {},
             )
         }
@@ -633,6 +641,7 @@ private fun AccountScreenDarkPreview() {
                 uiState = previewAccountsState,
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
+                onEditAccountClick = {},
                 onTotalClick = {},
             )
         }
@@ -648,6 +657,7 @@ private fun AccountScreenEmptyPreview() {
                 uiState = AccountListUiState(isLoading = false),
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
+                onEditAccountClick = {},
                 onTotalClick = {},
             )
         }

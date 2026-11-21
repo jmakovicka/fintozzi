@@ -89,6 +89,96 @@ object MoneyFormatter {
         }
     }
 
+    fun formatEditableAmount(
+        amountMinorUnits: Long,
+        currency: Currency?,
+    ): String {
+        val decimals = (currency?.decimals ?: 2).coerceIn(0, 6)
+        val rawValue = BigDecimal.valueOf(amountMinorUnits, 2)
+        val scaled = rawValue.setScale(decimals, RoundingMode.HALF_UP)
+        return if (scaled.compareTo(BigDecimal.ZERO) == 0) {
+            BigDecimal.ZERO.setScale(decimals, RoundingMode.UNNECESSARY).toPlainString()
+        } else {
+            scaled.toPlainString()
+        }
+    }
+
+    /**
+     * Parses a user-entered decimal amount string into Fintozzi's scale-2 minor units (`amount * 100`).
+     * Blank input returns `0L`; malformed or overflowing input returns `null`.
+     */
+    fun parseAmountToMinorUnits(rawInput: String): Long? {
+        val stripped = rawInput
+            .replace('\u2212', '-')
+            .filterNot { it.isWhitespace() || it == '_' }
+        if (stripped.isEmpty()) return 0L
+
+        val sign = when {
+            stripped.startsWith('-') -> -1
+            stripped.startsWith('+') -> 1
+            else -> 1
+        }
+        val unsigned = if (stripped.startsWith('-') || stripped.startsWith('+')) {
+            stripped.substring(1)
+        } else {
+            stripped
+        }
+        if (unsigned.isEmpty() || unsigned.any { !it.isDigit() && it != '.' && it != ',' }) {
+            return null
+        }
+        if (unsigned.contains("..") || unsigned.contains(",,") || unsigned.contains(".,") || unsigned.contains(",.")) {
+            return null
+        }
+
+        val lastDot = unsigned.lastIndexOf('.')
+        val lastComma = unsigned.lastIndexOf(',')
+        val normalized = when {
+            lastDot >= 0 && lastComma >= 0 -> {
+                val decimalPos = maxOf(lastDot, lastComma)
+                val integerPart = unsigned.substring(0, decimalPos).replace(".", "").replace(",", "")
+                val fractionalPart = unsigned.substring(decimalPos + 1)
+                if (fractionalPart.any { !it.isDigit() }) return null
+                "$integerPart.$fractionalPart"
+            }
+            lastComma >= 0 -> {
+                val commaCount = unsigned.count { it == ',' }
+                if (commaCount == 1) {
+                    unsigned.replace(',', '.')
+                } else {
+                    val groups = unsigned.split(',')
+                    if (groups.first().isEmpty() || groups.drop(1).any { it.length != 3 }) return null
+                    unsigned.replace(",", "")
+                }
+            }
+            lastDot >= 0 -> {
+                val dotCount = unsigned.count { it == '.' }
+                if (dotCount == 1) {
+                    unsigned
+                } else {
+                    val groups = unsigned.split('.')
+                    if (groups.first().isEmpty() || groups.drop(1).any { it.length != 3 }) return null
+                    unsigned.replace(".", "")
+                }
+            }
+            else -> unsigned
+        }
+
+        if (normalized == "." || normalized.isEmpty()) return null
+
+        return try {
+            val decimal = BigDecimal(normalized)
+            val minorUnits = decimal
+                .movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact()
+            if (sign < 0) Math.negateExact(minorUnits) else minorUnits
+        } catch (_: NumberFormatException) {
+            null
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
     private fun signPrefixLength(sb: StringBuilder): Int {
         if (sb.isEmpty()) return 0
         val first = sb[0]
