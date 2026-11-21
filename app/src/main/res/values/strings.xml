@@ -30,4 +30,16 @@
     <string name="menu_planner_description">Plan your future finances</string>
     <string name="menu_about_title">About</string>
     <string name="menu_about_description">Application version and license</string>
+
+    <!-- Backup & Restore dialogs -->
+    <string name="backup_database_in_progress">Backing up database…</string>
+    <string name="restore_database_in_progress">Restoring database…</string>
+    <string name="backup_success_title">Database backed up</string>
+    <string name="backup_success_message">Database backup completed successfully.</string>
+    <string name="restore_success_title">Database restored</string>
+    <string name="restore_success_message">Restored %1$d accounts, %2$d categories, %3$d transactions, and %4$d budgets.</string>
+    <string name="backup_error_title">Backup failed</string>
+    <string name="restore_error_title">Restore failed</string>
+    <string name="backup_restore_unknown_error">An unexpected error occurred.</string>
+    <string name="action_ok">OK</string>
 </resources>

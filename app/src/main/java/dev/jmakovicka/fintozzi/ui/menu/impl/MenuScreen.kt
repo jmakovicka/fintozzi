@@ -1,7 +1,11 @@
 package dev.jmakovicka.fintozzi.ui.menu.impl
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,19 +19,27 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
-private enum class MenuItem(
+internal enum class MenuItem(
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int,
     val icon: ImageVector,
@@ -80,7 +92,51 @@ private enum class MenuItem(
 }
 
 @Composable
-internal fun MenuScreen(modifier: Modifier = Modifier) {
+internal fun MenuScreen(
+    modifier: Modifier = Modifier,
+    viewModel: MenuViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.restoreDatabase(uri)
+        }
+    }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gzip"),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.backupDatabase(uri)
+        }
+    }
+
+    MenuScreenContent(
+        uiState = uiState,
+        onMenuItemClick = { item ->
+            when (item) {
+                MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
+                MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
+                else -> {
+                    // TODO: Handle remaining menu items as screens are implemented
+                }
+            }
+        },
+        onDismissResult = viewModel::dismissResult,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun MenuScreenContent(
+    uiState: MenuUiState,
+    onMenuItemClick: (MenuItem) -> Unit,
+    onDismissResult: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(modifier = modifier.fillMaxSize()) {
         items(MenuItem.entries) { item ->
             ListItem(
@@ -92,9 +148,85 @@ internal fun MenuScreen(modifier: Modifier = Modifier) {
                         contentDescription = null,
                     )
                 },
-                modifier = Modifier.clickable { /* TODO: Handle click */ }
+                modifier = Modifier.clickable(enabled = !uiState.isBusy) {
+                    onMenuItemClick(item)
+                },
             )
         }
+    }
+
+    if (uiState.isBusy) {
+        val messageRes = uiState.busyMessageRes ?: R.string.restore_database_in_progress
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(stringResource(messageRes))
+                }
+            },
+        )
+    }
+
+    when (val result = uiState.result) {
+        is MenuOperationResult.RestoreSuccess -> {
+            AlertDialog(
+                onDismissRequest = onDismissResult,
+                title = { Text(stringResource(R.string.restore_success_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.restore_success_message,
+                            result.summary.accountsCount,
+                            result.summary.categoriesCount,
+                            result.summary.transactionsCount,
+                            result.summary.budgetsCount,
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = onDismissResult) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+            )
+        }
+        MenuOperationResult.BackupSuccess -> {
+            AlertDialog(
+                onDismissRequest = onDismissResult,
+                title = { Text(stringResource(R.string.backup_success_title)) },
+                text = { Text(stringResource(R.string.backup_success_message)) },
+                confirmButton = {
+                    TextButton(onClick = onDismissResult) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+            )
+        }
+        is MenuOperationResult.Error -> {
+            val titleRes = if (result.isRestore) {
+                R.string.restore_error_title
+            } else {
+                R.string.backup_error_title
+            }
+            AlertDialog(
+                onDismissRequest = onDismissResult,
+                title = { Text(stringResource(titleRes)) },
+                text = {
+                    Text(result.detail ?: stringResource(R.string.backup_restore_unknown_error))
+                },
+                confirmButton = {
+                    TextButton(onClick = onDismissResult) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+            )
+        }
+        null -> Unit
     }
 }
 
@@ -103,7 +235,11 @@ internal fun MenuScreen(modifier: Modifier = Modifier) {
 private fun MenuScreenPreview() {
     FintozziTheme {
         Surface {
-            MenuScreen()
+            MenuScreenContent(
+                uiState = MenuUiState(),
+                onMenuItemClick = {},
+                onDismissResult = {},
+            )
         }
     }
 }
