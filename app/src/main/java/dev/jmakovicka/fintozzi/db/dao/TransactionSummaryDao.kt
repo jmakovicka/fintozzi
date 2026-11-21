@@ -83,43 +83,57 @@ abstract class TransactionSummaryDao {
         updateRunningBalance(accountId, transactionId, datetime, -amount)
     }
 
+    private fun applyBalanceEntry(
+        accountId: AccountId,
+        transactionId: TransactionId,
+        datetime: Instant,
+        amount: Long
+    ) {
+        updateAccountBalance(accountId, amount)
+        insertAndUpdateRunningBalance(accountId, transactionId, datetime, amount)
+        recalculateLastTransactionDatetime(accountId)
+    }
+
+    private fun revertBalanceEntry(
+        accountId: AccountId,
+        transactionId: TransactionId,
+        datetime: Instant,
+        amount: Long
+    ) {
+        updateAccountBalance(accountId, -amount)
+        deleteAndUpdateRunningBalance(accountId, transactionId, datetime, amount)
+        recalculateLastTransactionDatetime(accountId)
+    }
+
     protected fun onTransactionCreated(transaction: Transaction) {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
-        if (transaction.parentId == null) { // Not a split
-            // Check for from == to special case to avoid (account_id, transaction_id) primary key collision
-            // Similar logic below for toAccount
-            if (transaction.fromAccountId != transaction.toAccountId) {
-                updateAccountBalance(transaction.fromAccountId, transaction.fromAmount)
-                insertAndUpdateRunningBalance(
-                    transaction.fromAccountId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.fromAmount
-                )
-                recalculateLastTransactionDatetime(transaction.fromAccountId)
-            }
+        if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
+            // Combine fromAmount and toAmount to avoid (accountId, transactionId) PK collision in RunningBalance
+            applyBalanceEntry(
+                transaction.fromAccountId,
+                transaction.id,
+                transaction.datetime,
+                transaction.fromAmount + transaction.toAmount
+            )
+            return
+        }
+        if (transaction.parentId == null) {
+            applyBalanceEntry(
+                transaction.fromAccountId,
+                transaction.id,
+                transaction.datetime,
+                transaction.fromAmount
+            )
         }
         transaction.toAccountId?.let { toId ->
-            if (transaction.fromAccountId != transaction.toAccountId) {
-                updateAccountBalance(toId, transaction.toAmount)
-                insertAndUpdateRunningBalance(
-                    toId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.toAmount
-                )
-            } else {
-                updateAccountBalance(toId, transaction.toAmount + transaction.fromAmount)
-                insertAndUpdateRunningBalance(
-                    toId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.toAmount + transaction.fromAmount
-                )
-            }
-            recalculateLastTransactionDatetime(toId)
+            applyBalanceEntry(
+                toId,
+                transaction.id,
+                transaction.datetime,
+                transaction.toAmount
+            )
         }
     }
 
@@ -127,38 +141,30 @@ abstract class TransactionSummaryDao {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
-        if (transaction.parentId == null) { // Not a split
-            updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
-            if (transaction.fromAccountId != transaction.toAccountId) {
-                deleteAndUpdateRunningBalance(
-                    transaction.fromAccountId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.fromAmount
-                )
-                recalculateLastTransactionDatetime(transaction.fromAccountId)
-            }
+        if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
+            revertBalanceEntry(
+                transaction.fromAccountId,
+                transaction.id,
+                transaction.datetime,
+                transaction.fromAmount + transaction.toAmount
+            )
+            return
+        }
+        if (transaction.parentId == null) {
+            revertBalanceEntry(
+                transaction.fromAccountId,
+                transaction.id,
+                transaction.datetime,
+                transaction.fromAmount
+            )
         }
         transaction.toAccountId?.let { toId ->
-            if (transaction.fromAccountId != transaction.toAccountId) {
-                updateAccountBalance(toId, -transaction.toAmount)
-                deleteAndUpdateRunningBalance(
-                    toId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.toAmount
-                )
-                recalculateLastTransactionDatetime(toId)
-            } else {
-                updateAccountBalance(toId, transaction.toAmount + transaction.fromAmount)
-                deleteAndUpdateRunningBalance(
-                    toId,
-                    transaction.id,
-                    transaction.datetime,
-                    transaction.toAmount + transaction.fromAmount
-                )
-                recalculateLastTransactionDatetime(toId)
-            }
+            revertBalanceEntry(
+                toId,
+                transaction.id,
+                transaction.datetime,
+                transaction.toAmount
+            )
         }
     }
 

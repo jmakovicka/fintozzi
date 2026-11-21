@@ -692,4 +692,67 @@ class AccountTest {
         transactionDao.deleteTransaction(scheduled)
         assertAccountBalances("Cash1" to 0, "Cash2" to 0)
     }
+
+    @Test
+    fun `should restore account balance when self-transfer is updated or deleted`() {
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = 1000
+            )
+        )
+        assertAccountBalances("Cash1" to 1000)
+
+        val selfTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                toAccountId = accountIds["Cash1"]!!,
+                fromAmount = -500,
+                toAmount = 300
+            )
+        )
+        assertAccountBalances("Cash1" to 800)
+
+        val updated = transactionDao.upsertTransaction(
+            selfTransfer.copy(fromAmount = -400, toAmount = 400)
+        )
+        assertAccountBalances("Cash1" to 1000)
+
+        transactionDao.deleteTransaction(updated)
+        assertAccountBalances("Cash1" to 1000)
+    }
+
+    @Test
+    fun `should handle split transfer to same account on insert and delete`() {
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = 1000
+            )
+        )
+
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = -500
+            ),
+            listOf(
+                Transaction(
+                    fromAccountId = accountIds["Cash1"]!!,
+                    fromAmount = -300,
+                    categoryId = categoryIds["A"]
+                ),
+                Transaction(
+                    fromAccountId = accountIds["Cash1"]!!,
+                    fromAmount = -200,
+                    toAccountId = accountIds["Cash1"]!!,
+                    toAmount = 200
+                )
+            )
+        )
+        assertAccountBalances("Cash1" to 700)
+
+        transactionDao.deleteTransaction(splitParent)
+        assertAccountBalances("Cash1" to 1000)
+    }
 }

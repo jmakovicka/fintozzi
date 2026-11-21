@@ -1181,4 +1181,40 @@ class RunningBalanceTest {
         assertEquals(1, runningBalanceDao.getAll().size)
         assertAccountFinalBalance("Cash1", 1000)
     }
+
+    @Test
+    fun `should restore running balance when self-transfer is deleted`() {
+        val t1 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = 1000,
+                datetime = Instant.parse("2025-01-01T10:00:00Z")
+            )
+        )
+        val selfTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                toAccountId = accountIds["Cash1"]!!,
+                fromAmount = -500,
+                toAmount = 300,
+                datetime = Instant.parse("2025-01-01T11:00:00Z")
+            )
+        )
+        val t3 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = 50,
+                datetime = Instant.parse("2025-01-01T12:00:00Z")
+            )
+        )
+        assertFromAccountBalanceForTransaction(t1, 1000)
+        assertFromAccountBalanceForTransaction(selfTransfer, 800)
+        assertFromAccountBalanceForTransaction(t3, 850)
+        assertAccountFinalBalance("Cash1", 850)
+
+        transactionDao.deleteTransaction(selfTransfer)
+        assertFromAccountBalanceForTransaction(t1, 1000)
+        assertFromAccountBalanceForTransaction(t3, 1050)
+        assertAccountFinalBalance("Cash1", 1050)
+    }
 }
