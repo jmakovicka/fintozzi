@@ -81,6 +81,7 @@ import kotlin.time.Instant
 
 @Composable
 internal fun AccountScreen(
+    onAccountClick: (AccountId, String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
@@ -88,7 +89,7 @@ internal fun AccountScreen(
 
     AccountScreenContent(
         uiState = uiState,
-        onAccountClick = {},
+        onAccountClick = onAccountClick,
         onCreateAccountClick = {},
         onTotalClick = {},
         modifier = modifier,
@@ -99,7 +100,7 @@ internal fun AccountScreen(
 @Composable
 internal fun AccountScreenContent(
     uiState: AccountListUiState,
-    onAccountClick: (AccountId) -> Unit,
+    onAccountClick: (AccountId, String) -> Unit,
     onCreateAccountClick: () -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,7 +183,7 @@ internal fun AccountScreenContent(
                         AccountListRow(
                             item = item,
                             formattedDate = formatAccountDate(item.displayDate, dateFormatter),
-                            onClick = { onAccountClick(item.id) },
+                            onClick = { onAccountClick(item.id, item.title) },
                             onActionsClick = { actionsAccount = item },
                         )
                         if (index < uiState.accounts.lastIndex) {
@@ -217,9 +218,11 @@ internal fun AccountScreenContent(
         AccountActionsBottomSheet(
             account = selectedAccount,
             onDismiss = { actionsAccount = null },
-            onActionClick = {
-                // Dummy action sheet for now: dismiss with no further navigation/mutation
+            onActionClick = { action ->
                 actionsAccount = null
+                if (action == AccountQuickAction.BLOTTER) {
+                    onAccountClick(selectedAccount.id, selectedAccount.title)
+                }
             },
         )
     }
@@ -622,7 +625,7 @@ private fun AccountScreenLightPreview() {
         Surface {
             AccountScreenContent(
                 uiState = previewAccountsState,
-                onAccountClick = {},
+                onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onTotalClick = {},
             )
@@ -637,7 +640,7 @@ private fun AccountScreenDarkPreview() {
         Surface {
             AccountScreenContent(
                 uiState = previewAccountsState,
-                onAccountClick = {},
+                onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onTotalClick = {},
             )
@@ -652,7 +655,7 @@ private fun AccountScreenEmptyPreview() {
         Surface {
             AccountScreenContent(
                 uiState = AccountListUiState(isLoading = false),
-                onAccountClick = {},
+                onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onTotalClick = {},
             )

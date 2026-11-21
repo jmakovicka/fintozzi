@@ -19,7 +19,10 @@ class Navigator(val state: NavigationState) {
                 state.topLevelRoute = navKey
             }
         } else {
-            state.backStacks[state.topLevelRoute]?.add(navKey)
+            val stack = state.backStacks[state.topLevelRoute]
+            if (stack != null && stack.lastOrNull() != navKey) {
+                stack.add(navKey)
+            }
         }
     }
 

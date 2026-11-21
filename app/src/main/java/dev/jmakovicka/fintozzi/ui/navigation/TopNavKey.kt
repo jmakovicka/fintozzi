@@ -11,7 +11,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
 import dev.jmakovicka.fintozzi.R
 
-interface TopNavKey : NavKey {
+/**
+ * Marker for [NavKey] destinations that keep the top-level navigation suite (bottom bar / rail)
+ * visible. Only [TopNavKey] destinations highlight a selected tab; other implementations show the
+ * navigation suite with no tab selected.
+ */
+interface NavigationSuiteNavKey : NavKey
+
+interface TopNavKey : NavigationSuiteNavKey {
     val destination: AppDestination
 }
 

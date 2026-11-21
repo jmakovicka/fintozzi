@@ -30,6 +30,7 @@ import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
+import dev.jmakovicka.fintozzi.ui.navigation.NavigationSuiteNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.rememberNavigationState
@@ -85,18 +86,19 @@ fun FintozziApp(
     navigator: Navigator,
 ) {
     val currentScreen = navigator.state.currentKey
+    val showNavigationSuite = currentScreen is NavigationSuiteNavKey
     val adaptiveLayoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(
         currentWindowAdaptiveInfoV2()
     )
 
     NavigationSuiteScaffold(
-        layoutType = if (currentScreen is TopNavKey) {
+        layoutType = if (showNavigationSuite) {
             adaptiveLayoutType
         } else {
             NavigationSuiteType.None
         },
         navigationSuiteItems = {
-            if (currentScreen is TopNavKey) {
+            if (showNavigationSuite) {
                 TOP_LEVEL_ROUTES.forEach { route ->
                     val destination = route.destination
                     item(
@@ -107,7 +109,7 @@ fun FintozziApp(
                             )
                         },
                         label = { Text(stringResource(destination.labelRes)) },
-                        selected = route == navigator.state.topLevelRoute,
+                        selected = currentScreen is TopNavKey && route == navigator.state.topLevelRoute,
                         onClick = { navigator.navigate(route) },
                     )
                 }

@@ -6,6 +6,9 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
@@ -53,7 +56,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
-import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -160,8 +162,8 @@ private data class ReferenceEntities(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-internal class BlotterViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = BlotterViewModel.Factory::class)
+internal class BlotterViewModel @AssistedInject constructor(
     private val blotterRepository: BlotterRepository,
     accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
@@ -170,12 +172,36 @@ internal class BlotterViewModel @Inject constructor(
     projectDao: ProjectDao,
     locationDao: LocationDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
+    @Assisted fixedAccountId: Long?,
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(fixedAccountId: Long?): BlotterViewModel
+    }
+
+    private val lockedAccountId: AccountId? = fixedAccountId?.let(::AccountId)
+    val isFilterEditable: Boolean = lockedAccountId == null
 
     private val currentPagingSource = AtomicReference<BlotterPagingSource<BlotterListItemUiModel>?>(null)
 
-    private val _filter = MutableStateFlow(BlotterFilterCriteria.EMPTY)
+    private val _filter = MutableStateFlow(
+        lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
+    )
     val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
+
+    val selectedAccountTitle: StateFlow<String?> = combine(
+        _filter,
+        accountDao.observeAll(),
+    ) { criteria, accounts ->
+        criteria.accountId?.let { id ->
+            accounts.firstOrNull { it.id == id }?.title
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
 
     private val primaryReferenceEntities = combine(
         accountDao.observeAll(),
@@ -399,10 +425,12 @@ internal class BlotterViewModel @Inject constructor(
     }
 
     fun applyFilter(criteria: BlotterFilterCriteria) {
+        if (!isFilterEditable) return
         _filter.value = criteria.copy(noteQuery = criteria.normalizedNoteQuery)
     }
 
     fun clearFilter() {
+        if (!isFilterEditable) return
         _filter.value = BlotterFilterCriteria.EMPTY
     }
 

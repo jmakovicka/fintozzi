@@ -69,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import dev.jmakovicka.fintozzi.R
@@ -94,13 +93,20 @@ import kotlin.time.Instant
 
 @Composable
 internal fun BlotterScreen(
+    viewModel: BlotterViewModel,
     modifier: Modifier = Modifier,
-    viewModel: BlotterViewModel = hiltViewModel(),
+    initialAccountTitle: String? = null,
+    isFilterEnabled: Boolean = viewModel.isFilterEditable,
 ) {
     val pagingItems = viewModel.items.collectAsLazyPagingItems()
     val total by viewModel.total.collectAsState()
     val filter by viewModel.filter.collectAsState()
-    val filterOptions by viewModel.filterOptions.collectAsState()
+    val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsState()
+    val filterOptions = if (isFilterEnabled) {
+        viewModel.filterOptions.collectAsState().value
+    } else {
+        BlotterFilterOptions()
+    }
     val isInitialLoading = pagingItems.loadState.refresh is LoadState.Loading
     val now = remember(pagingItems.loadState.refresh) { Clock.System.now() }
 
@@ -121,10 +127,20 @@ internal fun BlotterScreen(
         filter = filter,
         filterOptions = filterOptions,
         now = now,
+        accountTitle = selectedAccountTitle ?: initialAccountTitle,
+        isFilterEnabled = isFilterEnabled,
         onTransactionClick = {},
         onSearchClick = {},
-        onFilterClick = { filterSheetPage = BlotterFilterPage.OVERVIEW },
-        onEditFilterPage = { page -> filterSheetPage = page },
+        onFilterClick = {
+            if (isFilterEnabled) {
+                filterSheetPage = BlotterFilterPage.OVERVIEW
+            }
+        },
+        onEditFilterPage = { page ->
+            if (isFilterEnabled) {
+                filterSheetPage = page
+            }
+        },
         onUpdateFilter = viewModel::applyFilter,
         onClearFilters = viewModel::clearFilter,
         onTotalClick = {},
@@ -134,17 +150,19 @@ internal fun BlotterScreen(
         modifier = modifier,
     )
 
-    filterSheetPage?.let { initialPage ->
-        BlotterFilterBottomSheet(
-            currentFilter = filter,
-            options = filterOptions,
-            initialPage = initialPage,
-            onApply = { updated ->
-                viewModel.applyFilter(updated)
-                filterSheetPage = null
-            },
-            onDismiss = { filterSheetPage = null },
-        )
+    if (isFilterEnabled) {
+        filterSheetPage?.let { initialPage ->
+            BlotterFilterBottomSheet(
+                currentFilter = filter,
+                options = filterOptions,
+                initialPage = initialPage,
+                onApply = { updated ->
+                    viewModel.applyFilter(updated)
+                    filterSheetPage = null
+                },
+                onDismiss = { filterSheetPage = null },
+            )
+        }
     }
 }
 
@@ -170,6 +188,8 @@ internal fun BlotterScreenContent(
     onNewTransferClick: () -> Unit,
     onNewFromTemplateClick: () -> Unit,
     modifier: Modifier = Modifier,
+    accountTitle: String? = null,
+    isFilterEnabled: Boolean = true,
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateTimeFormatter = remember(locale) {
@@ -188,12 +208,13 @@ internal fun BlotterScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
 
-    val selectedAccountTitle = remember(filter.accountId, filterOptions.accounts) {
-        filter.accountId?.let { id ->
+    val selectedAccountTitle = remember(accountTitle, filter.accountId, filterOptions.accounts) {
+        accountTitle ?: filter.accountId?.let { id ->
             filterOptions.accounts.firstOrNull { it.id == id }?.title
         }
     }
     val headingTitle = selectedAccountTitle ?: stringResource(R.string.nav_blotter)
+    val showActiveFilterChips = isFilterEnabled && filter.isActive
 
     Column(
         modifier = modifier
@@ -215,26 +236,28 @@ internal fun BlotterScreenContent(
                         contentDescription = stringResource(R.string.blotter_search),
                     )
                 }
-                IconButton(onClick = onFilterClick) {
-                    if (filter.isActive) {
-                        BadgedBox(
-                            badge = {
-                                Badge {
-                                    Text(text = filter.activeCount.toString())
-                                }
-                            },
-                        ) {
+                if (isFilterEnabled) {
+                    IconButton(onClick = onFilterClick) {
+                        if (filter.isActive) {
+                            BadgedBox(
+                                badge = {
+                                    Badge {
+                                        Text(text = filter.activeCount.toString())
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FilterList,
+                                    contentDescription = stringResource(R.string.blotter_filter),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
                                 contentDescription = stringResource(R.string.blotter_filter),
-                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.FilterList,
-                            contentDescription = stringResource(R.string.blotter_filter),
-                        )
                     }
                 }
                 if (total != null) {
@@ -256,7 +279,7 @@ internal fun BlotterScreenContent(
             windowInsets = WindowInsets(0),
         )
 
-        if (filter.isActive) {
+        if (showActiveFilterChips) {
             ActiveFilterChipRow(
                 filter = filter,
                 options = filterOptions,
@@ -267,7 +290,7 @@ internal fun BlotterScreenContent(
             )
         }
 
-        if (isScrolled || filter.isActive) {
+        if (isScrolled || showActiveFilterChips) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -281,7 +304,7 @@ internal fun BlotterScreenContent(
         ) {
             if (!isInitialLoading && itemCount == 0) {
                 EmptyBlotterState(
-                    isFiltered = filter.isActive,
+                    isFiltered = showActiveFilterChips,
                     onClearFilters = onClearFilters,
                     modifier = Modifier
                         .fillMaxSize()
@@ -927,6 +950,68 @@ private fun BlotterScreenEmptyPreview() {
                 filter = BlotterFilterCriteria.EMPTY,
                 filterOptions = BlotterFilterOptions(),
                 now = previewNow,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onEditFilterPage = {},
+                onUpdateFilter = {},
+                onClearFilters = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Account Blotter", showBackground = true)
+@Composable
+private fun AccountBlotterScreenPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = previewBlotterItems.size,
+                itemKey = { previewBlotterItems[it].id.value },
+                itemAt = { previewBlotterItems[it] },
+                isInitialLoading = false,
+                total = previewBlotterTotal,
+                filter = BlotterFilterCriteria(accountId = AccountId(1)),
+                filterOptions = BlotterFilterOptions(),
+                now = previewNow,
+                accountTitle = "Main Checking",
+                isFilterEnabled = false,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onEditFilterPage = {},
+                onUpdateFilter = {},
+                onClearFilters = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Account Blotter Empty", showBackground = true)
+@Composable
+private fun AccountBlotterScreenEmptyPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = 0,
+                itemKey = { it },
+                itemAt = { null },
+                isInitialLoading = false,
+                total = null,
+                filter = BlotterFilterCriteria(accountId = AccountId(1)),
+                filterOptions = BlotterFilterOptions(),
+                now = previewNow,
+                accountTitle = "Main Checking",
+                isFilterEnabled = false,
                 onTransactionClick = {},
                 onSearchClick = {},
                 onFilterClick = {},
