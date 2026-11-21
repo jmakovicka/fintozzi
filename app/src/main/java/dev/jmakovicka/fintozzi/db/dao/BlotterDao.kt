@@ -73,7 +73,7 @@ abstract class BlotterDao {
     }
 
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
-    abstract fun getHomeCurrency(): Currency?
+    abstract suspend fun getHomeCurrency(): Currency?
 
     @Query(
         """
@@ -84,7 +84,7 @@ abstract class BlotterDao {
         rateDate <= :endRateDate
         """
     )
-    abstract fun getCurrencyExchangeRatesUpTo(
+    abstract suspend fun getCurrencyExchangeRatesUpTo(
         fromCurrencyId: CurrencyId,
         toCurrencyId: CurrencyId,
         endRateDate: LocalDate
@@ -146,7 +146,7 @@ abstract class BlotterDao {
             a1.currencyId
     """
     )
-    protected abstract fun getTransactionsSumByCurrencyFrom(
+    protected abstract suspend fun getTransactionsSumByCurrencyFrom(
         periodStart: Instant?, periodEnd: Instant?,
         accountId: AccountId?,
         currencyId: CurrencyId?,
@@ -169,7 +169,7 @@ abstract class BlotterDao {
             a2.currencyId
     """
     )
-    protected abstract fun getTransactionsSumByCurrencyTo(
+    protected abstract suspend fun getTransactionsSumByCurrencyTo(
         periodStart: Instant?, periodEnd: Instant?,
         accountId: AccountId?,
         currencyId: CurrencyId?,
@@ -325,7 +325,7 @@ abstract class BlotterDao {
      *
      * @return The total balance in the target currency, or null if any transaction could not be converted.
      */
-    private fun calculateTotalBalance(
+    private suspend fun calculateTotalBalance(
         targetCurrencyId: CurrencyId,
         transactions: List<BlotterEntry>,
         accountId: AccountId? = null
@@ -363,7 +363,7 @@ abstract class BlotterDao {
      * Builds a cache of exchange rates needed for the given transactions.
      * It fetches rates bidirectionally (e.g., USD->EUR and EUR->USD) to ensure coverage.
      */
-    private fun buildRateCache(
+    private suspend fun buildRateCache(
         transactionsByRequest: Map<ExchangeRateRequest, List<BlotterEntry>>
     ): Map<ExchangeRateRequest, SortedMap<LocalDate, Double>> {
         val rateCache = mutableMapOf<ExchangeRateRequest, SortedMap<LocalDate, Double>>()
@@ -417,7 +417,7 @@ abstract class BlotterDao {
      * Fetches all historical rates for a currency pair up to and including the end of a date range.
      * This includes the last known rate *before* the start of the range as a fallback.
      */
-    private fun fetchRatesForRange(
+    private suspend fun fetchRatesForRange(
         from: CurrencyId,
         to: CurrencyId,
         range: ClosedRange<LocalDate>

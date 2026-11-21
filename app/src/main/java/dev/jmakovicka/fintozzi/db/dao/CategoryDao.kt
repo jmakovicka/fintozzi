@@ -6,21 +6,25 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Category
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CategoryDao {
     @Insert
-    fun insert(category: Category): Long
+    suspend fun insert(category: Category): Long
 
     @Upsert
-    fun upsert(category: Category): Long
+    suspend fun upsert(category: Category): Long
 
     @Insert
-    fun insertAll(vararg categories: Category): List<Long>
+    suspend fun insertAll(vararg categories: Category): List<Long>
 
     @Delete
-    fun delete(category: Category)
+    suspend fun delete(category: Category)
 
     @Query("SELECT * FROM Category")
-    fun getAll(): List<Category>
+    suspend fun getAll(): List<Category>
+
+    @Query("SELECT * FROM Category")
+    fun observeAll(): Flow<List<Category>>
 }

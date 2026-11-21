@@ -11,7 +11,7 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlin.time.Instant
 
-fun createCurrencies(
+suspend fun createCurrencies(
     currencyDao: CurrencyDao,
     currencies: List<Currency>
 ): Map<String, CurrencyId> {
@@ -24,7 +24,7 @@ fun createCurrencies(
     return currencyIdMap
 }
 
-fun createAccounts(
+suspend fun createAccounts(
     accountDao: AccountDao,
     accountCurrencies: Map<String, String>,
     currencyIds: Map<String, CurrencyId>
@@ -46,10 +46,10 @@ fun createAccounts(
     return accountsToInsert.map { it.title }.zip(insertedIds).toMap()
 }
 
-fun createDefaultCategories(categoryDao: CategoryDao): Map<String, CategoryId> {
+suspend fun createDefaultCategories(categoryDao: CategoryDao): Map<String, CategoryId> {
     val categoryIdMap = mutableMapOf<String, CategoryId>()
 
-    fun createCategory(title: String, parentId: CategoryId? = null) =
+    suspend fun createCategory(title: String, parentId: CategoryId? = null) =
         categoryIdMap.put(
             title,
             CategoryId(categoryDao.insert(Category(title = title, parentId = parentId)))

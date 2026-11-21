@@ -21,6 +21,7 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.di.AppModule
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -71,7 +72,7 @@ class ForeignKeyTest {
     }
 
     @Test
-    fun `payee lastCategoryId references Category and sets null on delete`() {
+    fun `payee lastCategoryId references Category and sets null on delete`() = runBlocking {
         val categoryId = CategoryId(categoryDao.insert(Category(title = "Groceries")))
         payeeDao.insertAll(Payee(title = "Supermarket", lastCategoryId = categoryId))
 
@@ -87,7 +88,7 @@ class ForeignKeyTest {
     }
 
     @Test
-    fun `transactionAttribute transactionId references Transaction and cascades on delete`() {
+    fun `transactionAttribute transactionId references Transaction and cascades on delete`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€"))
@@ -112,7 +113,7 @@ class ForeignKeyTest {
     }
 
     @Test
-    fun `transaction originalCurrencyId references Currency and sets null on delete`() {
+    fun `transaction originalCurrencyId references Currency and sets null on delete`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(

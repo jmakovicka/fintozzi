@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -52,7 +53,7 @@ class RunningBalanceTest {
     private lateinit var currencyIds: Map<String, CurrencyId>
     private lateinit var categoryIds: Map<String, CategoryId>
 
-    private fun assertFromAccountBalanceForTransaction(
+    private suspend fun assertFromAccountBalanceForTransaction(
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
@@ -62,7 +63,7 @@ class RunningBalanceTest {
         )
     }
 
-    private fun assertToAccountBalanceForTransaction(
+    private suspend fun assertToAccountBalanceForTransaction(
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
@@ -72,12 +73,12 @@ class RunningBalanceTest {
         )
     }
 
-    private fun assertAccountFinalBalance(accountName: String, expectedBalance: Long) {
+    private suspend fun assertAccountFinalBalance(accountName: String, expectedBalance: Long) {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
         assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
     }
 
-    private fun assertLastTransactionDatetime(accountName: String, expectedDatetime: Instant) {
+    private suspend fun assertLastTransactionDatetime(accountName: String, expectedDatetime: Instant) {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
         assertEquals(
             expectedDatetime,
@@ -86,7 +87,7 @@ class RunningBalanceTest {
     }
 
     @Before
-    fun createDb() {
+    fun createDb() = runBlocking {
         hiltRule.inject()
 
         currencyIds = createCurrencies(
@@ -115,7 +116,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for single account`() {
+    fun `should update running balance for single account`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
@@ -132,7 +133,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for single account with transactions having exactly the same datetime`() {
+    fun `should update running balance for single account with transactions having exactly the same datetime`() = runBlocking {
         val dt = Instant.parse("2025-01-01T00:00:00Z")
         val t1 = transactionDao.insertTransaction(
             Transaction(
@@ -168,7 +169,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should not duplicate running balance with splits`() {
+    fun `should not duplicate running balance with splits`() = runBlocking {
         // add new transaction before split
         val t1 = transactionDao.insertTransaction(
             Transaction(
@@ -203,7 +204,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for two accounts`() {
+    fun `should update running balance for two accounts`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
@@ -231,7 +232,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for account which has transfer to the same account`() {
+    fun `should update running balance for account which has transfer to the same account`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
@@ -272,7 +273,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for two accounts with transfer split`() {
+    fun `should update running balance for two accounts with transfer split`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
@@ -307,7 +308,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for two accounts with transfer split with multiple transfers`() {
+    fun `should update running balance for two accounts with transfer split with multiple transfers`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 2000
@@ -372,7 +373,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance for two accounts when updating transfer split`() {
+    fun `should update running balance for two accounts when updating transfer split`() = runBlocking {
         val datetime1 = Instant.parse("2025-01-01T00:00:00.000Z")
         val datetime2 = Instant.parse("2025-01-01T00:00:00.001Z")
         val datetime3 = Instant.parse("2025-01-01T00:00:00.002Z")
@@ -427,7 +428,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when deleting transfer split`() {
+    fun `should update running balance when deleting transfer split`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000
@@ -462,7 +463,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when inserting new transaction`() {
+    fun `should update running balance when inserting new transaction`() = runBlocking {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -556,7 +557,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating amount on existing transaction`() {
+    fun `should update running balance when updating amount on existing transaction`() = runBlocking {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -620,7 +621,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating datetime on existing transaction`() {
+    fun `should update running balance when updating datetime on existing transaction`() = runBlocking {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -676,7 +677,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating account on existing transaction`() {
+    fun `should update running balance when updating account on existing transaction`() = runBlocking {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -733,7 +734,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when deleting existing transaction`() {
+    fun `should update running balance when deleting existing transaction`() = runBlocking {
         // *  | time  | amount | balance
         // t1 | 11:00 | +1000  | +1000
         // t2 | 11:05 | -500   | +500
@@ -803,7 +804,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when inserting new transfer`() {
+    fun `should update running balance when inserting new transfer`() = runBlocking {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -907,7 +908,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating amount on existing transfer`() {
+    fun `should update running balance when updating amount on existing transfer`() = runBlocking {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -992,7 +993,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating datetime on existing transfer`() {
+    fun `should update running balance when updating datetime on existing transfer`() = runBlocking {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 11:05 | -500   | +500
@@ -1078,7 +1079,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should update running balance when updating account on existing transfer`() {
+    fun `should update running balance when updating account on existing transfer`() = runBlocking {
         // A1  | time  | amount | balance
         // t11 | 11:00 | +1000  | +1000
         // t12 | 12:30 | -100   | +900 -> A2
@@ -1145,7 +1146,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should not insert running balance rows for template or scheduled transactions`() {
+    fun `should not insert running balance rows for template or scheduled transactions`() = runBlocking {
         val regular = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -1184,7 +1185,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should restore running balance when self-transfer is deleted`() {
+    fun `should restore running balance when self-transfer is deleted`() = runBlocking {
         val t1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -1220,7 +1221,7 @@ class RunningBalanceTest {
     }
 
     @Test
-    fun `should return null last transaction datetime when account has no transactions`() {
+    fun `should return null last transaction datetime when account has no transactions`() = runBlocking {
         val accountId = accountIds["Cash1"]!!
         assertNull(accountDao.getLastTransactionDatetimeForAccount(accountId))
         assertNull(runningBalanceDao.getLastAccountTransactionDatetime(accountId))

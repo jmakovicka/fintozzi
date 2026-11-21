@@ -80,7 +80,7 @@ class TransactionsTotalCalculatorTest {
     private lateinit var a1t5_23rd_s1: Transaction
     private lateinit var a1t5_23rd_s2: Transaction
 
-    private fun createExchangeRate(
+    private suspend fun createExchangeRate(
         fromCurrency: String,
         toCurrency: String,
         rate: Double,
@@ -100,7 +100,7 @@ class TransactionsTotalCalculatorTest {
         )
     }
 
-    private fun assertFromAccountBalanceForTransaction(
+    private suspend fun assertFromAccountBalanceForTransaction(
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
@@ -110,7 +110,7 @@ class TransactionsTotalCalculatorTest {
         )
     }
 
-    private fun assertToAccountBalanceForTransaction(
+    private suspend fun assertToAccountBalanceForTransaction(
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
@@ -120,11 +120,11 @@ class TransactionsTotalCalculatorTest {
         )
     }
 
-    private fun assertAccountFinalBalance(accountId: AccountId, expectedBalance: Long) {
+    private suspend fun assertAccountFinalBalance(accountId: AccountId, expectedBalance: Long) {
         assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
     }
 
-    private fun assertLastTransactionDatetime(accountId: AccountId, expectedDatetime: Instant) {
+    private suspend fun assertLastTransactionDatetime(accountId: AccountId, expectedDatetime: Instant) {
         assertEquals(
             expectedDatetime,
             accountDao.getLastTransactionDatetimeForAccount(accountId)
@@ -132,7 +132,7 @@ class TransactionsTotalCalculatorTest {
     }
 
     @Before
-    fun createDb() {
+    fun createDb() = runBlocking {
         hiltRule.inject()
 
         currencyIds = createCurrencies(
@@ -295,7 +295,7 @@ class TransactionsTotalCalculatorTest {
     }
 
     @Test
-    fun `should return error if exchange rate not available`() {
+    fun `should return error if exchange rate not available`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
@@ -304,26 +304,18 @@ class TransactionsTotalCalculatorTest {
             )
         )
 
-        val totalUsd = runBlocking {
-            blotterDao.getAccountBalance(currencyIds["USD"]!!, accountIds["Cash"]!!)
-        }
-        val totalSgd = runBlocking {
-            blotterDao.getAccountBalance(currencyIds["SGD"]!!, accountIds["Cash"]!!)
-        }
+        val totalUsd = blotterDao.getAccountBalance(currencyIds["USD"]!!, accountIds["Cash"]!!)
+        val totalSgd = blotterDao.getAccountBalance(currencyIds["SGD"]!!, accountIds["Cash"]!!)
         // no conversion
         assertEquals(-699L, totalUsd)
         // all rates are available
         assertEquals(-436L, totalSgd)
 
-        val totalEur = runBlocking {
-            blotterDao.getAccountBalance(currencyIds["EUR"]!!, accountIds["Cash"]!!)
-        }
+        val totalEur = blotterDao.getAccountBalance(currencyIds["EUR"]!!, accountIds["Cash"]!!)
         // no rate available on 10th
         assertEquals(null, totalEur)
 
-        val totalRub = runBlocking {
-            blotterDao.getAccountBalance(currencyIds["RUB"]!!, accountIds["Cash"]!!)
-        }
+        val totalRub = blotterDao.getAccountBalance(currencyIds["RUB"]!!, accountIds["Cash"]!!)
         // no rates at all
         assertEquals(null, totalRub)
     }
@@ -421,7 +413,7 @@ class TransactionsTotalCalculatorTest {
     }
 
     @Test
-    fun `should calculate account total in home currency with big amounts`() {
+    fun `should calculate account total in home currency with big amounts`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
@@ -433,12 +425,10 @@ class TransactionsTotalCalculatorTest {
         //no conversion
         assertEquals(
             45000000000L + -100L + 100L - 50L - 450L - 50L - 150L,
-            runBlocking {
-                blotterDao.getAccountBalance(
-                    currencyIds["USD"]!!,
-                    accountIds["Cash"]!!
-                )
-            }
+            blotterDao.getAccountBalance(
+                currencyIds["USD"]!!,
+                accountIds["Cash"]!!
+            )
         )
     }
 

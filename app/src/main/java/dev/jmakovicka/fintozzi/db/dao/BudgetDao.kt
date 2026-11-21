@@ -5,15 +5,19 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.Budget
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BudgetDao {
     @Insert
-    fun insertAll(vararg budgets: Budget): List<Long>
+    suspend fun insertAll(vararg budgets: Budget): List<Long>
 
     @Delete
-    fun delete(budget: Budget)
+    suspend fun delete(budget: Budget)
 
     @Query("SELECT * FROM Budget")
-    fun getAll(): List<Budget>
+    suspend fun getAll(): List<Budget>
+
+    @Query("SELECT * FROM Budget")
+    fun observeAll(): Flow<List<Budget>>
 }

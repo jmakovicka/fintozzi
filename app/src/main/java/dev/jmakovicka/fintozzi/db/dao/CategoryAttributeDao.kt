@@ -9,11 +9,11 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 @Dao
 interface CategoryAttributeDao {
     @Insert
-    fun insertAll(vararg categoryAttributes: CategoryAttribute): List<Long>
+    suspend fun insertAll(vararg categoryAttributes: CategoryAttribute): List<Long>
 
     @Delete
-    fun delete(category: CategoryAttribute)
+    suspend fun delete(category: CategoryAttribute)
 
     @Query("SELECT * FROM CategoryAttribute")
-    fun getAll(): List<CategoryAttribute>
+    suspend fun getAll(): List<CategoryAttribute>
 }

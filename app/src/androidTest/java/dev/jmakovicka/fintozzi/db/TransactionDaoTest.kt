@@ -60,7 +60,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun testCanInsertTransaction() {
+    fun testCanInsertTransaction() = runBlocking {
         val transactions = transactionDao.getAll()
         assertEquals(0, transactions.size)
     }

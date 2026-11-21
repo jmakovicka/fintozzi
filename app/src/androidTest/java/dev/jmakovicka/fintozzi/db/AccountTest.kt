@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -47,7 +48,7 @@ class AccountTest {
     private lateinit var currencyIds: Map<String, CurrencyId>
     private lateinit var categoryIds: Map<String, CategoryId>
 
-    private fun assertAccountBalances(vararg expectedBalances: Pair<String, Long>) {
+    private suspend fun assertAccountBalances(vararg expectedBalances: Pair<String, Long>) {
         for ((accountName, expectedBalance) in expectedBalances) {
             val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
             assertEquals(expectedBalance, accountDao.getTotalAmountForAccount(accountId))
@@ -55,7 +56,7 @@ class AccountTest {
     }
 
     @Before
-    fun createDb() {
+    fun createDb() = runBlocking {
         hiltRule.inject()
 
         currencyIds = createCurrencies(
@@ -84,7 +85,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when credit transaction is added`() {
+    fun `should update account total when credit transaction is added`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -103,7 +104,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when debit transaction is added`() {
+    fun `should update account total when debit transaction is added`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -122,7 +123,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when credit transaction is updated with bigger amount`() {
+    fun `should update account total when credit transaction is updated with bigger amount`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -137,7 +138,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when credit transaction is updated with lesser amount`() {
+    fun `should update account total when credit transaction is updated with lesser amount`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -152,7 +153,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when debit transaction is updated with lesser amount`() {
+    fun `should update account total when debit transaction is updated with lesser amount`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -167,7 +168,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when debit transaction is updated with bigger amount`() {
+    fun `should update account total when debit transaction is updated with bigger amount`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -182,7 +183,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when credit transaction is converted to debit and back`() {
+    fun `should update account total when credit transaction is converted to debit and back`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -201,7 +202,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when debit transaction is converted to credit and back`() {
+    fun `should update account total when debit transaction is converted to credit and back`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -220,7 +221,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total after mix of debit and credit transactions`() {
+    fun `should update account total after mix of debit and credit transactions`() = runBlocking {
         val transaction1 = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -263,7 +264,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when transaction is deleted`() {
+    fun `should update account total when transaction is deleted`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -294,7 +295,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update accounts total when transfer is added`() {
+    fun `should update accounts total when transfer is added`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -320,7 +321,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update accounts total when transfer is updated`() {
+    fun `should update accounts total when transfer is updated`() = runBlocking {
         val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         val transaction2 = Transaction(fromAccountId = accountIds["Cash2"]!!, fromAmount = 2000)
@@ -343,7 +344,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update accounts total when transfer is deleted`() {
+    fun `should update accounts total when transfer is deleted`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -373,7 +374,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when regular split is added`() {
+    fun `should update account total when regular split is added`() = runBlocking {
         val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances("Cash1" to 1000)
@@ -401,7 +402,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when regular split is updated`() {
+    fun `should update account total when regular split is updated`() = runBlocking {
         val transaction1 = Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = 1000)
         transactionDao.insertTransaction(transaction1)
         assertAccountBalances("Cash1" to 1000)
@@ -436,7 +437,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when regular split is deleted`() {
+    fun `should update account total when regular split is deleted`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -470,7 +471,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when transfer split is added`() {
+    fun `should update account total when transfer split is added`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -503,7 +504,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when transfer split is updated`() {
+    fun `should update account total when transfer split is updated`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -545,7 +546,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when transfer split is deleted`() {
+    fun `should update account total when transfer split is deleted`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -581,7 +582,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should update account total when transfer split with multiple transfers is added`() {
+    fun `should update account total when transfer split with multiple transfers is added`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -652,7 +653,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should not affect account balance for template and scheduled transactions`() {
+    fun `should not affect account balance for template and scheduled transactions`() = runBlocking {
         val template = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -694,7 +695,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should restore account balance when self-transfer is updated or deleted`() {
+    fun `should restore account balance when self-transfer is updated or deleted`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,
@@ -723,7 +724,7 @@ class AccountTest {
     }
 
     @Test
-    fun `should handle split transfer to same account on insert and delete`() {
+    fun `should handle split transfer to same account on insert and delete`() = runBlocking {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash1"]!!,

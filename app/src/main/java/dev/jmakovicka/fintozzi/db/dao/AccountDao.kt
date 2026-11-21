@@ -7,28 +7,32 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
 @Dao
 interface AccountDao {
     @Insert
-    fun insert(account: Account): Long
+    suspend fun insert(account: Account): Long
 
     @Upsert
-    fun upsert(account: Account): Long
+    suspend fun upsert(account: Account): Long
 
     @Insert
-    fun insertAll(accounts: List<Account>): List<Long>
+    suspend fun insertAll(accounts: List<Account>): List<Long>
 
     @Delete
-    fun delete(account: Account)
+    suspend fun delete(account: Account)
 
     @Query("SELECT * FROM Account")
-    fun getAll(): List<Account>
+    suspend fun getAll(): List<Account>
+
+    @Query("SELECT * FROM Account")
+    fun observeAll(): Flow<List<Account>>
 
     @Query("SELECT totalAmount FROM Account WHERE id = :accountId")
-    fun getTotalAmountForAccount(accountId: AccountId): Long
+    suspend fun getTotalAmountForAccount(accountId: AccountId): Long
 
     @Query("SELECT lastTransactionDatetime FROM Account WHERE id = :accountId")
-    fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant?
+    suspend fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant?
 }

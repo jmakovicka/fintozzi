@@ -6,21 +6,25 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CurrencyDao {
     @Insert
-    fun insert(currency: Currency): Long
+    suspend fun insert(currency: Currency): Long
 
     @Upsert
-    fun upsert(currency: Currency): Long
+    suspend fun upsert(currency: Currency): Long
 
     @Insert
-    fun insertAll(vararg currencies: Currency): List<Long>
+    suspend fun insertAll(vararg currencies: Currency): List<Long>
 
     @Delete
-    fun delete(currency: Currency)
+    suspend fun delete(currency: Currency)
 
     @Query("SELECT * FROM Currency")
-    fun getAll(): List<Currency>
+    suspend fun getAll(): List<Currency>
+
+    @Query("SELECT * FROM Currency")
+    fun observeAll(): Flow<List<Currency>>
 }

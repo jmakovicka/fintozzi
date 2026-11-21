@@ -5,18 +5,22 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CurrencyExchangeRateDao {
     @Insert
-    fun insertAll(vararg currencyExchangeRates: CurrencyExchangeRate): List<Long>
+    suspend fun insertAll(vararg currencyExchangeRates: CurrencyExchangeRate): List<Long>
 
     @Insert
-    fun insert(currencyExchangeRate: CurrencyExchangeRate): Long
+    suspend fun insert(currencyExchangeRate: CurrencyExchangeRate): Long
 
     @Delete
-    fun delete(currency: CurrencyExchangeRate)
+    suspend fun delete(currency: CurrencyExchangeRate)
 
     @Query("SELECT * FROM CurrencyExchangeRate")
-    fun getAll(): List<CurrencyExchangeRate>
+    suspend fun getAll(): List<CurrencyExchangeRate>
+
+    @Query("SELECT * FROM CurrencyExchangeRate")
+    fun observeAll(): Flow<List<CurrencyExchangeRate>>
 }

@@ -5,15 +5,19 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.Attribute
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AttributeDao {
     @Insert
-    fun insertAll(vararg attributes: Attribute): List<Long>
+    suspend fun insertAll(vararg attributes: Attribute): List<Long>
 
     @Delete
-    fun delete(attribute: Attribute)
+    suspend fun delete(attribute: Attribute)
 
     @Query("SELECT * FROM Attribute")
-    fun getAll(): List<Attribute>
+    suspend fun getAll(): List<Attribute>
+
+    @Query("SELECT * FROM Attribute")
+    fun observeAll(): Flow<List<Attribute>>
 }

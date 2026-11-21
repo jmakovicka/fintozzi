@@ -14,16 +14,16 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 @Dao
 abstract class TransactionDao : TransactionSummaryDao() {
     @Insert
-    protected abstract fun insert(transaction: Transaction): Long
+    protected abstract suspend fun insert(transaction: Transaction): Long
 
     @Upsert
-    protected abstract fun upsert(transaction: Transaction): Long
+    protected abstract suspend fun upsert(transaction: Transaction): Long
 
     @Delete
-    protected abstract fun delete(transaction: Transaction)
+    protected abstract suspend fun delete(transaction: Transaction)
 
     @Query("DELETE FROM `Transaction` WHERE parentId = :transactionId")
-    protected abstract fun deleteSplits(transactionId: TransactionId)
+    protected abstract suspend fun deleteSplits(transactionId: TransactionId)
 
     private fun checkSplits(transaction: Transaction, splits: List<Transaction>) {
         // Do not check the splits if there are none.
@@ -55,7 +55,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
     }
 
-    private fun upsertSplits(
+    private suspend fun upsertSplits(
         parentId: TransactionId,
         parentType: TransactionType,
         newSplits: List<Transaction>
@@ -82,7 +82,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     }
 
     @RoomTransaction
-    open fun deleteTransaction(transaction: Transaction): Int {
+    open suspend fun deleteTransaction(transaction: Transaction): Int {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
         updateAccountBalance(oldTransaction, null)
         upsertSplits(transaction.id, oldTransaction.type, emptyList())
@@ -91,7 +91,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     }
 
     @RoomTransaction
-    open fun insertTransaction(
+    open suspend fun insertTransaction(
         transaction: Transaction,
         splits: List<Transaction> = emptyList()
     ): Transaction {
@@ -106,7 +106,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     }
 
     @RoomTransaction
-    open fun upsertTransaction(
+    open suspend fun upsertTransaction(
         transaction: Transaction,
         splits: List<Transaction> = emptyList()
     ): Transaction {
@@ -124,22 +124,22 @@ abstract class TransactionDao : TransactionSummaryDao() {
         return finalTransaction
     }
 
-    private fun updateAccountBalance(
+    private suspend fun updateAccountBalance(
         oldTransaction: Transaction?,
         newTransaction: Transaction?
     ) {
         // DELETE & UPDATE
-        oldTransaction?.let(::onTransactionDeleted)
+        oldTransaction?.let { onTransactionDeleted(it) }
         // CREATE & UPDATE
-        newTransaction?.let(::onTransactionCreated)
+        newTransaction?.let { onTransactionCreated(it) }
     }
 
     @Query("SELECT * FROM `Transaction` WHERE id = :transactionId")
-    abstract fun getTransaction(transactionId: TransactionId): Transaction?
+    abstract suspend fun getTransaction(transactionId: TransactionId): Transaction?
 
     @Query("SELECT * FROM `Transaction` WHERE parentId = :transactionId")
-    abstract fun getSplitsForTransaction(transactionId: TransactionId): List<Transaction>
+    abstract suspend fun getSplitsForTransaction(transactionId: TransactionId): List<Transaction>
 
     @Query("SELECT * FROM `Transaction`")
-    abstract fun getAll(): List<Transaction>
+    abstract suspend fun getAll(): List<Transaction>
 }

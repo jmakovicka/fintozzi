@@ -9,11 +9,11 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 @Dao
 interface TransactionAttributeDao {
     @Insert
-    fun insertAll(vararg transactionAttributes: TransactionAttribute): List<Long>
+    suspend fun insertAll(vararg transactionAttributes: TransactionAttribute): List<Long>
 
     @Delete
-    fun delete(transaction: TransactionAttribute)
+    suspend fun delete(transaction: TransactionAttribute)
 
     @Query("SELECT * FROM TransactionAttribute")
-    fun getAll(): List<TransactionAttribute>
+    suspend fun getAll(): List<TransactionAttribute>
 }

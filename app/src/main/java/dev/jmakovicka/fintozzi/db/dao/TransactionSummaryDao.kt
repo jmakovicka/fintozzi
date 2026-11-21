@@ -12,7 +12,7 @@ import kotlin.time.Instant
 @Dao
 abstract class TransactionSummaryDao {
     @Query("UPDATE Account SET totalAmount = totalAmount + :deltaAmount WHERE id = :accountId")
-    protected abstract fun updateAccountBalance(accountId: AccountId, deltaAmount: Long)
+    protected abstract suspend fun updateAccountBalance(accountId: AccountId, deltaAmount: Long)
 
     @Query(
         """
@@ -27,23 +27,24 @@ abstract class TransactionSummaryDao {
         WHERE id = :accountId
     """
     )
-    abstract fun recalculateLastTransactionDatetime(accountId: AccountId)
+    abstract suspend fun recalculateLastTransactionDatetime(accountId: AccountId)
 
     @Query("INSERT INTO RunningBalance(accountId,transactionId,datetime,balance) values (:accountId,:transactionId,:datetime,:balance)")
-    protected abstract fun insertRunningBalance(
+    protected abstract suspend fun insertRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
         balance: Long
     )
 
-    @Query("""
+    @Query(
+        """
         UPDATE RunningBalance
         SET balance = balance + :deltaAmount
         WHERE accountId = :accountId AND (datetime > :datetime OR (datetime = :datetime AND transactionId > :transactionId))
         """
     )
-    protected abstract fun updateRunningBalance(
+    protected abstract suspend fun updateRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
@@ -51,12 +52,12 @@ abstract class TransactionSummaryDao {
     )
 
     @Query("DELETE FROM RunningBalance WHERE accountId = :accountId AND transactionId = :transactionId")
-    protected abstract fun deleteRunningBalance(
+    protected abstract suspend fun deleteRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
     )
 
-    private fun insertAndUpdateRunningBalance(
+    private suspend fun insertAndUpdateRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
@@ -73,7 +74,7 @@ abstract class TransactionSummaryDao {
         updateRunningBalance(accountId, transactionId, datetime, amount)
     }
 
-    private fun deleteAndUpdateRunningBalance(
+    private suspend fun deleteAndUpdateRunningBalance(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
@@ -83,7 +84,7 @@ abstract class TransactionSummaryDao {
         updateRunningBalance(accountId, transactionId, datetime, -amount)
     }
 
-    private fun applyBalanceEntry(
+    private suspend fun applyBalanceEntry(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
@@ -94,7 +95,7 @@ abstract class TransactionSummaryDao {
         recalculateLastTransactionDatetime(accountId)
     }
 
-    private fun revertBalanceEntry(
+    private suspend fun revertBalanceEntry(
         accountId: AccountId,
         transactionId: TransactionId,
         datetime: Instant,
@@ -105,7 +106,7 @@ abstract class TransactionSummaryDao {
         recalculateLastTransactionDatetime(accountId)
     }
 
-    protected fun onTransactionCreated(transaction: Transaction) {
+    protected suspend fun onTransactionCreated(transaction: Transaction) {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
@@ -137,7 +138,7 @@ abstract class TransactionSummaryDao {
         }
     }
 
-    protected fun onTransactionDeleted(transaction: Transaction) {
+    protected suspend fun onTransactionDeleted(transaction: Transaction) {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
@@ -170,14 +171,15 @@ abstract class TransactionSummaryDao {
 
     // Queries for running_balance
 
-    @Query("""
+    @Query(
+        """
         SELECT balance FROM RunningBalance
             WHERE accountId = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transactionId <= :transactionId))
             ORDER BY datetime DESC, transactionId DESC
             LIMIT 1
         """
     )
-    abstract fun getAccountRunningBalance(
+    abstract suspend fun getAccountRunningBalance(
         accountId: AccountId,
         datetime: Instant,
         transactionId: TransactionId = TransactionId(Long.MAX_VALUE)
