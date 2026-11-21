@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -1216,5 +1217,12 @@ class RunningBalanceTest {
         assertFromAccountBalanceForTransaction(t1, 1000)
         assertFromAccountBalanceForTransaction(t3, 1050)
         assertAccountFinalBalance("Cash1", 1050)
+    }
+
+    @Test
+    fun `should return null last transaction datetime when account has no transactions`() {
+        val accountId = accountIds["Cash1"]!!
+        assertNull(accountDao.getLastTransactionDatetimeForAccount(accountId))
+        assertNull(runningBalanceDao.getLastAccountTransactionDatetime(accountId))
     }
 }

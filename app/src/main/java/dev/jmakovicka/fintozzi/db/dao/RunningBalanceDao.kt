@@ -23,5 +23,5 @@ interface RunningBalanceDao {
     fun getLastAccountRunningBalance(accountId: AccountId): Long
 
     @Query("SELECT datetime FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
-    fun getLastAccountTransactionDatetime(accountId: AccountId): Instant
+    fun getLastAccountTransactionDatetime(accountId: AccountId): Instant?
 }

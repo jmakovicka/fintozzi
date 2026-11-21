@@ -51,7 +51,7 @@ data class BlotterEntry(
 
         data class Category(
             val title: String,
-            val parentId: CategoryId,
+            val parentId: CategoryId?,
             val type: CategoryType,
         )
 

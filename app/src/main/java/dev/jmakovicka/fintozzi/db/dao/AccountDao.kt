@@ -30,5 +30,5 @@ interface AccountDao {
     fun getTotalAmountForAccount(accountId: AccountId): Long
 
     @Query("SELECT lastTransactionDatetime FROM Account WHERE id = :accountId")
-    fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant
+    fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant?
 }
