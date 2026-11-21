@@ -173,7 +173,7 @@ internal fun AccountScreenContent(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
                     itemsIndexed(
                         items = uiState.accounts,
@@ -187,7 +187,7 @@ internal fun AccountScreenContent(
                         )
                         if (index < uiState.accounts.lastIndex) {
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 80.dp, end = 16.dp),
+                                modifier = Modifier.padding(start = 68.dp, end = 16.dp),
                                 thickness = Dp.Hairline,
                                 color = MaterialTheme.colorScheme.outlineVariant,
                             )
@@ -253,7 +253,7 @@ private fun AccountListRow(
                 onLongClick = onActionsClick,
                 onLongClickLabel = stringResource(R.string.account_more_actions),
             )
-            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -267,8 +267,7 @@ private fun AccountListRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp, end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(start = 12.dp, end = 8.dp),
             ) {
                 Text(
                     text = subtitle,
@@ -279,7 +278,7 @@ private fun AccountListRow(
                 )
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -296,16 +295,16 @@ private fun AccountListRow(
             val isAmountMuted = !item.isIncludeIntoTotals || !item.isActive
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = item.formattedPrimaryAmount,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = if (isAmountMuted) FontWeight.Medium else FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
                     color = amountColor(item.primaryAmountSign, muted = isAmountMuted),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     softWrap = false,
                 )
                 if (item.formattedSecondaryAmount != null && item.secondaryAmountSign != null) {
@@ -316,6 +315,7 @@ private fun AccountListRow(
                         ),
                         color = amountColor(item.secondaryAmountSign, muted = isAmountMuted),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         softWrap = false,
                     )
                 }
@@ -323,7 +323,7 @@ private fun AccountListRow(
 
             IconButton(
                 onClick = onActionsClick,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(start = 2.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
@@ -334,13 +334,13 @@ private fun AccountListRow(
         }
 
         if (item.creditLimitProgress != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             LinearProgressIndicator(
                 progress = { item.creditLimitProgress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 64.dp, end = 12.dp)
-                    .height(4.dp)
+                    .padding(start = 52.dp, end = 12.dp)
+                    .height(3.dp)
                     .clip(CircleShape),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -368,12 +368,12 @@ internal fun AccountTypeIconBadge(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Box(modifier = modifier.size(48.dp)) {
+    Box(modifier = modifier.size(40.dp)) {
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(containerColor)
                 .alpha(if (isActive) 1f else 0.65f),
             contentAlignment = Alignment.Center,
@@ -382,7 +382,7 @@ internal fun AccountTypeIconBadge(
                 imageVector = type.icon(),
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
 
@@ -390,11 +390,11 @@ internal fun AccountTypeIconBadge(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .size(18.dp)
+                    .size(16.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(
-                        width = 1.5.dp,
+                        width = 1.dp,
                         color = MaterialTheme.colorScheme.surface,
                         shape = CircleShape,
                     ),
@@ -404,7 +404,7 @@ internal fun AccountTypeIconBadge(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(11.dp),
+                    modifier = Modifier.size(10.dp),
                 )
             }
         }
