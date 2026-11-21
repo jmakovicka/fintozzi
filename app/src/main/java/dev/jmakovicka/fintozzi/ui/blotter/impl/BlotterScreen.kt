@@ -203,7 +203,7 @@ internal fun BlotterScreenContent(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
                     items(
                         count = itemCount,
@@ -219,7 +219,7 @@ internal fun BlotterScreenContent(
                             )
                             if (index < itemCount - 1) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 28.dp, end = 16.dp),
+                                    modifier = Modifier.padding(start = 26.dp, end = 16.dp),
                                     thickness = Dp.Hairline,
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                 )
@@ -318,14 +318,14 @@ private fun BlotterListRow(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 12.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .width(4.dp)
                 .fillMaxHeight()
-                .padding(vertical = 2.dp)
+                .padding(vertical = 1.dp)
                 .clip(CircleShape)
                 .background(transactionStatusColor(item.status)),
         )
@@ -333,8 +333,7 @@ private fun BlotterListRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 12.dp, end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(start = 10.dp, end = 10.dp),
         ) {
             Text(
                 text = overline,
@@ -345,7 +344,7 @@ private fun BlotterListRow(
             )
             Text(
                 text = displayTitle,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -363,23 +362,22 @@ private fun BlotterListRow(
 
         Column(
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 item.kind.icon()?.let { icon ->
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = entryKindIconColor(item.kind),
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
                 Text(
                     text = item.formattedAmount,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
