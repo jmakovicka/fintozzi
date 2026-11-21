@@ -23,3 +23,5 @@ jobs:
         run: chmod +x gradlew
       - name: Run unit tests
         run: ./gradlew test
+      - name: Run Android Lint
+        run: ./gradlew lintDebug
