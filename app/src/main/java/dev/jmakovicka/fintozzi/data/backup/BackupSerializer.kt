@@ -130,7 +130,6 @@ class BackupSerializer {
         putBool("is_include_into_totals", a.isIncludeIntoTotals)
         putOptional("last_category_id", a.lastCategoryId?.value)
         put("total_limit", a.totalLimit)
-        putOptional("card_issuer", a.cardIssuer)
         put("closing_day", a.closingDay)
         put("payment_day", a.paymentDay)
         putOptional("note", a.note)

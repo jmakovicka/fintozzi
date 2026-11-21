@@ -41,7 +41,6 @@ data class Account(
     val isIncludeIntoTotals: Boolean = true,
     val lastCategoryId: CategoryId? = null,
     val totalLimit: Long = 0,
-    val cardIssuer: String? = null,
     val closingDay: Int = 0,
     val paymentDay: Int = 0,
     val note: String? = null,

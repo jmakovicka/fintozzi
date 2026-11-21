@@ -460,7 +460,7 @@ class BackupParser(
                 "Account $id references missing currency_id=${row["currency_id"]}"
             )
 
-        val (accountType, cardIssuer) = normalizeAccountType(row["type"], row["card_issuer"])
+        val accountType = normalizeAccountType(row["type"])
         val creationMillis = row.firstLong(listOf("creation_datetime", "creation_date")) ?: 0L
 
         return Account(
@@ -478,7 +478,6 @@ class BackupParser(
             lastCategoryId = row.positiveLong("last_category_id")
                 ?.let(::CategoryId)?.takeIf { it in categoryIds },
             totalLimit = row.longValue("total_limit", 0L),
-            cardIssuer = cardIssuer,
             closingDay = row.intValue("closing_day", 0),
             paymentDay = row.intValue("payment_day", 0),
             note = row["note"],
@@ -708,20 +707,16 @@ class BackupParser(
         return Instant.fromEpochMilliseconds(numeric).toLocalDateTime(timeZone).date
     }
 
-    private fun normalizeAccountType(
-        rawType: String?,
-        rawCardIssuer: String?,
-    ): Pair<AccountType, String?> {
+    private fun normalizeAccountType(rawType: String?): AccountType {
         val upper = rawType?.trim()?.uppercase()
         if (upper in LEGACY_CARD_TYPES) {
-            return AccountType.DEBIT_CARD to (rawCardIssuer?.takeIf { it.isNotEmpty() } ?: upper)
+            return AccountType.DEBIT_CARD
         }
         if (upper == "PAYPAL") {
-            return AccountType.ELECTRONIC to (rawCardIssuer?.takeIf { it.isNotEmpty() } ?: "PAYPAL")
+            return AccountType.ELECTRONIC
         }
-        val parsed = upper?.let { name -> AccountType.entries.find { it.name == name } }
+        return upper?.let { name -> AccountType.entries.find { it.name == name } }
             ?: AccountType.CASH
-        return parsed to rawCardIssuer
     }
 
     private fun parseAttributeType(raw: String?): AttributeType {

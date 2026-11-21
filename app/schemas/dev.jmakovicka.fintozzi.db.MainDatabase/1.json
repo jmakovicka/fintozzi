@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "3f91231724dfe70e5a1cc2a044df2038",
+    "identityHash": "583395ed6ee1eb248a57c13a7838e37b",
     "entities": [
       {
         "tableName": "Account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `cardIssuer` TEXT, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -82,11 +82,6 @@
             "columnName": "totalLimit",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "cardIssuer",
-            "columnName": "cardIssuer",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "closingDay",
@@ -1664,7 +1659,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3f91231724dfe70e5a1cc2a044df2038')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '583395ed6ee1eb248a57c13a7838e37b')"
     ]
   }
 }

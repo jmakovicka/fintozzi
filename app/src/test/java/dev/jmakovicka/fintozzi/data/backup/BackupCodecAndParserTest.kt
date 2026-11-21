@@ -334,14 +334,12 @@ class BackupCodecAndParserTest {
         val accountsById = snapshot.accounts.associateBy { it.id }
         val visaAccount = accountsById[AccountId(100)]!!
         assertEquals(AccountType.DEBIT_CARD, visaAccount.type)
-        assertEquals("VISA", visaAccount.cardIssuer)
         assertNull(visaAccount.lastCategoryId)
         assertNull(visaAccount.lastTransactionDatetime)
         assertEquals(Instant.fromEpochMilliseconds(1700000100000), visaAccount.updateDatetime)
 
         val paypalAccount = accountsById[AccountId(101)]!!
         assertEquals(AccountType.ELECTRONIC, paypalAccount.type)
-        assertEquals("PAYPAL", paypalAccount.cardIssuer)
 
         // Attribute renamed name -> title, int code -> AttributeType
         assertEquals(1, snapshot.attributes.size)
