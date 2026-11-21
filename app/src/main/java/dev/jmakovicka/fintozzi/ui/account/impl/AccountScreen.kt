@@ -532,6 +532,7 @@ private val previewAccountsState = AccountListUiState(
             displayDate = Instant.fromEpochMilliseconds(1763683200000L),
             formattedPrimaryAmount = "245.50 €",
             primaryAmountSign = AmountSign.POSITIVE,
+            currencyName = "Euro",
         ),
         AccountListItemUiModel(
             id = AccountId(2),
@@ -545,6 +546,8 @@ private val previewAccountsState = AccountListUiState(
             displayDate = Instant.fromEpochMilliseconds(1763596800000L),
             formattedPrimaryAmount = "4,820.00 €",
             primaryAmountSign = AmountSign.POSITIVE,
+            currencyName = "Euro",
+            note = "Primary household account",
         ),
         AccountListItemUiModel(
             id = AccountId(3),
@@ -561,6 +564,7 @@ private val previewAccountsState = AccountListUiState(
             formattedSecondaryAmount = "-350.00 €",
             secondaryAmountSign = AmountSign.NEGATIVE,
             creditLimitProgress = 0.825f,
+            currencyName = "Euro",
         ),
         AccountListItemUiModel(
             id = AccountId(4),
@@ -574,6 +578,7 @@ private val previewAccountsState = AccountListUiState(
             displayDate = Instant.fromEpochMilliseconds(1763424000000L),
             formattedPrimaryAmount = "2,500.00 €",
             primaryAmountSign = AmountSign.POSITIVE,
+            currencyName = "Euro",
         ),
         AccountListItemUiModel(
             id = AccountId(5),
@@ -587,6 +592,7 @@ private val previewAccountsState = AccountListUiState(
             displayDate = Instant.fromEpochMilliseconds(1763424000000L),
             formattedPrimaryAmount = "$0.00",
             primaryAmountSign = AmountSign.ZERO,
+            currencyName = "US Dollar",
         ),
         AccountListItemUiModel(
             id = AccountId(6),
@@ -600,6 +606,7 @@ private val previewAccountsState = AccountListUiState(
             displayDate = Instant.fromEpochMilliseconds(1700000000000L),
             formattedPrimaryAmount = "0.00 €",
             primaryAmountSign = AmountSign.ZERO,
+            currencyName = "Euro",
         ),
     ),
     total = AccountsTotalUiModel.Value(

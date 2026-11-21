@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.AutoDelete
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Receipt
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -52,7 +52,6 @@ internal enum class AccountQuickAction {
     NEW_TRANSACTION,
     NEW_TRANSFER,
     UPDATE_BALANCE,
-    INFO,
     BLOTTER,
     EDIT,
     TOGGLE_ACTIVE,
@@ -105,48 +104,77 @@ internal fun AccountActionsSheetContent(
             .padding(bottom = 16.dp),
     ) {
         // Account summary header
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AccountTypeIconBadge(
-                type = account.type,
-                isActive = account.isActive,
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = account.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                AccountTypeIconBadge(
+                    type = account.type,
+                    isActive = account.isActive,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = account.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = account.formattedPrimaryAmount,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = if (isAmountMuted) FontWeight.Medium else FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = amountColor(account.primaryAmountSign, muted = isAmountMuted),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    if (account.currencyName != null) {
+                        Text(
+                            text = account.currencyName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
             }
 
-            Text(
-                text = account.formattedPrimaryAmount,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = if (isAmountMuted) FontWeight.Medium else FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = amountColor(account.primaryAmountSign, muted = isAmountMuted),
-                maxLines = 1,
-                softWrap = false,
-            )
+            if (account.note != null) {
+                Text(
+                    text = account.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         HorizontalDivider(
@@ -182,11 +210,6 @@ internal fun AccountActionsSheetContent(
             labelRes = R.string.account_action_blotter,
             icon = Icons.Default.Receipt,
             onClick = { onActionClick(AccountQuickAction.BLOTTER) },
-        )
-        AccountActionItem(
-            labelRes = R.string.account_action_info,
-            icon = Icons.Default.Info,
-            onClick = { onActionClick(AccountQuickAction.INFO) },
         )
         AccountActionItem(
             labelRes = R.string.account_action_edit,
@@ -277,6 +300,34 @@ private fun AccountActionsSheetPreview() {
                     displayDate = Instant.fromEpochMilliseconds(1763596800000L),
                     formattedPrimaryAmount = "4,820.00 €",
                     primaryAmountSign = AmountSign.POSITIVE,
+                    currencyName = "Euro",
+                    note = "Primary household account for salary and monthly bills",
+                ),
+                onActionClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Account Actions Sheet No Note", showBackground = true)
+@Composable
+private fun AccountActionsSheetNoNotePreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            AccountActionsSheetContent(
+                account = AccountListItemUiModel(
+                    id = AccountId(2),
+                    title = "Main Checking",
+                    type = AccountType.BANK,
+                    cardIssuer = null,
+                    issuer = "Demo Bank",
+                    number = "4821",
+                    isActive = true,
+                    isIncludeIntoTotals = true,
+                    displayDate = Instant.fromEpochMilliseconds(1763596800000L),
+                    formattedPrimaryAmount = "4,820.00 €",
+                    primaryAmountSign = AmountSign.POSITIVE,
+                    currencyName = "Euro",
                 ),
                 onActionClick = {},
             )

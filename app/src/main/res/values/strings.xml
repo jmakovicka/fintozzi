@@ -27,7 +27,6 @@
     <string name="account_action_new_transaction">New transaction</string>
     <string name="account_action_new_transfer">New transfer</string>
     <string name="account_action_update_balance">Update balance</string>
-    <string name="account_action_info">Account info</string>
     <string name="account_action_blotter">Blotter</string>
     <string name="account_action_edit">Edit account</string>
     <string name="account_action_close">Close account</string>

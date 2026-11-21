@@ -50,6 +50,8 @@ internal data class AccountListItemUiModel(
     val formattedSecondaryAmount: String? = null,
     val secondaryAmountSign: AmountSign? = null,
     val creditLimitProgress: Float? = null,
+    val currencyName: String? = null,
+    val note: String? = null,
 )
 
 internal sealed interface AccountsTotalUiModel {
@@ -127,6 +129,9 @@ internal class AccountViewModel @Inject constructor(
 internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {
     val displayDate = lastTransactionDatetime ?: creationDatetime
     val hasCreditLimit = type == AccountType.CREDIT_CARD && totalLimit != 0L
+    val currencyName = currency?.title?.trim()?.takeIf(String::isNotEmpty)
+        ?: currency?.name?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedNote = note?.trim()?.takeIf(String::isNotEmpty)
 
     return if (hasCreditLimit) {
         val limitAmount = abs(totalLimit)
@@ -147,6 +152,8 @@ internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {
             formattedSecondaryAmount = MoneyFormatter.formatAmount(totalAmount, currency),
             secondaryAmountSign = AmountSign.of(totalAmount),
             creditLimitProgress = progress,
+            currencyName = currencyName,
+            note = trimmedNote,
         )
     } else {
         AccountListItemUiModel(
@@ -161,6 +168,8 @@ internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {
             displayDate = displayDate,
             formattedPrimaryAmount = MoneyFormatter.formatAmount(totalAmount, currency),
             primaryAmountSign = AmountSign.of(totalAmount),
+            currencyName = currencyName,
+            note = trimmedNote,
         )
     }
 }
