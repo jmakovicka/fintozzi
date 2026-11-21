@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -1140,5 +1141,44 @@ class RunningBalanceTest {
         assertToAccountBalanceForTransaction(t122, 100)
         assertFromAccountBalanceForTransaction(t31, 200)
         assertAccountFinalBalance("Cash3", 200)
+    }
+
+    @Test
+    fun `should not insert running balance rows for template or scheduled transactions`() {
+        val regular = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = 1000,
+                datetime = Instant.parse("2025-01-01T10:00:00Z")
+            )
+        )
+        val template = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = -500,
+                type = TransactionType.TEMPLATE,
+                datetime = Instant.parse("2025-01-01T11:00:00Z")
+            )
+        )
+        val scheduled = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                toAccountId = accountIds["Cash2"]!!,
+                fromAmount = -200,
+                toAmount = 200,
+                type = TransactionType.SCHEDULED,
+                datetime = Instant.parse("2025-01-01T12:00:00Z")
+            )
+        )
+
+        assertEquals(1, runningBalanceDao.getAll().size)
+        assertFromAccountBalanceForTransaction(regular, 1000)
+        assertAccountFinalBalance("Cash1", 1000)
+        assertLastTransactionDatetime("Cash1", Instant.parse("2025-01-01T10:00:00Z"))
+
+        transactionDao.deleteTransaction(template)
+        transactionDao.deleteTransaction(scheduled)
+        assertEquals(1, runningBalanceDao.getAll().size)
+        assertAccountFinalBalance("Cash1", 1000)
     }
 }

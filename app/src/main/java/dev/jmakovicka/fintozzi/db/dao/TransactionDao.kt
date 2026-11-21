@@ -8,6 +8,7 @@ import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 
 
 @Dao
@@ -54,7 +55,11 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
     }
 
-    private fun upsertSplits(parentId: TransactionId, newSplits: List<Transaction>) {
+    private fun upsertSplits(
+        parentId: TransactionId,
+        parentType: TransactionType,
+        newSplits: List<Transaction>
+    ) {
         val oldSplits = getSplitsForTransaction(parentId)
 
         // Delete old splits that are no longer present
@@ -66,7 +71,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
 
         // Upsert the new/updated splits
         for (splitToUpsert in newSplits) {
-            val splitWithParent = splitToUpsert.copy(parentId = parentId)
+            val splitWithParent = splitToUpsert.copy(parentId = parentId, type = parentType)
             val oldSplit = oldSplits.find { it.id == splitWithParent.id }
 
             val newId = TransactionId(upsert(splitWithParent))
@@ -80,7 +85,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     open fun deleteTransaction(transaction: Transaction): Int {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
         updateAccountBalance(oldTransaction, null)
-        upsertSplits(transaction.id, emptyList())
+        upsertSplits(transaction.id, oldTransaction.type, emptyList())
         delete(oldTransaction)
         return 1
     }
@@ -96,7 +101,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         val parentId = TransactionId(insert(transactionToInsert))
         updateAccountBalance(null, transactionToInsert.copy(id = parentId))
 
-        upsertSplits(parentId, splits)
+        upsertSplits(parentId, transactionToInsert.type, splits)
         return transactionToInsert.copy(id = parentId)
     }
 
@@ -115,7 +120,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
             isSplitParent = splits.isNotEmpty()
         ) else transaction.copy(isSplitParent = splits.isNotEmpty())
         updateAccountBalance(oldTransaction, finalTransaction)
-        upsertSplits(finalTransaction.id, splits)
+        upsertSplits(finalTransaction.id, finalTransaction.type, splits)
         return finalTransaction
     }
 

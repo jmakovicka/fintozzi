@@ -5,6 +5,7 @@ import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlin.time.Instant
 
 
@@ -83,6 +84,9 @@ abstract class TransactionSummaryDao {
     }
 
     protected fun onTransactionCreated(transaction: Transaction) {
+        if (transaction.type != TransactionType.REGULAR) {
+            return
+        }
         if (transaction.parentId == null) { // Not a split
             // Check for from == to special case to avoid (account_id, transaction_id) primary key collision
             // Similar logic below for toAccount
@@ -120,6 +124,9 @@ abstract class TransactionSummaryDao {
     }
 
     protected fun onTransactionDeleted(transaction: Transaction) {
+        if (transaction.type != TransactionType.REGULAR) {
+            return
+        }
         if (transaction.parentId == null) { // Not a split
             updateAccountBalance(transaction.fromAccountId, -transaction.fromAmount)
             if (transaction.fromAccountId != transaction.toAccountId) {

@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -648,5 +649,47 @@ class AccountTest {
             "Cash2" to 3180,
             "Cash3" to 4170
         )
+    }
+
+    @Test
+    fun `should not affect account balance for template and scheduled transactions`() {
+        val template = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                toAccountId = accountIds["Cash2"]!!,
+                fromAmount = -500,
+                toAmount = 500,
+                type = TransactionType.TEMPLATE,
+                templateName = "Monthly transfer"
+            )
+        )
+        val scheduled = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountIds["Cash1"]!!,
+                fromAmount = -1000,
+                type = TransactionType.SCHEDULED
+            ),
+            listOf(
+                Transaction(
+                    fromAccountId = accountIds["Cash1"]!!,
+                    fromAmount = -600,
+                    categoryId = categoryIds["A"]
+                ),
+                Transaction(
+                    fromAccountId = accountIds["Cash1"]!!,
+                    fromAmount = -400,
+                    toAccountId = accountIds["Cash2"]!!,
+                    toAmount = 400
+                )
+            )
+        )
+        assertAccountBalances("Cash1" to 0, "Cash2" to 0)
+
+        transactionDao.upsertTransaction(template.copy(fromAmount = -800, toAmount = 800))
+        assertAccountBalances("Cash1" to 0, "Cash2" to 0)
+
+        transactionDao.deleteTransaction(template)
+        transactionDao.deleteTransaction(scheduled)
+        assertAccountBalances("Cash1" to 0, "Cash2" to 0)
     }
 }
