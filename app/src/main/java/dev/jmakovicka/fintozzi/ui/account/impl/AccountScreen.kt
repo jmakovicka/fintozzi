@@ -3,7 +3,7 @@ package dev.jmakovicka.fintozzi.ui.account.impl
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Savings
@@ -35,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,7 +46,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -111,6 +115,7 @@ internal fun AccountScreenContent(
     val isScrolled by remember(listState) {
         derivedStateOf { listState.canScrollBackward }
     }
+    var actionsAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
 
     Column(
         modifier = modifier
@@ -178,6 +183,7 @@ internal fun AccountScreenContent(
                             item = item,
                             formattedDate = formatAccountDate(item.displayDate, dateFormatter),
                             onClick = { onAccountClick(item.id) },
+                            onActionsClick = { actionsAccount = item },
                         )
                         if (index < uiState.accounts.lastIndex) {
                             HorizontalDivider(
@@ -206,6 +212,17 @@ internal fun AccountScreenContent(
             )
         }
     }
+
+    actionsAccount?.let { selectedAccount ->
+        AccountActionsBottomSheet(
+            account = selectedAccount,
+            onDismiss = { actionsAccount = null },
+            onActionClick = {
+                // Dummy action sheet for now: dismiss with no further navigation/mutation
+                actionsAccount = null
+            },
+        )
+    }
 }
 
 @Composable
@@ -213,6 +230,7 @@ private fun AccountListRow(
     item: AccountListItemUiModel,
     formattedDate: String,
     onClick: () -> Unit,
+    onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val titleColor = if (item.isActive) {
@@ -230,13 +248,16 @@ private fun AccountListRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onActionsClick,
+                onLongClickLabel = stringResource(R.string.account_more_actions),
+            )
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AccountTypeIconBadge(
                 type = item.type,
@@ -244,7 +265,9 @@ private fun AccountListRow(
             )
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
@@ -297,6 +320,17 @@ private fun AccountListRow(
                     )
                 }
             }
+
+            IconButton(
+                onClick = onActionsClick,
+                modifier = Modifier.padding(start = 4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.account_more_actions),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         if (item.creditLimitProgress != null) {
@@ -305,7 +339,7 @@ private fun AccountListRow(
                 progress = { item.creditLimitProgress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 64.dp)
+                    .padding(start = 64.dp, end = 12.dp)
                     .height(4.dp)
                     .clip(CircleShape),
                 color = MaterialTheme.colorScheme.primary,
@@ -318,7 +352,7 @@ private fun AccountListRow(
 }
 
 @Composable
-private fun AccountTypeIconBadge(
+internal fun AccountTypeIconBadge(
     type: AccountType,
     isActive: Boolean,
     modifier: Modifier = Modifier,
@@ -418,7 +452,7 @@ private fun EmptyAccountsState(
 }
 
 @Composable
-private fun amountColor(sign: AmountSign, muted: Boolean = false): Color = when (sign) {
+internal fun amountColor(sign: AmountSign, muted: Boolean = false): Color = when (sign) {
     AmountSign.POSITIVE -> if (muted) {
         LocalFintozziColors.current.positiveAmountMuted
     } else {
@@ -472,7 +506,7 @@ private fun AccountType.icon(): ImageVector = when (this) {
 }
 
 @StringRes
-private fun AccountType.labelRes(): Int = when (this) {
+internal fun AccountType.labelRes(): Int = when (this) {
     AccountType.CASH -> R.string.account_type_cash
     AccountType.BANK -> R.string.account_type_bank
     AccountType.DEBIT_CARD -> R.string.account_type_debit_card
