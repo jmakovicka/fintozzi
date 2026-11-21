@@ -21,6 +21,10 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    fun provideBackupDao(db: MainDatabase) = db.backupDao()
+
+    @Provides
+    @Singleton
     fun provideBudgetDao(db: MainDatabase) = db.budgetDao()
 
     @Provides

@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.converters.TransactionStatusConverter
 import dev.jmakovicka.fintozzi.db.converters.TransactionTypeConverter
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
+import dev.jmakovicka.fintozzi.db.dao.BackupDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetCategoryDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
@@ -62,7 +63,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
         RunningBalance::class,
         TransactionAttribute::class,
         Transaction::class],
-    version = 1
+    version = MainDatabase.SCHEMA_VERSION
 )
 @ColumnTypeConverters(
     AccountTypeConverter::class,
@@ -77,6 +78,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 abstract class MainDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun attributeDao(): AttributeDao
+    abstract fun backupDao(): BackupDao
     abstract fun budgetDao(): BudgetDao
     abstract fun budgetCategoryDao(): BudgetCategoryDao
     abstract fun budgetProjectDao(): BudgetProjectDao
@@ -93,6 +95,8 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     companion object {
+        const val SCHEMA_VERSION = 1
+
         fun build(context: Context): MainDatabase {
             return Room.databaseBuilder(context, MainDatabase::class.java, "my_finances.db")
                 //.createFromAsset("financisto.db") // <--- Pre-load your legacy data here

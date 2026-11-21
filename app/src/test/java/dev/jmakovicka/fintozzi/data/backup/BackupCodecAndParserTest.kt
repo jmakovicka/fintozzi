@@ -1,0 +1,569 @@
+package dev.jmakovicka.fintozzi.data.backup
+
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
+import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPOutputStream
+import kotlin.time.Instant
+
+class BackupCodecAndParserTest {
+
+    private val parser = BackupParser(timeZone = TimeZone.UTC)
+    private val serializer = BackupSerializer()
+
+    @Test
+    fun `detects Financisto vs Fintozzi format from package header`() {
+        assertEquals(
+            BackupFormat.FINANCISTO,
+            BackupHeader(packageName = "ru.orangesoftware.financisto").detectFormat(),
+        )
+        assertEquals(
+            BackupFormat.FINANCISTO,
+            BackupHeader(packageName = "ru.dsolonenko.financisto").detectFormat(),
+        )
+        assertEquals(
+            BackupFormat.FINANCISTO,
+            BackupHeader(packageName = "cz.jmakovicka.financisto").detectFormat(),
+        )
+        assertEquals(
+            BackupFormat.FINTOZZI,
+            BackupHeader(packageName = "dev.jmakovicka.fintozzi").detectFormat(),
+        )
+        assertEquals(
+            BackupFormat.FINTOZZI,
+            BackupHeader(packageName = "dev.jmakovicka.fintozzi.debug").detectFormat(),
+        )
+        assertEquals(
+            BackupFormat.FINTOZZI,
+            BackupHeader(packageName = "cz.jmakovicka.fintozzi").detectFormat(),
+        )
+    }
+
+    @Test
+    fun `parses gzipped legacy Financisto backup with all compatibility conversions`() {
+        val legacyBackupText = """
+            PACKAGE:cz.jmakovicka.financisto
+            VERSION_CODE:16
+            VERSION_NAME:2.0.4
+            DATABASE_VERSION:217
+            #START
+            ${"$"}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            decimals:2
+            decimal_separator:'.'
+            group_separator:','
+            symbol_format:RS
+            updated_on:0
+            ${"$$"}
+            ${"$"}ENTITY:currency
+            _id:2
+            name:USD
+            title:US Dollar
+            symbol:${"$"}
+            is_default:0
+            decimals:2
+            symbol_format:L
+            ${"$$"}
+            ${"$"}ENTITY:locations
+            _id:0
+            name:Current location
+            ${"$$"}
+            ${"$"}ENTITY:locations
+            _id:10
+            name:Downtown Market
+            is_payee:0
+            latitude:50.08
+            longitude:14.42
+            ${"$$"}
+            ${"$"}ENTITY:project
+            _id:0
+            title:No project
+            ${"$$"}
+            ${"$"}ENTITY:project
+            _id:20
+            title:Home Renovation
+            is_active:1
+            ${"$$"}
+            ${"$"}ENTITY:project
+            _id:21
+            title:Trip
+            is_active:1
+            ${"$$"}
+            ${"$"}ENTITY:category
+            _id:-1
+            title:Split
+            left:0
+            right:0
+            ${"$$"}
+            ${"$"}ENTITY:category
+            _id:1
+            title:Food
+            left:1
+            right:6
+            type:0
+            last_location_id:0
+            last_project_id:0
+            ${"$$"}
+            ${"$"}ENTITY:category
+            _id:2
+            title:Groceries
+            left:2
+            right:3
+            type:0
+            last_location_id:10
+            last_project_id:20
+            ${"$$"}
+            ${"$"}ENTITY:category
+            _id:3
+            title:Dining
+            left:4
+            right:5
+            type:0
+            ${"$$"}
+            ${"$"}ENTITY:category
+            _id:4
+            title:Salary
+            left:7
+            right:8
+            type:1
+            ${"$$"}
+            ${"$"}ENTITY:payee
+            _id:30
+            title:Local Bakery
+            last_category_id:2
+            ${"$$"}
+            ${"$"}ENTITY:payee
+            _id:31
+            title:Dangling Payee
+            last_category_id:999
+            ${"$$"}
+            ${"$"}ENTITY:account
+            _id:100
+            title:My Visa
+            creation_date:1700000000000
+            currency_id:1
+            total_amount:50000
+            type:VISA
+            is_active:1
+            is_include_into_totals:1
+            last_category_id:0
+            last_transaction_date:0
+            updated_on:1700000100000
+            ${"$$"}
+            ${"$"}ENTITY:account
+            _id:101
+            title:Online Wallet
+            creation_date:1700000000000
+            currency_id:2
+            type:PAYPAL
+            ${"$$"}
+            ${"$"}ENTITY:attributes
+            _id:40
+            name:Warranty Months
+            type:2
+            default_value:24
+            ${"$$"}
+            ${"$"}ENTITY:category_attribute
+            category_id:2
+            attribute_id:40
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:1001
+            from_account_id:100
+            to_account_id:0
+            category_id:-1
+            project_id:0
+            location_id:10
+            payee_id:30
+            from_amount:-5000
+            datetime:1704067200000
+            is_template:1
+            template_name:Weekly Shop
+            status:CL
+            is_ccard_payment:0
+            parent_id:0
+            original_currency_id:0
+            updated_on:1704067205000
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:1002
+            from_account_id:100
+            category_id:2
+            from_amount:-3000
+            datetime:1704067200000
+            is_template:0
+            parent_id:1001
+            status:UR
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:1003
+            from_account_id:100
+            category_id:3
+            from_amount:-2000
+            datetime:1704067200000
+            is_template:0
+            parent_id:1001
+            status:UR
+            ${"$$"}
+            ${"$"}ENTITY:transaction_attribute
+            transaction_id:1001
+            attribute_id:-1
+            value:delete_after_expired
+            ${"$$"}
+            ${"$"}ENTITY:transaction_attribute
+            transaction_id:1001
+            attribute_id:40
+            value:12
+            ${"$$"}
+            ${"$"}ENTITY:currency_exchange_rate
+            from_currency_id:1
+            to_currency_id:2
+            rate_date:1704067200000
+            rate:1.105
+            ${"$$"}
+            ${"$"}ENTITY:budget
+            _id:500
+            title:Monthly Food
+            currency_id:0
+            budget_account_id:100
+            category_id:2,3,999
+            project_id:20,21
+            amount:40000
+            include_subcategories:1
+            parent_budget_id:0
+            ${"$$"}
+            ${"$"}ENTITY:budget
+            _id:501
+            title:Monthly Food Jan
+            currency_id:0
+            budget_account_id:100
+            amount:40000
+            parent_budget_id:500
+            ${"$$"}
+            ${"$"}ENTITY:sms_template
+            _id:1
+            title:Ignored SMS
+            ${"$$"}
+            ${"$"}ENTITY:ccard_closing_date
+            account_id:100
+            period:202401
+            closing_day:15
+            ${"$$"}
+            #END
+        """.trimIndent()
+
+        val gzipped = gzip(legacyBackupText)
+        val parsed = parser.parse(ByteArrayInputStream(gzipped))
+
+        assertEquals(BackupFormat.FINANCISTO, parsed.format)
+        assertEquals("cz.jmakovicka.financisto", parsed.header.packageName)
+        assertEquals(217, parsed.header.databaseVersion)
+
+        val snapshot = parsed.snapshot
+        assertEquals(2, snapshot.currencies.size)
+        assertEquals("'.'", snapshot.currencies[0].decimalSeparator)
+        assertNull(snapshot.currencies[0].updateDatetime)
+
+        // System id=0 location/project excluded; location name copied to title
+        assertEquals(1, snapshot.locations.size)
+        assertEquals("Downtown Market", snapshot.locations[0].title)
+        assertEquals(2, snapshot.projects.size)
+
+        // Nested-set categories converted to adjacency list with sibling sortOrder
+        val categoriesById = snapshot.categories.associateBy { it.id }
+        assertEquals(4, categoriesById.size)
+        assertNull(categoriesById[CategoryId(1)]?.parentId)
+        assertEquals(0, categoriesById[CategoryId(1)]?.sortOrder)
+        assertEquals(1L, categoriesById[CategoryId(2)]?.parentId?.value)
+        assertEquals(0, categoriesById[CategoryId(2)]?.sortOrder)
+        assertEquals(10L, categoriesById[CategoryId(2)]?.lastLocationId?.value)
+        assertEquals(20L, categoriesById[CategoryId(2)]?.lastProjectId?.value)
+        assertEquals(1L, categoriesById[CategoryId(3)]?.parentId?.value)
+        assertEquals(1, categoriesById[CategoryId(3)]?.sortOrder)
+        assertNull(categoriesById[CategoryId(4)]?.parentId)
+        assertEquals(1, categoriesById[CategoryId(4)]?.sortOrder)
+        assertEquals(CategoryType.INCOME, categoriesById[CategoryId(4)]?.type)
+
+        // Dangling payee FK cleared
+        val payeesById = snapshot.payees.associateBy { it.id }
+        assertEquals(2L, payeesById[PayeeId(30)]?.lastCategoryId?.value)
+        assertNull(payeesById[PayeeId(31)]?.lastCategoryId)
+
+        // Account legacy type normalization
+        val accountsById = snapshot.accounts.associateBy { it.id }
+        val visaAccount = accountsById[AccountId(100)]!!
+        assertEquals(AccountType.DEBIT_CARD, visaAccount.type)
+        assertEquals("VISA", visaAccount.cardIssuer)
+        assertNull(visaAccount.lastCategoryId)
+        assertNull(visaAccount.lastTransactionDatetime)
+        assertEquals(Instant.fromEpochMilliseconds(1700000100000), visaAccount.updateDatetime)
+
+        val paypalAccount = accountsById[AccountId(101)]!!
+        assertEquals(AccountType.ELECTRONIC, paypalAccount.type)
+        assertEquals("PAYPAL", paypalAccount.cardIssuer)
+
+        // Attribute renamed name -> title, int code -> AttributeType
+        assertEquals(1, snapshot.attributes.size)
+        assertEquals("Warranty Months", snapshot.attributes[0].title)
+        assertEquals(AttributeType.NUMBER, snapshot.attributes[0].type)
+
+        // Transactions: parent split flag + template type propagation to split children
+        assertEquals(3, snapshot.transactions.size)
+        val parentTx = snapshot.transactions[0]
+        assertEquals(TransactionId(1001), parentTx.id)
+        assertTrue(parentTx.isSplitParent)
+        assertNull(parentTx.categoryId)
+        assertNull(parentTx.toAccountId)
+        assertNull(parentTx.projectId)
+        assertNull(parentTx.originalCurrencyId)
+        assertEquals(TransactionType.TEMPLATE, parentTx.type)
+        assertEquals(TransactionStatus.CLEARED, parentTx.status)
+
+        val child1 = snapshot.transactions[1]
+        val child2 = snapshot.transactions[2]
+        assertEquals(1001L, child1.parentId?.value)
+        assertEquals(TransactionType.TEMPLATE, child1.type)
+        assertEquals(TransactionType.TEMPLATE, child2.type)
+
+        // TransactionAttribute skipped system attribute -1
+        assertEquals(
+            listOf(TransactionAttribute(TransactionId(1001), AttributeId(40), "12")),
+            snapshot.transactionAttributes,
+        )
+
+        // Exchange rate date converted from epoch ms (2024-01-01T00:00:00Z)
+        assertEquals(1, snapshot.exchangeRates.size)
+        assertEquals(LocalDate(2024, 1, 1), snapshot.exchangeRates[0].rateDate)
+        assertEquals(1.105, snapshot.exchangeRates[0].rate, 1e-6)
+
+        // Budgets: nullable currencyId, parent before child, split CSV into join tables
+        assertEquals(listOf(BudgetId(500), BudgetId(501)), snapshot.budgets.map { it.id })
+        assertNull(snapshot.budgets[0].currencyId)
+        assertEquals(100L, snapshot.budgets[0].budgetAccountId?.value)
+        assertEquals(
+            listOf(
+                BudgetCategory(BudgetId(500), CategoryId(2)),
+                BudgetCategory(BudgetId(500), CategoryId(3)),
+            ),
+            snapshot.budgetCategories,
+        )
+        assertEquals(
+            listOf(
+                BudgetProject(BudgetId(500), ProjectId(20)),
+                BudgetProject(BudgetId(500), ProjectId(21)),
+            ),
+            snapshot.budgetProjects,
+        )
+    }
+
+    @Test
+    fun `round-trips native Fintozzi backup format losslessly with snake_case fields`() {
+        val original = BackupSnapshot(
+            currencies = listOf(
+                Currency(
+                    id = CurrencyId(1),
+                    name = "EUR",
+                    title = "Euro",
+                    symbol = "€",
+                    isDefault = true,
+                    decimals = 2,
+                    decimalSeparator = ".",
+                    groupSeparator = " ",
+                    symbolFormat = SymbolFormat.RIGHT_SPACE,
+                    updateDatetime = Instant.fromEpochMilliseconds(1_700_000_000_000),
+                    sortOrder = 1,
+                    isActive = true,
+                ),
+            ),
+            locations = listOf(
+                Location(
+                    id = LocationId(1),
+                    name = "Corner Cafe",
+                    title = "Corner Cafe",
+                    latitude = 48.2,
+                    longitude = 16.3,
+                    isPayee = false,
+                ),
+            ),
+            projects = listOf(
+                Project(id = ProjectId(1), title = "Everyday"),
+            ),
+            categories = listOf(
+                Category(id = CategoryId(1), title = "Food", parentId = null, sortOrder = 0),
+                Category(
+                    id = CategoryId(2),
+                    title = "Coffee",
+                    parentId = CategoryId(1),
+                    lastLocationId = LocationId(1),
+                    lastProjectId = ProjectId(1),
+                    sortOrder = 0,
+                    type = CategoryType.EXPENSE,
+                ),
+            ),
+            payees = listOf(
+                Payee(id = PayeeId(1), title = "Roastery", lastCategoryId = CategoryId(2)),
+            ),
+            accounts = listOf(
+                Account(
+                    id = AccountId(1),
+                    title = "Pocket Cash",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_700_000_000_000),
+                    currencyId = CurrencyId(1),
+                    totalAmount = -450,
+                    type = AccountType.CASH,
+                    lastCategoryId = CategoryId(2),
+                    lastTransactionDatetime = Instant.fromEpochMilliseconds(1_700_000_500_000),
+                ),
+            ),
+            attributes = listOf(
+                Attribute(
+                    id = AttributeId(1),
+                    type = AttributeType.CHECKBOX,
+                    title = "Reimbursable",
+                    defaultValue = "0",
+                ),
+            ),
+            categoryAttributes = listOf(
+                CategoryAttribute(CategoryId(2), AttributeId(1)),
+            ),
+            transactions = listOf(
+                Transaction(
+                    id = TransactionId(1),
+                    fromAccountId = AccountId(1),
+                    categoryId = CategoryId(2),
+                    projectId = ProjectId(1),
+                    locationId = LocationId(1),
+                    payeeId = PayeeId(1),
+                    note = "Line one\nLine two",
+                    fromAmount = -450,
+                    datetime = Instant.fromEpochMilliseconds(1_700_000_500_000),
+                    type = TransactionType.REGULAR,
+                    isSplitParent = false,
+                    status = TransactionStatus.RECONCILED,
+                    isCCardPayment = true,
+                ),
+            ),
+            transactionAttributes = listOf(
+                TransactionAttribute(TransactionId(1), AttributeId(1), "1"),
+            ),
+            exchangeRates = listOf(
+                CurrencyExchangeRate(
+                    fromCurrencyId = CurrencyId(1),
+                    toCurrencyId = CurrencyId(1),
+                    rateDate = LocalDate(2025, 3, 15),
+                    rate = 1.0,
+                ),
+            ),
+            budgets = listOf(
+                Budget(
+                    id = BudgetId(1),
+                    title = "Coffee Budget",
+                    currencyId = null,
+                    budgetAccountId = AccountId(1),
+                    amount = 5000,
+                    startDate = Instant.fromEpochMilliseconds(1_700_000_000_000),
+                    endDate = Instant.fromEpochMilliseconds(1_702_592_000_000),
+                ),
+            ),
+            budgetCategories = listOf(
+                BudgetCategory(BudgetId(1), CategoryId(2)),
+            ),
+            budgetProjects = listOf(
+                BudgetProject(BudgetId(1), ProjectId(1)),
+            ),
+        )
+
+        val header = BackupHeader(
+            packageName = "dev.jmakovicka.fintozzi",
+            versionCode = 1,
+            versionName = "1.0",
+            databaseVersion = 1,
+        )
+
+        // Plain-text check for snake_case keys
+        val plainBytes = ByteArrayOutputStream()
+        serializer.write(plainBytes, original, header, useGzip = false)
+        val plainText = plainBytes.toString(StandardCharsets.UTF_8.name())
+        assertTrue(plainText.contains("PACKAGE:dev.jmakovicka.fintozzi"))
+        assertTrue(plainText.contains("\$ENTITY:transaction"))
+        assertTrue(plainText.contains("creation_datetime:"))
+        assertTrue(plainText.contains("is_split_parent:0"))
+        assertTrue(plainText.contains("is_ccard_payment:1"))
+        assertTrue(plainText.contains("note:Line one Line two"))
+        assertTrue(plainText.contains("rate_date:2025-03-15"))
+        assertTrue(plainText.contains("\$ENTITY:budget_category"))
+        assertTrue(plainText.contains("\$ENTITY:budget_project"))
+
+        // GZIP round-trip
+        val gzipBytes = ByteArrayOutputStream()
+        serializer.write(gzipBytes, original, header, useGzip = true)
+        val parsed = parser.parse(ByteArrayInputStream(gzipBytes.toByteArray()))
+
+        assertEquals(BackupFormat.FINTOZZI, parsed.format)
+        assertEquals(header, parsed.header)
+
+        // Expect sanitized single-line note
+        val expected = original.copy(
+            transactions = original.transactions.map { it.copy(note = "Line one Line two") },
+        )
+        assertEquals(expected, parsed.snapshot)
+        assertFalse(parsed.snapshot.transactions.single().isSplitParent)
+    }
+
+    @Test
+    fun `rejects non-backup input with BackupFormatException`() {
+        val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
+        assertThrows(BackupFormatException::class.java) {
+            parser.parse(invalid)
+        }
+    }
+
+    private fun gzip(text: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { gz ->
+            gz.write(text.toByteArray(StandardCharsets.UTF_8))
+        }
+        return out.toByteArray()
+    }
+}

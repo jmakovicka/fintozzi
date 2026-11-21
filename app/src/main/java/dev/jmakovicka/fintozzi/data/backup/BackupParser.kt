@@ -1,0 +1,869 @@
+package dev.jmakovicka.fintozzi.data.backup
+
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
+import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import java.io.IOException
+import java.io.InputStream
+import kotlin.time.Instant
+
+data class ParsedBackup(
+    val header: BackupHeader,
+    val format: BackupFormat,
+    val snapshot: BackupSnapshot,
+)
+
+class BackupParser(
+    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+) {
+
+    @Throws(IOException::class)
+    fun parse(inputStream: InputStream): ParsedBackup {
+        val raw = BackupStreamCodec.read(inputStream)
+        val format = raw.header.detectFormat()
+        val snapshot = convertRecords(raw.records, format)
+        return ParsedBackup(header = raw.header, format = format, snapshot = snapshot)
+    }
+
+    private fun convertRecords(
+        records: List<RawBackupRecord>,
+        format: BackupFormat,
+    ): BackupSnapshot {
+        val grouped = HashMap<String, MutableList<Map<String, String>>>()
+        for (record in records) {
+            val normalizedEntity = normalizeEntityName(record.entity) ?: continue
+            grouped.getOrPut(normalizedEntity) { mutableListOf() }.add(record.values)
+        }
+
+        val isLegacy = format == BackupFormat.FINANCISTO
+
+        // 1. Currencies
+        val currencies = grouped[BackupProtocol.ENTITY_CURRENCY].orEmpty()
+            .mapNotNull { parseCurrency(it, isLegacy) }
+            .distinctBy { it.id }
+        val currencyIds = currencies.mapTo(HashSet()) { it.id }
+
+        // 2. Locations & Projects
+        val locations = grouped[BackupProtocol.ENTITY_LOCATION].orEmpty()
+            .mapNotNull { parseLocation(it, isLegacy) }
+            .distinctBy { it.id }
+        val locationIds = locations.mapTo(HashSet()) { it.id }
+
+        val projects = grouped[BackupProtocol.ENTITY_PROJECT].orEmpty()
+            .mapNotNull { parseProject(it, isLegacy) }
+            .distinctBy { it.id }
+        val projectIds = projects.mapTo(HashSet()) { it.id }
+
+        // 3. Categories (nested set -> adjacency list for legacy; topological sort for native)
+        val categories = parseCategories(
+            rows = grouped[BackupProtocol.ENTITY_CATEGORY].orEmpty(),
+            locationIds = locationIds,
+            projectIds = projectIds,
+            isLegacy = isLegacy,
+        )
+        val categoryIds = categories.mapTo(HashSet()) { it.id }
+
+        // 4. Payees
+        val payees = grouped[BackupProtocol.ENTITY_PAYEE].orEmpty()
+            .mapNotNull { parsePayee(it, categoryIds, isLegacy) }
+            .distinctBy { it.id }
+        val payeeIds = payees.mapTo(HashSet()) { it.id }
+
+        // 5. Accounts
+        val accounts = grouped[BackupProtocol.ENTITY_ACCOUNT].orEmpty()
+            .mapNotNull { parseAccount(it, currencyIds, categoryIds, isLegacy) }
+            .distinctBy { it.id }
+        val accountIds = accounts.mapTo(HashSet()) { it.id }
+
+        // 6. Attributes
+        val attributes = grouped[BackupProtocol.ENTITY_ATTRIBUTE].orEmpty()
+            .mapNotNull { parseAttribute(it, isLegacy) }
+            .distinctBy { it.id }
+        val attributeIds = attributes.mapTo(HashSet()) { it.id }
+
+        // 7. CategoryAttributes
+        val categoryAttributes = grouped[BackupProtocol.ENTITY_CATEGORY_ATTRIBUTE].orEmpty()
+            .mapNotNull { row ->
+                val categoryId = row.positiveLong("category_id")?.let(::CategoryId)
+                    ?.takeIf { it in categoryIds } ?: return@mapNotNull null
+                val attributeId = row.positiveLong("attribute_id")?.let(::AttributeId)
+                    ?.takeIf { it in attributeIds } ?: return@mapNotNull null
+                CategoryAttribute(categoryId = categoryId, attributeId = attributeId)
+            }
+            .distinct()
+
+        // 8. Transactions (parents first, then split children with template type propagation)
+        val transactions = parseTransactions(
+            rows = grouped[BackupProtocol.ENTITY_TRANSACTION].orEmpty(),
+            accountIds = accountIds,
+            categoryIds = categoryIds,
+            projectIds = projectIds,
+            locationIds = locationIds,
+            payeeIds = payeeIds,
+            currencyIds = currencyIds,
+            isLegacy = isLegacy,
+        )
+        val transactionIds = transactions.mapTo(HashSet()) { it.id }
+
+        // 9. TransactionAttributes (skips system attributes like attribute_id = -1)
+        val transactionAttributes = grouped[BackupProtocol.ENTITY_TRANSACTION_ATTRIBUTE].orEmpty()
+            .mapNotNull { row ->
+                val transactionId = row.positiveLong("transaction_id")?.let(::TransactionId)
+                    ?.takeIf { it in transactionIds } ?: return@mapNotNull null
+                val attributeId = row.positiveLong("attribute_id")?.let(::AttributeId)
+                    ?.takeIf { it in attributeIds } ?: return@mapNotNull null
+                TransactionAttribute(
+                    transactionId = transactionId,
+                    attributeId = attributeId,
+                    value = row["value"],
+                )
+            }
+            .associateBy { it.transactionId to it.attributeId }
+            .values
+            .toList()
+
+        // 10. Exchange rates
+        val exchangeRates = grouped[BackupProtocol.ENTITY_CURRENCY_EXCHANGE_RATE].orEmpty()
+            .mapNotNull { parseExchangeRate(it, currencyIds, isLegacy) }
+            .associateBy { Triple(it.fromCurrencyId, it.toCurrencyId, it.rateDate) }
+            .values
+            .toList()
+
+        // 11. Budgets + BudgetCategory + BudgetProject
+        val rawBudgets = grouped[BackupProtocol.ENTITY_BUDGET].orEmpty()
+        val parsedBudgets = parseBudgets(
+            rows = rawBudgets,
+            currencyIds = currencyIds,
+            accountIds = accountIds,
+            isLegacy = isLegacy,
+        )
+        val budgetIds = parsedBudgets.mapTo(HashSet()) { it.id }
+
+        val budgetCategories = buildList {
+            for (row in rawBudgets) {
+                val budgetId = row.entityId()?.let(::BudgetId)?.takeIf { it in budgetIds } ?: continue
+                for (catId in parseCommaSeparatedIds(row["category_id"])) {
+                    val categoryId = CategoryId(catId)
+                    if (categoryId in categoryIds) {
+                        add(BudgetCategory(budgetId = budgetId, categoryId = categoryId))
+                    }
+                }
+            }
+            for (row in grouped[BackupProtocol.ENTITY_BUDGET_CATEGORY].orEmpty()) {
+                val budgetId = row.positiveLong("budget_id")?.let(::BudgetId)
+                    ?.takeIf { it in budgetIds } ?: continue
+                val categoryId = row.positiveLong("category_id")?.let(::CategoryId)
+                    ?.takeIf { it in categoryIds } ?: continue
+                add(BudgetCategory(budgetId = budgetId, categoryId = categoryId))
+            }
+        }.distinct()
+
+        val budgetProjects = buildList {
+            for (row in rawBudgets) {
+                val budgetId = row.entityId()?.let(::BudgetId)?.takeIf { it in budgetIds } ?: continue
+                for (projId in parseCommaSeparatedIds(row["project_id"])) {
+                    val projectId = ProjectId(projId)
+                    if (projectId in projectIds) {
+                        add(BudgetProject(budgetId = budgetId, projectId = projectId))
+                    }
+                }
+            }
+            for (row in grouped[BackupProtocol.ENTITY_BUDGET_PROJECT].orEmpty()) {
+                val budgetId = row.positiveLong("budget_id")?.let(::BudgetId)
+                    ?.takeIf { it in budgetIds } ?: continue
+                val projectId = row.positiveLong("project_id")?.let(::ProjectId)
+                    ?.takeIf { it in projectIds } ?: continue
+                add(BudgetProject(budgetId = budgetId, projectId = projectId))
+            }
+        }.distinct()
+
+        return BackupSnapshot(
+            currencies = currencies,
+            locations = locations,
+            projects = projects,
+            categories = categories,
+            payees = payees,
+            accounts = accounts,
+            attributes = attributes,
+            categoryAttributes = categoryAttributes,
+            transactions = transactions,
+            transactionAttributes = transactionAttributes,
+            exchangeRates = exchangeRates,
+            budgets = parsedBudgets,
+            budgetCategories = budgetCategories,
+            budgetProjects = budgetProjects,
+        )
+    }
+
+    private fun normalizeEntityName(entity: String): String? {
+        val lower = entity.lowercase()
+        if (lower in BackupProtocol.IGNORED_ENTITIES) return null
+        return when (lower) {
+            BackupProtocol.LEGACY_LOCATIONS -> BackupProtocol.ENTITY_LOCATION
+            BackupProtocol.LEGACY_ATTRIBUTES -> BackupProtocol.ENTITY_ATTRIBUTE
+            BackupProtocol.LEGACY_TRANSACTIONS -> BackupProtocol.ENTITY_TRANSACTION
+            else -> lower
+        }
+    }
+
+    private fun parseCurrency(row: Map<String, String>, isLegacy: Boolean): Currency? {
+        val id = row.entityId() ?: return null
+        val name = row["name"].orEmpty()
+        val title = row["title"] ?: name
+        return Currency(
+            id = CurrencyId(id),
+            name = name,
+            title = title,
+            symbol = row["symbol"].orEmpty(),
+            isDefault = row.booleanValue("is_default", false),
+            decimals = row.intValue("decimals", 2),
+            decimalSeparator = row["decimal_separator"],
+            groupSeparator = row["group_separator"],
+            symbolFormat = parseSymbolFormat(row["symbol_format"]),
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+            sortOrder = row.intValue("sort_order", 0),
+            isActive = row.booleanValue("is_active", true),
+        )
+    }
+
+    private fun parseLocation(row: Map<String, String>, isLegacy: Boolean): Location? {
+        val id = row.entityId() ?: return null
+        val rawName = row["name"]
+        val rawTitle = row["title"]
+        val title = rawTitle?.takeIf { it.isNotEmpty() } ?: rawName
+        val name = rawName ?: title.orEmpty()
+        return Location(
+            id = LocationId(id),
+            name = name,
+            datetime = row.optionalInstant(listOf("datetime"), treatZeroAsNull = isLegacy),
+            provider = row["provider"],
+            accuracy = row["accuracy"]?.toDoubleOrNull(),
+            latitude = row["latitude"]?.toDoubleOrNull(),
+            longitude = row["longitude"]?.toDoubleOrNull(),
+            isPayee = row.booleanValue("is_payee", false),
+            resolvedAddress = row["resolved_address"],
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+            title = title,
+            sortOrder = row.intValue("sort_order", 0),
+            isActive = row.booleanValue("is_active", true),
+        )
+    }
+
+    private fun parseProject(row: Map<String, String>, isLegacy: Boolean): Project? {
+        val id = row.entityId() ?: return null
+        return Project(
+            id = ProjectId(id),
+            title = row["title"],
+            isActive = row.booleanValue("is_active", true),
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+            sortOrder = row.intValue("sort_order", 0),
+        )
+    }
+
+    private fun parseCategories(
+        rows: List<Map<String, String>>,
+        locationIds: Set<LocationId>,
+        projectIds: Set<ProjectId>,
+        isLegacy: Boolean,
+    ): List<Category> {
+        val validRows = rows.mapNotNull { row ->
+            val id = row.entityId() ?: return@mapNotNull null
+            id to row
+        }.distinctBy { it.first }
+
+        if (validRows.isEmpty()) return emptyList()
+
+        val hasNestedSet = validRows.any { (_, row) ->
+            row.containsKey("left") && row.containsKey("right") && !row.containsKey("parent_id")
+        }
+
+        return if (hasNestedSet) {
+            parseLegacyNestedSetCategories(validRows, locationIds, projectIds, isLegacy)
+        } else {
+            parseAdjacencyListCategories(validRows, locationIds, projectIds, isLegacy)
+        }
+    }
+
+    private fun parseLegacyNestedSetCategories(
+        rows: List<Pair<Long, Map<String, String>>>,
+        locationIds: Set<LocationId>,
+        projectIds: Set<ProjectId>,
+        isLegacy: Boolean,
+    ): List<Category> {
+        data class NestedCategory(
+            val id: CategoryId,
+            val left: Int,
+            val right: Int,
+            val row: Map<String, String>,
+        )
+
+        val sorted = rows
+            .map { (id, row) ->
+                NestedCategory(
+                    id = CategoryId(id),
+                    left = row.intValue("left", 0),
+                    right = row.intValue("right", 0),
+                    row = row,
+                )
+            }
+            .sortedWith(compareBy<NestedCategory> { it.left }.thenByDescending { it.right })
+
+        val stack = ArrayDeque<NestedCategory>()
+        val siblingCounter = HashMap<CategoryId?, Int>()
+        val result = ArrayList<Category>(sorted.size)
+
+        for (item in sorted) {
+            while (stack.isNotEmpty() && stack.last().right < item.left) {
+                stack.removeLast()
+            }
+            val parentId = stack.lastOrNull()?.id
+            val siblingOrder = siblingCounter.getOrDefault(parentId, 0)
+            siblingCounter[parentId] = siblingOrder + 1
+
+            val row = item.row
+            result.add(
+                Category(
+                    id = item.id,
+                    title = row["title"].orEmpty(),
+                    parentId = parentId,
+                    lastLocationId = row.positiveLong("last_location_id")
+                        ?.let(::LocationId)?.takeIf { it in locationIds },
+                    lastProjectId = row.positiveLong("last_project_id")
+                        ?.let(::ProjectId)?.takeIf { it in projectIds },
+                    sortOrder = row["sort_order"]?.toIntOrNull() ?: siblingOrder,
+                    type = parseCategoryType(row["type"]),
+                    updateDatetime = row.optionalInstant(
+                        keys = listOf("update_datetime", "updated_on"),
+                        treatZeroAsNull = isLegacy,
+                    ),
+                    remoteKey = row["remote_key"],
+                    isActive = row.booleanValue("is_active", true),
+                )
+            )
+            stack.addLast(item)
+        }
+
+        return result
+    }
+
+    private fun parseAdjacencyListCategories(
+        rows: List<Pair<Long, Map<String, String>>>,
+        locationIds: Set<LocationId>,
+        projectIds: Set<ProjectId>,
+        isLegacy: Boolean,
+    ): List<Category> {
+        val allIds = rows.mapTo(HashSet()) { CategoryId(it.first) }
+        val parsed = rows.map { (id, row) ->
+            val categoryId = CategoryId(id)
+            val parentId = row.positiveLong("parent_id")
+                ?.let(::CategoryId)
+                ?.takeIf { it != categoryId && it in allIds }
+            Category(
+                id = categoryId,
+                title = row["title"].orEmpty(),
+                parentId = parentId,
+                lastLocationId = row.positiveLong("last_location_id")
+                    ?.let(::LocationId)?.takeIf { it in locationIds },
+                lastProjectId = row.positiveLong("last_project_id")
+                    ?.let(::ProjectId)?.takeIf { it in projectIds },
+                sortOrder = row.intValue("sort_order", 0),
+                type = parseCategoryType(row["type"]),
+                updateDatetime = row.optionalInstant(
+                    keys = listOf("update_datetime", "updated_on"),
+                    treatZeroAsNull = isLegacy,
+                ),
+                remoteKey = row["remote_key"],
+                isActive = row.booleanValue("is_active", true),
+            )
+        }
+
+        return topologicalSort(
+            items = parsed,
+            idOf = { it.id },
+            parentIdOf = { it.parentId },
+            clearParent = { it.copy(parentId = null) },
+        )
+    }
+
+    private fun parsePayee(
+        row: Map<String, String>,
+        categoryIds: Set<CategoryId>,
+        isLegacy: Boolean,
+    ): Payee? {
+        val id = row.entityId() ?: return null
+        return Payee(
+            id = PayeeId(id),
+            title = row["title"],
+            lastCategoryId = row.positiveLong("last_category_id")
+                ?.let(::CategoryId)?.takeIf { it in categoryIds },
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+            sortOrder = row.intValue("sort_order", 0),
+            isActive = row.booleanValue("is_active", true),
+        )
+    }
+
+    private fun parseAccount(
+        row: Map<String, String>,
+        currencyIds: Set<CurrencyId>,
+        categoryIds: Set<CategoryId>,
+        isLegacy: Boolean,
+    ): Account? {
+        val id = row.entityId() ?: return null
+        val currencyId = row.positiveLong("currency_id")?.let(::CurrencyId)
+            ?.takeIf { it in currencyIds }
+            ?: throw BackupFormatException(
+                "Account $id references missing currency_id=${row["currency_id"]}"
+            )
+
+        val (accountType, cardIssuer) = normalizeAccountType(row["type"], row["card_issuer"])
+        val creationMillis = row.firstLong(listOf("creation_datetime", "creation_date")) ?: 0L
+
+        return Account(
+            id = AccountId(id),
+            title = row["title"].orEmpty(),
+            creationDatetime = Instant.fromEpochMilliseconds(creationMillis),
+            currencyId = currencyId,
+            totalAmount = row.longValue("total_amount", 0L),
+            type = accountType,
+            issuer = row["issuer"],
+            number = row["number"],
+            sortOrder = row.intValue("sort_order", 0),
+            isActive = row.booleanValue("is_active", true),
+            isIncludeIntoTotals = row.booleanValue("is_include_into_totals", true),
+            lastCategoryId = row.positiveLong("last_category_id")
+                ?.let(::CategoryId)?.takeIf { it in categoryIds },
+            totalLimit = row.longValue("total_limit", 0L),
+            cardIssuer = cardIssuer,
+            closingDay = row.intValue("closing_day", 0),
+            paymentDay = row.intValue("payment_day", 0),
+            note = row["note"],
+            lastTransactionDatetime = row.optionalInstant(
+                keys = listOf("last_transaction_datetime", "last_transaction_date"),
+                treatZeroAsNull = isLegacy,
+            ),
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+        )
+    }
+
+    private fun parseAttribute(row: Map<String, String>, isLegacy: Boolean): Attribute? {
+        val id = row.entityId() ?: return null
+        return Attribute(
+            id = AttributeId(id),
+            type = parseAttributeType(row["type"]),
+            title = row["title"] ?: row["name"],
+            listValues = row["list_values"],
+            defaultValue = row["default_value"],
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+            sortOrder = row.intValue("sort_order", 0),
+            isActive = row.booleanValue("is_active", true),
+        )
+    }
+
+    private fun parseTransactions(
+        rows: List<Map<String, String>>,
+        accountIds: Set<AccountId>,
+        categoryIds: Set<CategoryId>,
+        projectIds: Set<ProjectId>,
+        locationIds: Set<LocationId>,
+        payeeIds: Set<PayeeId>,
+        currencyIds: Set<CurrencyId>,
+        isLegacy: Boolean,
+    ): List<Transaction> {
+        val parsed = rows.mapNotNull { row ->
+            val id = row.entityId() ?: return@mapNotNull null
+            val fromAccountId = row.positiveLong("from_account_id")?.let(::AccountId)
+                ?.takeIf { it in accountIds }
+                ?: return@mapNotNull null
+            val toAccountId = row.positiveLong("to_account_id")?.let(::AccountId)
+                ?.takeIf { it in accountIds }
+
+            val rawCategoryId = row["category_id"]?.toLongOrNull()
+            val isLegacySplitParent = rawCategoryId == -1L
+            val categoryId = if (isLegacySplitParent) {
+                null
+            } else {
+                rawCategoryId?.takeIf { it > 0L }?.let(::CategoryId)?.takeIf { it in categoryIds }
+            }
+            val isSplitParent = isLegacySplitParent || row.booleanValue("is_split_parent", false)
+
+            val rawType = row["type"] ?: row["is_template"]
+            val transactionType = parseTransactionType(rawType)
+
+            val rawParentId = row.positiveLong("parent_id")?.let(::TransactionId)
+                ?.takeIf { it.value != id }
+
+            Transaction(
+                id = TransactionId(id),
+                fromAccountId = fromAccountId,
+                toAccountId = toAccountId,
+                categoryId = categoryId,
+                projectId = row.positiveLong("project_id")?.let(::ProjectId)
+                    ?.takeIf { it in projectIds },
+                locationId = row.positiveLong("location_id")?.let(::LocationId)
+                    ?.takeIf { it in locationIds },
+                note = row["note"],
+                fromAmount = row.longValue("from_amount", 0L),
+                toAmount = row.longValue("to_amount", 0L),
+                datetime = Instant.fromEpochMilliseconds(row.longValue("datetime", 0L)),
+                provider = row["provider"],
+                accuracy = row["accuracy"]?.toDoubleOrNull() ?: 0.0,
+                latitude = row["latitude"]?.toDoubleOrNull() ?: 0.0,
+                longitude = row["longitude"]?.toDoubleOrNull() ?: 0.0,
+                type = transactionType,
+                isSplitParent = isSplitParent,
+                templateName = row["template_name"],
+                recurrence = row["recurrence"],
+                notificationOptions = row["notification_options"],
+                status = parseTransactionStatus(row["status"]),
+                attachedPicture = row["attached_picture"],
+                isCCardPayment = row.booleanValue("is_ccard_payment", default = null)
+                    ?: row.booleanValue("is_c_card_payment", false),
+                lastRecurrence = row["last_recurrence"]?.toLongOrNull()
+                    ?.takeUnless { isLegacy && it == 0L },
+                payeeId = row.positiveLong("payee_id")?.let(::PayeeId)?.takeIf { it in payeeIds },
+                parentId = rawParentId,
+                updateDatetime = row.optionalInstant(
+                    keys = listOf("update_datetime", "updated_on"),
+                    treatZeroAsNull = isLegacy,
+                ),
+                remoteKey = row["remote_key"],
+                originalCurrencyId = row.positiveLong("original_currency_id")?.let(::CurrencyId)
+                    ?.takeIf { it in currencyIds },
+                originalFromAmount = row.longValue("original_from_amount", 0L),
+                blobKey = row["blob_key"],
+            )
+        }.distinctBy { it.id }
+
+        val parents = parsed.filter { it.parentId == null }
+        val parentById = parents.associateBy { it.id }
+        val validChildren = parsed.mapNotNull { tx ->
+            val parentId = tx.parentId ?: return@mapNotNull null
+            val parent = parentById[parentId] ?: return@mapNotNull null
+            // Legacy 20110903_0129_alter_template_splits.sql fix: inherit parent's TEMPLATE/SCHEDULED type
+            if (parent.type != TransactionType.REGULAR && tx.type != parent.type) {
+                tx.copy(type = parent.type)
+            } else {
+                tx
+            }
+        }
+
+        val parentIdsWithChildren = validChildren.mapNotNullTo(HashSet()) { it.parentId }
+        val normalizedParents = parents.map { parent ->
+            if (!parent.isSplitParent && parent.id in parentIdsWithChildren) {
+                parent.copy(isSplitParent = true)
+            } else {
+                parent
+            }
+        }
+
+        return normalizedParents + validChildren
+    }
+
+    private fun parseExchangeRate(
+        row: Map<String, String>,
+        currencyIds: Set<CurrencyId>,
+        isLegacy: Boolean,
+    ): CurrencyExchangeRate? {
+        val fromCurrencyId = row.positiveLong("from_currency_id")?.let(::CurrencyId)
+            ?.takeIf { it in currencyIds } ?: return null
+        val toCurrencyId = row.positiveLong("to_currency_id")?.let(::CurrencyId)
+            ?.takeIf { it in currencyIds } ?: return null
+        val rateDate = parseLocalDate(row["rate_date"]) ?: return null
+        val rate = row["rate"]?.toDoubleOrNull() ?: return null
+        return CurrencyExchangeRate(
+            fromCurrencyId = fromCurrencyId,
+            toCurrencyId = toCurrencyId,
+            rateDate = rateDate,
+            rate = rate,
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
+            remoteKey = row["remote_key"],
+        )
+    }
+
+    private fun parseBudgets(
+        rows: List<Map<String, String>>,
+        currencyIds: Set<CurrencyId>,
+        accountIds: Set<AccountId>,
+        isLegacy: Boolean,
+    ): List<Budget> {
+        val validRows = rows.mapNotNull { row ->
+            val id = row.entityId() ?: return@mapNotNull null
+            id to row
+        }.distinctBy { it.first }
+
+        val allBudgetIds = validRows.mapTo(HashSet()) { BudgetId(it.first) }
+
+        val budgets = validRows.map { (id, row) ->
+            val budgetId = BudgetId(id)
+            Budget(
+                id = budgetId,
+                title = row["title"],
+                currencyId = row.positiveLong("currency_id")?.let(::CurrencyId)
+                    ?.takeIf { it in currencyIds },
+                amount = row.longValue("amount", 0L),
+                includeSubcategories = row.booleanValue("include_subcategories", true),
+                startDate = row.optionalInstant(listOf("start_date"), treatZeroAsNull = isLegacy),
+                endDate = row.optionalInstant(listOf("end_date"), treatZeroAsNull = isLegacy),
+                repeat = row["repeat"]?.toIntOrNull(),
+                recur = row["recur"],
+                recurNum = row.intValue("recur_num", 0),
+                isCurrent = row.booleanValue("is_current", true),
+                parentBudgetId = row.positiveLong("parent_budget_id")?.let(::BudgetId)
+                    ?.takeIf { it != budgetId && it in allBudgetIds },
+                expanded = row.booleanValue("expanded", false),
+                includeCredit = row.booleanValue("include_credit", true),
+                updateDatetime = row.optionalInstant(
+                    keys = listOf("update_datetime", "updated_on"),
+                    treatZeroAsNull = isLegacy,
+                ),
+                remoteKey = row["remote_key"],
+                budgetAccountId = row.positiveLong("budget_account_id")?.let(::AccountId)
+                    ?.takeIf { it in accountIds },
+                budgetCurrencyId = row.positiveLong("budget_currency_id")?.let(::CurrencyId)
+                    ?.takeIf { it in currencyIds },
+                sortOrder = row.intValue("sort_order", 0),
+            )
+        }
+
+        return topologicalSort(
+            items = budgets,
+            idOf = { it.id },
+            parentIdOf = { it.parentBudgetId },
+            clearParent = { it.copy(parentBudgetId = null) },
+        )
+    }
+
+    private fun parseLocalDate(raw: String?): LocalDate? {
+        if (raw.isNullOrBlank()) return null
+        val trimmed = raw.trim()
+        if ('-' in trimmed) {
+            return runCatching { LocalDate.parse(trimmed) }.getOrNull()
+        }
+        val numeric = trimmed.toLongOrNull() ?: return null
+        if (numeric in 10_000_000L..99_999_999L) {
+            val v = numeric.toInt()
+            val y = v / 10000
+            val m = (v / 100) % 100
+            val d = v % 100
+            runCatching { LocalDate(y, m, d) }.getOrNull()?.let { return it }
+        }
+        return Instant.fromEpochMilliseconds(numeric).toLocalDateTime(timeZone).date
+    }
+
+    private fun normalizeAccountType(
+        rawType: String?,
+        rawCardIssuer: String?,
+    ): Pair<AccountType, String?> {
+        val upper = rawType?.trim()?.uppercase()
+        if (upper in LEGACY_CARD_TYPES) {
+            return AccountType.DEBIT_CARD to (rawCardIssuer?.takeIf { it.isNotEmpty() } ?: upper)
+        }
+        if (upper == "PAYPAL") {
+            return AccountType.ELECTRONIC to (rawCardIssuer?.takeIf { it.isNotEmpty() } ?: "PAYPAL")
+        }
+        val parsed = upper?.let { name -> AccountType.entries.find { it.name == name } }
+            ?: AccountType.CASH
+        return parsed to rawCardIssuer
+    }
+
+    private fun parseAttributeType(raw: String?): AttributeType {
+        if (raw.isNullOrBlank()) return AttributeType.TEXT
+        raw.toIntOrNull()?.let { code ->
+            return runCatching { AttributeType.fromCode(code) }.getOrDefault(AttributeType.TEXT)
+        }
+        return AttributeType.entries.find { it.name.equals(raw.trim(), ignoreCase = true) }
+            ?: AttributeType.TEXT
+    }
+
+    private fun parseCategoryType(raw: String?): CategoryType {
+        if (raw.isNullOrBlank()) return CategoryType.EXPENSE
+        raw.toIntOrNull()?.let { code ->
+            return runCatching { CategoryType.fromCode(code) }.getOrDefault(CategoryType.EXPENSE)
+        }
+        return CategoryType.entries.find { it.name.equals(raw.trim(), ignoreCase = true) }
+            ?: CategoryType.EXPENSE
+    }
+
+    private fun parseSymbolFormat(raw: String?): SymbolFormat {
+        if (raw.isNullOrBlank()) return SymbolFormat.RIGHT_SPACE
+        val trimmed = raw.trim()
+        return runCatching { SymbolFormat.fromCode(trimmed) }.getOrNull()
+            ?: SymbolFormat.entries.find { it.name.equals(trimmed, ignoreCase = true) }
+            ?: SymbolFormat.RIGHT_SPACE
+    }
+
+    private fun parseTransactionStatus(raw: String?): TransactionStatus {
+        if (raw.isNullOrBlank()) return TransactionStatus.UNRECONCILED
+        val trimmed = raw.trim()
+        return runCatching { TransactionStatus.fromCode(trimmed) }.getOrNull()
+            ?: TransactionStatus.entries.find { it.name.equals(trimmed, ignoreCase = true) }
+            ?: TransactionStatus.UNRECONCILED
+    }
+
+    private fun parseTransactionType(raw: String?): TransactionType {
+        if (raw.isNullOrBlank()) return TransactionType.REGULAR
+        raw.toIntOrNull()?.let { code ->
+            return runCatching { TransactionType.fromCode(code) }
+                .getOrDefault(TransactionType.REGULAR)
+        }
+        return TransactionType.entries.find { it.name.equals(raw.trim(), ignoreCase = true) }
+            ?: TransactionType.REGULAR
+    }
+
+    private fun parseCommaSeparatedIds(raw: String?): List<Long> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .filter { it > 0L }
+    }
+
+    private fun <T, ID> topologicalSort(
+        items: List<T>,
+        idOf: (T) -> ID,
+        parentIdOf: (T) -> ID?,
+        clearParent: (T) -> T,
+    ): List<T> {
+        val remaining = LinkedHashMap<ID, T>(items.size)
+        for (item in items) {
+            remaining[idOf(item)] = item
+        }
+        val placed = HashSet<ID>(items.size)
+        val ordered = ArrayList<T>(items.size)
+
+        while (remaining.isNotEmpty()) {
+            val ready = remaining.values.filter { item ->
+                val parentId = parentIdOf(item)
+                parentId == null || parentId in placed
+            }
+            if (ready.isEmpty()) {
+                // Defensive cycle breaker
+                val next = remaining.values.first()
+                val nextId = idOf(next)
+                remaining.remove(nextId)
+                placed.add(nextId)
+                ordered.add(clearParent(next))
+            } else {
+                for (item in ready) {
+                    val id = idOf(item)
+                    remaining.remove(id)
+                    placed.add(id)
+                    ordered.add(item)
+                }
+            }
+        }
+        return ordered
+    }
+
+    private fun Map<String, String>.entityId(): Long? {
+        val raw = this["id"] ?: this["_id"] ?: return null
+        return raw.toLongOrNull()?.takeIf { it > 0L }
+    }
+
+    private fun Map<String, String>.positiveLong(key: String): Long? {
+        return this[key]?.toLongOrNull()?.takeIf { it > 0L }
+    }
+
+    private fun Map<String, String>.firstLong(keys: List<String>): Long? {
+        for (key in keys) {
+            val value = this[key]?.toLongOrNull()
+            if (value != null) return value
+        }
+        return null
+    }
+
+    private fun Map<String, String>.longValue(key: String, default: Long): Long {
+        return this[key]?.toLongOrNull() ?: default
+    }
+
+    private fun Map<String, String>.intValue(key: String, default: Int): Int {
+        return this[key]?.toIntOrNull() ?: default
+    }
+
+    private fun Map<String, String>.booleanValue(key: String, default: Boolean): Boolean {
+        return booleanValue(key, default = null) ?: default
+    }
+
+    private fun Map<String, String>.booleanValue(key: String, default: Boolean?): Boolean? {
+        val raw = this[key]?.trim() ?: return default
+        return when {
+            raw == "1" || raw.equals("true", ignoreCase = true) -> true
+            raw == "0" || raw.equals("false", ignoreCase = true) -> false
+            else -> default
+        }
+    }
+
+    private fun Map<String, String>.optionalInstant(
+        keys: List<String>,
+        treatZeroAsNull: Boolean,
+    ): Instant? {
+        val millis = firstLong(keys) ?: return null
+        if (treatZeroAsNull && millis == 0L) return null
+        return Instant.fromEpochMilliseconds(millis)
+    }
+
+    companion object {
+        private val LEGACY_CARD_TYPES = setOf(
+            "VISA",
+            "VISA_ELECTRON",
+            "MASTERCARD",
+            "MAESTRO",
+            "AMEX",
+        )
+    }
+}
