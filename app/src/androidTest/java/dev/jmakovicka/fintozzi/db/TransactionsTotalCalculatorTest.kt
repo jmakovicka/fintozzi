@@ -4,8 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
-import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
@@ -51,7 +51,7 @@ class TransactionsTotalCalculatorTest {
     @Inject
     lateinit var transactionDao: TransactionDao
     @Inject
-    lateinit var blotterDao: BlotterDao
+    lateinit var blotterRepository: BlotterRepository
     @Inject
     lateinit var currencyExchangeRateDao: CurrencyExchangeRateDao
     @Inject
@@ -304,18 +304,18 @@ class TransactionsTotalCalculatorTest {
             )
         )
 
-        val totalUsd = blotterDao.getAccountBalance(currencyIds["USD"]!!, accountIds["Cash"]!!)
-        val totalSgd = blotterDao.getAccountBalance(currencyIds["SGD"]!!, accountIds["Cash"]!!)
+        val totalUsd = blotterRepository.getAccountBalance(currencyIds["USD"]!!, accountIds["Cash"]!!)
+        val totalSgd = blotterRepository.getAccountBalance(currencyIds["SGD"]!!, accountIds["Cash"]!!)
         // no conversion
         assertEquals(-699L, totalUsd)
         // all rates are available
         assertEquals(-436L, totalSgd)
 
-        val totalEur = blotterDao.getAccountBalance(currencyIds["EUR"]!!, accountIds["Cash"]!!)
+        val totalEur = blotterRepository.getAccountBalance(currencyIds["EUR"]!!, accountIds["Cash"]!!)
         // no rate available on 10th
         assertEquals(null, totalEur)
 
-        val totalRub = blotterDao.getAccountBalance(currencyIds["RUB"]!!, accountIds["Cash"]!!)
+        val totalRub = blotterRepository.getAccountBalance(currencyIds["RUB"]!!, accountIds["Cash"]!!)
         // no rates at all
         assertEquals(null, totalRub)
     }
@@ -324,21 +324,21 @@ class TransactionsTotalCalculatorTest {
     fun `should calculate blotter total in home currency`() {
         assertEquals(
             (-100.0 + 100.0 - (1.0 / r_c1c2_17th) * 100.0 - (1.0 / r_c1c2_18th) * 250.0 - 50.0 + 50.0 - 450.0 - 50.0 - 150.0 + 150.0).roundToLong(),
-            runBlocking { blotterDao.getBlotterBalance(currencyIds["USD"]!!) }
+            runBlocking { blotterRepository.getBlotterBalance(currencyIds["USD"]!!) }
         )
         assertEquals(
             -20L + (r_c1c2_17th * 100).roundToLong() - 100 - 250 - 20 + 20 - (r_c1c2_18th * 450).roundToLong() - (r_c1c2_18th * 50).roundToLong() - 100 + 100,
-            runBlocking { blotterDao.getBlotterBalance(currencyIds["EUR"]!!) }
+            runBlocking { blotterRepository.getBlotterBalance(currencyIds["EUR"]!!) }
         )
         assertEquals(
-            runBlocking { blotterDao.getBlotterBalance(currencyIds["USD"]!!) },
-            runBlocking { blotterDao.getBlotterBalanceInHomeCurrency() })
+            runBlocking { blotterRepository.getBlotterBalance(currencyIds["USD"]!!) },
+            runBlocking { blotterRepository.getBlotterBalanceInHomeCurrency() })
     }
 
     @Test
     fun `should calculate blotter total in multiple currencies`() {
         val totals = runBlocking {
-            blotterDao.getTransactionsSumByCurrency().associate { it.currencyId to it.total }
+            blotterRepository.getTransactionsSumByCurrency().associate { it.currencyId to it.total }
         }
 
         assertEquals(2, totals.size)
@@ -352,7 +352,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             a1t1_09th.fromAmount + a1t2_17th.fromAmount + a1t3_20th.fromAmount + a1t4_22nd.fromAmount + a1t5_23rd.fromAmount,
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["USD"]!!,
                     accountIds["Cash"]!!
                 )
@@ -362,7 +362,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             a1t1_09th.originalFromAmount + (r_c1c2_17th * a1t2_17th.fromAmount).roundToLong() - a1t3_20th.toAmount + (r_c1c2_18th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c2_18th * a1t5_23rd.fromAmount).roundToLong(),
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["EUR"]!!,
                     accountIds["Cash"]!!
                 )
@@ -372,7 +372,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             a2t1_17th.fromAmount + a2t2_18th.fromAmount + a1t3_20th.toAmount + a1t5_23rd_s2.toAmount,
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["EUR"]!!,
                     accountIds["Bank"]!!
                 )
@@ -383,7 +383,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             (r_c2c1_17th * a2t1_17th.fromAmount + r_c2c1_18th * a2t2_18th.fromAmount - a1t3_20th.fromAmount - a1t5_23rd_s2.fromAmount).roundToLong(),
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["USD"]!!,
                     accountIds["Bank"]!!
                 )
@@ -394,7 +394,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             (r_c1c3_5th * a1t1_09th.fromAmount).roundToLong() + (r_c1c3_5th * a1t2_17th.fromAmount).roundToLong() + (r_c1c3_5th * a1t3_20th.fromAmount).roundToLong() + (r_c1c3_5th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c3_5th * a1t5_23rd.fromAmount).roundToLong(),
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["SGD"]!!,
                     accountIds["Cash"]!!
                 )
@@ -404,7 +404,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(
             (r_c2c3_5th * (a2t1_17th.fromAmount + a2t2_18th.fromAmount + a1t3_20th.toAmount + a1t5_23rd_s2.toAmount)).roundToLong(),
             runBlocking {
-                blotterDao.getAccountBalance(
+                blotterRepository.getAccountBalance(
                     currencyIds["SGD"]!!,
                     accountIds["Bank"]!!
                 )
@@ -425,7 +425,7 @@ class TransactionsTotalCalculatorTest {
         //no conversion
         assertEquals(
             45000000000L + -100L + 100L - 50L - 450L - 50L - 150L,
-            blotterDao.getAccountBalance(
+            blotterRepository.getAccountBalance(
                 currencyIds["USD"]!!,
                 accountIds["Cash"]!!
             )
