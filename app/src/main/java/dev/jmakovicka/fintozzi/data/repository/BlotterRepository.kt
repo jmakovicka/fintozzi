@@ -4,11 +4,13 @@ import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
@@ -28,6 +30,12 @@ data class BlotterFilter(
     val currencyId: CurrencyId? = null,
     val categoryIds: Set<CategoryId>? = null,
 )
+
+sealed interface BlotterTotalResult {
+    data object Empty : BlotterTotalResult
+    data class Value(val amount: Long, val currency: Currency) : BlotterTotalResult
+    data object MissingExchangeRate : BlotterTotalResult
+}
 
 @Singleton
 class BlotterRepository @Inject constructor(
@@ -106,11 +114,26 @@ class BlotterRepository @Inject constructor(
         return calculateTotalBalance(toCurrencyId, transactions)
     }
 
+    suspend fun getGlobalBlotterPage(limit: Int, offset: Int): List<BlotterEntry> =
+        blotterDao.getGlobalBlotterPage(limit = limit, offset = offset)
+
+    fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
+
     suspend fun getBlotterBalanceInHomeCurrency(): Long? {
         val homeCurrency = blotterDao.getHomeCurrency() ?: return null
         val transactions = blotterDao.getAllTransactionsExcludeSplits()
 
         return calculateTotalBalance(homeCurrency.id, transactions)
+    }
+
+    suspend fun getBlotterTotalInHomeCurrency(): BlotterTotalResult {
+        val homeCurrency = blotterDao.getHomeCurrency() ?: return BlotterTotalResult.Empty
+        val transactions = blotterDao.getAllTransactionsExcludeSplits()
+        if (transactions.isEmpty()) return BlotterTotalResult.Empty
+
+        val total = calculateTotalBalance(homeCurrency.id, transactions)
+            ?: return BlotterTotalResult.MissingExchangeRate
+        return BlotterTotalResult.Value(amount = total, currency = homeCurrency)
     }
 
     private fun getConvertedAmount(
@@ -213,7 +236,16 @@ class BlotterRepository @Inject constructor(
     ): Long? {
         val transactionsNeedingConversion = transactions
             .filter { getConvertedAmount(targetCurrencyId, accountId, it) == null }
-            .groupBy { ExchangeRateRequest(from = it.fromAccount.currencyId, to = targetCurrencyId) }
+            .groupBy { entry ->
+                val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
+                    accountId == entry.transaction.fromAccountId
+                val sourceCurrencyId = if (isFromAccount) {
+                    entry.fromAccount.currencyId
+                } else {
+                    entry.toAccount?.currencyId ?: entry.fromAccount.currencyId
+                }
+                ExchangeRateRequest(from = sourceCurrencyId, to = targetCurrencyId)
+            }
 
         if (transactionsNeedingConversion.isEmpty()) {
             return transactions.sumOf { getConvertedAmount(targetCurrencyId, accountId, it)!! }

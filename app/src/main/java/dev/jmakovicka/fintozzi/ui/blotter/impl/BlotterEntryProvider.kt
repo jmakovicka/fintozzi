@@ -12,7 +12,7 @@ import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 
 internal fun EntryProviderScope<NavKey>.blotterEntryBuilder() {
     entry<BlotterNavKey> {
-        // TODO: BlotterScreen()
+        BlotterScreen()
     }
 }
 

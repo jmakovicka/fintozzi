@@ -1,0 +1,634 @@
+package dev.jmakovicka.fintozzi.ui.blotter.impl
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
+import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+@Composable
+internal fun BlotterScreen(
+    modifier: Modifier = Modifier,
+    viewModel: BlotterViewModel = hiltViewModel(),
+) {
+    val pagingItems = viewModel.items.collectAsLazyPagingItems()
+    val total by viewModel.total.collectAsState()
+    val isInitialLoading = pagingItems.loadState.refresh is LoadState.Loading
+    val now = remember(pagingItems.loadState.refresh) { Clock.System.now() }
+
+    BlotterScreenContent(
+        itemCount = pagingItems.itemCount,
+        itemKey = pagingItems.itemKey { it.id.value },
+        itemAt = { index -> pagingItems[index] },
+        isInitialLoading = isInitialLoading,
+        total = total,
+        now = now,
+        onTransactionClick = {},
+        onSearchClick = {},
+        onFilterClick = {},
+        onTotalClick = {},
+        onNewTransactionClick = {},
+        onNewTransferClick = {},
+        onNewFromTemplateClick = {},
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BlotterScreenContent(
+    itemCount: Int,
+    itemKey: (Int) -> Any,
+    itemAt: (Int) -> BlotterListItemUiModel?,
+    isInitialLoading: Boolean,
+    total: BlotterTotalUiModel?,
+    now: Instant,
+    onTransactionClick: (TransactionId) -> Unit,
+    onSearchClick: () -> Unit,
+    onFilterClick: () -> Unit,
+    onTotalClick: () -> Unit,
+    onNewTransactionClick: () -> Unit,
+    onNewTransferClick: () -> Unit,
+    onNewFromTemplateClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val dateTimeFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale)
+            .withZone(ZoneId.systemDefault())
+    }
+    val listState = rememberLazyListState()
+    val scrollVisibility = rememberScrollAwareVisibilityState(listState = listState)
+    val isScrolled by remember(listState) {
+        derivedStateOf { listState.canScrollBackward }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollVisibility.nestedScrollConnection),
+    ) {
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.nav_blotter),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            actions = {
+                IconButton(onClick = onSearchClick) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = stringResource(R.string.blotter_search),
+                    )
+                }
+                IconButton(onClick = onFilterClick) {
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = stringResource(R.string.blotter_filter),
+                    )
+                }
+                if (total != null) {
+                    val (valueText, valueColor) = when (total) {
+                        is BlotterTotalUiModel.Value -> total.formattedAmount to blotterAmountColor(total.tone)
+                        BlotterTotalUiModel.MissingRate -> {
+                            stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
+                        }
+                    }
+                    TopBarTotalPill(
+                        valueText = valueText,
+                        valueColor = valueColor,
+                        contentDescription = stringResource(R.string.blotter_total_content_description),
+                        onClick = onTotalClick,
+                        modifier = Modifier.padding(start = 4.dp, end = 12.dp),
+                    )
+                }
+            },
+            windowInsets = WindowInsets(0),
+        )
+
+        if (isScrolled) {
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            if (!isInitialLoading && itemCount == 0) {
+                EmptyBlotterState(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp)
+                        .padding(bottom = 88.dp),
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                ) {
+                    items(
+                        count = itemCount,
+                        key = itemKey,
+                    ) { index ->
+                        val item = itemAt(index)
+                        if (item != null) {
+                            BlotterListRow(
+                                item = item,
+                                formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
+                                isFuture = item.datetime > now,
+                                onClick = { onTransactionClick(item.id) },
+                            )
+                            if (index < itemCount - 1) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 28.dp, end = 16.dp),
+                                    thickness = Dp.Hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            FloatingBottomBar(
+                visible = scrollVisibility.isVisible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                trailingContent = {
+                    BlotterFloatingActions(
+                        onNewTransactionClick = onNewTransactionClick,
+                        onNewTransferClick = onNewTransferClick,
+                        onNewFromTemplateClick = onNewFromTemplateClick,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlotterFloatingActions(
+    onNewTransactionClick: () -> Unit,
+    onNewTransferClick: () -> Unit,
+    onNewFromTemplateClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallFloatingActionButton(
+            onClick = onNewFromTemplateClick,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Bookmarks,
+                contentDescription = stringResource(R.string.blotter_new_from_template),
+            )
+        }
+        SmallFloatingActionButton(
+            onClick = onNewTransferClick,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Icon(
+                imageVector = Icons.Default.SwapHoriz,
+                contentDescription = stringResource(R.string.blotter_new_transfer),
+            )
+        }
+        FloatingActionButton(
+            onClick = onNewTransactionClick,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(R.string.blotter_new_transaction),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlotterListRow(
+    item: BlotterListItemUiModel,
+    formattedDateTime: String,
+    isFuture: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val overline = item.accountTitle ?: stringResource(R.string.blotter_transfer)
+    val hasExplicitTitle = item.title.isNotEmpty()
+    val displayTitle = when {
+        hasExplicitTitle -> item.title
+        item.kind == BlotterEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        else -> stringResource(R.string.blotter_no_category)
+    }
+    val titleColor = if (hasExplicitTitle || item.kind == BlotterEntryKind.SPLIT) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val dateColor = if (isFuture) {
+        LocalFintozziColors.current.futureDate
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .padding(vertical = 2.dp)
+                .clip(CircleShape)
+                .background(transactionStatusColor(item.status)),
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = overline,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = titleColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = formattedDateTime,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = if (isFuture) FontWeight.Medium else FontWeight.Normal,
+                ),
+                color = dateColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item.kind.icon()?.let { icon ->
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = entryKindIconColor(item.kind),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    text = item.formattedAmount,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = blotterAmountColor(item.amountTone),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                )
+            }
+
+            if (item.formattedBalance != null) {
+                Text(
+                    text = item.formattedBalance,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyBlotterState(
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.blotter_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.blotter_empty_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun blotterAmountColor(tone: BlotterAmountTone): Color = when (tone) {
+    BlotterAmountTone.POSITIVE -> LocalFintozziColors.current.positiveAmount
+    BlotterAmountTone.NEGATIVE -> LocalFintozziColors.current.negativeAmount
+    BlotterAmountTone.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
+    BlotterAmountTone.TRANSFER -> LocalFintozziColors.current.transferAmount
+}
+
+@Composable
+private fun entryKindIconColor(kind: BlotterEntryKind): Color = when (kind) {
+    BlotterEntryKind.INCOME -> LocalFintozziColors.current.positiveAmount
+    BlotterEntryKind.EXPENSE -> LocalFintozziColors.current.negativeAmount
+    BlotterEntryKind.TRANSFER -> LocalFintozziColors.current.transferAmount
+    BlotterEntryKind.SPLIT -> LocalFintozziColors.current.splitIndicator
+    BlotterEntryKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@Composable
+private fun transactionStatusColor(status: TransactionStatus): Color = when (status) {
+    TransactionStatus.RESTORED -> LocalFintozziColors.current.statusRestored
+    TransactionStatus.PENDING -> LocalFintozziColors.current.statusPending
+    TransactionStatus.UNRECONCILED -> LocalFintozziColors.current.statusUnreconciled
+    TransactionStatus.CLEARED -> LocalFintozziColors.current.statusCleared
+    TransactionStatus.RECONCILED -> LocalFintozziColors.current.statusReconciled
+}
+
+private fun BlotterEntryKind.icon(): ImageVector? = when (this) {
+    BlotterEntryKind.INCOME -> Icons.Default.ArrowUpward
+    BlotterEntryKind.EXPENSE -> Icons.Default.ArrowDownward
+    BlotterEntryKind.TRANSFER -> Icons.Default.SwapHoriz
+    BlotterEntryKind.SPLIT -> Icons.AutoMirrored.Filled.CallSplit
+    BlotterEntryKind.NEUTRAL -> null
+}
+
+private fun formatBlotterDateTime(instant: Instant, formatter: DateTimeFormatter): String {
+    val javaInstant = java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds())
+    return formatter.format(javaInstant)
+}
+
+private val previewNow = Instant.fromEpochMilliseconds(1_763_700_000_000L)
+
+private val previewBlotterItems = listOf(
+    BlotterListItemUiModel(
+        id = TransactionId(1),
+        accountTitle = "Main Checking",
+        title = "Rent (Landlord Co: December rent)",
+        kind = BlotterEntryKind.EXPENSE,
+        status = TransactionStatus.PENDING,
+        datetime = Instant.fromEpochMilliseconds(1_764_564_000_000L),
+        formattedAmount = "-1,200.00 €",
+        amountTone = BlotterAmountTone.NEGATIVE,
+        formattedBalance = "3,620.00 €",
+    ),
+    BlotterListItemUiModel(
+        id = TransactionId(2),
+        accountTitle = "Wallet",
+        title = "Groceries (Fresh Market: Weekly basket)",
+        kind = BlotterEntryKind.EXPENSE,
+        status = TransactionStatus.UNRECONCILED,
+        datetime = Instant.fromEpochMilliseconds(1_763_683_200_000L),
+        formattedAmount = "-48.90 €",
+        amountTone = BlotterAmountTone.NEGATIVE,
+        formattedBalance = "245.50 €",
+    ),
+    BlotterListItemUiModel(
+        id = TransactionId(3),
+        accountTitle = null,
+        title = "Main Checking » Travel Credit Card",
+        kind = BlotterEntryKind.TRANSFER,
+        status = TransactionStatus.CLEARED,
+        datetime = Instant.fromEpochMilliseconds(1_763_650_000_000L),
+        formattedAmount = "350.00 €",
+        amountTone = BlotterAmountTone.TRANSFER,
+        formattedBalance = "4,820.00 € » -350.00 €",
+    ),
+    BlotterListItemUiModel(
+        id = TransactionId(4),
+        accountTitle = "Main Checking",
+        title = "[Superstore...] Household & garden",
+        kind = BlotterEntryKind.SPLIT,
+        status = TransactionStatus.RECONCILED,
+        datetime = Instant.fromEpochMilliseconds(1_763_596_800_000L),
+        formattedAmount = "-126.40 €",
+        amountTone = BlotterAmountTone.NEGATIVE,
+        formattedBalance = "5,170.00 €",
+    ),
+    BlotterListItemUiModel(
+        id = TransactionId(5),
+        accountTitle = "Main Checking",
+        title = "Salary (Acme Corp)",
+        kind = BlotterEntryKind.INCOME,
+        status = TransactionStatus.RECONCILED,
+        datetime = Instant.fromEpochMilliseconds(1_763_510_400_000L),
+        formattedAmount = "+3,400.00 €",
+        amountTone = BlotterAmountTone.POSITIVE,
+        formattedBalance = "5,296.40 €",
+    ),
+    BlotterListItemUiModel(
+        id = TransactionId(6),
+        accountTitle = "Travel Credit Card",
+        title = "Dining (Airport Cafe)",
+        kind = BlotterEntryKind.EXPENSE,
+        status = TransactionStatus.RESTORED,
+        datetime = Instant.fromEpochMilliseconds(1_763_424_000_000L),
+        formattedAmount = "-$18.50 (-17.10 €)",
+        amountTone = BlotterAmountTone.NEGATIVE,
+        formattedBalance = "-700.00 €",
+    ),
+)
+
+private val previewBlotterTotal = BlotterTotalUiModel.Value(
+    formattedAmount = "4,715.50 €",
+    tone = BlotterAmountTone.POSITIVE,
+)
+
+@Preview(name = "Blotter Light", showBackground = true)
+@Composable
+private fun BlotterScreenLightPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = previewBlotterItems.size,
+                itemKey = { previewBlotterItems[it].id.value },
+                itemAt = { previewBlotterItems[it] },
+                isInitialLoading = false,
+                total = previewBlotterTotal,
+                now = previewNow,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Blotter Dark", showBackground = true)
+@Composable
+private fun BlotterScreenDarkPreview() {
+    FintozziTheme(darkTheme = true, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = previewBlotterItems.size,
+                itemKey = { previewBlotterItems[it].id.value },
+                itemAt = { previewBlotterItems[it] },
+                isInitialLoading = false,
+                total = previewBlotterTotal,
+                now = previewNow,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Blotter Empty", showBackground = true)
+@Composable
+private fun BlotterScreenEmptyPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = 0,
+                itemKey = { it },
+                itemAt = { null },
+                isInitialLoading = false,
+                total = null,
+                now = previewNow,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}

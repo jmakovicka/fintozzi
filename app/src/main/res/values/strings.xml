@@ -35,6 +35,19 @@
     <string name="account_action_purge">Delete old transactions</string>
     <string name="account_action_delete">Delete account</string>
 
+    <!-- Blotter screen -->
+    <string name="blotter_search">Search transactions</string>
+    <string name="blotter_filter">Filter transactions</string>
+    <string name="blotter_total_content_description">Blotter total, view breakdown</string>
+    <string name="blotter_new_transaction">New transaction</string>
+    <string name="blotter_new_transfer">New transfer</string>
+    <string name="blotter_new_from_template">New from template</string>
+    <string name="blotter_transfer">Transfer</string>
+    <string name="blotter_split_transaction">Split transaction</string>
+    <string name="blotter_no_category">No category</string>
+    <string name="blotter_empty_title">No transactions yet</string>
+    <string name="blotter_empty_subtitle">Tap + to record a transaction, or restore a backup from Menu.</string>
+
     <!-- Menu screen -->
     <string name="menu_preferences_title">Preferences</string>
     <string name="menu_preferences_description">Application settings</string>

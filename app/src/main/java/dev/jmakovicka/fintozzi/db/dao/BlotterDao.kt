@@ -6,7 +6,9 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -78,10 +80,45 @@ interface BlotterDao {
         """
         $V_BLOTTER
         WHERE
+            `Transaction`.type = :type AND
             `Transaction`.isSplitParent = 0
         """
     )
-    suspend fun getAllTransactionsExcludeSplits(): List<BlotterEntry>
+    suspend fun getAllTransactionsExcludeSplits(
+        type: TransactionType = TransactionType.REGULAR
+    ): List<BlotterEntry>
+
+    @Query(
+        """
+        $V_BLOTTER
+        WHERE
+            `Transaction`.type = :type AND
+            `Transaction`.parentId IS NULL
+        ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun getGlobalBlotterPage(
+        limit: Int,
+        offset: Int,
+        type: TransactionType = TransactionType.REGULAR
+    ): List<BlotterEntry>
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM `Transaction` WHERE type = :type AND parentId IS NULL)
+            + CASE WHEN EXISTS(SELECT 1 FROM Account) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM Category) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM RunningBalance) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM Location) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM Project) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM Payee) THEN 0 ELSE 0 END
+        """
+    )
+    fun observeGlobalBlotterCount(
+        type: TransactionType = TransactionType.REGULAR
+    ): Flow<Int>
 
     @Query(
         """

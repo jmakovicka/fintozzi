@@ -32,6 +32,14 @@ data class FintozziExtendedColors(
     val negativeAmount: Color,
     val positiveAmountMuted: Color,
     val negativeAmountMuted: Color,
+    val transferAmount: Color,
+    val splitIndicator: Color,
+    val futureDate: Color,
+    val statusRestored: Color,
+    val statusPending: Color,
+    val statusUnreconciled: Color,
+    val statusCleared: Color,
+    val statusReconciled: Color,
 )
 
 private val LightExtendedColors = FintozziExtendedColors(
@@ -39,6 +47,14 @@ private val LightExtendedColors = FintozziExtendedColors(
     negativeAmount = NegativeAmountLight,
     positiveAmountMuted = PositiveAmountMutedLight,
     negativeAmountMuted = NegativeAmountMutedLight,
+    transferAmount = TransferAmountLight,
+    splitIndicator = SplitIndicatorLight,
+    futureDate = FutureDateLight,
+    statusRestored = StatusRestoredLight,
+    statusPending = StatusPendingLight,
+    statusUnreconciled = StatusUnreconciledLight,
+    statusCleared = StatusClearedLight,
+    statusReconciled = StatusReconciledLight,
 )
 
 private val DarkExtendedColors = FintozziExtendedColors(
@@ -46,6 +62,14 @@ private val DarkExtendedColors = FintozziExtendedColors(
     negativeAmount = NegativeAmountDark,
     positiveAmountMuted = PositiveAmountMutedDark,
     negativeAmountMuted = NegativeAmountMutedDark,
+    transferAmount = TransferAmountDark,
+    splitIndicator = SplitIndicatorDark,
+    futureDate = FutureDateDark,
+    statusRestored = StatusRestoredDark,
+    statusPending = StatusPendingDark,
+    statusUnreconciled = StatusUnreconciledDark,
+    statusCleared = StatusClearedDark,
+    statusReconciled = StatusReconciledDark,
 )
 
 val LocalFintozziColors = staticCompositionLocalOf { LightExtendedColors }
