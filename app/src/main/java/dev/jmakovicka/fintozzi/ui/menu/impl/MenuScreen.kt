@@ -3,7 +3,6 @@ package dev.jmakovicka.fintozzi.ui.menu.impl
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,18 +139,18 @@ internal fun MenuScreenContent(
     LazyColumn(modifier = modifier.fillMaxSize()) {
         items(MenuItem.entries) { item ->
             ListItem(
-                headlineContent = { Text(stringResource(item.titleRes)) },
-                supportingContent = { Text(stringResource(item.descriptionRes)) },
+                onClick = { onMenuItemClick(item) },
+                enabled = !uiState.isBusy,
                 leadingContent = {
                     Icon(
                         item.icon,
                         contentDescription = null,
                     )
                 },
-                modifier = Modifier.clickable(enabled = !uiState.isBusy) {
-                    onMenuItemClick(item)
-                },
-            )
+                supportingContent = { Text(stringResource(item.descriptionRes)) },
+            ) {
+                Text(stringResource(item.titleRes))
+            }
         }
     }
 
