@@ -245,7 +245,7 @@ class BackupParser(
             title = title,
             symbol = row["symbol"].orEmpty(),
             isDefault = row.booleanValue("is_default", false),
-            decimals = row.intValue("decimals", 2),
+            decimals = row.intValue("decimals", Currency.MAX_DECIMALS),
             decimalSeparator = row["decimal_separator"],
             groupSeparator = row["group_separator"],
             symbolFormat = parseSymbolFormat(row["symbol_format"]),

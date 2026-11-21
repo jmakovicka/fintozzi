@@ -16,8 +16,8 @@ object MoneyFormatter {
         addPlus: Boolean = false,
         locale: Locale = Locale.getDefault(),
     ): String {
-        val decimals = (currency?.decimals ?: 2).coerceIn(0, 6)
-        val rawValue = BigDecimal.valueOf(amountMinorUnits, 2)
+        val decimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
+        val rawValue = BigDecimal.valueOf(amountMinorUnits, Currency.MAX_DECIMALS)
         val scaled = rawValue.setScale(decimals, RoundingMode.HALF_UP)
         val normalized = if (scaled.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO.setScale(decimals, RoundingMode.UNNECESSARY)
@@ -36,7 +36,7 @@ object MoneyFormatter {
             symbols.groupingSeparator = groupingChar
         }
 
-        val df = DecimalFormat("#,##0.00", symbols).apply {
+        val df = DecimalFormat("#,##0", symbols).apply {
             isGroupingUsed = useGrouping
             minimumFractionDigits = decimals
             maximumFractionDigits = decimals
@@ -92,19 +92,25 @@ object MoneyFormatter {
     fun formatEditableAmount(
         amountMinorUnits: Long,
         currency: Currency?,
+    ): String = formatEditableAmount(amountMinorUnits, currency?.decimals)
+
+    fun formatEditableAmount(
+        amountMinorUnits: Long,
+        decimals: Int? = Currency.MAX_DECIMALS,
     ): String {
-        val decimals = (currency?.decimals ?: 2).coerceIn(0, 6)
-        val rawValue = BigDecimal.valueOf(amountMinorUnits, 2)
-        val scaled = rawValue.setScale(decimals, RoundingMode.HALF_UP)
+        val effectiveDecimals = Currency.clampDecimals(decimals ?: Currency.MAX_DECIMALS)
+        val rawValue = BigDecimal.valueOf(amountMinorUnits, Currency.MAX_DECIMALS)
+        val scaled = rawValue.setScale(effectiveDecimals, RoundingMode.HALF_UP)
         return if (scaled.compareTo(BigDecimal.ZERO) == 0) {
-            BigDecimal.ZERO.setScale(decimals, RoundingMode.UNNECESSARY).toPlainString()
+            BigDecimal.ZERO.setScale(effectiveDecimals, RoundingMode.UNNECESSARY).toPlainString()
         } else {
             scaled.toPlainString()
         }
     }
 
     /**
-     * Parses a user-entered decimal amount string into Fintozzi's scale-2 minor units (`amount * 100`).
+     * Parses a user-entered decimal amount string into Fintozzi's fixed-scale minor units
+     * (`amount * [Currency.MINOR_UNIT_MULTIPLIER]`, with scale [Currency.MAX_DECIMALS]).
      * Blank input returns `0L`; malformed or overflowing input returns `null`.
      */
     fun parseAmountToMinorUnits(rawInput: String): Long? {
@@ -168,7 +174,7 @@ object MoneyFormatter {
         return try {
             val decimal = BigDecimal(normalized)
             val minorUnits = decimal
-                .movePointRight(2)
+                .movePointRight(Currency.MAX_DECIMALS)
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact()
             if (sign < 0) Math.negateExact(minorUnits) else minorUnits

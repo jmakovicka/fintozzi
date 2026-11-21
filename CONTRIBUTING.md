@@ -24,6 +24,7 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
 -   Please follow the [official Kotlin style guide](https://kotlinlang.org/docs/coding-conventions.html).
 -   Adhere to the best practices recommended for [Jetpack Compose](https://developer.android.com/jetpack/compose/documentation#best-practices).
 -   Keep user-facing strings in `app/src/main/res/values/strings.xml` rather than hardcoding them in Compose UI.
+-   **Monetary scale & precision**: Never hardcode the maximum decimal digits (`2`), minor-unit multiplier (`100`), or fixed-precision placeholders (such as `"0.00"`). Always use the single source of truth in `Currency`'s companion object (`Currency.MAX_DECIMALS`, `Currency.MINOR_UNIT_MULTIPLIER`, `Currency.clampDecimals(...)`) and `MoneyFormatter` for formatting and parsing amounts.
 -   Run the Android Studio formatter (`Code -> Reformat Code`) and `./gradlew testDebugUnitTest lintDebug` on your changes before committing.
 
 

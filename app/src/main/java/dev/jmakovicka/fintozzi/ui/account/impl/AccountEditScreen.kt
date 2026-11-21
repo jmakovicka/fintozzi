@@ -67,7 +67,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -201,7 +203,12 @@ internal fun AccountEditScreenContent(
                 }
             }
             else -> {
-                val currencySymbol = uiState.selectedCurrency?.symbol.orEmpty()
+                val selectedCurrency = uiState.selectedCurrency
+                val currencySymbol = selectedCurrency?.symbol.orEmpty()
+                val amountPlaceholder = MoneyFormatter.formatEditableAmount(
+                    amountMinorUnits = 0L,
+                    decimals = selectedCurrency?.decimals,
+                )
 
                 Column(
                     modifier = Modifier
@@ -245,7 +252,6 @@ internal fun AccountEditScreenContent(
                     )
 
                     // Currency selector
-                    val selectedCurrency = uiState.selectedCurrency
                     val currencyValue = when {
                         selectedCurrency != null -> buildCurrencyDisplayLabel(selectedCurrency)
                         uiState.currencies.isEmpty() -> stringResource(R.string.account_edit_currency_empty)
@@ -311,7 +317,7 @@ internal fun AccountEditScreenContent(
                             value = uiState.limitAmountText,
                             onValueChange = onLimitAmountChanged,
                             label = { Text(stringResource(R.string.account_edit_credit_limit_label)) },
-                            placeholder = { Text("0.00") },
+                            placeholder = { Text(amountPlaceholder) },
                             suffix = if (currencySymbol.isNotEmpty()) {
                                 { Text(currencySymbol) }
                             } else {
@@ -336,6 +342,7 @@ internal fun AccountEditScreenContent(
                     if (!uiState.isEditMode) {
                         OpeningAmountField(
                             amountText = uiState.openingAmountText,
+                            amountPlaceholder = amountPlaceholder,
                             isNegative = uiState.isOpeningAmountNegative,
                             currencySymbol = currencySymbol,
                             isError = uiState.openingAmountError,
@@ -451,6 +458,7 @@ internal fun AccountEditScreenContent(
 @Composable
 private fun OpeningAmountField(
     amountText: String,
+    amountPlaceholder: String,
     isNegative: Boolean,
     currencySymbol: String,
     isError: Boolean,
@@ -493,7 +501,7 @@ private fun OpeningAmountField(
             value = amountText,
             onValueChange = onAmountChanged,
             label = { Text(stringResource(R.string.account_edit_opening_amount_label)) },
-            placeholder = { Text("0.00") },
+            placeholder = { Text(amountPlaceholder) },
             suffix = if (currencySymbol.isNotEmpty()) {
                 { Text(currencySymbol) }
             } else {
@@ -778,8 +786,8 @@ private fun buildCurrencyDisplayLabel(currency: CurrencyOption): String {
 }
 
 private val previewCurrencies = listOf(
-    CurrencyOption(CurrencyId(1), "EUR", "Euro", "€", 2, isDefault = true),
-    CurrencyOption(CurrencyId(2), "USD", "US Dollar", "$", 2, isDefault = false),
+    CurrencyOption(CurrencyId(1), "EUR", "Euro", "€", Currency.MAX_DECIMALS, isDefault = true),
+    CurrencyOption(CurrencyId(2), "USD", "US Dollar", "$", Currency.MAX_DECIMALS, isDefault = false),
 )
 
 @Preview(name = "New Account (Cash)", showBackground = true)

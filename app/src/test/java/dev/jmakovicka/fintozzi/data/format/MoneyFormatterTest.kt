@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.util.Locale
 
 class MoneyFormatterTest {
@@ -82,23 +83,53 @@ class MoneyFormatterTest {
             decimals = 0,
         )
 
-        assertEquals("2000.00", MoneyFormatter.formatEditableAmount(200000L, eur))
+        assertEquals("2000.00", MoneyFormatter.formatEditableAmount(2000L * Currency.MINOR_UNIT_MULTIPLIER, eur))
         assertEquals("1234.56", MoneyFormatter.formatEditableAmount(123456L, eur))
         assertEquals("0.00", MoneyFormatter.formatEditableAmount(0L, eur))
-        assertEquals("2000", MoneyFormatter.formatEditableAmount(200000L, jpy))
+        assertEquals("2000", MoneyFormatter.formatEditableAmount(2000L * Currency.MINOR_UNIT_MULTIPLIER, jpy))
+        assertEquals("0.00", MoneyFormatter.formatEditableAmount(0L, decimals = null))
+        assertEquals("0", MoneyFormatter.formatEditableAmount(0L, decimals = 0))
     }
 
     @Test
-    fun `parses decimal and grouped amounts into scale-2 minor units`() {
+    fun `clamps currency decimals to Currency MAX_DECIMALS and matches MINOR_UNIT_MULTIPLIER`() {
+        assertEquals(2, Currency.MAX_DECIMALS)
+        assertEquals(
+            BigDecimal.TEN.pow(Currency.MAX_DECIMALS).longValueExact(),
+            Currency.MINOR_UNIT_MULTIPLIER,
+        )
+        assertEquals(0, Currency.clampDecimals(-1))
+        assertEquals(1, Currency.clampDecimals(1))
+        assertEquals(Currency.MAX_DECIMALS, Currency.clampDecimals(Currency.MAX_DECIMALS + 4))
+
+        val overScaled = Currency(
+            id = CurrencyId(4),
+            name = "TST",
+            title = "Test",
+            symbol = "T",
+            decimals = Currency.MAX_DECIMALS + 3,
+            decimalSeparator = ".",
+            groupSeparator = ",",
+            symbolFormat = SymbolFormat.RIGHT_SPACE,
+        )
+        assertEquals(
+            "12.34 T",
+            MoneyFormatter.formatAmount(1234L, overScaled, locale = Locale.US),
+        )
+        assertEquals("12.34", MoneyFormatter.formatEditableAmount(1234L, overScaled))
+    }
+
+    @Test
+    fun `parses decimal and grouped amounts into fixed-scale minor units`() {
         assertEquals(0L, MoneyFormatter.parseAmountToMinorUnits(""))
         assertEquals(0L, MoneyFormatter.parseAmountToMinorUnits("   "))
-        assertEquals(200000L, MoneyFormatter.parseAmountToMinorUnits("2000"))
+        assertEquals(2000L * Currency.MINOR_UNIT_MULTIPLIER, MoneyFormatter.parseAmountToMinorUnits("2000"))
         assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1234.5"))
         assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1234,50"))
         assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1 234,50"))
         assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1,234.50"))
         assertEquals(123450L, MoneyFormatter.parseAmountToMinorUnits("1.234,50"))
-        assertEquals(100000000L, MoneyFormatter.parseAmountToMinorUnits("1,000,000"))
+        assertEquals(1_000_000L * Currency.MINOR_UNIT_MULTIPLIER, MoneyFormatter.parseAmountToMinorUnits("1,000,000"))
         assertEquals(-4525L, MoneyFormatter.parseAmountToMinorUnits("-45.25"))
         assertEquals(1235L, MoneyFormatter.parseAmountToMinorUnits("12.345"))
 

@@ -26,7 +26,7 @@ internal data class CurrencyOption(
     val name: String,
     val title: String,
     val symbol: String,
-    val decimals: Int,
+    val decimals: Int = Currency.MAX_DECIMALS,
     val isDefault: Boolean,
 )
 
