@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,8 +39,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,7 +66,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
-import dev.jmakovicka.fintozzi.ui.common.FloatingTotalPill
+import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -87,6 +91,7 @@ internal fun AccountScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountScreenContent(
     uiState: AccountListUiState,
@@ -103,49 +108,24 @@ internal fun AccountScreenContent(
     }
     val listState = rememberLazyListState()
     val scrollVisibility = rememberScrollAwareVisibilityState(listState = listState)
+    val isScrolled by remember(listState) {
+        derivedStateOf { listState.canScrollBackward }
+    }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollVisibility.nestedScrollConnection),
     ) {
-        if (!uiState.isLoading && uiState.accounts.isEmpty()) {
-            EmptyAccountsState(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp)
-                    .padding(bottom = 88.dp),
-            )
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-            ) {
-                itemsIndexed(
-                    items = uiState.accounts,
-                    key = { _, item -> item.id.value },
-                ) { index, item ->
-                    AccountListRow(
-                        item = item,
-                        formattedDate = formatAccountDate(item.displayDate, dateFormatter),
-                        onClick = { onAccountClick(item.id) },
-                    )
-                    if (index < uiState.accounts.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 80.dp, end = 16.dp),
-                            thickness = Dp.Hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        FloatingBottomBar(
-            visible = scrollVisibility.isVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            leadingContent = {
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.nav_accounts),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            actions = {
                 if (uiState.total != null) {
                     val (valueText, valueColor) = when (val total = uiState.total) {
                         is AccountsTotalUiModel.Value -> total.formattedAmount to amountColor(total.sign)
@@ -153,26 +133,78 @@ internal fun AccountScreenContent(
                             stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
                         }
                     }
-                    FloatingTotalPill(
-                        label = stringResource(R.string.account_total_label),
+                    TopBarTotalPill(
                         valueText = valueText,
                         valueColor = valueColor,
                         contentDescription = stringResource(R.string.account_total_content_description),
                         onClick = onTotalClick,
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 }
             },
-            trailingContent = {
-                FloatingActionButton(
-                    onClick = onCreateAccountClick,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.account_create),
-                    )
-                }
-            },
+            windowInsets = WindowInsets(0),
         )
+
+        if (isScrolled) {
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            if (!uiState.isLoading && uiState.accounts.isEmpty()) {
+                EmptyAccountsState(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp)
+                        .padding(bottom = 88.dp),
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                ) {
+                    itemsIndexed(
+                        items = uiState.accounts,
+                        key = { _, item -> item.id.value },
+                    ) { index, item ->
+                        AccountListRow(
+                            item = item,
+                            formattedDate = formatAccountDate(item.displayDate, dateFormatter),
+                            onClick = { onAccountClick(item.id) },
+                        )
+                        if (index < uiState.accounts.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 80.dp, end = 16.dp),
+                                thickness = Dp.Hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            FloatingBottomBar(
+                visible = scrollVisibility.isVisible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                trailingContent = {
+                    FloatingActionButton(
+                        onClick = onCreateAccountClick,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.account_create),
+                        )
+                    }
+                },
+            )
+        }
     }
 }
 

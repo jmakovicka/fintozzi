@@ -18,7 +18,6 @@
     <string name="account_type_liability">Liability</string>
     <string name="account_type_other">Other</string>
     <string name="account_create">Create account</string>
-    <string name="account_total_label">Total</string>
     <string name="account_total_not_available">N/A</string>
     <string name="account_total_content_description">Total balance, view currency breakdown</string>
     <string name="account_empty_title">No accounts yet</string>
