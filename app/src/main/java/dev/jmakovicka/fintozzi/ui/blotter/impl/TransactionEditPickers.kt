@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -95,6 +94,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -632,6 +632,20 @@ internal fun AccountPickerSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val locale = LocalLocale.current.platformLocale
+    var query by remember { mutableStateOf("") }
+    val filteredAccounts = remember(accounts, currenciesById, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = accounts,
+            query = query,
+            primaryText = { it.title },
+            secondaryText = { account ->
+                listOfNotNull(
+                    currenciesById[account.currencyId]?.name,
+                    account.issuer,
+                ).joinToString(" ").ifBlank { null }
+            },
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -649,9 +663,15 @@ internal fun AccountPickerSheet(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             )
+            if (accounts.size >= 6) {
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
             HorizontalDivider(thickness = Dp.Hairline)
 
-            if (accounts.isEmpty()) {
+            if (filteredAccounts.isEmpty()) {
                 Text(
                     text = stringResource(R.string.blotter_filter_empty_options),
                     style = MaterialTheme.typography.bodyMedium,
@@ -664,7 +684,7 @@ internal fun AccountPickerSheet(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp),
                 ) {
-                    items(accounts, key = { it.id.value }) { account ->
+                    items(filteredAccounts, key = { it.id.value }) { account ->
                         val isSelected = account.id == selectedAccountId
                         val currency = currenciesById[account.currencyId]
                         val balanceText = MoneyFormatter.formatAmount(
@@ -747,12 +767,11 @@ internal fun CategoryPickerSheet(
     )
     var query by remember { mutableStateOf("") }
     val filteredTree = remember(categoryTree, query) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
-            categoryTree
-        } else {
-            categoryTree.filter { it.category.title.contains(trimmed, ignoreCase = true) }
-        }
+        FuzzySearchMatcher.filterAndRank(
+            items = categoryTree,
+            query = query,
+            primaryText = { it.category.title },
+        )
     }
 
     ModalBottomSheet(
@@ -771,24 +790,9 @@ internal fun CategoryPickerSheet(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.blotter_filter_search_placeholder)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.blotter_filter_clear))
-                        }
-                    }
-                } else {
-                    null
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            PickerSearchField(
+                query = query,
+                onQueryChange = { query = it },
             )
             HorizontalDivider(thickness = Dp.Hairline)
 
@@ -937,6 +941,15 @@ internal fun OriginalCurrencyPickerSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    var query by remember { mutableStateOf("") }
+    val filteredCurrencies = remember(currencies, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = currencies,
+            query = query,
+            primaryText = { it.name },
+            secondaryText = { "${it.title} ${it.symbol}" },
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -954,6 +967,12 @@ internal fun OriginalCurrencyPickerSheet(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             )
+            if (currencies.size >= 6) {
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
             HorizontalDivider(thickness = Dp.Hairline)
 
             LazyColumn(
@@ -961,45 +980,47 @@ internal fun OriginalCurrencyPickerSheet(
                     .fillMaxWidth()
                     .heightIn(max = 420.dp),
             ) {
-                item(key = "same_as_account") {
-                    val isSameSelected = selectedCurrencyId == null
-                    ListItem(
-                        onClick = { onSelect(null) },
-                        leadingContent = {
-                            Icon(
-                                imageVector = Icons.Default.CurrencyExchange,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        supportingContent = accountCurrency?.let { curr ->
-                            { Text(text = "${curr.name} (${curr.symbol})") }
-                        },
-                        trailingContent = if (isSameSelected) {
-                            {
+                if (query.isBlank()) {
+                    item(key = "same_as_account") {
+                        val isSameSelected = selectedCurrencyId == null
+                        ListItem(
+                            onClick = { onSelect(null) },
+                            leadingContent = {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = Icons.Default.CurrencyExchange,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.transaction_edit_currency_as_account),
-                            fontWeight = if (isSameSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                            },
+                            supportingContent = accountCurrency?.let { curr ->
+                                { Text(text = "${curr.name} (${curr.symbol})") }
+                            },
+                            trailingContent = if (isSameSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.transaction_edit_currency_as_account),
+                                fontWeight = if (isSameSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+
+                    item(key = "currency_divider") {
+                        HorizontalDivider(thickness = Dp.Hairline)
                     }
                 }
 
-                item(key = "currency_divider") {
-                    HorizontalDivider(thickness = Dp.Hairline)
-                }
-
-                items(currencies, key = { it.id.value }) { currency ->
+                items(filteredCurrencies, key = { it.id.value }) { currency ->
                     val isSelected = selectedCurrencyId == currency.id
                     ListItem(
                         onClick = { onSelect(currency.id) },
@@ -1056,15 +1077,12 @@ internal fun <T> SimpleEntityPickerSheet(
     )
     var query by remember { mutableStateOf("") }
     val filteredOptions = remember(options, query) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
-            options
-        } else {
-            options.filter {
-                it.title.contains(trimmed, ignoreCase = true) ||
-                    it.subtitle.orEmpty().contains(trimmed, ignoreCase = true)
-            }
-        }
+        FuzzySearchMatcher.filterAndRank(
+            items = options,
+            query = query,
+            primaryText = { it.title },
+            secondaryText = { it.subtitle },
+        )
     }
 
     ModalBottomSheet(
@@ -1085,24 +1103,9 @@ internal fun <T> SimpleEntityPickerSheet(
             )
 
             if (options.size >= 6) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.blotter_filter_search_placeholder)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.blotter_filter_clear))
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
                 )
             }
 

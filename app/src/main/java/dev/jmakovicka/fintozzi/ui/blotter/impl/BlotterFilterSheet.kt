@@ -84,6 +84,7 @@ import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -847,9 +848,11 @@ private fun <T, K> SingleChoiceSearchPickerPage(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(items, query) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) items
-        else items.filter { searchTextOf(it).contains(trimmed, ignoreCase = true) }
+        FuzzySearchMatcher.filterAndRank(
+            items = items,
+            query = query,
+            primaryText = searchTextOf,
+        )
     }
 
     FilterSubPageHeader(
@@ -930,9 +933,11 @@ private fun CategoryMultiPickerPage(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(categories, query) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) categories
-        else categories.filter { it.title.contains(trimmed, ignoreCase = true) }
+        FuzzySearchMatcher.filterAndRank(
+            items = categories,
+            query = query,
+            primaryText = { it.title },
+        )
     }
 
     FilterSubPageHeader(
@@ -1027,9 +1032,11 @@ private fun <T, K> MultiChoiceSearchPickerPage(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(items, query) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) items
-        else items.filter { labelOf(it).contains(trimmed, ignoreCase = true) }
+        FuzzySearchMatcher.filterAndRank(
+            items = items,
+            query = query,
+            primaryText = labelOf,
+        )
     }
 
     FilterSubPageHeader(
@@ -1201,7 +1208,7 @@ private fun StatusPickerPage(
 }
 
 @Composable
-private fun PickerSearchField(
+internal fun PickerSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
