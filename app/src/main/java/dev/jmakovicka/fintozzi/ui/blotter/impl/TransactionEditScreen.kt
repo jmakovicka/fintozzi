@@ -475,21 +475,23 @@ internal fun TransactionEditScreenContent(
                         )
 
                         // Common nodes in Financisto default order: Location, Note, Project
-                        val selectedLocation = uiState.locationId?.let { id ->
-                            uiState.locations.firstOrNull { it.id == id }
+                        if (uiState.showLocationField) {
+                            val selectedLocation = uiState.locationId?.let { id ->
+                                uiState.locations.firstOrNull { it.id == id }
+                            }
+                            TransactionSelectorField(
+                                label = stringResource(R.string.transaction_edit_location_label),
+                                value = selectedLocation?.name ?: stringResource(R.string.transaction_edit_no_location),
+                                leadingIcon = Icons.Default.LocationOn,
+                                isPlaceholder = selectedLocation == null,
+                                onClick = { showLocationPicker = true },
+                                onClear = if (selectedLocation != null) {
+                                    { onLocationSelected(null) }
+                                } else {
+                                    null
+                                },
+                            )
                         }
-                        TransactionSelectorField(
-                            label = stringResource(R.string.transaction_edit_location_label),
-                            value = selectedLocation?.name ?: stringResource(R.string.transaction_edit_no_location),
-                            leadingIcon = Icons.Default.LocationOn,
-                            isPlaceholder = selectedLocation == null,
-                            onClick = { showLocationPicker = true },
-                            onClear = if (selectedLocation != null) {
-                                { onLocationSelected(null) }
-                            } else {
-                                null
-                            },
-                        )
 
                         OutlinedTextField(
                             value = uiState.note,
@@ -504,7 +506,7 @@ internal fun TransactionEditScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
 
-                        if (!uiState.isSplitMode) {
+                        if (uiState.showProjectField) {
                             val selectedProject = uiState.projectId?.let { id ->
                                 uiState.projects.firstOrNull { it.id == id }
                             }
@@ -592,7 +594,7 @@ internal fun TransactionEditScreenContent(
         )
     }
 
-    if (showPayeePicker) {
+    if (showPayeePicker && uiState.showPayeeField) {
         val payeeOptions = remember(uiState.payees) {
             uiState.payees.map { SimplePickerOption(id = it.id, title = it.title.orEmpty()) }
         }
@@ -640,7 +642,7 @@ internal fun TransactionEditScreenContent(
         )
     }
 
-    if (showLocationPicker) {
+    if (showLocationPicker && uiState.showLocationField) {
         val locationOptions = remember(uiState.locations) {
             uiState.locations.map {
                 SimplePickerOption(
@@ -663,7 +665,7 @@ internal fun TransactionEditScreenContent(
         )
     }
 
-    if (showProjectPicker) {
+    if (showProjectPicker && uiState.showProjectField) {
         val projectOptions = remember(uiState.projects) {
             uiState.projects.map { SimplePickerOption(id = it.id, title = it.title.orEmpty()) }
         }
@@ -850,15 +852,17 @@ private fun TransactionModeFields(
     )
 
     // 2. Payee
-    val selectedPayee = uiState.payeeId?.let { id -> uiState.payees.firstOrNull { it.id == id } }
-    TransactionSelectorField(
-        label = stringResource(R.string.transaction_edit_payee_label),
-        value = selectedPayee?.title.orEmpty().ifBlank { stringResource(R.string.transaction_edit_no_payee) },
-        leadingIcon = Icons.Default.Person,
-        isPlaceholder = selectedPayee == null,
-        onClick = onPayeeClick,
-        onClear = if (selectedPayee != null) onPayeeClear else null,
-    )
+    if (uiState.showPayeeField) {
+        val selectedPayee = uiState.payeeId?.let { id -> uiState.payees.firstOrNull { it.id == id } }
+        TransactionSelectorField(
+            label = stringResource(R.string.transaction_edit_payee_label),
+            value = selectedPayee?.title.orEmpty().ifBlank { stringResource(R.string.transaction_edit_no_payee) },
+            leadingIcon = Icons.Default.Person,
+            isPlaceholder = selectedPayee == null,
+            onClick = onPayeeClick,
+            onClear = if (selectedPayee != null) onPayeeClear else null,
+        )
+    }
 
     // 3. Category (or Split)
     val selectedCategory = uiState.categoryId?.let { id -> uiState.categories.firstOrNull { it.id == id } }
@@ -1134,7 +1138,7 @@ private fun TransferModeFields(
     }
 
     // 4. Payee (hidden by default for transfers; shown only if legacy transfer already has one)
-    if (uiState.showPayeeInTransfer) {
+    if (uiState.showPayeeField) {
         val selectedPayee = uiState.payeeId?.let { id -> uiState.payees.firstOrNull { it.id == id } }
         TransactionSelectorField(
             label = stringResource(R.string.transaction_edit_payee_label),

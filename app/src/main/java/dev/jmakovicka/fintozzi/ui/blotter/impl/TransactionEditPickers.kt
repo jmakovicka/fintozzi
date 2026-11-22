@@ -1522,23 +1522,25 @@ internal fun SplitEditorBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                val selectedProject = editor.projectId?.let { id ->
-                    parentState.projects.firstOrNull { it.id == id }
+                if (parentState.showSplitProjectField) {
+                    val selectedProject = editor.projectId?.let { id ->
+                        parentState.projects.firstOrNull { it.id == id }
+                    }
+                    TransactionSelectorField(
+                        label = stringResource(R.string.transaction_edit_project_label),
+                        value = selectedProject?.title.orEmpty().ifBlank {
+                            stringResource(R.string.transaction_edit_no_project)
+                        },
+                        leadingIcon = Icons.Default.Folder,
+                        isPlaceholder = selectedProject == null,
+                        onClick = { showProjectPicker = true },
+                        onClear = if (selectedProject != null) {
+                            { onProjectSelected(null) }
+                        } else {
+                            null
+                        },
+                    )
                 }
-                TransactionSelectorField(
-                    label = stringResource(R.string.transaction_edit_project_label),
-                    value = selectedProject?.title.orEmpty().ifBlank {
-                        stringResource(R.string.transaction_edit_no_project)
-                    },
-                    leadingIcon = Icons.Default.Folder,
-                    isPlaceholder = selectedProject == null,
-                    onClick = { showProjectPicker = true },
-                    onClear = if (selectedProject != null) {
-                        { onProjectSelected(null) }
-                    } else {
-                        null
-                    },
-                )
             }
 
             HorizontalDivider(thickness = Dp.Hairline)
@@ -1594,7 +1596,7 @@ internal fun SplitEditorBottomSheet(
         )
     }
 
-    if (showProjectPicker) {
+    if (showProjectPicker && parentState.showSplitProjectField) {
         val projectOptions = remember(parentState.projects) {
             parentState.projects.map {
                 SimplePickerOption(id = it.id, title = it.title.orEmpty())

@@ -172,6 +172,21 @@ internal data class TransactionEditUiState(
     val isDateTimeEnabled: Boolean
         get() = transactionType != TransactionType.TEMPLATE
 
+    val showPayeeField: Boolean
+        get() = when (mode) {
+            TransactionEditorMode.TRANSACTION -> payees.isNotEmpty()
+            TransactionEditorMode.TRANSFER -> showPayeeInTransfer && payees.isNotEmpty()
+        }
+
+    val showLocationField: Boolean
+        get() = locations.isNotEmpty()
+
+    val showProjectField: Boolean
+        get() = !isSplitMode && projects.isNotEmpty()
+
+    val showSplitProjectField: Boolean
+        get() = projects.isNotEmpty()
+
     val currenciesById: Map<CurrencyId, Currency>
         get() = currencies.associateBy { it.id }
 

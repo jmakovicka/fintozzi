@@ -11,13 +11,18 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -258,5 +263,39 @@ class TransactionEditValidationTest {
         assertNull(invalidState.balanceDifferenceMinorUnits)
         val invalidResult = validateTransactionEditState(invalidState) as TransactionValidationResult.Invalid
         assertTrue(invalidResult.primaryAmountError)
+    }
+
+    @Test
+    fun `payee location and project fields are hidden when no entities are defined`() {
+        val emptyState = baseState()
+        assertFalse(emptyState.showPayeeField)
+        assertFalse(emptyState.showLocationField)
+        assertFalse(emptyState.showProjectField)
+        assertFalse(emptyState.showSplitProjectField)
+
+        val payee = Payee(id = PayeeId(1), title = "Market")
+        val location = Location(id = LocationId(1), name = "Downtown")
+        val project = Project(id = ProjectId(1), title = "Home")
+
+        val populatedState = emptyState.copy(
+            payees = listOf(payee),
+            locations = listOf(location),
+            projects = listOf(project),
+        )
+        assertTrue(populatedState.showPayeeField)
+        assertTrue(populatedState.showLocationField)
+        assertTrue(populatedState.showProjectField)
+        assertTrue(populatedState.showSplitProjectField)
+
+        // Split mode hides top-level project while keeping split-level project visible
+        val splitState = populatedState.copy(isSplitMode = true)
+        assertFalse(splitState.showProjectField)
+        assertTrue(splitState.showSplitProjectField)
+
+        // Transfer mode only shows payee when showPayeeInTransfer is enabled and payees exist
+        val transferDefault = populatedState.copy(mode = TransactionEditorMode.TRANSFER)
+        assertFalse(transferDefault.showPayeeField)
+        assertTrue(transferDefault.copy(showPayeeInTransfer = true).showPayeeField)
+        assertFalse(emptyState.copy(mode = TransactionEditorMode.TRANSFER, showPayeeInTransfer = true).showPayeeField)
     }
 }
