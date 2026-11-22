@@ -1,0 +1,389 @@
+package dev.jmakovicka.fintozzi.data.totals
+
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
+import dev.jmakovicka.fintozzi.ui.common.HomeTotalCardUiModel
+import dev.jmakovicka.fintozzi.ui.common.TotalsAmountSign
+import dev.jmakovicka.fintozzi.ui.common.toUiState
+import kotlinx.datetime.LocalDate
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Instant
+
+class TotalsBreakdownTest {
+
+    private val eur = Currency(
+        id = CurrencyId(1),
+        name = "EUR",
+        title = "Euro",
+        symbol = "€",
+        isDefault = true,
+    )
+    private val usd = Currency(
+        id = CurrencyId(2),
+        name = "USD",
+        title = "US Dollar",
+        symbol = "$",
+        isDefault = false,
+    )
+    private val czk = Currency(
+        id = CurrencyId(3),
+        name = "CZK",
+        title = "Czech Koruna",
+        symbol = "Kč",
+        isDefault = false,
+    )
+    private val currencies = listOf(eur, usd, czk).associateBy { it.id }
+
+    @Test
+    fun `global blotter breakdown groups by currency and ignores internal transfers and excluded accounts`() {
+        val entries = listOf(
+            // Regular EUR expense (-100 EUR)
+            sampleEntry(
+                id = 1,
+                fromAccountId = 1,
+                fromCurrencyId = eur.id,
+                fromAmount = -10_000L,
+            ),
+            // Regular USD income (+200 USD), converted at historical rate 0.9 -> +180 EUR
+            sampleEntry(
+                id = 2,
+                fromAccountId = 2,
+                fromCurrencyId = usd.id,
+                fromAmount = 20_000L,
+            ),
+            // Regular USD expense (-50 USD) with original amount in EUR (-42 EUR) -> uses original directly
+            sampleEntry(
+                id = 3,
+                fromAccountId = 2,
+                fromCurrencyId = usd.id,
+                fromAmount = -5_000L,
+                originalCurrencyId = eur.id,
+                originalFromAmount = -4_200L,
+            ),
+            // Excluded account transaction -> ignored in global blotter
+            sampleEntry(
+                id = 4,
+                fromAccountId = 9,
+                fromCurrencyId = eur.id,
+                fromAmount = -99_999L,
+                fromIncludeIntoTotals = false,
+            ),
+            // Transfer between two included accounts -> ignored in global blotter
+            sampleEntry(
+                id = 5,
+                fromAccountId = 1,
+                fromCurrencyId = eur.id,
+                fromAmount = -5_000L,
+                toAccountId = 2,
+                toCurrencyId = usd.id,
+                toAmount = 5_500L,
+                fromIncludeIntoTotals = true,
+                toIncludeIntoTotals = true,
+            ),
+            // Transfer from excluded EUR account to included CZK account -> counts +2500 CZK (with toAccount EUR side -> +100 EUR)
+            sampleEntry(
+                id = 6,
+                fromAccountId = 9,
+                fromCurrencyId = eur.id,
+                fromAmount = -10_000L,
+                toAccountId = 3,
+                toCurrencyId = czk.id,
+                toAmount = 250_000L,
+                fromIncludeIntoTotals = false,
+                toIncludeIntoTotals = true,
+            ),
+        )
+
+        val breakdown = BlotterRepository.calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = currencies,
+            homeCurrency = eur,
+            accountId = null,
+        ) { from, to, _ ->
+            if (from == usd.id && to == eur.id) 0.9 else null
+        }
+
+        // EUR: -10_000 (converted -10_000)
+        // CZK: +250_000 (transfer from EUR -10_000, isFromAccount=false -> -fromAmount = +10_000 EUR)
+        // USD: +20_000 - 5_000 = +15_000 (converted: +18_000 + -4_200 = +13_800 EUR)
+        // Home total = -10_000 + 10_000 + 13_800 = +13_800
+        assertEquals(HomeTotalSummary.Value(amount = 13_800L, currency = eur), breakdown.homeTotal)
+        assertEquals(listOf("EUR", "CZK", "USD"), breakdown.entries.map { it.currency.name })
+
+        val eurRow = breakdown.entries[0]
+        assertTrue(eurRow.isHomeCurrency)
+        assertEquals(-10_000L, eurRow.amount)
+        assertEquals(1, eurRow.itemCount)
+
+        val czkRow = breakdown.entries[1]
+        assertFalse(czkRow.isHomeCurrency)
+        assertEquals(250_000L, czkRow.amount)
+        assertEquals(10_000L, czkRow.convertedAmount)
+        assertEquals(1, czkRow.itemCount)
+
+        val usdRow = breakdown.entries[2]
+        assertFalse(usdRow.isHomeCurrency)
+        assertEquals(15_000L, usdRow.amount)
+        assertEquals(13_800L, usdRow.convertedAmount)
+        assertEquals(2, usdRow.itemCount)
+    }
+
+    @Test
+    fun `global blotter breakdown reports missing exchange rates while keeping native totals`() {
+        val entries = listOf(
+            sampleEntry(id = 1, fromAccountId = 1, fromCurrencyId = eur.id, fromAmount = 5_000L),
+            sampleEntry(id = 2, fromAccountId = 2, fromCurrencyId = usd.id, fromAmount = 10_000L),
+            sampleEntry(id = 3, fromAccountId = 3, fromCurrencyId = czk.id, fromAmount = 25_000L),
+        )
+
+        val breakdown = BlotterRepository.calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = currencies,
+            homeCurrency = eur,
+            accountId = null,
+        ) { from, to, _ ->
+            if (from == usd.id && to == eur.id) 0.9 else null
+        }
+
+        assertEquals(
+            HomeTotalSummary.MissingExchangeRates(homeCurrency = eur, missingCurrencies = listOf(czk)),
+            breakdown.homeTotal,
+        )
+        val czkRow = breakdown.entries.first { it.currency.id == czk.id }
+        assertEquals(25_000L, czkRow.amount)
+        assertNull(czkRow.convertedAmount)
+
+        val usdRow = breakdown.entries.first { it.currency.id == usd.id }
+        assertEquals(9_000L, usdRow.convertedAmount)
+    }
+
+    @Test
+    fun `account blotter breakdown includes both outgoing and incoming transfers for selected account`() {
+        val usdAccountId = AccountId(2)
+        val entries = listOf(
+            // Outgoing expense on USD account (-40 USD)
+            sampleEntry(
+                id = 1,
+                fromAccountId = 2,
+                fromCurrencyId = usd.id,
+                fromAmount = -4_000L,
+            ),
+            // Incoming transfer from EUR account (-100 EUR) into USD account (+110 USD)
+            sampleEntry(
+                id = 2,
+                fromAccountId = 1,
+                fromCurrencyId = eur.id,
+                fromAmount = -10_000L,
+                toAccountId = 2,
+                toCurrencyId = usd.id,
+                toAmount = 11_000L,
+            ),
+        )
+
+        val breakdown = BlotterRepository.calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = currencies,
+            homeCurrency = eur,
+            accountId = usdAccountId,
+        ) { from, to, _ ->
+            if (from == usd.id && to == eur.id) 0.9 else null
+        }
+
+        assertEquals(1, breakdown.entries.size)
+        val usdRow = breakdown.entries.single()
+        assertEquals(usd.id, usdRow.currency.id)
+        // Native USD sum: -4_000 + 11_000 = +7_000
+        assertEquals(7_000L, usdRow.amount)
+        assertEquals(2, usdRow.itemCount)
+        // Converted to EUR: (-4_000 * 0.9 = -3_600) + (+10_000 from EUR side of transfer) = +6_400
+        assertEquals(6_400L, usdRow.convertedAmount)
+        assertEquals(HomeTotalSummary.Value(amount = 6_400L, currency = eur), breakdown.homeTotal)
+    }
+
+    @Test
+    fun `global blotter with only internal transfers returns zero home total and no currency rows`() {
+        val entries = listOf(
+            sampleEntry(
+                id = 1,
+                fromAccountId = 1,
+                fromCurrencyId = eur.id,
+                fromAmount = -5_000L,
+                toAccountId = 2,
+                toCurrencyId = usd.id,
+                toAmount = 5_500L,
+                fromIncludeIntoTotals = true,
+                toIncludeIntoTotals = true,
+            ),
+        )
+
+        val breakdown = BlotterRepository.calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = currencies,
+            homeCurrency = eur,
+            accountId = null,
+        )
+
+        assertTrue(breakdown.entries.isEmpty())
+        assertEquals(HomeTotalSummary.Value(amount = 0L, currency = eur), breakdown.homeTotal)
+    }
+
+    @Test
+    fun `BlotterTotalsNavKey round-trips filter criteria for preset and custom periods`() {
+        val presetCriteria = BlotterFilterCriteria(
+            period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
+            accountId = AccountId(5),
+            currencyId = CurrencyId(2),
+            categoryIds = setOf(CategoryId(10), CategoryId(3)),
+            payeeIds = setOf(PayeeId(7)),
+            projectIds = setOf(ProjectId(4)),
+            locationIds = setOf(LocationId(8)),
+            noteQuery = "  coffee shop  ",
+            status = TransactionStatus.CLEARED,
+        )
+        val presetKey = BlotterTotalsNavKey.from(
+            criteria = presetCriteria,
+            accountTitle = "Main Checking",
+            isAccountBlotter = true,
+        )
+        val restoredPreset = presetKey.toFilterCriteria()
+        assertEquals(presetCriteria.copy(noteQuery = "coffee shop"), restoredPreset)
+        assertEquals("Main Checking", presetKey.accountTitle)
+        assertTrue(presetKey.isAccountBlotter)
+
+        val customCriteria = BlotterFilterCriteria(
+            period = BlotterPeriod.Custom(
+                startDate = LocalDate(2026, 1, 10),
+                endDate = LocalDate(2026, 2, 20),
+            ),
+        )
+        val customKey = BlotterTotalsNavKey.from(customCriteria)
+        assertEquals(customCriteria, customKey.toFilterCriteria())
+        assertFalse(customKey.isAccountBlotter)
+    }
+
+    @Test
+    fun `CurrencyTotalsBreakdown toUiState maps values, rates, and missing rate indicators`() {
+        val breakdown = CurrencyTotalsBreakdown(
+            entries = listOf(
+                CurrencyTotalEntry(
+                    currency = eur,
+                    amount = 10_000L,
+                    itemCount = 2,
+                    isHomeCurrency = true,
+                    convertedAmount = 10_000L,
+                    exchangeRate = null,
+                ),
+                CurrencyTotalEntry(
+                    currency = usd,
+                    amount = -5_000L,
+                    itemCount = 1,
+                    isHomeCurrency = false,
+                    convertedAmount = -4_500L,
+                    exchangeRate = 0.9,
+                ),
+                CurrencyTotalEntry(
+                    currency = czk,
+                    amount = 2_500L,
+                    itemCount = 3,
+                    isHomeCurrency = false,
+                    convertedAmount = null,
+                    exchangeRate = null,
+                ),
+            ),
+            homeTotal = HomeTotalSummary.MissingExchangeRates(
+                homeCurrency = eur,
+                missingCurrencies = listOf(czk),
+            ),
+        )
+
+        val uiState = breakdown.toUiState()
+        assertFalse(uiState.isLoading)
+        assertEquals(
+            HomeTotalCardUiModel.MissingRates(homeCurrencyCode = "EUR", missingCurrencyCodes = listOf("CZK")),
+            uiState.homeTotal,
+        )
+        assertEquals(3, uiState.items.size)
+
+        val eurUi = uiState.items[0]
+        assertTrue(eurUi.isHomeCurrency)
+        assertEquals(TotalsAmountSign.POSITIVE, eurUi.amountSign)
+        assertNull(eurUi.formattedConvertedAmount)
+        assertFalse(eurUi.isMissingExchangeRate)
+
+        val usdUi = uiState.items[1]
+        assertFalse(usdUi.isHomeCurrency)
+        assertEquals(TotalsAmountSign.NEGATIVE, usdUi.amountSign)
+        assertNotNull(usdUi.formattedConvertedAmount)
+        assertEquals("0.9", usdUi.formattedExchangeRate)
+        assertFalse(usdUi.isMissingExchangeRate)
+
+        val czkUi = uiState.items[2]
+        assertTrue(czkUi.isMissingExchangeRate)
+        assertNull(czkUi.formattedConvertedAmount)
+        assertEquals("EUR", czkUi.homeCurrencyCode)
+    }
+
+    private fun sampleEntry(
+        id: Long,
+        fromAccountId: Long,
+        fromCurrencyId: CurrencyId,
+        fromAmount: Long,
+        toAccountId: Long? = null,
+        toCurrencyId: CurrencyId? = null,
+        toAmount: Long = 0L,
+        originalCurrencyId: CurrencyId? = null,
+        originalFromAmount: Long = 0L,
+        fromIncludeIntoTotals: Boolean = true,
+        toIncludeIntoTotals: Boolean = true,
+    ): BlotterEntry = BlotterEntry(
+        transaction = Transaction(
+            id = TransactionId(id),
+            fromAccountId = AccountId(fromAccountId),
+            toAccountId = toAccountId?.let(::AccountId),
+            datetime = Instant.fromEpochMilliseconds(1_740_000_000_000L),
+            fromAmount = fromAmount,
+            toAmount = toAmount,
+            originalCurrencyId = originalCurrencyId,
+            originalFromAmount = originalFromAmount,
+        ),
+        fromAccount = BlotterEntry.Companion.Account(
+            title = "Account $fromAccountId",
+            currencyId = fromCurrencyId,
+            isIncludeIntoTotals = fromIncludeIntoTotals,
+        ),
+        toAccount = if (toAccountId != null && toCurrencyId != null) {
+            BlotterEntry.Companion.Account(
+                title = "Account $toAccountId",
+                currencyId = toCurrencyId,
+                isIncludeIntoTotals = toIncludeIntoTotals,
+            )
+        } else {
+            null
+        },
+        category = null,
+        projectTitle = null,
+        locationName = null,
+        payeeTitle = null,
+        fromAccountBalance = null,
+        toAccountBalance = null,
+    )
+}

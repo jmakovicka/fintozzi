@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.data.account
 
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
@@ -11,6 +13,7 @@ import dev.jmakovicka.fintozzi.ui.account.impl.buildAccountSubtitle
 import dev.jmakovicka.fintozzi.ui.account.impl.toUiModel
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -102,6 +105,127 @@ class AccountTotalCalculatorTest {
         val missing = result as AccountsTotalResult.MissingExchangeRate
         assertEquals(eur, missing.homeCurrency)
         assertEquals(usd, missing.missingCurrency)
+    }
+
+    @Test
+    fun `breakdown groups active included accounts by currency with home first and matches home total`() {
+        val accounts = listOf(
+            sampleAccount(id = 1, currencyId = usd.id, totalAmount = 15_000L),
+            sampleAccount(id = 2, currencyId = usd.id, totalAmount = 5_000L),
+            sampleAccount(id = 3, currencyId = eur.id, totalAmount = 10_000L),
+            sampleAccount(id = 4, currencyId = gbp.id, totalAmount = 10_000L),
+            sampleAccount(id = 5, currencyId = eur.id, totalAmount = 99_999L, isIncludeIntoTotals = false),
+            sampleAccount(id = 6, currencyId = usd.id, totalAmount = 88_888L, isActive = false),
+        )
+        val rates = listOf(
+            CurrencyExchangeRate(
+                fromCurrencyId = usd.id,
+                toCurrencyId = eur.id,
+                rateDate = LocalDate(2026, 1, 1),
+                rate = 0.9,
+            ),
+            CurrencyExchangeRate(
+                fromCurrencyId = eur.id,
+                toCurrencyId = gbp.id,
+                rateDate = LocalDate(2026, 2, 1),
+                rate = 0.8,
+            ),
+        )
+        val currencyMap = listOf(eur, usd, gbp).associateBy { it.id }
+
+        val breakdown = AccountTotalCalculator.calculateTotalsBreakdown(
+            accounts = accounts,
+            currencies = currencyMap,
+            exchangeRates = rates,
+        )
+        val homeTotal = AccountTotalCalculator.calculateHomeTotal(
+            accounts = accounts,
+            currencies = currencyMap,
+            exchangeRates = rates,
+        ) as AccountsTotalResult.Value
+
+        assertEquals(HomeTotalSummary.Value(amount = homeTotal.amount, currency = eur), breakdown.homeTotal)
+        assertEquals(listOf("EUR", "GBP", "USD"), breakdown.entries.map { it.currency.name })
+
+        val eurEntry = breakdown.entries[0]
+        assertTrue(eurEntry.isHomeCurrency)
+        assertEquals(10_000L, eurEntry.amount)
+        assertEquals(10_000L, eurEntry.convertedAmount)
+        assertEquals(1, eurEntry.itemCount)
+        assertNull(eurEntry.exchangeRate)
+
+        val gbpEntry = breakdown.entries[1]
+        assertFalse(gbpEntry.isHomeCurrency)
+        assertEquals(10_000L, gbpEntry.amount)
+        assertEquals(12_500L, gbpEntry.convertedAmount)
+        assertEquals(1, gbpEntry.itemCount)
+        assertEquals(1.25, gbpEntry.exchangeRate!!, 1e-9)
+
+        val usdEntry = breakdown.entries[2]
+        assertFalse(usdEntry.isHomeCurrency)
+        assertEquals(20_000L, usdEntry.amount)
+        assertEquals(18_000L, usdEntry.convertedAmount)
+        assertEquals(2, usdEntry.itemCount)
+        assertEquals(0.9, usdEntry.exchangeRate!!, 1e-9)
+    }
+
+    @Test
+    fun `breakdown preserves per-currency totals when some exchange rates are missing`() {
+        val accounts = listOf(
+            sampleAccount(id = 1, currencyId = eur.id, totalAmount = 10_000L),
+            sampleAccount(id = 2, currencyId = usd.id, totalAmount = 20_000L),
+            sampleAccount(id = 3, currencyId = gbp.id, totalAmount = 5_000L),
+        )
+        val rates = listOf(
+            CurrencyExchangeRate(
+                fromCurrencyId = usd.id,
+                toCurrencyId = eur.id,
+                rateDate = LocalDate(2026, 1, 1),
+                rate = 0.9,
+            ),
+        )
+
+        val breakdown = AccountTotalCalculator.calculateTotalsBreakdown(
+            accounts = accounts,
+            currencies = listOf(eur, usd, gbp).associateBy { it.id },
+            exchangeRates = rates,
+        )
+
+        assertEquals(
+            HomeTotalSummary.MissingExchangeRates(homeCurrency = eur, missingCurrencies = listOf(gbp)),
+            breakdown.homeTotal,
+        )
+        assertEquals(3, breakdown.entries.size)
+        val gbpEntry = breakdown.entries.first { it.currency.id == gbp.id }
+        assertEquals(5_000L, gbpEntry.amount)
+        assertNull(gbpEntry.convertedAmount)
+        assertNull(gbpEntry.exchangeRate)
+
+        val usdEntry = breakdown.entries.first { it.currency.id == usd.id }
+        assertEquals(18_000L, usdEntry.convertedAmount)
+    }
+
+    @Test
+    fun `breakdown returns zero home total when no accounts are included and empty when no currencies`() {
+        val excluded = listOf(
+            sampleAccount(id = 1, currencyId = eur.id, totalAmount = 10_000L, isIncludeIntoTotals = false),
+        )
+        val noIncluded = AccountTotalCalculator.calculateTotalsBreakdown(
+            accounts = excluded,
+            currencies = mapOf(eur.id to eur),
+            exchangeRates = emptyList(),
+        )
+        assertTrue(noIncluded.entries.isEmpty())
+        assertEquals(HomeTotalSummary.Value(amount = 0L, currency = eur), noIncluded.homeTotal)
+
+        assertEquals(
+            CurrencyTotalsBreakdown.EMPTY,
+            AccountTotalCalculator.calculateTotalsBreakdown(
+                accounts = excluded,
+                currencies = emptyMap(),
+                exchangeRates = emptyList(),
+            ),
+        )
     }
 
     @Test

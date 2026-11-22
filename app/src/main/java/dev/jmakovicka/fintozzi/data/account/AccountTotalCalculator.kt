@@ -1,5 +1,8 @@
 package dev.jmakovicka.fintozzi.data.account
 
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
@@ -42,12 +45,7 @@ object AccountTotalCalculator {
                 val rate = findLatestRate(latestRates, account.currencyId, homeCurrency.id)
                 if (rate == null) {
                     val missingCurrency = currencies[account.currencyId]
-                        ?: Currency(
-                            id = account.currencyId,
-                            name = "#${account.currencyId.value}",
-                            title = "#${account.currencyId.value}",
-                            symbol = "",
-                        )
+                        ?: CurrencyTotalsBreakdown.fallbackCurrency(account.currencyId)
                     return AccountsTotalResult.MissingExchangeRate(
                         homeCurrency = homeCurrency,
                         missingCurrency = missingCurrency,
@@ -58,6 +56,80 @@ object AccountTotalCalculator {
         }
 
         return AccountsTotalResult.Value(amount = total, currency = homeCurrency)
+    }
+
+    fun calculateTotalsBreakdown(
+        accounts: List<Account>,
+        currencies: Map<CurrencyId, Currency>,
+        exchangeRates: List<CurrencyExchangeRate>,
+    ): CurrencyTotalsBreakdown {
+        if (currencies.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+
+        val includedAccounts = accounts.filter { it.isActive && it.isIncludeIntoTotals }
+        val homeCurrency = resolveHomeCurrency(includedAccounts, currencies)
+            ?: return CurrencyTotalsBreakdown.EMPTY
+
+        if (includedAccounts.isEmpty()) {
+            return CurrencyTotalsBreakdown(
+                entries = emptyList(),
+                homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+            )
+        }
+
+        val latestRates = buildLatestRateMap(exchangeRates)
+        val entries = includedAccounts
+            .groupBy { it.currencyId }
+            .map { (currencyId, groupAccounts) ->
+                val currency = currencies[currencyId]
+                    ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
+                val nativeAmount = groupAccounts.sumOf { it.totalAmount }
+                val isHome = currencyId == homeCurrency.id
+                if (isHome) {
+                    CurrencyTotalEntry(
+                        currency = currency,
+                        amount = nativeAmount,
+                        itemCount = groupAccounts.size,
+                        isHomeCurrency = true,
+                        convertedAmount = nativeAmount,
+                        exchangeRate = null,
+                    )
+                } else {
+                    val rate = findLatestRate(latestRates, currencyId, homeCurrency.id)
+                    val convertedAmount = rate?.let { r ->
+                        groupAccounts.sumOf { (it.totalAmount * r).roundToLong() }
+                    }
+                    CurrencyTotalEntry(
+                        currency = currency,
+                        amount = nativeAmount,
+                        itemCount = groupAccounts.size,
+                        isHomeCurrency = false,
+                        convertedAmount = convertedAmount,
+                        exchangeRate = rate,
+                    )
+                }
+            }
+            .sortedWith(CurrencyTotalsBreakdown.ENTRY_COMPARATOR)
+
+        val missingCurrencies = entries
+            .filter { !it.isHomeCurrency && it.convertedAmount == null }
+            .map { it.currency }
+
+        val homeTotal = if (missingCurrencies.isNotEmpty()) {
+            HomeTotalSummary.MissingExchangeRates(
+                homeCurrency = homeCurrency,
+                missingCurrencies = missingCurrencies,
+            )
+        } else {
+            HomeTotalSummary.Value(
+                amount = entries.sumOf { it.convertedAmount ?: 0L },
+                currency = homeCurrency,
+            )
+        }
+
+        return CurrencyTotalsBreakdown(
+            entries = entries,
+            homeTotal = homeTotal,
+        )
     }
 
     private fun resolveHomeCurrency(

@@ -1,5 +1,9 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -8,10 +12,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -40,6 +47,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                     TransactionEditNavKey(
                         initialMode = TransactionEditorMode.TRANSFER,
                         preselectedAccountId = accountId?.value,
+                    ),
+                )
+            },
+            onTotalClick = { criteria, accountTitle ->
+                navigator.navigate(
+                    BlotterTotalsNavKey.from(
+                        criteria = criteria,
+                        accountTitle = accountTitle,
+                        isAccountBlotter = false,
                     ),
                 )
             },
@@ -72,6 +88,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                     ),
                 )
             },
+            onTotalClick = { criteria, accountTitle ->
+                navigator.navigate(
+                    BlotterTotalsNavKey.from(
+                        criteria = criteria,
+                        accountTitle = accountTitle ?: key.accountTitle,
+                        isAccountBlotter = true,
+                    ),
+                )
+            },
         )
     }
     entry<TransactionEditNavKey> { key ->
@@ -88,6 +113,40 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
         TransactionEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<BlotterTotalsNavKey> { key ->
+        val viewModel = hiltViewModel<BlotterTotalsViewModel, BlotterTotalsViewModel.Factory>(
+            creationCallback = { factory -> factory.create(navKey = key) },
+        )
+        val uiState by viewModel.uiState.collectAsState()
+        val accountTitle by viewModel.accountTitle.collectAsState()
+        val criteria = viewModel.criteria
+
+        val screenTitle = if (key.isAccountBlotter) {
+            accountTitle ?: stringResource(R.string.totals_breakdown_blotter_title)
+        } else {
+            stringResource(R.string.totals_breakdown_blotter_title)
+        }
+        val screenSubtitle = when {
+            key.isAccountBlotter -> stringResource(R.string.totals_breakdown_account_blotter_subtitle)
+            criteria.isActive -> pluralStringResource(
+                R.plurals.totals_breakdown_filtered_subtitle,
+                criteria.activeCount,
+                criteria.activeCount,
+            )
+            else -> stringResource(R.string.totals_breakdown_blotter_all_subtitle)
+        }
+
+        TotalsBreakdownScreen(
+            title = screenTitle,
+            subtitle = screenSubtitle,
+            uiState = uiState,
+            onNavigateBack = navigator::navigateBack,
+            itemCountLabel = { count ->
+                pluralStringResource(R.plurals.totals_breakdown_transaction_count, count, count)
+            },
+            emptySubtitle = stringResource(R.string.totals_breakdown_empty_blotter_subtitle),
         )
     }
 }

@@ -258,4 +258,39 @@
     <string name="calculator_equals">Equals</string>
     <string name="calculator_decimal">Decimal point</string>
     <string name="calculator_error">Error</string>
+
+    <!-- Currency totals breakdown screen -->
+    <string name="totals_breakdown_back">Back</string>
+    <string name="totals_breakdown_accounts_title">Accounts total</string>
+    <string name="totals_breakdown_accounts_subtitle">Active accounts included in totals</string>
+    <string name="totals_breakdown_blotter_title">Blotter total</string>
+    <string name="totals_breakdown_blotter_all_subtitle">Transactions included in totals</string>
+    <string name="totals_breakdown_account_blotter_subtitle">Account blotter</string>
+    <string name="totals_breakdown_home_total_label">Total in home currency · %1$s</string>
+    <string name="totals_breakdown_by_currency_header">By currency</string>
+    <string name="totals_breakdown_home_badge">Home</string>
+    <string name="totals_breakdown_home_equivalent">Home equivalent</string>
+    <string name="totals_breakdown_converted_approx">≈ %1$s</string>
+    <string name="totals_breakdown_exchange_rate">1 %1$s = %2$s %3$s</string>
+    <string name="totals_breakdown_missing_rate_summary">Missing exchange rate for %1$s → %2$s</string>
+    <string name="totals_breakdown_missing_rate_item">No exchange rate to %1$s</string>
+    <string name="totals_breakdown_empty_title">No totals to display</string>
+    <string name="totals_breakdown_empty_accounts_subtitle">No active accounts are currently included in totals.</string>
+    <string name="totals_breakdown_empty_blotter_subtitle">No transactions match the current filter.</string>
+    <plurals name="totals_breakdown_across_currencies">
+        <item quantity="one">In %1$d currency</item>
+        <item quantity="other">Across %1$d currencies</item>
+    </plurals>
+    <plurals name="totals_breakdown_account_count">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
+    <plurals name="totals_breakdown_transaction_count">
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
+    <plurals name="totals_breakdown_filtered_subtitle">
+        <item quantity="one">Filtered · %1$d filter active</item>
+        <item quantity="other">Filtered · %1$d filters active</item>
+    </plurals>
 </resources>

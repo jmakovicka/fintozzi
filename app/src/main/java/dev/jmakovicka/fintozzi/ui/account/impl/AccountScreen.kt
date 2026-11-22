@@ -86,6 +86,7 @@ internal fun AccountScreen(
     onEditAccountClick: (AccountId) -> Unit,
     onNewTransactionClick: (AccountId) -> Unit,
     onNewTransferClick: (AccountId) -> Unit,
+    onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
@@ -98,7 +99,7 @@ internal fun AccountScreen(
         onEditAccountClick = onEditAccountClick,
         onNewTransactionClick = onNewTransactionClick,
         onNewTransferClick = onNewTransferClick,
-        onTotalClick = {},
+        onTotalClick = onTotalClick,
         modifier = modifier,
     )
 }

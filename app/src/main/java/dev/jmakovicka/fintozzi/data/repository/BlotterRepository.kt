@@ -2,6 +2,9 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
@@ -214,13 +217,95 @@ class BlotterRepository @Inject constructor(
                 ?: blotterDao.getHomeCurrency()
         } ?: return BlotterTotalResult.Empty
 
+        val transactions = fetchFilteredTransactionsForTotal(
+            criteria = criteria,
+            expandedCategoryIds = expandedCategoryIds,
+            today = today,
+        )
+        if (transactions.isEmpty()) return BlotterTotalResult.Empty
+
+        val total = calculateTotalBalance(
+            targetCurrencyId = targetCurrency.id,
+            transactions = transactions,
+            accountId = criteria.accountId,
+        ) ?: return BlotterTotalResult.MissingExchangeRate
+        return BlotterTotalResult.Value(amount = total, currency = targetCurrency)
+    }
+
+    suspend fun getFilteredBlotterTotalsBreakdown(
+        criteria: BlotterFilterCriteria,
+        expandedCategoryIds: Set<CategoryId>,
+        accounts: Map<AccountId, Account>,
+        currencies: Map<CurrencyId, Currency>,
+        today: LocalDate,
+    ): CurrencyTotalsBreakdown {
+        val fallbackCurrencyId = criteria.accountId?.let { accounts[it]?.currencyId }
+            ?: criteria.currencyId
+        val homeCurrency = resolveHomeCurrency(
+            currencies = currencies,
+            fallbackCurrencyId = fallbackCurrencyId,
+        ) ?: return CurrencyTotalsBreakdown.EMPTY
+
+        val transactions = fetchFilteredTransactionsForTotal(
+            criteria = criteria,
+            expandedCategoryIds = expandedCategoryIds,
+            today = today,
+        )
+        if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+
+        val transactionsNeedingConversion = groupTransactionsNeedingConversion(
+            targetCurrencyId = homeCurrency.id,
+            transactions = transactions,
+            accountId = criteria.accountId,
+        )
+
+        val rateCache = if (transactionsNeedingConversion.isEmpty()) {
+            emptyMap()
+        } else {
+            buildRateCache(transactionsNeedingConversion)
+        }
+
+        return calculateTotalsBreakdown(
+            transactions = transactions,
+            currencies = currencies,
+            homeCurrency = homeCurrency,
+            accountId = criteria.accountId,
+        ) { from, to, date ->
+            findRate(rateCache, from, to, date)
+        }
+    }
+
+    private suspend fun resolveHomeCurrency(
+        currencies: Map<CurrencyId, Currency>,
+        fallbackCurrencyId: CurrencyId? = null,
+    ): Currency? {
+        val defaultCurrency = currencies.values
+            .filter { it.isDefault }
+            .minWithOrNull(compareBy<Currency> { it.sortOrder }.thenBy { it.id.value })
+        if (defaultCurrency != null) return defaultCurrency
+
+        blotterDao.getHomeCurrency()?.let { return it }
+
+        if (fallbackCurrencyId != null) {
+            currencies[fallbackCurrencyId]?.let { return it }
+        }
+
+        return currencies.values
+            .minWithOrNull(compareBy<Currency> { it.sortOrder }.thenBy { it.id.value })
+    }
+
+    private suspend fun fetchFilteredTransactionsForTotal(
+        criteria: BlotterFilterCriteria,
+        expandedCategoryIds: Set<CategoryId>,
+        today: LocalDate,
+    ): List<BlotterEntry> {
         val (periodStart, periodEndExclusive) = dateRangeToInstants(criteria.period?.toDateRange(today))
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasProjectFilter = criteria.projectIds.isNotEmpty()
         val hasLocationFilter = criteria.locationIds.isNotEmpty()
 
-        val transactions = blotterDao.getFilteredTransactionsForTotal(
+        return blotterDao.getFilteredTransactionsForTotal(
             periodStart = periodStart,
             periodEndExclusive = periodEndExclusive,
             accountId = criteria.accountId,
@@ -236,100 +321,24 @@ class BlotterRepository @Inject constructor(
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
         )
-        if (transactions.isEmpty()) return BlotterTotalResult.Empty
-
-        val total = calculateTotalBalance(
-            targetCurrencyId = targetCurrency.id,
-            transactions = transactions,
-            accountId = criteria.accountId,
-        ) ?: return BlotterTotalResult.MissingExchangeRate
-        return BlotterTotalResult.Value(amount = total, currency = targetCurrency)
     }
 
-    private fun getConvertedAmount(
-        toCurrencyId: CurrencyId,
+    private fun groupTransactionsNeedingConversion(
+        targetCurrencyId: CurrencyId,
+        transactions: List<BlotterEntry>,
         accountId: AccountId?,
-        entry: BlotterEntry,
-        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null
-    ): Long? {
-        val transaction = entry.transaction
-
-        if (accountId == null) {
-            // Ignore accounts not included into totals.
-            if (transaction.toAccountId == null && !entry.fromAccount.isIncludeIntoTotals)
-                return 0L
-
-            // Ignore transfers if computing the global balance.
-            // Except if only one side is included into totals.
-            if (transaction.toAccountId != null && entry.fromAccount.isIncludeIntoTotals == entry.toAccount!!.isIncludeIntoTotals)
-                return 0L
-        }
-
-        val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) || accountId == transaction.fromAccountId
-
-        // Handle cases where no conversion is needed
-        when (toCurrencyId) {
-            entry.fromAccount.currencyId -> {
-                return if (isFromAccount) transaction.fromAmount else -transaction.fromAmount
+    ): Map<ExchangeRateRequest, List<BlotterEntry>> = transactions
+        .filter { getConvertedAmount(targetCurrencyId, accountId, it) == null }
+        .groupBy { entry ->
+            val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
+                accountId == entry.transaction.fromAccountId
+            val sourceCurrencyId = if (isFromAccount) {
+                entry.fromAccount.currencyId
+            } else {
+                entry.toAccount?.currencyId ?: entry.fromAccount.currencyId
             }
-            entry.toAccount?.currencyId -> {
-                // Note: A 'toAmount' on the 'from' account is a debit, hence the negation.
-                return if (isFromAccount) -transaction.toAmount else transaction.toAmount
-            }
-            transaction.originalCurrencyId -> {
-                return if (isFromAccount) transaction.originalFromAmount else -transaction.originalFromAmount
-            }
+            ExchangeRateRequest(from = sourceCurrencyId, to = targetCurrencyId)
         }
-
-        // If no direct match, proceed with currency conversion
-        return performCurrencyConversion(
-            toCurrencyId = toCurrencyId,
-            accountId = accountId,
-            entry = entry,
-            rateGetter = rateGetter
-        )
-    }
-
-    private fun performCurrencyConversion(
-        toCurrencyId: CurrencyId,
-        accountId: AccountId?,
-        entry: BlotterEntry,
-        rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)?
-    ): Long? {
-        // If rateGetter is not provided, we cannot proceed.
-        if (rateGetter == null) return null
-
-        val transaction = entry.transaction
-
-        // Determine the source currency and amount based on the account.
-        val sourceCurrencyId: CurrencyId
-        val sourceAmount: Long
-        if ((accountId == null && entry.fromAccount.isIncludeIntoTotals) || accountId == transaction.fromAccountId) {
-            sourceCurrencyId = entry.fromAccount.currencyId
-            sourceAmount = transaction.fromAmount
-        } else {
-            requireNotNull(entry.toAccount) { "toAccount should be non-null in $entry" }
-            sourceCurrencyId = entry.toAccount.currencyId
-            sourceAmount = transaction.toAmount
-        }
-
-        // Extract the date for the exchange rate lookup.
-        val transactionDate = transaction.datetime
-            .toLocalDateTime(TimeZone.UTC)
-            .date
-
-        // Fetch the exchange rate.
-        val exchangeRate = rateGetter(
-            sourceCurrencyId,
-            toCurrencyId,
-            transactionDate
-        )
-
-        // Calculate and return the converted amount.
-        return exchangeRate?.let { rate ->
-            (sourceAmount * rate).roundToLong()
-        }
-    }
 
     /**
      * Calculates the total balance of a list of transactions in a specified target currency.
@@ -344,18 +353,11 @@ class BlotterRepository @Inject constructor(
         transactions: List<BlotterEntry>,
         accountId: AccountId? = null
     ): Long? {
-        val transactionsNeedingConversion = transactions
-            .filter { getConvertedAmount(targetCurrencyId, accountId, it) == null }
-            .groupBy { entry ->
-                val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
-                    accountId == entry.transaction.fromAccountId
-                val sourceCurrencyId = if (isFromAccount) {
-                    entry.fromAccount.currencyId
-                } else {
-                    entry.toAccount?.currencyId ?: entry.fromAccount.currencyId
-                }
-                ExchangeRateRequest(from = sourceCurrencyId, to = targetCurrencyId)
-            }
+        val transactionsNeedingConversion = groupTransactionsNeedingConversion(
+            targetCurrencyId = targetCurrencyId,
+            transactions = transactions,
+            accountId = accountId,
+        )
 
         if (transactionsNeedingConversion.isEmpty()) {
             return transactions.sumOf { getConvertedAmount(targetCurrencyId, accountId, it)!! }
@@ -436,10 +438,219 @@ class BlotterRepository @Inject constructor(
         return minDate..maxDate
     }
 
-    private companion object {
+    private data class IncludedBlotterEntry(
+        val entry: BlotterEntry,
+        val nativeCurrencyId: CurrencyId,
+        val nativeAmount: Long,
+    )
+
+    internal companion object {
         val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
         val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
         val SENTINEL_PROJECT_IDS = listOf(ProjectId(-1))
         val SENTINEL_LOCATION_IDS = listOf(LocationId(-1))
+
+        internal fun calculateTotalsBreakdown(
+            transactions: List<BlotterEntry>,
+            currencies: Map<CurrencyId, Currency>,
+            homeCurrency: Currency,
+            accountId: AccountId? = null,
+            rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null,
+        ): CurrencyTotalsBreakdown {
+            if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+
+            val included = ArrayList<IncludedBlotterEntry>(transactions.size)
+            for (entry in transactions) {
+                val tx = entry.transaction
+                if (accountId == null) {
+                    if (tx.toAccountId == null && !entry.fromAccount.isIncludeIntoTotals) continue
+                    if (tx.toAccountId != null &&
+                        entry.fromAccount.isIncludeIntoTotals == entry.toAccount!!.isIncludeIntoTotals
+                    ) {
+                        continue
+                    }
+                }
+                val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
+                    accountId == tx.fromAccountId
+                val nativeCurrencyId = if (isFromAccount) {
+                    entry.fromAccount.currencyId
+                } else {
+                    requireNotNull(entry.toAccount) { "toAccount should be non-null in $entry" }
+                    entry.toAccount.currencyId
+                }
+                val nativeAmount = if (isFromAccount) tx.fromAmount else tx.toAmount
+                included.add(
+                    IncludedBlotterEntry(
+                        entry = entry,
+                        nativeCurrencyId = nativeCurrencyId,
+                        nativeAmount = nativeAmount,
+                    ),
+                )
+            }
+
+            if (included.isEmpty()) {
+                return CurrencyTotalsBreakdown(
+                    entries = emptyList(),
+                    homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+                )
+            }
+
+            val entries = included
+                .groupBy { it.nativeCurrencyId }
+                .map { (currencyId, group) ->
+                    val currency = currencies[currencyId]
+                        ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
+                    val nativeSum = group.sumOf { it.nativeAmount }
+                    val isHome = currencyId == homeCurrency.id
+                    if (isHome) {
+                        CurrencyTotalEntry(
+                            currency = currency,
+                            amount = nativeSum,
+                            itemCount = group.size,
+                            isHomeCurrency = true,
+                            convertedAmount = nativeSum,
+                            exchangeRate = null,
+                        )
+                    } else {
+                        var convertedSum = 0L
+                        var allConverted = true
+                        for (item in group) {
+                            val converted = getConvertedAmount(
+                                toCurrencyId = homeCurrency.id,
+                                accountId = accountId,
+                                entry = item.entry,
+                                rateGetter = rateGetter,
+                            )
+                            if (converted == null) {
+                                allConverted = false
+                                break
+                            }
+                            convertedSum += converted
+                        }
+                        CurrencyTotalEntry(
+                            currency = currency,
+                            amount = nativeSum,
+                            itemCount = group.size,
+                            isHomeCurrency = false,
+                            convertedAmount = if (allConverted) convertedSum else null,
+                            exchangeRate = null,
+                        )
+                    }
+                }
+                .sortedWith(CurrencyTotalsBreakdown.ENTRY_COMPARATOR)
+
+            val missingCurrencies = entries
+                .filter { !it.isHomeCurrency && it.convertedAmount == null }
+                .map { it.currency }
+
+            val homeTotal = if (missingCurrencies.isNotEmpty()) {
+                HomeTotalSummary.MissingExchangeRates(
+                    homeCurrency = homeCurrency,
+                    missingCurrencies = missingCurrencies,
+                )
+            } else {
+                HomeTotalSummary.Value(
+                    amount = entries.sumOf { it.convertedAmount ?: 0L },
+                    currency = homeCurrency,
+                )
+            }
+
+            return CurrencyTotalsBreakdown(
+                entries = entries,
+                homeTotal = homeTotal,
+            )
+        }
+
+        private fun getConvertedAmount(
+            toCurrencyId: CurrencyId,
+            accountId: AccountId?,
+            entry: BlotterEntry,
+            rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null,
+        ): Long? {
+            val transaction = entry.transaction
+
+            if (accountId == null) {
+                // Ignore accounts not included into totals.
+                if (transaction.toAccountId == null && !entry.fromAccount.isIncludeIntoTotals) {
+                    return 0L
+                }
+
+                // Ignore transfers if computing the global balance.
+                // Except if only one side is included into totals.
+                if (transaction.toAccountId != null &&
+                    entry.fromAccount.isIncludeIntoTotals == entry.toAccount!!.isIncludeIntoTotals
+                ) {
+                    return 0L
+                }
+            }
+
+            val isFromAccount = (accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
+                accountId == transaction.fromAccountId
+
+            // Handle cases where no conversion is needed
+            when (toCurrencyId) {
+                entry.fromAccount.currencyId -> {
+                    return if (isFromAccount) transaction.fromAmount else -transaction.fromAmount
+                }
+                entry.toAccount?.currencyId -> {
+                    // Note: A 'toAmount' on the 'from' account is a debit, hence the negation.
+                    return if (isFromAccount) -transaction.toAmount else transaction.toAmount
+                }
+                transaction.originalCurrencyId -> {
+                    return if (isFromAccount) transaction.originalFromAmount else -transaction.originalFromAmount
+                }
+            }
+
+            // If no direct match, proceed with currency conversion
+            return performCurrencyConversion(
+                toCurrencyId = toCurrencyId,
+                accountId = accountId,
+                entry = entry,
+                rateGetter = rateGetter,
+            )
+        }
+
+        private fun performCurrencyConversion(
+            toCurrencyId: CurrencyId,
+            accountId: AccountId?,
+            entry: BlotterEntry,
+            rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)?,
+        ): Long? {
+            // If rateGetter is not provided, we cannot proceed.
+            if (rateGetter == null) return null
+
+            val transaction = entry.transaction
+
+            // Determine the source currency and amount based on the account.
+            val sourceCurrencyId: CurrencyId
+            val sourceAmount: Long
+            if ((accountId == null && entry.fromAccount.isIncludeIntoTotals) ||
+                accountId == transaction.fromAccountId
+            ) {
+                sourceCurrencyId = entry.fromAccount.currencyId
+                sourceAmount = transaction.fromAmount
+            } else {
+                requireNotNull(entry.toAccount) { "toAccount should be non-null in $entry" }
+                sourceCurrencyId = entry.toAccount.currencyId
+                sourceAmount = transaction.toAmount
+            }
+
+            // Extract the date for the exchange rate lookup.
+            val transactionDate = transaction.datetime
+                .toLocalDateTime(TimeZone.UTC)
+                .date
+
+            // Fetch the exchange rate.
+            val exchangeRate = rateGetter(
+                sourceCurrencyId,
+                toCurrencyId,
+                transactionDate,
+            )
+
+            // Calculate and return the converted amount.
+            return exchangeRate?.let { rate ->
+                (sourceAmount * rate).roundToLong()
+            }
+        }
     }
 }

@@ -14,3 +14,6 @@ data object AccountNavKey : TopNavKey {
 data class AccountEditNavKey(
     val accountId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object AccountTotalsNavKey : NavKey
