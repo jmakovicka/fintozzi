@@ -253,7 +253,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
             sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
         )
@@ -279,7 +278,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
             title = title,
             sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
@@ -296,7 +294,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
             sortOrder = row.intValue("sort_order", 0),
         )
     }
@@ -377,7 +374,6 @@ class BackupParser(
                         keys = listOf("update_datetime", "updated_on"),
                         treatZeroAsNull = isLegacy,
                     ),
-                    remoteKey = row["remote_key"],
                     isActive = row.booleanValue("is_active", true),
                 )
             )
@@ -413,7 +409,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                remoteKey = row["remote_key"],
                 isActive = row.booleanValue("is_active", true),
             )
         }
@@ -441,7 +436,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
             sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
         )
@@ -489,7 +483,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
         )
     }
 
@@ -505,7 +498,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
             sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
         )
@@ -624,7 +616,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            remoteKey = row["remote_key"],
         )
     }
 
@@ -664,7 +655,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                remoteKey = row["remote_key"],
                 budgetAccountId = row.positiveLong("budget_account_id")?.let(::AccountId)
                     ?.takeIf { it in accountIds },
                 budgetCurrencyId = row.positiveLong("budget_currency_id")?.let(::CurrencyId)

@@ -62,7 +62,6 @@ class BackupSerializer {
         putOptional("group_separator", c.groupSeparator)
         put("symbol_format", c.symbolFormat.code)
         putInstant("update_datetime", c.updateDatetime)
-        putOptional("remote_key", c.remoteKey)
         put("sort_order", c.sortOrder)
         putBool("is_active", c.isActive)
     }
@@ -78,7 +77,6 @@ class BackupSerializer {
         putBool("is_payee", l.isPayee)
         putOptional("resolved_address", l.resolvedAddress)
         putInstant("update_datetime", l.updateDatetime)
-        putOptional("remote_key", l.remoteKey)
         putOptional("title", l.title)
         put("sort_order", l.sortOrder)
         putBool("is_active", l.isActive)
@@ -89,7 +87,6 @@ class BackupSerializer {
         putOptional("title", p.title)
         putBool("is_active", p.isActive)
         putInstant("update_datetime", p.updateDatetime)
-        putOptional("remote_key", p.remoteKey)
         put("sort_order", p.sortOrder)
     }
 
@@ -102,7 +99,6 @@ class BackupSerializer {
         put("sort_order", c.sortOrder)
         put("type", c.type.code)
         putInstant("update_datetime", c.updateDatetime)
-        putOptional("remote_key", c.remoteKey)
         putBool("is_active", c.isActive)
     }
 
@@ -111,7 +107,6 @@ class BackupSerializer {
         putOptional("title", p.title)
         putOptional("last_category_id", p.lastCategoryId?.value)
         putInstant("update_datetime", p.updateDatetime)
-        putOptional("remote_key", p.remoteKey)
         put("sort_order", p.sortOrder)
         putBool("is_active", p.isActive)
     }
@@ -135,7 +130,6 @@ class BackupSerializer {
         putOptional("note", a.note)
         putInstant("last_transaction_datetime", a.lastTransactionDatetime)
         putInstant("update_datetime", a.updateDatetime)
-        putOptional("remote_key", a.remoteKey)
     }
 
     private fun serializeAttribute(a: Attribute): RawBackupRecord = record(BackupProtocol.ENTITY_ATTRIBUTE) {
@@ -145,7 +139,6 @@ class BackupSerializer {
         putOptional("list_values", a.listValues)
         putOptional("default_value", a.defaultValue)
         putInstant("update_datetime", a.updateDatetime)
-        putOptional("remote_key", a.remoteKey)
         put("sort_order", a.sortOrder)
         putBool("is_active", a.isActive)
     }
@@ -196,7 +189,6 @@ class BackupSerializer {
             put("rate_date", r.rateDate.toString())
             put("rate", r.rate)
             putInstant("update_datetime", r.updateDatetime)
-            putOptional("remote_key", r.remoteKey)
         }
 
     private fun serializeBudget(b: Budget): RawBackupRecord = record(BackupProtocol.ENTITY_BUDGET) {
@@ -215,7 +207,6 @@ class BackupSerializer {
         putBool("expanded", b.expanded)
         putBool("include_credit", b.includeCredit)
         putInstant("update_datetime", b.updateDatetime)
-        putOptional("remote_key", b.remoteKey)
         putOptional("budget_account_id", b.budgetAccountId?.value)
         putOptional("budget_currency_id", b.budgetCurrencyId?.value)
         put("sort_order", b.sortOrder)

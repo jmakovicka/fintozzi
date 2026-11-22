@@ -17,7 +17,6 @@ data class Location(
     val isPayee: Boolean = false, // Integer 0/1 in DB
     val resolvedAddress: String? = null,
     val updateDatetime: Instant? = null,
-    val remoteKey: String? = null,
     val title: String? = null,
     val sortOrder: Int = 0,
     val isActive: Boolean = true

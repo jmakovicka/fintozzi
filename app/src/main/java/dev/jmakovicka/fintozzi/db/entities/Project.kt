@@ -11,6 +11,5 @@ data class Project(
     val title: String?,
     val isActive: Boolean = true,
     val updateDatetime: Instant? = null,
-    val remoteKey: String? = null,
     val sortOrder: Int = 0
 )

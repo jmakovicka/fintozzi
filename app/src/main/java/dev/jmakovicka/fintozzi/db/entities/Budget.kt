@@ -57,7 +57,6 @@ data class Budget(
     val expanded: Boolean = false,
     val includeCredit: Boolean = true,
     val updateDatetime: Instant? = null,
-    val remoteKey: String? = null,
     val budgetAccountId: AccountId? = null,
     val budgetCurrencyId: CurrencyId? = null,
     val sortOrder: Int = 0

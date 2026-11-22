@@ -13,7 +13,6 @@ data class Attribute(
     val listValues: String? = null,
     val defaultValue: String? = null,
     val updateDatetime: Instant? = null,
-    val remoteKey: String? = null,
     val sortOrder: Int = 0,
     val isActive: Boolean = true
 )

@@ -46,5 +46,4 @@ data class Account(
     val note: String? = null,
     val lastTransactionDatetime: Instant? = null,
     val updateDatetime: Instant? = null,
-    val remoteKey: String? = null
 )

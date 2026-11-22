@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "bf6df4cf090e77bd1c9aac572a0414ed",
+    "identityHash": "350a1aa7cd4d6f09525117efc4180858",
     "entities": [
       {
         "tableName": "Account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -109,11 +109,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -169,7 +164,7 @@
       },
       {
         "tableName": "Attribute",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` INTEGER NOT NULL, `title` TEXT, `listValues` TEXT, `defaultValue` TEXT, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -204,11 +199,6 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "sortOrder",
             "columnName": "sortOrder",
             "affinity": "INTEGER",
@@ -230,7 +220,7 @@
       },
       {
         "tableName": "Budget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `currencyId` INTEGER, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentBudgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `currencyId` INTEGER, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentBudgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -313,11 +303,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "budgetAccountId",
@@ -636,7 +621,7 @@
       },
       {
         "tableName": "Category",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -681,11 +666,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "isActive",
@@ -767,7 +747,7 @@
       },
       {
         "tableName": "Currency",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `title` TEXT NOT NULL, `symbol` TEXT NOT NULL, `isDefault` INTEGER NOT NULL, `decimals` INTEGER NOT NULL, `decimalSeparator` TEXT, `groupSeparator` TEXT, `symbolFormat` TEXT NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `title` TEXT NOT NULL, `symbol` TEXT NOT NULL, `isDefault` INTEGER NOT NULL, `decimals` INTEGER NOT NULL, `decimalSeparator` TEXT, `groupSeparator` TEXT, `symbolFormat` TEXT NOT NULL, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -827,11 +807,6 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "sortOrder",
             "columnName": "sortOrder",
             "affinity": "INTEGER",
@@ -853,7 +828,7 @@
       },
       {
         "tableName": "CurrencyExchangeRate",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fromCurrencyId` INTEGER NOT NULL, `toCurrencyId` INTEGER NOT NULL, `rateDate` INTEGER NOT NULL, `rate` REAL NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, PRIMARY KEY(`fromCurrencyId`, `toCurrencyId`, `rateDate`), FOREIGN KEY(`fromCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`fromCurrencyId` INTEGER NOT NULL, `toCurrencyId` INTEGER NOT NULL, `rateDate` INTEGER NOT NULL, `rate` REAL NOT NULL, `updateDatetime` INTEGER, PRIMARY KEY(`fromCurrencyId`, `toCurrencyId`, `rateDate`), FOREIGN KEY(`fromCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "fromCurrencyId",
@@ -883,11 +858,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -945,7 +915,7 @@
       },
       {
         "tableName": "Location",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `isPayee` INTEGER NOT NULL, `resolvedAddress` TEXT, `updateDatetime` INTEGER, `remoteKey` TEXT, `title` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `isPayee` INTEGER NOT NULL, `resolvedAddress` TEXT, `updateDatetime` INTEGER, `title` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1001,11 +971,6 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "title",
             "columnName": "title",
             "affinity": "TEXT"
@@ -1032,7 +997,7 @@
       },
       {
         "tableName": "Payee",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `lastCategoryId` INTEGER, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `lastCategoryId` INTEGER, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1054,11 +1019,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
@@ -1106,7 +1066,7 @@
       },
       {
         "tableName": "Project",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `remoteKey` TEXT, `sortOrder` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1129,11 +1089,6 @@
             "fieldPath": "updateDatetime",
             "columnName": "updateDatetime",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "remoteKey",
-            "columnName": "remoteKey",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "sortOrder",
@@ -1615,7 +1570,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bf6df4cf090e77bd1c9aac572a0414ed')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '350a1aa7cd4d6f09525117efc4180858')"
     ]
   }
 }
