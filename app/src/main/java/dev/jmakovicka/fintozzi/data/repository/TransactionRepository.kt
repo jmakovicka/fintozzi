@@ -241,6 +241,36 @@ class TransactionRepository @Inject constructor(
     suspend fun duplicateTransaction(
         transactionId: TransactionId,
         now: Instant = Clock.System.now(),
+    ): TransactionId? = copyTransaction(
+        transactionId = transactionId,
+        targetType = TransactionType.REGULAR,
+        templateName = null,
+        now = now,
+    )
+
+    /**
+     * Saves a copy of [transactionId] (redirecting a split child to its parent) as a new
+     * [TransactionType.TEMPLATE] named [templateName], preserving all splits (including split
+     * transfers) and transaction attributes without affecting account balances or running balances.
+     *
+     * @return the newly created template [TransactionId], or `null` if [transactionId] does not exist.
+     */
+    suspend fun saveAsTemplate(
+        transactionId: TransactionId,
+        templateName: String?,
+        now: Instant = Clock.System.now(),
+    ): TransactionId? = copyTransaction(
+        transactionId = transactionId,
+        targetType = TransactionType.TEMPLATE,
+        templateName = templateName?.trim()?.takeIf(String::isNotEmpty),
+        now = now,
+    )
+
+    private suspend fun copyTransaction(
+        transactionId: TransactionId,
+        targetType: TransactionType,
+        templateName: String?,
+        now: Instant,
     ): TransactionId? = database.useWriterConnection { transactor ->
         transactor.immediateTransaction {
             val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction null
@@ -257,13 +287,17 @@ class TransactionRepository @Inject constructor(
                 .groupBy { it.transactionId }
 
             val isSplit = originalSplits.isNotEmpty()
-            val duplicatedParent = parent.copy(
+            val copiedParent = parent.copy(
                 id = TransactionId(0),
                 toAccountId = if (isSplit) null else parent.toAccountId,
                 datetime = now,
-                type = TransactionType.REGULAR,
+                type = targetType,
                 isSplitParent = isSplit,
-                templateName = null,
+                templateName = if (targetType == TransactionType.TEMPLATE || targetType == TransactionType.SCHEDULED) {
+                    templateName
+                } else {
+                    null
+                },
                 recurrence = null,
                 notificationOptions = null,
                 status = TransactionStatus.UNRECONCILED,
@@ -271,12 +305,12 @@ class TransactionRepository @Inject constructor(
                 parentId = null,
                 updateDatetime = now,
             )
-            val duplicatedSplits = originalSplits.map { split ->
+            val copiedSplits = originalSplits.map { split ->
                 split.copy(
                     id = TransactionId(0),
                     fromAccountId = parent.fromAccountId,
                     datetime = now,
-                    type = TransactionType.REGULAR,
+                    type = targetType,
                     isSplitParent = false,
                     templateName = null,
                     recurrence = null,
@@ -290,11 +324,11 @@ class TransactionRepository @Inject constructor(
             }
 
             val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
-                transaction = duplicatedParent,
-                splits = duplicatedSplits,
+                transaction = copiedParent,
+                splits = copiedSplits,
             )
 
-            val duplicatedAttributes = buildList {
+            val copiedAttributes = buildList {
                 attrsByTxId[parent.id].orEmpty().forEach { attr ->
                     add(attr.copy(transactionId = savedParent.id))
                 }
@@ -305,8 +339,8 @@ class TransactionRepository @Inject constructor(
                     }
                 }
             }
-            if (duplicatedAttributes.isNotEmpty()) {
-                transactionAttributeDao.insertAll(duplicatedAttributes)
+            if (copiedAttributes.isNotEmpty()) {
+                transactionAttributeDao.insertAll(copiedAttributes)
             }
 
             savedParent.id

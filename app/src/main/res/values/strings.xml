@@ -100,6 +100,7 @@
     <string name="blotter_action_duplicate">Duplicate</string>
     <string name="blotter_duplicate_success">Transaction duplicated</string>
     <string name="blotter_action_save_as_template">Save as template</string>
+    <string name="blotter_save_as_template_success">Saved as template</string>
     <string name="blotter_action_clear">Clear</string>
     <string name="blotter_action_reconcile">Reconcile</string>
     <string name="blotter_action_delete">Delete</string>

@@ -140,6 +140,11 @@ internal data class BlotterTransactionInfoUiModel(
     val attributes: List<BlotterTransactionAttributeUiModel> = emptyList(),
 )
 
+internal sealed interface BlotterSnackbarEvent {
+    data class TransactionDuplicated(val transactionId: TransactionId) : BlotterSnackbarEvent
+    data class SavedAsTemplate(val templateId: TransactionId) : BlotterSnackbarEvent
+}
+
 internal sealed interface BlotterTotalUiModel {
     data class Value(
         val formattedAmount: String,
@@ -236,8 +241,8 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val _selectedTransactionInfo = MutableStateFlow<BlotterTransactionInfoUiModel?>(null)
     val selectedTransactionInfo: StateFlow<BlotterTransactionInfoUiModel?> = _selectedTransactionInfo.asStateFlow()
 
-    private val _duplicatedEvents = MutableSharedFlow<TransactionId>(extraBufferCapacity = 1)
-    val duplicatedEvents: SharedFlow<TransactionId> = _duplicatedEvents.asSharedFlow()
+    private val _snackbarEvents = MutableSharedFlow<BlotterSnackbarEvent>(extraBufferCapacity = 1)
+    val snackbarEvents: SharedFlow<BlotterSnackbarEvent> = _snackbarEvents.asSharedFlow()
 
     private val _filter = MutableStateFlow(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
@@ -519,7 +524,19 @@ internal class BlotterViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val duplicatedId = transactionRepository.duplicateTransaction(transactionId)
             if (duplicatedId != null) {
-                _duplicatedEvents.tryEmit(duplicatedId)
+                _snackbarEvents.tryEmit(BlotterSnackbarEvent.TransactionDuplicated(duplicatedId))
+            }
+        }
+    }
+
+    fun saveAsTemplate(transactionId: TransactionId, templateName: String) {
+        viewModelScope.launch {
+            val templateId = transactionRepository.saveAsTemplate(
+                transactionId = transactionId,
+                templateName = templateName,
+            )
+            if (templateId != null) {
+                _snackbarEvents.tryEmit(BlotterSnackbarEvent.SavedAsTemplate(templateId))
             }
         }
     }

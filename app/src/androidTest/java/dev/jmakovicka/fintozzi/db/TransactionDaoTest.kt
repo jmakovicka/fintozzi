@@ -387,4 +387,156 @@ class TransactionDaoTest {
         assertNull(transactionRepository.duplicateTransaction(TransactionId(999_999L), now = dupSplitNow))
         assertNotNull(eurId)
     }
+
+    @Test
+    fun saveAsTemplate_copiesRegularTransferAndSplitAsTemplatesWithoutChangingBalancesOrBlotter() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "Euro", name = "EUR", symbol = "€"),
+                Currency(title = "US Dollar", name = "USD", symbol = "$"),
+            ),
+        )
+        val usdId = currencyIds["USD"]!!
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Cash" to "EUR", "Savings" to "USD"),
+            currencyIds,
+        )
+        val cash = accountIds["Cash"]!!
+        val savings = accountIds["Savings"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Landlord")).single())
+        val projectId = ProjectId(projectDao.insertAll(Project(title = "Home")).single())
+        val locationId = LocationId(locationDao.insertAll(Location(name = "HQ")).single())
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Ref")).single())
+
+        // 1. Regular foreign-currency transaction with attributes
+        val regular = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash,
+                categoryId = categoryIds["A"],
+                payeeId = payeeId,
+                projectId = projectId,
+                locationId = locationId,
+                note = "Monthly rent",
+                fromAmount = -100_00L,
+                originalCurrencyId = usdId,
+                originalFromAmount = -110_00L,
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+                status = TransactionStatus.RECONCILED,
+            ),
+        )
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = regular.id, attributeId = attrId, value = "INV-1"),
+        )
+
+        val cashBalanceBefore = accountDao.getTotalAmountForAccount(cash)
+        val savingsBalanceBefore = accountDao.getTotalAmountForAccount(savings)
+        assertEquals(1, blotterDao.getTransactionsForAccount(cash).size)
+
+        val tplNow = Instant.fromEpochMilliseconds(10_000L)
+        val regularTemplateId = transactionRepository.saveAsTemplate(
+            transactionId = regular.id,
+            templateName = "  Rent Template  ",
+            now = tplNow,
+        )!!
+        assertNotEquals(regular.id.value, regularTemplateId.value)
+
+        val regularTemplate = transactionDao.getTransaction(regularTemplateId)!!
+        assertEquals(TransactionType.TEMPLATE, regularTemplate.type)
+        assertEquals("Rent Template", regularTemplate.templateName)
+        assertEquals(TransactionStatus.UNRECONCILED, regularTemplate.status)
+        assertEquals(tplNow, regularTemplate.datetime)
+        assertEquals(-100_00L, regularTemplate.fromAmount)
+        assertEquals(usdId.value, regularTemplate.originalCurrencyId!!.value)
+        assertEquals(-110_00L, regularTemplate.originalFromAmount)
+        assertEquals(payeeId.value, regularTemplate.payeeId!!.value)
+        assertEquals(projectId.value, regularTemplate.projectId!!.value)
+        assertEquals(locationId.value, regularTemplate.locationId!!.value)
+        assertEquals("Monthly rent", regularTemplate.note)
+
+        val regularTemplateAttrs = transactionAttributeDao.getForTransactions(listOf(regularTemplateId))
+        assertEquals(1, regularTemplateAttrs.size)
+        assertEquals("INV-1", regularTemplateAttrs.single().value)
+
+        // Balances and regular blotter are untouched
+        assertEquals(cashBalanceBefore, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(savingsBalanceBefore, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(1, blotterDao.getTransactionsForAccount(cash).size)
+
+        // 2. Split transaction (with split transfer & split attribute) saved via split child ID
+        val splitParent = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = cash,
+                payeeId = payeeId,
+                note = "Split bill",
+                fromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+                status = TransactionStatus.CLEARED,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = cash,
+                    categoryId = categoryIds["A"],
+                    fromAmount = -700L,
+                    note = "Utilities",
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                    status = TransactionStatus.CLEARED,
+                ),
+                Transaction(
+                    fromAccountId = cash,
+                    toAccountId = savings,
+                    fromAmount = -300L,
+                    toAmount = 330L,
+                    note = "Reserve",
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                    status = TransactionStatus.CLEARED,
+                ),
+            ),
+        )
+        val originalSplits = transactionDao.getSplitsForTransaction(splitParent.id)
+        val originalCatSplit = originalSplits.first { it.toAccountId == null }
+        val originalTransferSplit = originalSplits.first { it.toAccountId != null }
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = originalCatSplit.id, attributeId = attrId, value = "UTIL-9"),
+        )
+
+        val cashAfterSplit = accountDao.getTotalAmountForAccount(cash)
+        val savingsAfterSplit = accountDao.getTotalAmountForAccount(savings)
+
+        val splitTemplateId = transactionRepository.saveAsTemplate(
+            transactionId = originalTransferSplit.id,
+            templateName = "Monthly Split",
+            now = Instant.fromEpochMilliseconds(11_000L),
+        )!!
+        val splitTemplate = transactionDao.getTransaction(splitTemplateId)!!
+        assertEquals(TransactionType.TEMPLATE, splitTemplate.type)
+        assertEquals("Monthly Split", splitTemplate.templateName)
+        assertTrue(splitTemplate.isSplitParent)
+        assertEquals(TransactionStatus.UNRECONCILED, splitTemplate.status)
+
+        val templateSplits = transactionDao.getSplitsForTransaction(splitTemplateId)
+        assertEquals(2, templateSplits.size)
+        assertTrue(templateSplits.all { it.type == TransactionType.TEMPLATE })
+        assertTrue(templateSplits.all { it.parentId == splitTemplateId })
+        assertTrue(templateSplits.all { it.status == TransactionStatus.UNRECONCILED })
+
+        val templateCatSplit = templateSplits.first { it.toAccountId == null }
+        val templateCatAttrs = transactionAttributeDao.getForTransactions(listOf(templateCatSplit.id))
+        assertEquals(1, templateCatAttrs.size)
+        assertEquals("UTIL-9", templateCatAttrs.single().value)
+
+        val templateTransferSplit = templateSplits.first { it.toAccountId != null }
+        assertEquals(savings.value, templateTransferSplit.toAccountId!!.value)
+        assertEquals(330L, templateTransferSplit.toAmount)
+
+        // Account balances & regular blotter remain completely unchanged after saving split template
+        assertEquals(cashAfterSplit, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(savingsAfterSplit, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(2, blotterDao.getTransactionsForAccount(cash).size)
+
+        // 3. Missing transaction returns null
+        assertNull(transactionRepository.saveAsTemplate(TransactionId(999_999L), "Missing"))
+    }
 }

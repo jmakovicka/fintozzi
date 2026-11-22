@@ -22,12 +22,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -46,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -73,6 +77,8 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -82,6 +88,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -125,20 +132,29 @@ internal fun BlotterScreen(
     val now = remember(pagingItems.loadState.refresh) { Clock.System.now() }
 
     var filterSheetPage by remember { mutableStateOf<BlotterFilterPage?>(null) }
+    var pendingSaveAsTemplate by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
     var pendingDeleteTransaction by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
     LaunchedEffect(viewModel) {
-        viewModel.duplicatedEvents.collect { duplicatedId ->
+        viewModel.snackbarEvents.collect { event ->
             snackbarHostState.currentSnackbarData?.dismiss()
+            val (messageRes, targetId) = when (event) {
+                is BlotterSnackbarEvent.TransactionDuplicated -> {
+                    R.string.blotter_duplicate_success to event.transactionId
+                }
+                is BlotterSnackbarEvent.SavedAsTemplate -> {
+                    R.string.blotter_save_as_template_success to event.templateId
+                }
+            }
             val result = snackbarHostState.showSnackbar(
-                message = resources.getString(R.string.blotter_duplicate_success),
+                message = resources.getString(messageRes),
                 actionLabel = resources.getString(R.string.blotter_action_edit),
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
-                onEditTransactionClick(duplicatedId)
+                onEditTransactionClick(targetId)
             }
         }
     }
@@ -192,12 +208,29 @@ internal fun BlotterScreen(
                 when (action) {
                     BlotterQuickAction.EDIT -> onEditTransactionClick(transactionInfo.id)
                     BlotterQuickAction.DUPLICATE -> viewModel.duplicateTransaction(transactionInfo.id)
+                    BlotterQuickAction.SAVE_AS_TEMPLATE -> pendingSaveAsTemplate = transactionInfo
                     BlotterQuickAction.CLEAR -> viewModel.clearTransaction(transactionInfo.id)
                     BlotterQuickAction.RECONCILE -> viewModel.reconcileTransaction(transactionInfo.id)
                     BlotterQuickAction.DELETE -> pendingDeleteTransaction = transactionInfo
-                    else -> Unit
                 }
             },
+        )
+    }
+
+    pendingSaveAsTemplate?.let { txForTemplate ->
+        val defaultName = suggestTemplateName(
+            transaction = txForTemplate,
+            transferFallback = stringResource(R.string.blotter_transfer),
+            splitFallback = stringResource(R.string.blotter_split_transaction),
+            transactionFallback = stringResource(R.string.blotter_transaction),
+        )
+        SaveAsTemplateDialog(
+            initialName = defaultName,
+            onConfirm = { templateName ->
+                pendingSaveAsTemplate = null
+                viewModel.saveAsTemplate(txForTemplate.id, templateName)
+            },
+            onDismiss = { pendingSaveAsTemplate = null },
         )
     }
 
@@ -268,6 +301,95 @@ internal fun BlotterScreen(
             )
         }
     }
+}
+
+internal fun suggestTemplateName(
+    transaction: BlotterTransactionInfoUiModel,
+    transferFallback: String,
+    splitFallback: String,
+    transactionFallback: String,
+): String {
+    transaction.note?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    transaction.payeeTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    if (transaction.kind == BlotterEntryKind.TRANSFER) {
+        val from = transaction.fromAccountTitle?.trim().orEmpty()
+        val to = transaction.toAccountTitle?.trim().orEmpty()
+        if (from.isNotEmpty() && to.isNotEmpty()) {
+            return BlotterFormatting.formatTransferTitle(from, to)
+        }
+    }
+    transaction.categoryTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    transaction.headerTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    return when (transaction.kind) {
+        BlotterEntryKind.TRANSFER -> transferFallback
+        BlotterEntryKind.SPLIT -> splitFallback
+        else -> transactionFallback
+    }
+}
+
+@Composable
+private fun SaveAsTemplateDialog(
+    initialName: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var showError by remember { mutableStateOf(false) }
+
+    fun submit() {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            showError = true
+        } else {
+            onConfirm(trimmed)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.BookmarkAdd,
+                contentDescription = null,
+            )
+        },
+        title = {
+            Text(text = stringResource(R.string.blotter_action_save_as_template))
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    if (showError) showError = false
+                },
+                label = { Text(stringResource(R.string.transaction_edit_template_name_label)) },
+                singleLine = true,
+                isError = showError,
+                supportingText = if (showError) {
+                    { Text(stringResource(R.string.transaction_edit_template_name_error)) }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = ::submit) {
+                Text(text = stringResource(R.string.transaction_edit_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

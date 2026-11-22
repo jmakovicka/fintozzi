@@ -100,10 +100,14 @@ interface BlotterDao {
         """
         $V_BLOTTER
         WHERE
-            $V_ACCOUNT_FILTER
+            `Transaction`.type = :type AND
+            ($V_ACCOUNT_FILTER)
         """
     )
-    suspend fun getTransactionsForAccount(accountId: AccountId): List<BlotterEntry>
+    suspend fun getTransactionsForAccount(
+        accountId: AccountId,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterEntry>
 
     @Query(
         """
