@@ -30,11 +30,14 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -116,6 +119,7 @@ internal fun BlotterScreen(
     val now = remember(pagingItems.loadState.refresh) { Clock.System.now() }
 
     var filterSheetPage by remember { mutableStateOf<BlotterFilterPage?>(null) }
+    var pendingDeleteTransaction by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
 
     BlotterScreenContent(
         itemCount = pagingItems.itemCount,
@@ -162,8 +166,63 @@ internal fun BlotterScreen(
             onDismiss = viewModel::dismissTransactionActions,
             onActionClick = { action ->
                 viewModel.dismissTransactionActions()
-                if (action == BlotterQuickAction.EDIT) {
-                    onEditTransactionClick(transactionInfo.id)
+                when (action) {
+                    BlotterQuickAction.EDIT -> onEditTransactionClick(transactionInfo.id)
+                    BlotterQuickAction.DELETE -> pendingDeleteTransaction = transactionInfo
+                    else -> Unit
+                }
+            },
+        )
+    }
+
+    pendingDeleteTransaction?.let { txToDelete ->
+        val titleRes = when (txToDelete.kind) {
+            BlotterEntryKind.TRANSFER -> R.string.blotter_delete_transfer_confirm_title
+            BlotterEntryKind.SPLIT -> R.string.blotter_delete_split_confirm_title
+            else -> R.string.blotter_delete_confirm_title
+        }
+        val messageRes = if (txToDelete.kind == BlotterEntryKind.SPLIT) {
+            R.string.blotter_delete_split_confirm_message
+        } else {
+            R.string.blotter_delete_confirm_message
+        }
+
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTransaction = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            title = {
+                Text(text = stringResource(titleRes))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        messageRes,
+                        txToDelete.formattedPrimaryAmount,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteTransaction = null
+                        viewModel.deleteTransaction(txToDelete.id)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(text = stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTransaction = null }) {
+                    Text(text = stringResource(R.string.action_cancel))
                 }
             },
         )

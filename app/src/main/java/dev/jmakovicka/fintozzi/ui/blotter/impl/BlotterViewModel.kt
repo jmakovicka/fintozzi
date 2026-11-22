@@ -17,6 +17,7 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
+import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -207,6 +208,7 @@ private data class ReferenceEntities(
 @HiltViewModel(assistedFactory = BlotterViewModel.Factory::class)
 internal class BlotterViewModel @AssistedInject constructor(
     private val blotterRepository: BlotterRepository,
+    private val transactionRepository: TransactionRepository,
     accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
@@ -499,6 +501,12 @@ internal class BlotterViewModel @AssistedInject constructor(
         detailsLoadJob?.cancel()
         detailsLoadJob = null
         _selectedTransactionInfo.value = null
+    }
+
+    fun deleteTransaction(transactionId: TransactionId) {
+        viewModelScope.launch {
+            transactionRepository.deleteTransaction(transactionId)
+        }
     }
 
     private companion object {

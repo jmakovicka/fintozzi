@@ -100,6 +100,11 @@
     <string name="blotter_action_clear">Clear</string>
     <string name="blotter_action_reconcile">Reconcile</string>
     <string name="blotter_action_delete">Delete</string>
+    <string name="blotter_delete_confirm_title">Delete transaction?</string>
+    <string name="blotter_delete_transfer_confirm_title">Delete transfer?</string>
+    <string name="blotter_delete_split_confirm_title">Delete split transaction?</string>
+    <string name="blotter_delete_confirm_message">Permanently delete this entry (%1$s)? Affected account balances will be updated.</string>
+    <string name="blotter_delete_split_confirm_message">Permanently delete this split transaction (%1$s) and all of its splits? Affected account balances will be updated.</string>
     <string name="attribute_checkbox_yes">Yes</string>
     <string name="attribute_checkbox_no">No</string>
 

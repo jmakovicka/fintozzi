@@ -212,6 +212,22 @@ class TransactionRepository @Inject constructor(
             }
         }
     }
+
+    /**
+     * Deletes a transaction (redirecting a split child to its parent, matching Financisto),
+     * reverting affected account balances and running balances and removing any splits and
+     * transaction attributes atomically.
+     */
+    suspend fun deleteTransaction(transactionId: TransactionId): Boolean =
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction false
+                val target = raw.parentId?.let { parentId ->
+                    transactionDao.getTransaction(parentId)
+                } ?: raw
+                transactionDao.deleteTransaction(target) > 0
+            }
+        }
 }
 
 private fun Map<AttributeId, String?>.toTransactionAttributes(

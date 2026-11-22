@@ -5,6 +5,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.repository.AccountRepository
+import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
@@ -66,6 +67,9 @@ class DeleteActionsTest {
 
     @Inject
     lateinit var accountRepository: AccountRepository
+
+    @Inject
+    lateinit var transactionRepository: TransactionRepository
 
     @Before
     fun setUp() {
@@ -237,5 +241,70 @@ class DeleteActionsTest {
 
         // Deleting an already-missing account returns false
         assertFalse(accountRepository.deleteAccount(accountA))
+    }
+
+    @Test
+    fun deleteTransaction_redirectsSplitChildToParentAndRevertsAllAccountBalances() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("AccountA" to "EUR", "AccountB" to "EUR"),
+            currencyIds,
+        )
+        val accountA = accountIds["AccountA"]!!
+        val accountB = accountIds["AccountB"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Receipt")).single())
+
+        val splitParent = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = accountA,
+                fromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountA,
+                    categoryId = categoryIds["A"],
+                    fromAmount = -600L,
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                ),
+                Transaction(
+                    fromAccountId = accountA,
+                    toAccountId = accountB,
+                    fromAmount = -400L,
+                    toAmount = 400L,
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                ),
+            ),
+        )
+        val children = transactionDao.getSplitsForTransaction(splitParent.id)
+        assertEquals(2, children.size)
+        val firstChild = children.first()
+
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = firstChild.id, attributeId = attrId, value = "R1"),
+        )
+
+        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(accountA))
+        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
+
+        // Delete via a split child ID -> must delete parent + all splits + revert both accounts
+        val deleted = transactionRepository.deleteTransaction(firstChild.id)
+        assertTrue(deleted)
+
+        assertNull(transactionDao.getTransaction(splitParent.id))
+        assertTrue(transactionDao.getSplitsForTransaction(splitParent.id).isEmpty())
+        assertTrue(transactionAttributeDao.getAll().isEmpty())
+        assertEquals(0L, accountDao.getTotalAmountForAccount(accountA))
+        assertEquals(0L, accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(0L, transactionDao.getAccountRunningBalance(accountA, Instant.fromEpochMilliseconds(5_000L)))
+        assertEquals(0L, transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(5_000L)))
+
+        // Deleting a non-existent transaction returns false
+        assertFalse(transactionRepository.deleteTransaction(splitParent.id))
     }
 }
