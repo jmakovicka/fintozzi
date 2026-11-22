@@ -245,4 +245,17 @@
     <string name="restore_error_title">Restore failed</string>
     <string name="backup_restore_unknown_error">An unexpected error occurred.</string>
     <string name="action_ok">OK</string>
+
+    <!-- Calculator bottom sheet -->
+    <string name="calculator_clear">Clear</string>
+    <string name="calculator_backspace">Backspace</string>
+    <string name="calculator_toggle_sign">Toggle sign</string>
+    <string name="calculator_percent">Percent</string>
+    <string name="calculator_add">Add</string>
+    <string name="calculator_subtract">Subtract</string>
+    <string name="calculator_multiply">Multiply</string>
+    <string name="calculator_divide">Divide</string>
+    <string name="calculator_equals">Equals</string>
+    <string name="calculator_decimal">Decimal point</string>
+    <string name="calculator_error">Error</string>
 </resources>

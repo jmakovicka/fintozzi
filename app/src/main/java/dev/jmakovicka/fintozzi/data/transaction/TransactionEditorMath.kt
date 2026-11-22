@@ -45,7 +45,7 @@ object SplitAdjuster {
 
 object ExchangeRateMath {
 
-    private const val RATE_SCALE = 5
+    const val RATE_SCALE = 5
 
     fun calculateRate(fromAmount: Long, toAmount: Long): Double? {
         val absFrom = abs(fromAmount)

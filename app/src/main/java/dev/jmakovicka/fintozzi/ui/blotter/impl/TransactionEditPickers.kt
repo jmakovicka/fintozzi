@@ -68,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +94,10 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant as JavaInstant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -234,6 +238,9 @@ internal fun AmountWithCalculatorRow(
         decimals = currency?.decimals,
     )
     val currencySymbol = currency?.symbol.orEmpty()
+    val effectiveDecimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
+    val focusManager = LocalFocusManager.current
+    var showCalculator by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -293,9 +300,11 @@ internal fun AmountWithCalculatorRow(
             modifier = Modifier.weight(1f),
         )
 
-        // Dummy calculator trigger for now (future: calculator bottom sheet).
         FilledTonalIconButton(
-            onClick = {},
+            onClick = {
+                focusManager.clearFocus()
+                showCalculator = true
+            },
             modifier = Modifier
                 .padding(top = 8.dp)
                 .size(48.dp),
@@ -305,6 +314,25 @@ internal fun AmountWithCalculatorRow(
                 contentDescription = stringResource(R.string.transaction_edit_calculator),
             )
         }
+    }
+
+    if (showCalculator) {
+        CalculatorBottomSheet(
+            initialValue = amountText,
+            title = label,
+            maxDecimals = effectiveDecimals,
+            onConfirm = { result ->
+                val scaled = result.setScale(effectiveDecimals, RoundingMode.HALF_UP)
+                val formatted = if (scaled.compareTo(BigDecimal.ZERO) == 0) {
+                    BigDecimal.ZERO.setScale(effectiveDecimals, RoundingMode.UNNECESSARY)
+                        .toPlainString()
+                } else {
+                    scaled.toPlainString()
+                }
+                onAmountChanged(formatted)
+            },
+            onDismiss = { showCalculator = false },
+        )
     }
 }
 
@@ -316,6 +344,9 @@ internal fun ExchangeRateSection(
     onRateChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
+    var showCalculator by remember { mutableStateOf(false) }
+    val rateLabel = stringResource(R.string.transaction_edit_rate_label)
     val parsedRate = ExchangeRateMath.parseRate(rateText)
     val rateInfoText = if (parsedRate != null && parsedRate > 0.0) {
         stringResource(
@@ -341,7 +372,7 @@ internal fun ExchangeRateSection(
             OutlinedTextField(
                 value = rateText,
                 onValueChange = onRateChanged,
-                label = { Text(stringResource(R.string.transaction_edit_rate_label)) },
+                label = { Text(rateLabel) },
                 placeholder = { Text("1.00000") },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 singleLine = true,
@@ -362,9 +393,11 @@ internal fun ExchangeRateSection(
                 modifier = Modifier.weight(1f),
             )
 
-            // Dummy calculator trigger for now (future: calculator bottom sheet).
             FilledTonalIconButton(
-                onClick = {},
+                onClick = {
+                    focusManager.clearFocus()
+                    showCalculator = true
+                },
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .size(48.dp),
@@ -375,6 +408,18 @@ internal fun ExchangeRateSection(
                 )
             }
         }
+    }
+
+    if (showCalculator) {
+        CalculatorBottomSheet(
+            initialValue = rateText,
+            title = rateLabel,
+            maxDecimals = ExchangeRateMath.RATE_SCALE,
+            onConfirm = { result ->
+                onRateChanged(ExchangeRateMath.formatRateForInput(result.abs().toDouble()))
+            },
+            onDismiss = { showCalculator = false },
+        )
     }
 }
 
