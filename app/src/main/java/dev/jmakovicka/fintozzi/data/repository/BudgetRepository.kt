@@ -4,6 +4,7 @@ import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.data.budget.BudgetCalculator
 import dev.jmakovicka.fintozzi.data.budget.BudgetComputedItem
+import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
 import dev.jmakovicka.fintozzi.data.budget.BudgetWithRelations
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -17,17 +18,27 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.BudgetProject
 import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class BudgetWorkspaceData(
     val budgets: List<BudgetWithRelations>,
@@ -37,6 +48,36 @@ data class BudgetWorkspaceData(
     val categories: List<Category>,
     val projects: List<Project>,
     val exchangeRates: List<CurrencyExchangeRate>,
+)
+
+data class BudgetEditorReferenceData(
+    val accounts: List<Account>,
+    val currencies: List<Currency>,
+    val categories: List<Category>,
+    val projects: List<Project>,
+)
+
+data class LoadedBudgetForEdit(
+    val rootBudget: Budget,
+    val categoryIds: Set<CategoryId>,
+    val projectIds: Set<ProjectId>,
+    val isRecurringSeries: Boolean,
+)
+
+data class BudgetDraftForSave(
+    val existingRootId: BudgetId? = null,
+    val title: String?,
+    val budgetCurrencyId: CurrencyId?,
+    val budgetAccountId: AccountId?,
+    val effectiveCurrencyId: CurrencyId?,
+    val amount: Long,
+    val includeSubcategories: Boolean,
+    val includeCredit: Boolean,
+    val expanded: Boolean,
+    val categoryIds: Set<CategoryId>,
+    val projectIds: Set<ProjectId>,
+    val recurrence: BudgetRecurrence,
+    val sortOrder: Int = 0,
 )
 
 data class BudgetBlotterTransactionItem(
@@ -178,6 +219,92 @@ class BudgetRepository @Inject constructor(
                 transactions = items,
             )
         }
+
+    suspend fun loadEditorReferenceData(): BudgetEditorReferenceData =
+        BudgetEditorReferenceData(
+            accounts = accountDao.getAll(),
+            currencies = currencyDao.getAll(),
+            categories = categoryDao.getAll(),
+            projects = projectDao.getAll(),
+        )
+
+    suspend fun loadBudgetForEdit(budgetId: BudgetId): LoadedBudgetForEdit? {
+        val clicked = budgetDao.getById(budgetId) ?: return null
+        val root = clicked.parentBudgetId?.let { budgetDao.getById(it) } ?: clicked
+        val categoryIds = budgetCategoryDao.getByBudgetId(root.id).map { it.categoryId }.toSet()
+        val projectIds = budgetProjectDao.getByBudgetId(root.id).map { it.projectId }.toSet()
+        val recurrence = BudgetRecurrence.parse(
+            raw = root.recur,
+            fallbackStart = root.startDate,
+            fallbackEnd = root.endDate,
+        )
+        return LoadedBudgetForEdit(
+            rootBudget = root,
+            categoryIds = categoryIds,
+            projectIds = projectIds,
+            isRecurringSeries = clicked.parentBudgetId != null || recurrence.isRecurring,
+        )
+    }
+
+    suspend fun saveBudget(
+        draft: BudgetDraftForSave,
+        now: Instant = Clock.System.now(),
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): BudgetId = database.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            if (draft.existingRootId != null) {
+                val existing = budgetDao.getById(draft.existingRootId)
+                val rootToDelete = existing?.parentBudgetId ?: draft.existingRootId
+                budgetDao.deleteByIdOrParentId(rootToDelete)
+            }
+
+            val periods = draft.recurrence.generatePeriods(timeZone)
+            val serializedRecur = draft.recurrence.serialize(timeZone)
+            val normalizedTitle = draft.title?.trim()?.takeIf { it.isNotEmpty() }
+
+            var rootBudgetId: BudgetId? = null
+            periods.forEachIndexed { index, period ->
+                val budget = Budget(
+                    title = normalizedTitle,
+                    currencyId = draft.effectiveCurrencyId,
+                    amount = draft.amount,
+                    includeSubcategories = draft.includeSubcategories,
+                    startDate = period.startDate,
+                    endDate = period.endDate,
+                    recur = serializedRecur,
+                    recurNum = index,
+                    isCurrent = true,
+                    parentBudgetId = if (index == 0) null else rootBudgetId,
+                    expanded = draft.expanded,
+                    includeCredit = draft.includeCredit,
+                    updateDatetime = now,
+                    budgetAccountId = draft.budgetAccountId,
+                    budgetCurrencyId = draft.budgetCurrencyId,
+                    sortOrder = draft.sortOrder,
+                )
+                val insertedId = BudgetId(budgetDao.insert(budget))
+                if (index == 0) {
+                    rootBudgetId = insertedId
+                }
+                if (draft.categoryIds.isNotEmpty()) {
+                    budgetCategoryDao.insertAll(
+                        draft.categoryIds.map { categoryId ->
+                            BudgetCategory(budgetId = insertedId, categoryId = categoryId)
+                        },
+                    )
+                }
+                if (draft.projectIds.isNotEmpty()) {
+                    budgetProjectDao.insertAll(
+                        draft.projectIds.map { projectId ->
+                            BudgetProject(budgetId = insertedId, projectId = projectId)
+                        },
+                    )
+                }
+            }
+
+            requireNotNull(rootBudgetId) { "Budget recurrence generated zero periods" }
+        }
+    }
 
     suspend fun deleteBudgetOneEntry(budgetId: BudgetId) {
         database.useWriterConnection { transactor ->

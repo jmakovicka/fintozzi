@@ -378,4 +378,68 @@
     <string name="totals_breakdown_budgets_all_subtitle">Remaining across all budgets</string>
     <string name="totals_breakdown_budgets_period_subtitle">Remaining · %1$s</string>
     <string name="totals_breakdown_empty_budgets_subtitle">No budgets match the selected period.</string>
+
+    <!-- Budget editor -->
+    <string name="budget_edit_new_title">New budget</string>
+    <string name="budget_edit_title">Edit budget</string>
+    <string name="budget_edit_close">Close</string>
+    <string name="budget_edit_save">Save</string>
+    <string name="budget_edit_done">Done</string>
+    <string name="budget_edit_not_found">Budget not found.</string>
+    <string name="budget_edit_recurring_notice">Editing a recurring budget updates all entries in the series.</string>
+    <string name="budget_edit_title_label">Title</string>
+    <string name="budget_edit_title_placeholder">e.g. Monthly groceries</string>
+    <string name="budget_edit_scope_label">Account or currency</string>
+    <string name="budget_edit_scope_placeholder">Select account or currency</string>
+    <string name="budget_edit_scope_error">Select an account or currency</string>
+    <string name="budget_edit_scope_currencies_header">Currencies</string>
+    <string name="budget_edit_scope_accounts_header">Accounts</string>
+    <string name="budget_edit_categories_label">Categories</string>
+    <string name="budget_edit_categories_picker_title">Select categories</string>
+    <string name="budget_edit_projects_label">Projects</string>
+    <string name="budget_edit_projects_all">All projects</string>
+    <string name="budget_edit_projects_picker_title">Select projects</string>
+    <string name="budget_edit_amount_label">Amount</string>
+    <string name="budget_edit_amount_error">Enter a valid non-negative amount</string>
+    <string name="budget_edit_period_label">Period &amp; recurrence</string>
+    <string name="budget_edit_period_error">End date must be on or after start date</string>
+    <string name="budget_edit_options_header">Options</string>
+    <string name="budget_edit_include_subcategories_summary">Also include transactions in child categories</string>
+    <string name="budget_edit_ease_conditions_label">Ease conditions</string>
+    <string name="budget_edit_ease_conditions_summary">Match selected categories OR projects instead of requiring both</string>
+    <string name="budget_edit_include_credit_summary">Include income and refunds in budget total</string>
+    <string name="budget_edit_saving_label">Saving budget</string>
+    <string name="budget_edit_saving_summary">Track a goal to save money instead of a spending limit</string>
+    <string name="budget_recur_sheet_title">Period &amp; recurrence</string>
+    <string name="budget_recur_interval_label">Repeat</string>
+    <string name="budget_recur_no_recur">Does not repeat</string>
+    <string name="budget_recur_daily">Daily</string>
+    <string name="budget_recur_every_x_days">Every %1$d days</string>
+    <string name="budget_recur_every_x_days_label">Every X days</string>
+    <string name="budget_recur_days_count_label">Number of days</string>
+    <string name="budget_recur_weekly">Weekly</string>
+    <string name="budget_recur_semi_monthly">Semi-monthly</string>
+    <string name="budget_recur_monthly">Monthly</string>
+    <string name="budget_recur_yearly">Yearly</string>
+    <string name="budget_recur_start_date">Start date</string>
+    <string name="budget_recur_end_date">End date</string>
+    <string name="budget_recur_stops_on_date">Stops on date</string>
+    <string name="budget_recur_exactly_times">Exactly N times</string>
+    <string name="budget_recur_times_label">Number of periods</string>
+    <string name="budget_recur_times_error">Enter a number between 1 and %1$d</string>
+    <string name="budget_recur_date_error">End date must be on or after start date</string>
+    <string name="budget_recur_summary_single">%1$s – %2$s</string>
+    <string name="budget_recur_summary_until">%1$s · %2$s – %3$s</string>
+    <plurals name="budget_recur_summary_times">
+        <item quantity="one">%1$s · from %2$s · %3$d period</item>
+        <item quantity="other">%1$s · from %2$s · %3$d periods</item>
+    </plurals>
+    <plurals name="budget_recur_preview_periods">
+        <item quantity="one">Creates %1$d budget period</item>
+        <item quantity="other">Creates %1$d budget periods</item>
+    </plurals>
+    <plurals name="budget_edit_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
 </resources>

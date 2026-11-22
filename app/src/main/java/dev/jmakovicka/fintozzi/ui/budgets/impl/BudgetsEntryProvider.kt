@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetEditNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
@@ -41,14 +42,24 @@ internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder(
                 )
             },
             onCreateBudgetClick = {
-                // Wired in Budget Editor milestone
+                navigator.navigate(BudgetEditNavKey())
             },
-            onEditBudgetClick = { _ ->
-                // Wired in Budget Editor milestone
+            onEditBudgetClick = { budgetId ->
+                navigator.navigate(BudgetEditNavKey(budgetId = budgetId.value))
             },
             onTotalClick = { period ->
                 navigator.navigate(BudgetTotalsNavKey.from(period))
             },
+        )
+    }
+
+    entry<BudgetEditNavKey> { key ->
+        val viewModel = hiltViewModel<BudgetEditViewModel, BudgetEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(budgetId = key.budgetId) },
+        )
+        BudgetEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
         )
     }
 
