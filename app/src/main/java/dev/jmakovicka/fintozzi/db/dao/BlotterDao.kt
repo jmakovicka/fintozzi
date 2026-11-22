@@ -3,12 +3,14 @@ package dev.jmakovicka.fintozzi.db.dao
 import androidx.room3.Dao
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
@@ -24,6 +26,13 @@ data class TotalByCurrency(
 data class ExchangeRateByDate(
     val rateDate: LocalDate,
     val rate: Double
+)
+
+data class TransactionAttributeDetail(
+    val name: String?,
+    val type: AttributeType,
+    val listValues: String?,
+    val value: String?,
 )
 
 @Dao
@@ -269,4 +278,40 @@ interface BlotterDao {
         currencyId: CurrencyId?,
         categoryIds: Set<CategoryId>?
     ): List<TotalByCurrency>
+
+    @Query(
+        """
+        $V_BLOTTER
+        WHERE `Transaction`.id = :transactionId
+        LIMIT 1
+        """
+    )
+    suspend fun getBlotterEntryById(transactionId: TransactionId): BlotterEntry?
+
+    @Query(
+        """
+        $V_BLOTTER
+        WHERE `Transaction`.parentId = :parentId
+        ORDER BY `Transaction`.id ASC
+        """
+    )
+    suspend fun getSplitBlotterEntries(parentId: TransactionId): List<BlotterEntry>
+
+    @Query(
+        """
+        SELECT
+            a.title AS name,
+            a.type AS type,
+            a.listValues AS listValues,
+            ta.value AS value
+        FROM TransactionAttribute AS ta
+        INNER JOIN Attribute AS a ON a.id = ta.attributeId
+        WHERE ta.transactionId = :transactionId
+        ORDER BY a.sortOrder ASC, a.title ASC
+        """
+    )
+    suspend fun getAttributesForTransaction(transactionId: TransactionId): List<TransactionAttributeDetail>
+
+    @Query("SELECT resolvedAddress FROM Location WHERE id = :locationId LIMIT 1")
+    suspend fun getLocationResolvedAddress(locationId: LocationId): String?
 }

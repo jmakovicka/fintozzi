@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -12,6 +13,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -42,6 +44,13 @@ sealed interface BlotterTotalResult {
     data class Value(val amount: Long, val currency: Currency) : BlotterTotalResult
     data object MissingExchangeRate : BlotterTotalResult
 }
+
+data class BlotterTransactionDetails(
+    val entry: BlotterEntry,
+    val splits: List<BlotterEntry>,
+    val attributes: List<TransactionAttributeDetail>,
+    val locationResolvedAddress: String?,
+)
 
 @Singleton
 class BlotterRepository @Inject constructor(
@@ -155,6 +164,30 @@ class BlotterRepository @Inject constructor(
     }
 
     fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
+
+    suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
+        val rawEntry = blotterDao.getBlotterEntryById(transactionId) ?: return null
+        val entry = rawEntry.transaction.parentId?.let { parentId ->
+            blotterDao.getBlotterEntryById(parentId)
+        } ?: rawEntry
+
+        val splits = if (entry.transaction.isSplitParent) {
+            blotterDao.getSplitBlotterEntries(entry.transaction.id)
+        } else {
+            emptyList()
+        }
+        val attributes = blotterDao.getAttributesForTransaction(entry.transaction.id)
+        val locationResolvedAddress = entry.transaction.locationId?.let { locationId ->
+            blotterDao.getLocationResolvedAddress(locationId)
+        }
+
+        return BlotterTransactionDetails(
+            entry = entry,
+            splits = splits,
+            attributes = attributes,
+            locationResolvedAddress = locationResolvedAddress,
+        )
+    }
 
     suspend fun getBlotterBalanceInHomeCurrency(): Long? {
         val homeCurrency = blotterDao.getHomeCurrency() ?: return null

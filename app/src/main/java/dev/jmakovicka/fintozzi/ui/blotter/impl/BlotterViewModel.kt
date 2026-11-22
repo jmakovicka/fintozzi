@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
+import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -25,6 +26,7 @@ import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -40,6 +42,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -92,6 +95,45 @@ internal data class BlotterListItemUiModel(
     val formattedAmount: String,
     val amountTone: BlotterAmountTone,
     val formattedBalance: String?,
+)
+
+internal sealed interface AttributeDisplayValue {
+    data class Text(val text: String) : AttributeDisplayValue
+    data class BooleanFlag(val checked: Boolean) : AttributeDisplayValue
+}
+
+internal data class BlotterTransactionAttributeUiModel(
+    val name: String,
+    val value: AttributeDisplayValue,
+)
+
+internal data class BlotterSplitInfoUiModel(
+    val id: TransactionId,
+    val label: String?,
+    val formattedAmount: String,
+    val amountTone: BlotterAmountTone,
+)
+
+internal data class BlotterTransactionInfoUiModel(
+    val id: TransactionId,
+    val kind: BlotterEntryKind,
+    val status: TransactionStatus,
+    val datetime: Instant,
+    val headerTitle: String?,
+    val formattedPrimaryAmount: String,
+    val amountTone: BlotterAmountTone,
+    val formattedOriginalAmount: String? = null,
+    val fromAccountTitle: String? = null,
+    val formattedFromAmount: String? = null,
+    val toAccountTitle: String? = null,
+    val formattedToAmount: String? = null,
+    val payeeTitle: String? = null,
+    val categoryTitle: String? = null,
+    val projectTitle: String? = null,
+    val locationDisplay: String? = null,
+    val note: String? = null,
+    val splits: List<BlotterSplitInfoUiModel> = emptyList(),
+    val attributes: List<BlotterTransactionAttributeUiModel> = emptyList(),
 )
 
 internal sealed interface BlotterTotalUiModel {
@@ -184,6 +226,10 @@ internal class BlotterViewModel @AssistedInject constructor(
     val isFilterEditable: Boolean = lockedAccountId == null
 
     private val currentPagingSource = AtomicReference<BlotterPagingSource<BlotterListItemUiModel>?>(null)
+    private var detailsLoadJob: Job? = null
+
+    private val _selectedTransactionInfo = MutableStateFlow<BlotterTransactionInfoUiModel?>(null)
+    val selectedTransactionInfo: StateFlow<BlotterTransactionInfoUiModel?> = _selectedTransactionInfo.asStateFlow()
 
     private val _filter = MutableStateFlow(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
@@ -434,6 +480,27 @@ internal class BlotterViewModel @AssistedInject constructor(
         _filter.value = BlotterFilterCriteria.EMPTY
     }
 
+    fun selectTransaction(item: BlotterListItemUiModel) {
+        detailsLoadJob?.cancel()
+        _selectedTransactionInfo.value = item.toPlaceholderTransactionInfoUiModel()
+        detailsLoadJob = viewModelScope.launch {
+            val details = withContext(Dispatchers.Default) {
+                val txDetails = blotterRepository.getTransactionDetails(item.id) ?: return@withContext null
+                val currencies = currencyDao.getAll().associateBy { it.id }
+                txDetails.toTransactionInfoUiModel(currencies)
+            }
+            if (details != null) {
+                _selectedTransactionInfo.value = details
+            }
+        }
+    }
+
+    fun dismissTransactionActions() {
+        detailsLoadJob?.cancel()
+        detailsLoadJob = null
+        _selectedTransactionInfo.value = null
+    }
+
     private companion object {
         const val PAGE_SIZE = 60
         const val PREFETCH_DISTANCE = 20
@@ -522,5 +589,189 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
         formattedBalance = fromAccountBalance?.let { balance ->
             MoneyFormatter.formatAmount(balance, fromCurrency, addPlus = false, locale = locale)
         },
+    )
+}
+
+internal fun BlotterListItemUiModel.toPlaceholderTransactionInfoUiModel(): BlotterTransactionInfoUiModel =
+    BlotterTransactionInfoUiModel(
+        id = id,
+        kind = kind,
+        status = status,
+        datetime = datetime,
+        headerTitle = when (kind) {
+            BlotterEntryKind.TRANSFER, BlotterEntryKind.SPLIT -> null
+            else -> title.takeIf(String::isNotEmpty)
+        },
+        formattedPrimaryAmount = formattedAmount,
+        amountTone = amountTone,
+        fromAccountTitle = accountTitle,
+    )
+
+internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
+    currencies: Map<CurrencyId, Currency>,
+    locale: Locale = Locale.getDefault(),
+): BlotterTransactionInfoUiModel {
+    val tx = entry.transaction
+    val fromCurrency = currencies[entry.fromAccount.currencyId]
+    val toAccountRef = entry.toAccount
+    val isTransfer = tx.toAccountId != null && toAccountRef != null
+
+    val trimmedPayee = entry.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedCategory = entry.category?.title?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedProject = entry.projectTitle?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedNote = tx.note?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedLocation = entry.locationName?.trim()?.takeIf(String::isNotEmpty)
+    val trimmedAddress = locationResolvedAddress?.trim()?.takeIf(String::isNotEmpty)
+    val locationDisplay = when {
+        trimmedLocation != null && trimmedAddress != null && trimmedAddress != trimmedLocation ->
+            "$trimmedLocation ($trimmedAddress)"
+        trimmedLocation != null -> trimmedLocation
+        else -> null
+    }
+
+    val mappedAttributes = attributes.mapNotNull { attr ->
+        val name = attr.name?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+        val displayValue: AttributeDisplayValue? = when (attr.type) {
+            AttributeType.CHECKBOX -> {
+                val checked = attr.value.equals("true", ignoreCase = true)
+                val customLabels = attr.listValues
+                    ?.split(';')
+                    ?.map { it.trim() }
+                    ?.takeIf { it.size > 1 && it[0].isNotEmpty() && it[1].isNotEmpty() }
+                if (customLabels != null) {
+                    AttributeDisplayValue.Text(customLabels[if (checked) 0 else 1])
+                } else {
+                    AttributeDisplayValue.BooleanFlag(checked)
+                }
+            }
+            else -> attr.value?.trim()?.takeIf(String::isNotEmpty)?.let(AttributeDisplayValue::Text)
+        }
+        displayValue?.let { BlotterTransactionAttributeUiModel(name = name, value = it) }
+    }
+
+    if (isTransfer) {
+        val toCurrency = currencies[toAccountRef.currencyId]
+        return BlotterTransactionInfoUiModel(
+            id = tx.id,
+            kind = BlotterEntryKind.TRANSFER,
+            status = tx.status,
+            datetime = tx.datetime,
+            headerTitle = null,
+            formattedPrimaryAmount = BlotterFormatting.formatTransferAmount(
+                fromAmount = tx.fromAmount,
+                fromCurrency = fromCurrency,
+                toAmount = tx.toAmount,
+                toCurrency = toCurrency,
+                locale = locale,
+            ),
+            amountTone = BlotterAmountTone.TRANSFER,
+            fromAccountTitle = entry.fromAccount.title,
+            formattedFromAmount = MoneyFormatter.formatAmount(
+                amountMinorUnits = tx.fromAmount,
+                currency = fromCurrency,
+                addPlus = true,
+                locale = locale,
+            ),
+            toAccountTitle = toAccountRef.title,
+            formattedToAmount = MoneyFormatter.formatAmount(
+                amountMinorUnits = tx.toAmount,
+                currency = toCurrency,
+                addPlus = true,
+                locale = locale,
+            ),
+            payeeTitle = trimmedPayee,
+            categoryTitle = trimmedCategory,
+            projectTitle = trimmedProject,
+            locationDisplay = locationDisplay,
+            note = trimmedNote,
+            attributes = mappedAttributes,
+        )
+    }
+
+    val originalCurrency = tx.originalCurrencyId?.let { currencies[it] }
+    val kind = when {
+        tx.isSplitParent -> BlotterEntryKind.SPLIT
+        tx.fromAmount > 0L -> BlotterEntryKind.INCOME
+        tx.fromAmount < 0L -> BlotterEntryKind.EXPENSE
+        entry.category?.type == CategoryType.INCOME -> BlotterEntryKind.INCOME
+        entry.category?.type == CategoryType.EXPENSE -> BlotterEntryKind.EXPENSE
+        else -> BlotterEntryKind.NEUTRAL
+    }
+
+    val mappedSplits = splits.map { splitEntry ->
+        val splitTx = splitEntry.transaction
+        val splitFromCurrency = currencies[splitEntry.fromAccount.currencyId]
+        val splitToAccount = splitEntry.toAccount
+        val splitNote = splitTx.note?.trim()?.takeIf(String::isNotEmpty)
+
+        if (splitTx.toAccountId != null && splitToAccount != null) {
+            val splitToCurrency = currencies[splitToAccount.currencyId]
+            val baseLabel = BlotterFormatting.formatTransferTitle(
+                fromAccountTitle = splitEntry.fromAccount.title,
+                toAccountTitle = splitToAccount.title,
+            )
+            val label = if (splitNote != null) "$baseLabel ($splitNote)" else baseLabel
+            BlotterSplitInfoUiModel(
+                id = splitTx.id,
+                label = label,
+                formattedAmount = BlotterFormatting.formatTransferAmount(
+                    fromAmount = splitTx.fromAmount,
+                    fromCurrency = splitFromCurrency,
+                    toAmount = splitTx.toAmount,
+                    toCurrency = splitToCurrency,
+                    locale = locale,
+                ),
+                amountTone = BlotterAmountTone.TRANSFER,
+            )
+        } else {
+            val splitCategory = splitEntry.category?.title?.trim()?.takeIf(String::isNotEmpty)
+            val label = when {
+                splitCategory != null && splitNote != null -> "$splitCategory ($splitNote)"
+                splitCategory != null -> splitCategory
+                splitNote != null -> splitNote
+                else -> null
+            }
+            BlotterSplitInfoUiModel(
+                id = splitTx.id,
+                label = label,
+                formattedAmount = MoneyFormatter.formatAmount(
+                    amountMinorUnits = splitTx.fromAmount,
+                    currency = splitFromCurrency,
+                    addPlus = true,
+                    locale = locale,
+                ),
+                amountTone = BlotterAmountTone.ofAmount(splitTx.fromAmount),
+            )
+        }
+    }
+
+    return BlotterTransactionInfoUiModel(
+        id = tx.id,
+        kind = kind,
+        status = tx.status,
+        datetime = tx.datetime,
+        headerTitle = if (tx.isSplitParent) null else trimmedCategory,
+        formattedPrimaryAmount = MoneyFormatter.formatAmount(
+            amountMinorUnits = tx.fromAmount,
+            currency = fromCurrency,
+            addPlus = true,
+            locale = locale,
+        ),
+        amountTone = BlotterAmountTone.ofAmount(tx.fromAmount),
+        formattedOriginalAmount = originalCurrency?.let { currency ->
+            MoneyFormatter.formatAmount(
+                amountMinorUnits = tx.originalFromAmount,
+                currency = currency,
+                addPlus = true,
+                locale = locale,
+            )
+        },
+        fromAccountTitle = entry.fromAccount.title,
+        payeeTitle = trimmedPayee,
+        projectTitle = trimmedProject,
+        locationDisplay = locationDisplay,
+        note = trimmedNote,
+        splits = mappedSplits,
+        attributes = mappedAttributes,
     )
 }

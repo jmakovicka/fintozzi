@@ -102,6 +102,7 @@ internal fun BlotterScreen(
     val total by viewModel.total.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsState()
+    val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsState()
     val filterOptions = if (isFilterEnabled) {
         viewModel.filterOptions.collectAsState().value
     } else {
@@ -129,7 +130,7 @@ internal fun BlotterScreen(
         now = now,
         accountTitle = selectedAccountTitle ?: initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
-        onTransactionClick = {},
+        onTransactionClick = viewModel::selectTransaction,
         onSearchClick = {},
         onFilterClick = {
             if (isFilterEnabled) {
@@ -149,6 +150,18 @@ internal fun BlotterScreen(
         onNewFromTemplateClick = {},
         modifier = modifier,
     )
+
+    selectedTransactionInfo?.let { transactionInfo ->
+        BlotterActionsBottomSheet(
+            transaction = transactionInfo,
+            now = now,
+            onDismiss = viewModel::dismissTransactionActions,
+            onActionClick = {
+                // Actions are not wired yet.
+                viewModel.dismissTransactionActions()
+            },
+        )
+    }
 
     if (isFilterEnabled) {
         filterSheetPage?.let { initialPage ->
@@ -177,7 +190,7 @@ internal fun BlotterScreenContent(
     filter: BlotterFilterCriteria,
     filterOptions: BlotterFilterOptions,
     now: Instant,
-    onTransactionClick: (TransactionId) -> Unit,
+    onTransactionClick: (BlotterListItemUiModel) -> Unit,
     onSearchClick: () -> Unit,
     onFilterClick: () -> Unit,
     onEditFilterPage: (BlotterFilterPage) -> Unit,
@@ -327,7 +340,7 @@ internal fun BlotterScreenContent(
                                 item = item,
                                 formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
                                 isFuture = item.datetime > now,
-                                onClick = { onTransactionClick(item.id) },
+                                onClick = { onTransactionClick(item) },
                             )
                             if (index < itemCount - 1) {
                                 HorizontalDivider(
@@ -732,7 +745,7 @@ private fun EmptyBlotterState(
 }
 
 @Composable
-private fun blotterAmountColor(tone: BlotterAmountTone): Color = when (tone) {
+internal fun blotterAmountColor(tone: BlotterAmountTone): Color = when (tone) {
     BlotterAmountTone.POSITIVE -> LocalFintozziColors.current.positiveAmount
     BlotterAmountTone.NEGATIVE -> LocalFintozziColors.current.negativeAmount
     BlotterAmountTone.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -740,7 +753,7 @@ private fun blotterAmountColor(tone: BlotterAmountTone): Color = when (tone) {
 }
 
 @Composable
-private fun entryKindIconColor(kind: BlotterEntryKind): Color = when (kind) {
+internal fun entryKindIconColor(kind: BlotterEntryKind): Color = when (kind) {
     BlotterEntryKind.INCOME -> LocalFintozziColors.current.positiveAmount
     BlotterEntryKind.EXPENSE -> LocalFintozziColors.current.negativeAmount
     BlotterEntryKind.TRANSFER -> LocalFintozziColors.current.transferAmount
@@ -748,7 +761,7 @@ private fun entryKindIconColor(kind: BlotterEntryKind): Color = when (kind) {
     BlotterEntryKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-private fun BlotterEntryKind.icon(): ImageVector? = when (this) {
+internal fun BlotterEntryKind.icon(): ImageVector? = when (this) {
     BlotterEntryKind.INCOME -> Icons.Default.ArrowUpward
     BlotterEntryKind.EXPENSE -> Icons.Default.ArrowDownward
     BlotterEntryKind.TRANSFER -> Icons.Default.SwapHoriz
@@ -756,7 +769,7 @@ private fun BlotterEntryKind.icon(): ImageVector? = when (this) {
     BlotterEntryKind.NEUTRAL -> null
 }
 
-private fun formatBlotterDateTime(instant: Instant, formatter: DateTimeFormatter): String {
+internal fun formatBlotterDateTime(instant: Instant, formatter: DateTimeFormatter): String {
     val javaInstant = java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds())
     return formatter.format(javaInstant)
 }

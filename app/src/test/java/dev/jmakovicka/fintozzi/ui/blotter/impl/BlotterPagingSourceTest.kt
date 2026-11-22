@@ -1,7 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
 import androidx.paging.PagingSource
+import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -143,5 +146,186 @@ class BlotterPagingSourceTest {
         assertEquals("200.00 €", transferUi.formattedAmount)
         assertEquals(BlotterAmountTone.TRANSFER, transferUi.amountTone)
         assertEquals("800.00 € » 1,200.00 €", transferUi.formattedBalance)
+    }
+
+    @Test
+    fun `toTransactionInfoUiModel maps regular multi-currency, transfer, and split details`() {
+        val eur = Currency(
+            id = CurrencyId(1),
+            name = "EUR",
+            title = "Euro",
+            symbol = "€",
+            isDefault = true,
+            decimals = Currency.MAX_DECIMALS,
+            decimalSeparator = "'.'",
+            groupSeparator = "','",
+            symbolFormat = SymbolFormat.RIGHT_SPACE,
+        )
+        val usd = Currency(
+            id = CurrencyId(2),
+            name = "USD",
+            title = "US Dollar",
+            symbol = "$",
+            decimals = Currency.MAX_DECIMALS,
+            decimalSeparator = "'.'",
+            groupSeparator = "','",
+            symbolFormat = SymbolFormat.LEFT,
+        )
+        val currencies = mapOf(eur.id to eur, usd.id to usd)
+        val timestamp = Instant.fromEpochMilliseconds(1_763_683_200_000L)
+
+        // Regular multi-currency expense with attributes and location address
+        val expenseEntry = BlotterEntry(
+            transaction = Transaction(
+                id = TransactionId(20),
+                fromAccountId = AccountId(1),
+                fromAmount = -1_710,
+                originalCurrencyId = usd.id,
+                originalFromAmount = -1_850,
+                datetime = timestamp,
+                status = TransactionStatus.CLEARED,
+                note = "  Coffee before flight  ",
+            ),
+            fromAccount = BlotterEntry.Companion.Account("Travel Card", eur.id, true),
+            toAccount = null,
+            category = BlotterEntry.Companion.Category("Dining", null, CategoryType.EXPENSE),
+            projectTitle = "Autumn Trip",
+            locationName = "Terminal 2",
+            payeeTitle = "Airport Cafe",
+            fromAccountBalance = -70_000,
+            toAccountBalance = null,
+        )
+        val expenseInfo = BlotterTransactionDetails(
+            entry = expenseEntry,
+            splits = emptyList(),
+            attributes = listOf(
+                TransactionAttributeDetail("Reimbursable", AttributeType.CHECKBOX, null, "true"),
+                TransactionAttributeDetail("Receipt", AttributeType.CHECKBOX, "Attached;Missing", "false"),
+                TransactionAttributeDetail("Seat", AttributeType.TEXT, null, "14A"),
+                TransactionAttributeDetail("Empty", AttributeType.TEXT, null, "   "),
+            ),
+            locationResolvedAddress = "Prague Airport",
+        ).toTransactionInfoUiModel(currencies, Locale.US)
+
+        assertEquals("Dining", expenseInfo.headerTitle)
+        assertEquals("-17.10 €", expenseInfo.formattedPrimaryAmount)
+        assertEquals("-$18.50", expenseInfo.formattedOriginalAmount)
+        assertEquals("Travel Card", expenseInfo.fromAccountTitle)
+        assertEquals("Airport Cafe", expenseInfo.payeeTitle)
+        assertEquals("Autumn Trip", expenseInfo.projectTitle)
+        assertEquals("Terminal 2 (Prague Airport)", expenseInfo.locationDisplay)
+        assertEquals("Coffee before flight", expenseInfo.note)
+        assertEquals(
+            listOf(
+                BlotterTransactionAttributeUiModel("Reimbursable", AttributeDisplayValue.BooleanFlag(true)),
+                BlotterTransactionAttributeUiModel("Receipt", AttributeDisplayValue.Text("Missing")),
+                BlotterTransactionAttributeUiModel("Seat", AttributeDisplayValue.Text("14A")),
+            ),
+            expenseInfo.attributes,
+        )
+
+        // Cross-currency transfer
+        val transferEntry = BlotterEntry(
+            transaction = Transaction(
+                id = TransactionId(21),
+                fromAccountId = AccountId(1),
+                toAccountId = AccountId(2),
+                fromAmount = -10_000,
+                toAmount = 10_850,
+                datetime = timestamp,
+                status = TransactionStatus.RECONCILED,
+            ),
+            fromAccount = BlotterEntry.Companion.Account("Checking", eur.id, true),
+            toAccount = BlotterEntry.Companion.Account("USD Card", usd.id, true),
+            category = null,
+            projectTitle = null,
+            locationName = null,
+            payeeTitle = null,
+            fromAccountBalance = 90_000,
+            toAccountBalance = 10_850,
+        )
+        val transferInfo = BlotterTransactionDetails(
+            entry = transferEntry,
+            splits = emptyList(),
+            attributes = emptyList(),
+            locationResolvedAddress = null,
+        ).toTransactionInfoUiModel(currencies, Locale.US)
+
+        assertEquals(BlotterEntryKind.TRANSFER, transferInfo.kind)
+        assertNull(transferInfo.headerTitle)
+        assertEquals("100.00 € » $108.50", transferInfo.formattedPrimaryAmount)
+        assertEquals("Checking", transferInfo.fromAccountTitle)
+        assertEquals("-100.00 €", transferInfo.formattedFromAmount)
+        assertEquals("USD Card", transferInfo.toAccountTitle)
+        assertEquals("+$108.50", transferInfo.formattedToAmount)
+
+        // Split parent with regular + transfer child splits
+        val splitParent = expenseEntry.copy(
+            transaction = Transaction(
+                id = TransactionId(22),
+                fromAccountId = AccountId(1),
+                fromAmount = -12_000,
+                datetime = timestamp,
+                status = TransactionStatus.UNRECONCILED,
+                isSplitParent = true,
+            ),
+            category = null,
+            payeeTitle = "Superstore",
+            projectTitle = null,
+            locationName = null,
+        )
+        val regularSplit = BlotterEntry(
+            transaction = Transaction(
+                id = TransactionId(23),
+                parentId = TransactionId(22),
+                fromAccountId = AccountId(1),
+                fromAmount = -8_000,
+                datetime = timestamp,
+                note = "Produce",
+            ),
+            fromAccount = splitParent.fromAccount,
+            toAccount = null,
+            category = BlotterEntry.Companion.Category("Groceries", null, CategoryType.EXPENSE),
+            projectTitle = null,
+            locationName = null,
+            payeeTitle = null,
+            fromAccountBalance = null,
+            toAccountBalance = null,
+        )
+        val transferSplit = BlotterEntry(
+            transaction = Transaction(
+                id = TransactionId(24),
+                parentId = TransactionId(22),
+                fromAccountId = AccountId(1),
+                toAccountId = AccountId(3),
+                fromAmount = -4_000,
+                toAmount = 4_000,
+                datetime = timestamp,
+            ),
+            fromAccount = splitParent.fromAccount,
+            toAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
+            category = null,
+            projectTitle = null,
+            locationName = null,
+            payeeTitle = null,
+            fromAccountBalance = null,
+            toAccountBalance = null,
+        )
+        val splitInfo = BlotterTransactionDetails(
+            entry = splitParent,
+            splits = listOf(regularSplit, transferSplit),
+            attributes = emptyList(),
+            locationResolvedAddress = null,
+        ).toTransactionInfoUiModel(currencies, Locale.US)
+
+        assertEquals(BlotterEntryKind.SPLIT, splitInfo.kind)
+        assertNull(splitInfo.headerTitle)
+        assertEquals("-120.00 €", splitInfo.formattedPrimaryAmount)
+        assertEquals(2, splitInfo.splits.size)
+        assertEquals("Groceries (Produce)", splitInfo.splits[0].label)
+        assertEquals("-80.00 €", splitInfo.splits[0].formattedAmount)
+        assertEquals("Travel Card » Wallet", splitInfo.splits[1].label)
+        assertEquals("40.00 €", splitInfo.splits[1].formattedAmount)
+        assertEquals(BlotterAmountTone.TRANSFER, splitInfo.splits[1].amountTone)
     }
 }
