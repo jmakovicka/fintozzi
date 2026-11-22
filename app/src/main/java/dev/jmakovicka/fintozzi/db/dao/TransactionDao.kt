@@ -59,7 +59,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         parentId: TransactionId,
         parentType: TransactionType,
         newSplits: List<Transaction>
-    ) {
+    ): List<Transaction> {
         val oldSplits = getSplitsForTransaction(parentId)
 
         // Delete old splits that are no longer present
@@ -70,6 +70,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
 
         // Upsert the new/updated splits
+        val persistedSplits = ArrayList<Transaction>(newSplits.size)
         for (splitToUpsert in newSplits) {
             val splitWithParent = splitToUpsert.copy(parentId = parentId, type = parentType)
             val oldSplit = oldSplits.find { it.id == splitWithParent.id }
@@ -78,7 +79,9 @@ abstract class TransactionDao : TransactionSummaryDao() {
             val newSplit = if (splitWithParent.id == TransactionId(0)) splitWithParent.copy(id = newId) else splitWithParent
 
             updateAccountBalance(oldSplit, newSplit)
+            persistedSplits.add(newSplit)
         }
+        return persistedSplits
     }
 
     @RoomTransaction
@@ -109,7 +112,13 @@ abstract class TransactionDao : TransactionSummaryDao() {
     open suspend fun upsertTransaction(
         transaction: Transaction,
         splits: List<Transaction> = emptyList()
-    ): Transaction {
+    ): Transaction = upsertTransactionWithSplits(transaction, splits).first
+
+    @RoomTransaction
+    open suspend fun upsertTransactionWithSplits(
+        transaction: Transaction,
+        splits: List<Transaction> = emptyList()
+    ): Pair<Transaction, List<Transaction>> {
         checkSplits(transaction, splits)
 
         val oldTransaction = if (transaction.id != TransactionId(0)) getTransaction(transaction.id) else null
@@ -120,8 +129,8 @@ abstract class TransactionDao : TransactionSummaryDao() {
             isSplitParent = splits.isNotEmpty()
         ) else transaction.copy(isSplitParent = splits.isNotEmpty())
         updateAccountBalance(oldTransaction, finalTransaction)
-        upsertSplits(finalTransaction.id, finalTransaction.type, splits)
-        return finalTransaction
+        val persistedSplits = upsertSplits(finalTransaction.id, finalTransaction.type, splits)
+        return finalTransaction to persistedSplits
     }
 
     private suspend fun updateAccountBalance(
@@ -137,7 +146,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @Query("SELECT * FROM `Transaction` WHERE id = :transactionId")
     abstract suspend fun getTransaction(transactionId: TransactionId): Transaction?
 
-    @Query("SELECT * FROM `Transaction` WHERE parentId = :transactionId")
+    @Query("SELECT * FROM `Transaction` WHERE parentId = :transactionId ORDER BY id ASC")
     abstract suspend fun getSplitsForTransaction(transactionId: TransactionId): List<Transaction>
 
     @Query("SELECT * FROM `Transaction`")

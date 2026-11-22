@@ -94,6 +94,9 @@ import kotlin.time.Instant
 @Composable
 internal fun BlotterScreen(
     viewModel: BlotterViewModel,
+    onEditTransactionClick: (TransactionId) -> Unit,
+    onNewTransactionClick: (AccountId?) -> Unit,
+    onNewTransferClick: (AccountId?) -> Unit,
     modifier: Modifier = Modifier,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = viewModel.isFilterEditable,
@@ -145,8 +148,8 @@ internal fun BlotterScreen(
         onUpdateFilter = viewModel::applyFilter,
         onClearFilters = viewModel::clearFilter,
         onTotalClick = {},
-        onNewTransactionClick = {},
-        onNewTransferClick = {},
+        onNewTransactionClick = { onNewTransactionClick(filter.accountId) },
+        onNewTransferClick = { onNewTransferClick(filter.accountId) },
         onNewFromTemplateClick = {},
         modifier = modifier,
     )
@@ -156,9 +159,11 @@ internal fun BlotterScreen(
             transaction = transactionInfo,
             now = now,
             onDismiss = viewModel::dismissTransactionActions,
-            onActionClick = {
-                // Actions are not wired yet.
+            onActionClick = { action ->
                 viewModel.dismissTransactionActions()
+                if (action == BlotterQuickAction.EDIT) {
+                    onEditTransactionClick(transactionInfo.id)
+                }
             },
         )
     }

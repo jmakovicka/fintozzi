@@ -11,6 +11,8 @@ import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.account.api.AccountEditNavKey
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -32,6 +34,22 @@ internal fun EntryProviderScope<NavKey>.accountEntryBuilder(
             },
             onEditAccountClick = { accountId ->
                 navigator.navigate(AccountEditNavKey(accountId = accountId.value))
+            },
+            onNewTransactionClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                        preselectedAccountId = accountId.value,
+                    ),
+                )
+            },
+            onNewTransferClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSFER,
+                        preselectedAccountId = accountId.value,
+                    ),
+                )
             },
         )
     }

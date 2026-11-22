@@ -84,6 +84,8 @@ internal fun AccountScreen(
     onAccountClick: (AccountId, String) -> Unit,
     onCreateAccountClick: () -> Unit,
     onEditAccountClick: (AccountId) -> Unit,
+    onNewTransactionClick: (AccountId) -> Unit,
+    onNewTransferClick: (AccountId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
@@ -94,6 +96,8 @@ internal fun AccountScreen(
         onAccountClick = onAccountClick,
         onCreateAccountClick = onCreateAccountClick,
         onEditAccountClick = onEditAccountClick,
+        onNewTransactionClick = onNewTransactionClick,
+        onNewTransferClick = onNewTransferClick,
         onTotalClick = {},
         modifier = modifier,
     )
@@ -106,6 +110,8 @@ internal fun AccountScreenContent(
     onAccountClick: (AccountId, String) -> Unit,
     onCreateAccountClick: () -> Unit,
     onEditAccountClick: (AccountId) -> Unit,
+    onNewTransactionClick: (AccountId) -> Unit,
+    onNewTransferClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -224,8 +230,11 @@ internal fun AccountScreenContent(
             onDismiss = { actionsAccount = null },
             onActionClick = { action ->
                 actionsAccount = null
-                if (action == AccountQuickAction.EDIT) {
-                    onEditAccountClick(selectedAccount.id)
+                when (action) {
+                    AccountQuickAction.EDIT -> onEditAccountClick(selectedAccount.id)
+                    AccountQuickAction.NEW_TRANSACTION -> onNewTransactionClick(selectedAccount.id)
+                    AccountQuickAction.NEW_TRANSFER -> onNewTransferClick(selectedAccount.id)
+                    else -> Unit
                 }
             },
         )
@@ -626,6 +635,8 @@ private fun AccountScreenLightPreview() {
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onEditAccountClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
                 onTotalClick = {},
             )
         }
@@ -642,6 +653,8 @@ private fun AccountScreenDarkPreview() {
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onEditAccountClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
                 onTotalClick = {},
             )
         }
@@ -658,6 +671,8 @@ private fun AccountScreenEmptyPreview() {
                 onAccountClick = { _, _ -> },
                 onCreateAccountClick = {},
                 onEditAccountClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
                 onTotalClick = {},
             )
         }

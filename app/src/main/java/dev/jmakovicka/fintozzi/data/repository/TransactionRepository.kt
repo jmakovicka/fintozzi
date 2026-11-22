@@ -1,0 +1,246 @@
+package dev.jmakovicka.fintozzi.data.repository
+
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.db.MainDatabase
+import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+data class LoadedSplitForEdit(
+    val transaction: Transaction,
+    val attributes: Map<AttributeId, String?>,
+)
+
+data class LoadedTransactionForEdit(
+    val transaction: Transaction,
+    val attributes: Map<AttributeId, String?>,
+    val splits: List<LoadedSplitForEdit>,
+)
+
+data class SplitDraftForSave(
+    val existingId: TransactionId = TransactionId(0),
+    val categoryId: CategoryId? = null,
+    val toAccountId: AccountId? = null,
+    val projectId: ProjectId? = null,
+    val note: String? = null,
+    val fromAmount: Long = 0L,
+    val toAmount: Long = 0L,
+    val originalCurrencyId: CurrencyId? = null,
+    val originalFromAmount: Long = 0L,
+    val attributes: Map<AttributeId, String?> = emptyMap(),
+)
+
+data class TransactionDraftForSave(
+    val existingId: TransactionId = TransactionId(0),
+    val fromAccountId: AccountId,
+    val toAccountId: AccountId? = null,
+    val categoryId: CategoryId? = null,
+    val payeeId: PayeeId? = null,
+    val projectId: ProjectId? = null,
+    val locationId: LocationId? = null,
+    val note: String? = null,
+    val fromAmount: Long = 0L,
+    val toAmount: Long = 0L,
+    val datetime: Instant,
+    val type: TransactionType = TransactionType.REGULAR,
+    val templateName: String? = null,
+    val status: TransactionStatus = TransactionStatus.UNRECONCILED,
+    val originalCurrencyId: CurrencyId? = null,
+    val originalFromAmount: Long = 0L,
+    val attributes: Map<AttributeId, String?> = emptyMap(),
+    val splits: List<SplitDraftForSave> = emptyList(),
+    val preservedRecurrence: String? = null,
+    val preservedNotificationOptions: String? = null,
+    val preservedLastRecurrence: Long? = null,
+    val preservedProvider: String? = null,
+    val preservedAccuracy: Double = 0.0,
+    val preservedLatitude: Double = 0.0,
+    val preservedLongitude: Double = 0.0,
+    val preservedAttachedPicture: String? = null,
+    val preservedBlobKey: String? = null,
+    val preservedIsCCardPayment: Boolean = false,
+    val preservedRemoteKey: String? = null,
+)
+
+@Singleton
+class TransactionRepository @Inject constructor(
+    private val database: MainDatabase,
+    private val transactionDao: TransactionDao,
+    private val transactionAttributeDao: TransactionAttributeDao,
+    private val exchangeRateDao: CurrencyExchangeRateDao,
+) {
+    /**
+     * Loads a transaction (redirecting a split child to its parent, matching Financisto) together
+     * with its splits and transaction attributes.
+     */
+    suspend fun loadTransactionForEdit(transactionId: TransactionId): LoadedTransactionForEdit? {
+        val raw = transactionDao.getTransaction(transactionId) ?: return null
+        val parent = raw.parentId?.let { parentId ->
+            transactionDao.getTransaction(parentId)
+        } ?: raw
+
+        val splits = transactionDao.getSplitsForTransaction(parent.id)
+        val allIds = buildList(splits.size + 1) {
+            add(parent.id)
+            splits.forEach { add(it.id) }
+        }
+        val attrsByTxId = transactionAttributeDao.getForTransactions(allIds)
+            .groupBy { it.transactionId }
+            .mapValues { (_, list) -> list.associate { it.attributeId to it.value } }
+
+        return LoadedTransactionForEdit(
+            transaction = parent,
+            attributes = attrsByTxId[parent.id].orEmpty(),
+            splits = splits.map { split ->
+                LoadedSplitForEdit(
+                    transaction = split,
+                    attributes = attrsByTxId[split.id].orEmpty(),
+                )
+            },
+        )
+    }
+
+    suspend fun findLatestExchangeRate(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+    ): Double? {
+        if (fromCurrencyId == toCurrencyId) return 1.0
+        val record = exchangeRateDao.findLatestRateBetween(fromCurrencyId, toCurrencyId) ?: return null
+        if (!record.rate.isFinite() || record.rate <= 0.0) return null
+        return if (record.fromCurrencyId == fromCurrencyId && record.toCurrencyId == toCurrencyId) {
+            record.rate
+        } else {
+            1.0 / record.rate
+        }
+    }
+
+    suspend fun saveTransaction(
+        draft: TransactionDraftForSave,
+        now: Instant = Clock.System.now(),
+    ): TransactionId {
+        val isSplit = draft.splits.isNotEmpty()
+        val parentEntity = Transaction(
+            id = draft.existingId,
+            fromAccountId = draft.fromAccountId,
+            toAccountId = if (isSplit) null else draft.toAccountId,
+            categoryId = if (isSplit) null else draft.categoryId,
+            projectId = if (isSplit) null else draft.projectId,
+            locationId = draft.locationId,
+            note = draft.note?.trim()?.takeIf(String::isNotEmpty),
+            fromAmount = draft.fromAmount,
+            toAmount = if (isSplit) 0L else draft.toAmount,
+            datetime = draft.datetime,
+            provider = draft.preservedProvider,
+            accuracy = draft.preservedAccuracy,
+            latitude = draft.preservedLatitude,
+            longitude = draft.preservedLongitude,
+            type = draft.type,
+            isSplitParent = isSplit,
+            templateName = if (draft.type == TransactionType.TEMPLATE || draft.type == TransactionType.SCHEDULED) {
+                draft.templateName?.trim()?.takeIf(String::isNotEmpty)
+            } else {
+                null
+            },
+            recurrence = draft.preservedRecurrence,
+            notificationOptions = draft.preservedNotificationOptions,
+            status = draft.status,
+            attachedPicture = draft.preservedAttachedPicture,
+            isCCardPayment = draft.preservedIsCCardPayment,
+            lastRecurrence = draft.preservedLastRecurrence,
+            payeeId = draft.payeeId,
+            parentId = null,
+            updateDatetime = now,
+            remoteKey = draft.preservedRemoteKey,
+            originalCurrencyId = draft.originalCurrencyId,
+            originalFromAmount = if (draft.originalCurrencyId != null) draft.originalFromAmount else 0L,
+            blobKey = draft.preservedBlobKey,
+        )
+
+        val splitEntities = draft.splits.map { split ->
+            Transaction(
+                id = split.existingId,
+                fromAccountId = draft.fromAccountId,
+                toAccountId = split.toAccountId,
+                categoryId = if (split.toAccountId != null) null else split.categoryId,
+                projectId = split.projectId,
+                locationId = null,
+                note = split.note?.trim()?.takeIf(String::isNotEmpty),
+                fromAmount = split.fromAmount,
+                toAmount = if (split.toAccountId != null) split.toAmount else 0L,
+                datetime = draft.datetime,
+                type = draft.type,
+                isSplitParent = false,
+                status = draft.status,
+                payeeId = draft.payeeId,
+                parentId = null, // assigned by TransactionDao.upsertSplits
+                updateDatetime = now,
+                originalCurrencyId = split.originalCurrencyId,
+                originalFromAmount = if (split.originalCurrencyId != null) split.originalFromAmount else 0L,
+            )
+        }
+
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
+                    transaction = parentEntity,
+                    splits = splitEntities,
+                )
+
+                // Replace parent transaction attributes
+                transactionAttributeDao.deleteForTransaction(savedParent.id)
+                if (!isSplit) {
+                    val parentAttrs = draft.attributes.toTransactionAttributes(savedParent.id)
+                    if (parentAttrs.isNotEmpty()) {
+                        transactionAttributeDao.insertAll(parentAttrs)
+                    }
+                }
+
+                // Replace attributes for each persisted split
+                savedSplits.forEachIndexed { index, savedSplit ->
+                    transactionAttributeDao.deleteForTransaction(savedSplit.id)
+                    val splitDraft = draft.splits.getOrNull(index) ?: return@forEachIndexed
+                    if (splitDraft.toAccountId == null) {
+                        val splitAttrs = splitDraft.attributes.toTransactionAttributes(savedSplit.id)
+                        if (splitAttrs.isNotEmpty()) {
+                            transactionAttributeDao.insertAll(splitAttrs)
+                        }
+                    }
+                }
+
+                savedParent.id
+            }
+        }
+    }
+}
+
+private fun Map<AttributeId, String?>.toTransactionAttributes(
+    transactionId: TransactionId,
+): List<TransactionAttribute> = entries.mapNotNull { (attributeId, rawValue) ->
+    val value = rawValue?.trim()
+    if (value.isNullOrEmpty()) {
+        null
+    } else {
+        TransactionAttribute(
+            transactionId = transactionId,
+            attributeId = attributeId,
+            value = value,
+        )
+    }
+}

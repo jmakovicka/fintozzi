@@ -5,6 +5,7 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CategoryAttributeDao {
@@ -16,4 +17,7 @@ interface CategoryAttributeDao {
 
     @Query("SELECT * FROM CategoryAttribute")
     suspend fun getAll(): List<CategoryAttribute>
+
+    @Query("SELECT * FROM CategoryAttribute")
+    fun observeAll(): Flow<List<CategoryAttribute>>
 }

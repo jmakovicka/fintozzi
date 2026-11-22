@@ -1,0 +1,1873 @@
+package dev.jmakovicka.fintozzi.ui.blotter.impl
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
+import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
+import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
+import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
+import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.data.transaction.CategoryAttributeResolver
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
+import dev.jmakovicka.fintozzi.data.transaction.SplitAdjuster
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.AttributeDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.LocationDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+internal data class SplitItemDraft(
+    val localId: Long,
+    val existingId: TransactionId = TransactionId(0),
+    val isTransfer: Boolean = false,
+    val categoryId: CategoryId? = null,
+    val toAccountId: AccountId? = null,
+    /**
+     * Signed amount in the parent transaction's active currency (original currency when parent is
+     * multi-currency, otherwise fromAccount's currency).
+     */
+    val fromAmount: Long = 0L,
+    /**
+     * Positive destination amount in `toAccount`'s currency when [isTransfer] is true.
+     */
+    val toAmount: Long = 0L,
+    val projectId: ProjectId? = null,
+    val note: String = "",
+    val attributes: Map<AttributeId, String?> = emptyMap(),
+)
+
+internal data class SplitEditorDialogState(
+    val localId: Long,
+    val existingId: TransactionId = TransactionId(0),
+    val isNew: Boolean = true,
+    val isTransfer: Boolean = false,
+    val categoryId: CategoryId? = null,
+    val toAccountId: AccountId? = null,
+    val fromAmountText: String = "",
+    val isExpense: Boolean = true,
+    val toAmountText: String = "",
+    val rateText: String = "",
+    val projectId: ProjectId? = null,
+    val note: String = "",
+    val attributeValues: Map<AttributeId, String?> = emptyMap(),
+    /**
+     * Available unsplit budget including this split's previous contribution.
+     * Remaining unsplit = [baseUnsplitAmount] - currentSignedFromAmount.
+     */
+    val baseUnsplitAmount: Long = 0L,
+    val toAccountError: Boolean = false,
+    val sameAccountError: Boolean = false,
+    val fromAmountError: Boolean = false,
+    val toAmountError: Boolean = false,
+)
+
+internal data class PreservedLegacyFields(
+    val recurrence: String? = null,
+    val notificationOptions: String? = null,
+    val lastRecurrence: Long? = null,
+    val provider: String? = null,
+    val accuracy: Double = 0.0,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val attachedPicture: String? = null,
+    val blobKey: String? = null,
+    val isCCardPayment: Boolean = false,
+    val remoteKey: String? = null,
+)
+
+internal data class TransactionEditUiState(
+    val isEditMode: Boolean = false,
+    val editingTransactionId: TransactionId = TransactionId(0),
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
+    val savedAndNewCount: Int = 0,
+    val transactionNotFound: Boolean = false,
+    val mode: TransactionEditorMode = TransactionEditorMode.TRANSACTION,
+    val transactionType: TransactionType = TransactionType.REGULAR,
+    val status: TransactionStatus = TransactionStatus.UNRECONCILED,
+    val datetime: Instant = Clock.System.now(),
+    val templateName: String = "",
+    val fromAccountId: AccountId? = null,
+    val toAccountId: AccountId? = null,
+    val payeeId: PayeeId? = null,
+    /**
+     * Financisto's default `ntsl_show_payee_in_transfers` is false; if an existing transfer already
+     * carries a payee we reveal the field so editing it never silently drops data.
+     */
+    val showPayeeInTransfer: Boolean = false,
+    val categoryId: CategoryId? = null,
+    val isSplitMode: Boolean = false,
+    val originalCurrencyId: CurrencyId? = null,
+    val primaryAmountText: String = "",
+    val isExpense: Boolean = true,
+    val secondaryAmountText: String = "",
+    val rateText: String = "",
+    val locationId: LocationId? = null,
+    val note: String = "",
+    val projectId: ProjectId? = null,
+    val attributeValues: Map<AttributeId, String?> = emptyMap(),
+    val splits: List<SplitItemDraft> = emptyList(),
+    val splitEditor: SplitEditorDialogState? = null,
+    val preservedLegacyFields: PreservedLegacyFields = PreservedLegacyFields(),
+    // Reference data
+    val accounts: List<Account> = emptyList(),
+    val currencies: List<Currency> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val categoryTree: List<CategoryTreeNode> = emptyList(),
+    val payees: List<Payee> = emptyList(),
+    val projects: List<Project> = emptyList(),
+    val locations: List<Location> = emptyList(),
+    val attributes: List<Attribute> = emptyList(),
+    val categoryAttributes: List<CategoryAttribute> = emptyList(),
+    // Validation errors
+    val templateNameError: Boolean = false,
+    val fromAccountError: Boolean = false,
+    val toAccountError: Boolean = false,
+    val sameAccountError: Boolean = false,
+    val primaryAmountError: Boolean = false,
+    val secondaryAmountError: Boolean = false,
+    val splitsEmptyError: Boolean = false,
+    val unsplitAmountError: Boolean = false,
+) {
+    val isTemplate: Boolean
+        get() = transactionType == TransactionType.TEMPLATE
+
+    val isDateTimeEnabled: Boolean
+        get() = transactionType != TransactionType.TEMPLATE
+
+    val currenciesById: Map<CurrencyId, Currency>
+        get() = currencies.associateBy { it.id }
+
+    val accountsById: Map<AccountId, Account>
+        get() = accounts.associateBy { it.id }
+
+    val categoriesById: Map<CategoryId, Category>
+        get() = categories.associateBy { it.id }
+
+    val fromAccount: Account?
+        get() = fromAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
+
+    val toAccount: Account?
+        get() = toAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
+
+    val fromAccountCurrency: Currency?
+        get() = fromAccount?.currencyId?.let { cid -> currencies.firstOrNull { it.id == cid } }
+
+    val toAccountCurrency: Currency?
+        get() = toAccount?.currencyId?.let { cid -> currencies.firstOrNull { it.id == cid } }
+
+    val selectedOriginalCurrency: Currency?
+        get() = originalCurrencyId?.let { cid -> currencies.firstOrNull { it.id == cid } }
+
+    val isMultiCurrency: Boolean
+        get() = when (mode) {
+            TransactionEditorMode.TRANSACTION -> {
+                val accountCurrency = fromAccountCurrency
+                val origCurrency = selectedOriginalCurrency
+                accountCurrency != null && origCurrency != null && origCurrency.id != accountCurrency.id
+            }
+            TransactionEditorMode.TRANSFER -> {
+                val fromCurr = fromAccountCurrency
+                val toCurr = toAccountCurrency
+                fromCurr != null && toCurr != null && fromCurr.id != toCurr.id
+            }
+        }
+
+    /**
+     * Currency of the primary amount input (original currency for multi-currency transaction,
+     * otherwise `fromAccount`'s currency).
+     */
+    val primaryCurrency: Currency?
+        get() = when (mode) {
+            TransactionEditorMode.TRANSACTION -> if (isMultiCurrency) selectedOriginalCurrency else fromAccountCurrency
+            TransactionEditorMode.TRANSFER -> fromAccountCurrency
+        }
+
+    /**
+     * Currency of the secondary amount input when [isMultiCurrency] is true
+     * (`fromAccount`'s currency for transactions, `toAccount`'s currency for transfers).
+     */
+    val secondaryCurrency: Currency?
+        get() = when (mode) {
+            TransactionEditorMode.TRANSACTION -> fromAccountCurrency
+            TransactionEditorMode.TRANSFER -> toAccountCurrency
+        }
+
+    val activeAttributes: List<Attribute>
+        get() = if (isSplitMode) {
+            emptyList()
+        } else {
+            CategoryAttributeResolver.attributesForCategory(
+                categoryId = categoryId,
+                categories = categories,
+                categoryAttributes = categoryAttributes,
+                attributes = attributes,
+            )
+        }
+
+    val signedPrimaryAmountMinorUnits: Long?
+        get() {
+            val magnitude = MoneyFormatter.parseAmountToMinorUnits(primaryAmountText)
+                ?.takeIf { it >= 0L } ?: return null
+            return when (mode) {
+                TransactionEditorMode.TRANSFER -> if (magnitude == 0L) 0L else -magnitude
+                TransactionEditorMode.TRANSACTION -> when {
+                    magnitude == 0L -> 0L
+                    isExpense -> -magnitude
+                    else -> magnitude
+                }
+            }
+        }
+
+    val unsplitAmountMinorUnits: Long
+        get() {
+            val parentAmount = signedPrimaryAmountMinorUnits ?: 0L
+            return parentAmount - splits.sumOf { it.fromAmount }
+        }
+
+    val canAddSplitTransfer: Boolean
+        get() = mode == TransactionEditorMode.TRANSACTION && !isMultiCurrency
+}
+
+internal sealed interface TransactionValidationResult {
+    data class Valid(val draft: TransactionDraftForSave) : TransactionValidationResult
+
+    data class Invalid(
+        val templateNameError: Boolean = false,
+        val fromAccountError: Boolean = false,
+        val toAccountError: Boolean = false,
+        val sameAccountError: Boolean = false,
+        val primaryAmountError: Boolean = false,
+        val secondaryAmountError: Boolean = false,
+        val splitsEmptyError: Boolean = false,
+        val unsplitAmountError: Boolean = false,
+    ) : TransactionValidationResult
+}
+
+internal fun validateTransactionEditState(
+    state: TransactionEditUiState,
+): TransactionValidationResult {
+    val templateNameError = state.isTemplate && state.templateName.trim().isEmpty()
+    val fromAccountId = state.fromAccountId
+    val fromAccountError = fromAccountId == null
+
+    val toAccountId = if (state.mode == TransactionEditorMode.TRANSFER) state.toAccountId else null
+    val toAccountError = state.mode == TransactionEditorMode.TRANSFER && toAccountId == null
+    val sameAccountError = state.mode == TransactionEditorMode.TRANSFER &&
+        fromAccountId != null &&
+        toAccountId != null &&
+        fromAccountId == toAccountId
+
+    val primaryMagnitude = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
+        ?.takeIf { it >= 0L }
+    val primaryAmountError = primaryMagnitude == null
+
+    val secondaryMagnitude = if (state.isMultiCurrency) {
+        MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText)?.takeIf { it >= 0L }
+    } else {
+        0L
+    }
+    val secondaryAmountError = state.isMultiCurrency && secondaryMagnitude == null
+
+    val isSplit = state.mode == TransactionEditorMode.TRANSACTION && state.isSplitMode
+    val splitsEmptyError = isSplit && state.splits.isEmpty()
+
+    val signedPrimary = if (primaryMagnitude != null) {
+        when (state.mode) {
+            TransactionEditorMode.TRANSFER -> if (primaryMagnitude == 0L) 0L else -primaryMagnitude
+            TransactionEditorMode.TRANSACTION -> when {
+                primaryMagnitude == 0L -> 0L
+                state.isExpense -> -primaryMagnitude
+                else -> primaryMagnitude
+            }
+        }
+    } else {
+        0L
+    }
+
+    val unsplitAmountError = isSplit &&
+        !splitsEmptyError &&
+        primaryMagnitude != null &&
+        (signedPrimary - state.splits.sumOf { it.fromAmount }) != 0L
+
+    if (
+        templateNameError ||
+        fromAccountError ||
+        toAccountError ||
+        sameAccountError ||
+        primaryAmountError ||
+        secondaryAmountError ||
+        splitsEmptyError ||
+        unsplitAmountError
+    ) {
+        return TransactionValidationResult.Invalid(
+            templateNameError = templateNameError,
+            fromAccountError = fromAccountError,
+            toAccountError = toAccountError,
+            sameAccountError = sameAccountError,
+            primaryAmountError = primaryAmountError,
+            secondaryAmountError = secondaryAmountError,
+            splitsEmptyError = splitsEmptyError,
+            unsplitAmountError = unsplitAmountError,
+        )
+    }
+
+    val resolvedFromAccountId = fromAccountId
+    val resolvedPrimaryMag = primaryMagnitude
+    val resolvedSecondaryMag = secondaryMagnitude ?: 0L
+
+    val finalFromAmount: Long
+    val finalToAmount: Long
+    val finalOriginalCurrencyId: CurrencyId?
+    val finalOriginalFromAmount: Long
+
+    when (state.mode) {
+        TransactionEditorMode.TRANSFER -> {
+            finalFromAmount = if (resolvedPrimaryMag == 0L) 0L else -resolvedPrimaryMag
+            finalToAmount = if (state.isMultiCurrency) resolvedSecondaryMag else resolvedPrimaryMag
+            finalOriginalCurrencyId = null
+            finalOriginalFromAmount = 0L
+        }
+        TransactionEditorMode.TRANSACTION -> {
+            val signedSign = if (state.isExpense) -1L else 1L
+            if (state.isMultiCurrency) {
+                finalOriginalCurrencyId = state.originalCurrencyId
+                finalOriginalFromAmount = if (resolvedPrimaryMag == 0L) 0L else signedSign * resolvedPrimaryMag
+                finalFromAmount = if (resolvedSecondaryMag == 0L) 0L else signedSign * resolvedSecondaryMag
+                finalToAmount = 0L
+            } else {
+                finalOriginalCurrencyId = null
+                finalOriginalFromAmount = 0L
+                finalFromAmount = if (resolvedPrimaryMag == 0L) 0L else signedSign * resolvedPrimaryMag
+                finalToAmount = 0L
+            }
+        }
+    }
+
+    val splitDrafts = if (isSplit) {
+        if (finalOriginalCurrencyId != null) {
+            val convertedAccountAmounts = ExchangeRateMath.distributeMultiCurrencySplitAmounts(
+                parentOriginalAmount = finalOriginalFromAmount,
+                parentAccountAmount = finalFromAmount,
+                splitOriginalAmounts = state.splits.map { it.fromAmount },
+            )
+            state.splits.mapIndexed { index, split ->
+                val splitAttrIds = CategoryAttributeResolver.attributesForCategory(
+                    categoryId = split.categoryId,
+                    categories = state.categories,
+                    categoryAttributes = state.categoryAttributes,
+                    attributes = state.attributes,
+                ).mapTo(HashSet()) { it.id }
+                SplitDraftForSave(
+                    existingId = split.existingId,
+                    categoryId = if (split.isTransfer) null else split.categoryId,
+                    toAccountId = if (split.isTransfer) split.toAccountId else null,
+                    projectId = split.projectId,
+                    note = split.note,
+                    fromAmount = convertedAccountAmounts[index],
+                    toAmount = if (split.isTransfer) split.toAmount else 0L,
+                    originalCurrencyId = finalOriginalCurrencyId,
+                    originalFromAmount = split.fromAmount,
+                    attributes = if (split.isTransfer) {
+                        emptyMap()
+                    } else {
+                        split.attributes.filterKeys { it in splitAttrIds }
+                    },
+                )
+            }
+        } else {
+            state.splits.map { split ->
+                val splitAttrIds = CategoryAttributeResolver.attributesForCategory(
+                    categoryId = split.categoryId,
+                    categories = state.categories,
+                    categoryAttributes = state.categoryAttributes,
+                    attributes = state.attributes,
+                ).mapTo(HashSet()) { it.id }
+                SplitDraftForSave(
+                    existingId = split.existingId,
+                    categoryId = if (split.isTransfer) null else split.categoryId,
+                    toAccountId = if (split.isTransfer) split.toAccountId else null,
+                    projectId = split.projectId,
+                    note = split.note,
+                    fromAmount = split.fromAmount,
+                    toAmount = if (split.isTransfer) split.toAmount else 0L,
+                    originalCurrencyId = null,
+                    originalFromAmount = 0L,
+                    attributes = if (split.isTransfer) {
+                        emptyMap()
+                    } else {
+                        split.attributes.filterKeys { it in splitAttrIds }
+                    },
+                )
+            }
+        }
+    } else {
+        emptyList()
+    }
+
+    val activeAttrIds = state.activeAttributes.mapTo(HashSet()) { it.id }
+    val filteredParentAttributes = if (isSplit) {
+        emptyMap()
+    } else {
+        state.attributeValues.filterKeys { it in activeAttrIds }
+    }
+
+    val finalPayeeId = when (state.mode) {
+        TransactionEditorMode.TRANSACTION -> state.payeeId
+        TransactionEditorMode.TRANSFER -> if (state.showPayeeInTransfer) state.payeeId else null
+    }
+
+    val preserved = state.preservedLegacyFields
+
+    return TransactionValidationResult.Valid(
+        draft = TransactionDraftForSave(
+            existingId = if (state.isEditMode) state.editingTransactionId else TransactionId(0),
+            fromAccountId = resolvedFromAccountId,
+            toAccountId = toAccountId,
+            categoryId = if (isSplit) null else state.categoryId,
+            payeeId = finalPayeeId,
+            projectId = if (isSplit) null else state.projectId,
+            locationId = state.locationId,
+            note = state.note,
+            fromAmount = finalFromAmount,
+            toAmount = finalToAmount,
+            datetime = state.datetime,
+            type = state.transactionType,
+            templateName = if (state.isTemplate) state.templateName else null,
+            status = state.status,
+            originalCurrencyId = finalOriginalCurrencyId,
+            originalFromAmount = finalOriginalFromAmount,
+            attributes = filteredParentAttributes,
+            splits = splitDrafts,
+            preservedRecurrence = preserved.recurrence,
+            preservedNotificationOptions = preserved.notificationOptions,
+            preservedLastRecurrence = preserved.lastRecurrence,
+            preservedProvider = preserved.provider,
+            preservedAccuracy = preserved.accuracy,
+            preservedLatitude = preserved.latitude,
+            preservedLongitude = preserved.longitude,
+            preservedAttachedPicture = preserved.attachedPicture,
+            preservedBlobKey = preserved.blobKey,
+            preservedIsCCardPayment = preserved.isCCardPayment,
+            preservedRemoteKey = preserved.remoteKey,
+        ),
+    )
+}
+
+@HiltViewModel(assistedFactory = TransactionEditViewModel.Factory::class)
+internal class TransactionEditViewModel @AssistedInject constructor(
+    private val transactionRepository: TransactionRepository,
+    private val accountDao: AccountDao,
+    private val currencyDao: CurrencyDao,
+    private val categoryDao: CategoryDao,
+    private val payeeDao: PayeeDao,
+    private val projectDao: ProjectDao,
+    private val locationDao: LocationDao,
+    private val attributeDao: AttributeDao,
+    private val categoryAttributeDao: CategoryAttributeDao,
+    @Assisted("transactionId") private val editingTransactionId: Long?,
+    @Assisted private val initialMode: TransactionEditorMode,
+    @Assisted private val initialType: TransactionType,
+    @Assisted("preselectedAccountId") private val preselectedAccountId: Long?,
+) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(
+            @Assisted("transactionId") transactionId: Long?,
+            initialMode: TransactionEditorMode,
+            initialType: TransactionType,
+            @Assisted("preselectedAccountId") preselectedAccountId: Long?,
+        ): TransactionEditViewModel
+    }
+
+    private var nextLocalSplitId: Long = -1L
+
+    private val _uiState = MutableStateFlow(
+        TransactionEditUiState(
+            isEditMode = editingTransactionId != null,
+            mode = initialMode,
+            transactionType = initialType,
+        ),
+    )
+    val uiState: StateFlow<TransactionEditUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            loadInitialData()
+        }
+    }
+
+    private suspend fun loadInitialData() {
+        val loaded = coroutineScope {
+            val accountsDeferred = async { accountDao.getAll() }
+            val currenciesDeferred = async { currencyDao.getAll() }
+            val categoriesDeferred = async { categoryDao.getAll() }
+            val payeesDeferred = async { payeeDao.getAll() }
+            val projectsDeferred = async { projectDao.getAll() }
+            val locationsDeferred = async { locationDao.getAll() }
+            val attributesDeferred = async { attributeDao.getAll() }
+            val categoryAttributesDeferred = async { categoryAttributeDao.getAll() }
+            val editTxDeferred = async {
+                editingTransactionId?.let { id ->
+                    transactionRepository.loadTransactionForEdit(TransactionId(id))
+                }
+            }
+
+            InitialLoadBundle(
+                accounts = accountsDeferred.await(),
+                currencies = currenciesDeferred.await(),
+                categories = categoriesDeferred.await(),
+                payees = payeesDeferred.await(),
+                projects = projectsDeferred.await(),
+                locations = locationsDeferred.await(),
+                attributes = attributesDeferred.await(),
+                categoryAttributes = categoryAttributesDeferred.await(),
+                loadedTransaction = editTxDeferred.await(),
+            )
+        }
+
+        val sortedAccounts = loaded.accounts.sortedWith(
+            compareByDescending<Account> { it.isActive }
+                .thenByDescending { it.sortOrder }
+                .thenBy { it.title.lowercase(Locale.getDefault()) },
+        )
+        val sortedCurrencies = loaded.currencies.sortedWith(
+            compareByDescending<Currency> { it.isDefault }
+                .thenBy { it.name.lowercase(Locale.getDefault()) },
+        )
+        val currenciesById = sortedCurrencies.associateBy { it.id }
+        val sortedPayees = loaded.payees.sortedWith(
+            compareBy<Payee> { it.sortOrder }
+                .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
+        )
+        val sortedProjects = loaded.projects.sortedWith(
+            compareBy<Project> { it.sortOrder }
+                .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
+        )
+        val sortedLocations = loaded.locations.sortedWith(
+            compareBy<Location> { it.sortOrder }
+                .thenBy { it.name.lowercase(Locale.getDefault()) },
+        )
+
+        if (editingTransactionId != null) {
+            val existing = loaded.loadedTransaction
+            if (existing == null) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        transactionNotFound = true,
+                        accounts = sortedAccounts,
+                        currencies = sortedCurrencies,
+                    )
+                }
+                return
+            }
+
+            val tx = existing.transaction
+            val isTransfer = tx.toAccountId != null && !tx.isSplitParent && existing.splits.isEmpty()
+            val mode = if (isTransfer) TransactionEditorMode.TRANSFER else TransactionEditorMode.TRANSACTION
+            val isSplitMode = !isTransfer && (tx.isSplitParent || existing.splits.isNotEmpty())
+
+            val fromAccount = sortedAccounts.firstOrNull { it.id == tx.fromAccountId }
+            val toAccount = tx.toAccountId?.let { id -> sortedAccounts.firstOrNull { it.id == id } }
+            val fromCurrency = fromAccount?.currencyId?.let { currenciesById[it] }
+            val toCurrency = toAccount?.currencyId?.let { currenciesById[it] }
+
+            val effectiveOriginalCurrencyId = if (!isTransfer && tx.originalCurrencyId != null &&
+                tx.originalCurrencyId != fromAccount?.currencyId
+            ) {
+                tx.originalCurrencyId
+            } else {
+                null
+            }
+            val origCurrency = effectiveOriginalCurrencyId?.let { currenciesById[it] }
+
+            val primaryAmountText: String
+            val secondaryAmountText: String
+            val isExpense: Boolean
+            val rateText: String
+
+            if (isTransfer) {
+                val multiCurrency = fromCurrency != null && toCurrency != null && fromCurrency.id != toCurrency.id
+                isExpense = true
+                primaryAmountText = if (tx.fromAmount != 0L) {
+                    MoneyFormatter.formatEditableAmount(abs(tx.fromAmount), fromCurrency)
+                } else {
+                    ""
+                }
+                secondaryAmountText = if (multiCurrency && tx.toAmount != 0L) {
+                    MoneyFormatter.formatEditableAmount(abs(tx.toAmount), toCurrency)
+                } else {
+                    ""
+                }
+                rateText = if (multiCurrency) {
+                    ExchangeRateMath.calculateRate(tx.fromAmount, tx.toAmount)
+                        ?.let(ExchangeRateMath::formatRateForInput)
+                        .orEmpty()
+                } else {
+                    ""
+                }
+            } else {
+                val multiCurrency = effectiveOriginalCurrencyId != null && origCurrency != null
+                val primarySigned = if (multiCurrency) tx.originalFromAmount else tx.fromAmount
+                isExpense = primarySigned <= 0L
+                primaryAmountText = if (primarySigned != 0L) {
+                    MoneyFormatter.formatEditableAmount(
+                        abs(primarySigned),
+                        if (multiCurrency) origCurrency else fromCurrency,
+                    )
+                } else {
+                    ""
+                }
+                secondaryAmountText = if (multiCurrency && tx.fromAmount != 0L) {
+                    MoneyFormatter.formatEditableAmount(abs(tx.fromAmount), fromCurrency)
+                } else {
+                    ""
+                }
+                rateText = if (multiCurrency) {
+                    ExchangeRateMath.calculateRate(tx.originalFromAmount, tx.fromAmount)
+                        ?.let(ExchangeRateMath::formatRateForInput)
+                        .orEmpty()
+                } else {
+                    ""
+                }
+            }
+
+            val splitDrafts = existing.splits.map { loadedSplit ->
+                val splitTx = loadedSplit.transaction
+                val splitFromAmount = if (effectiveOriginalCurrencyId != null && splitTx.originalCurrencyId != null) {
+                    splitTx.originalFromAmount
+                } else {
+                    splitTx.fromAmount
+                }
+                SplitItemDraft(
+                    localId = splitTx.id.value,
+                    existingId = splitTx.id,
+                    isTransfer = splitTx.toAccountId != null,
+                    categoryId = splitTx.categoryId,
+                    toAccountId = splitTx.toAccountId,
+                    fromAmount = splitFromAmount,
+                    toAmount = splitTx.toAmount,
+                    projectId = splitTx.projectId,
+                    note = splitTx.note.orEmpty(),
+                    attributes = loadedSplit.attributes,
+                )
+            }
+
+            val visibleCategories = filterVisibleCategories(
+                all = loaded.categories,
+                selectedIds = buildSet {
+                    tx.categoryId?.let(::add)
+                    splitDrafts.mapNotNullTo(this) { it.categoryId }
+                },
+            )
+
+            val initialAttrValues = initializeAttributeValues(
+                categoryId = if (isSplitMode) null else tx.categoryId,
+                existingValues = existing.attributes,
+                categories = loaded.categories,
+                categoryAttributes = loaded.categoryAttributes,
+                attributes = loaded.attributes,
+            )
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isEditMode = true,
+                    editingTransactionId = tx.id,
+                    mode = mode,
+                    transactionType = tx.type,
+                    status = tx.status,
+                    datetime = tx.datetime,
+                    templateName = tx.templateName.orEmpty(),
+                    fromAccountId = tx.fromAccountId,
+                    toAccountId = tx.toAccountId,
+                    payeeId = tx.payeeId,
+                    showPayeeInTransfer = isTransfer && tx.payeeId != null,
+                    categoryId = if (isSplitMode) null else tx.categoryId,
+                    isSplitMode = isSplitMode,
+                    originalCurrencyId = effectiveOriginalCurrencyId,
+                    primaryAmountText = primaryAmountText,
+                    isExpense = isExpense,
+                    secondaryAmountText = secondaryAmountText,
+                    rateText = rateText,
+                    locationId = tx.locationId,
+                    note = tx.note.orEmpty(),
+                    projectId = if (isSplitMode) null else tx.projectId,
+                    attributeValues = initialAttrValues,
+                    splits = splitDrafts,
+                    preservedLegacyFields = tx.toPreservedLegacyFields(),
+                    accounts = filterVisibleAccounts(
+                        sortedAccounts,
+                        buildSet {
+                            add(tx.fromAccountId)
+                            tx.toAccountId?.let(::add)
+                            splitDrafts.mapNotNullTo(this) { it.toAccountId }
+                        },
+                    ),
+                    currencies = sortedCurrencies,
+                    categories = visibleCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    payees = filterVisiblePayees(sortedPayees, tx.payeeId),
+                    projects = filterVisibleProjects(
+                        sortedProjects,
+                        buildSet {
+                            tx.projectId?.let(::add)
+                            splitDrafts.mapNotNullTo(this) { it.projectId }
+                        },
+                    ),
+                    locations = filterVisibleLocations(sortedLocations, tx.locationId),
+                    attributes = loaded.attributes,
+                    categoryAttributes = loaded.categoryAttributes,
+                )
+            }
+
+            if (rateText.isEmpty()) {
+                maybeFetchExchangeRateForMain()
+            }
+        } else {
+            val activeAccounts = sortedAccounts.filter { it.isActive }
+            val preferredAccount = preselectedAccountId
+                ?.let { preId -> sortedAccounts.firstOrNull { it.id == AccountId(preId) } }
+                ?: activeAccounts
+                    .maxWithOrNull(
+                        compareBy<Account> { it.lastTransactionDatetime ?: Instant.DISTANT_PAST }
+                            .thenBy { it.sortOrder },
+                    )
+                ?: sortedAccounts.firstOrNull()
+
+            val visibleAccounts = filterVisibleAccounts(
+                sortedAccounts,
+                setOfNotNull(preferredAccount?.id),
+            )
+            val visibleCategories = filterVisibleCategories(loaded.categories, emptySet())
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isEditMode = false,
+                    mode = initialMode,
+                    transactionType = initialType,
+                    status = TransactionStatus.UNRECONCILED,
+                    datetime = Clock.System.now(),
+                    fromAccountId = preferredAccount?.id,
+                    accounts = visibleAccounts,
+                    currencies = sortedCurrencies,
+                    categories = visibleCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    payees = filterVisiblePayees(sortedPayees, null),
+                    projects = filterVisibleProjects(sortedProjects, emptySet()),
+                    locations = filterVisibleLocations(sortedLocations, null),
+                    attributes = loaded.attributes,
+                    categoryAttributes = loaded.categoryAttributes,
+                )
+            }
+        }
+    }
+
+    fun onModeSelected(mode: TransactionEditorMode) {
+        if (_uiState.value.isEditMode || _uiState.value.mode == mode) return
+        _uiState.update { state ->
+            when (mode) {
+                TransactionEditorMode.TRANSFER -> state.copy(
+                    mode = TransactionEditorMode.TRANSFER,
+                    isSplitMode = false,
+                    splits = emptyList(),
+                    originalCurrencyId = null,
+                    secondaryAmountText = "",
+                    rateText = "",
+                    isExpense = true,
+                    toAccountError = false,
+                    sameAccountError = false,
+                    secondaryAmountError = false,
+                    splitsEmptyError = false,
+                    unsplitAmountError = false,
+                )
+                TransactionEditorMode.TRANSACTION -> state.copy(
+                    mode = TransactionEditorMode.TRANSACTION,
+                    toAccountId = null,
+                    secondaryAmountText = "",
+                    rateText = "",
+                    toAccountError = false,
+                    sameAccountError = false,
+                    secondaryAmountError = false,
+                )
+            }
+        }
+        maybeFetchExchangeRateForMain()
+    }
+
+    fun onStatusSelected(status: TransactionStatus) {
+        _uiState.update { it.copy(status = status) }
+    }
+
+    fun onDatetimeChanged(datetime: Instant) {
+        if (!_uiState.value.isDateTimeEnabled) return
+        _uiState.update { it.copy(datetime = datetime) }
+    }
+
+    fun onTemplateNameChanged(name: String) {
+        _uiState.update { it.copy(templateName = name, templateNameError = false) }
+    }
+
+    fun onFromAccountSelected(accountId: AccountId) {
+        val prevState = _uiState.value
+        val prevAccountCurrencyId = prevState.fromAccountCurrency?.id
+        val newAccount = prevState.accounts.firstOrNull { it.id == accountId } ?: return
+        val newAccountCurrencyId = newAccount.currencyId
+
+        _uiState.update { state ->
+            var nextOriginalCurrencyId = state.originalCurrencyId
+            var nextPrimaryText = state.primaryAmountText
+            var nextSecondaryText = state.secondaryAmountText
+            var nextRateText = state.rateText
+
+            if (state.mode == TransactionEditorMode.TRANSACTION) {
+                if (nextOriginalCurrencyId != null && nextOriginalCurrencyId == newAccountCurrencyId) {
+                    // Switching to account with same currency as original currency -> collapse to single currency
+                    if (nextSecondaryText.isNotBlank()) {
+                        nextPrimaryText = nextSecondaryText
+                    }
+                    nextOriginalCurrencyId = null
+                    nextSecondaryText = ""
+                    nextRateText = ""
+                } else if (nextOriginalCurrencyId != null && prevAccountCurrencyId != newAccountCurrencyId) {
+                    nextRateText = ""
+                }
+            } else {
+                val toCurrencyId = state.toAccountCurrency?.id
+                if (toCurrencyId == newAccountCurrencyId) {
+                    nextSecondaryText = ""
+                    nextRateText = ""
+                } else if (prevAccountCurrencyId != newAccountCurrencyId) {
+                    nextRateText = ""
+                }
+            }
+
+            state.copy(
+                fromAccountId = accountId,
+                originalCurrencyId = nextOriginalCurrencyId,
+                primaryAmountText = nextPrimaryText,
+                secondaryAmountText = nextSecondaryText,
+                rateText = nextRateText,
+                fromAccountError = false,
+                sameAccountError = false,
+                secondaryAmountError = false,
+            )
+        }
+        maybeFetchExchangeRateForMain()
+    }
+
+    fun onToAccountSelected(accountId: AccountId) {
+        val prevToCurrencyId = _uiState.value.toAccountCurrency?.id
+        val newToAccount = _uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
+
+        _uiState.update { state ->
+            val fromCurrencyId = state.fromAccountCurrency?.id
+            val sameCurrency = fromCurrencyId == newToAccount.currencyId
+            state.copy(
+                toAccountId = accountId,
+                secondaryAmountText = if (sameCurrency) "" else state.secondaryAmountText,
+                rateText = if (sameCurrency || prevToCurrencyId != newToAccount.currencyId) "" else state.rateText,
+                toAccountError = false,
+                sameAccountError = false,
+                secondaryAmountError = false,
+            )
+        }
+        maybeFetchExchangeRateForMain()
+    }
+
+    fun onPayeeSelected(payeeId: PayeeId?) {
+        _uiState.update { it.copy(payeeId = payeeId) }
+    }
+
+    fun onCategorySelected(categoryId: CategoryId?) {
+        _uiState.update { state ->
+            val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
+            val nextIsExpense = if (state.mode == TransactionEditorMode.TRANSACTION && selectedCategory != null) {
+                selectedCategory.type == CategoryType.EXPENSE
+            } else {
+                state.isExpense
+            }
+            val updatedAttrs = initializeAttributeValues(
+                categoryId = categoryId,
+                existingValues = state.attributeValues,
+                categories = state.categories,
+                categoryAttributes = state.categoryAttributes,
+                attributes = state.attributes,
+            )
+            state.copy(
+                categoryId = categoryId,
+                isSplitMode = false,
+                isExpense = nextIsExpense,
+                attributeValues = updatedAttrs,
+                splitsEmptyError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onSplitModeSelected() {
+        if (_uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        _uiState.update { state ->
+            state.copy(
+                categoryId = null,
+                isSplitMode = true,
+                projectId = null,
+                splitsEmptyError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onOriginalCurrencySelected(currencyId: CurrencyId?) {
+        if (_uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        _uiState.update { state ->
+            val accountCurrencyId = state.fromAccountCurrency?.id
+            val effectiveCurrencyId = if (currencyId == null || currencyId == accountCurrencyId) {
+                null
+            } else {
+                currencyId
+            }
+            if (effectiveCurrencyId == null) {
+                val carryAmount = if (state.isMultiCurrency && state.secondaryAmountText.isNotBlank()) {
+                    state.secondaryAmountText
+                } else {
+                    state.primaryAmountText
+                }
+                state.copy(
+                    originalCurrencyId = null,
+                    primaryAmountText = carryAmount,
+                    secondaryAmountText = "",
+                    rateText = "",
+                    secondaryAmountError = false,
+                )
+            } else {
+                val currencyChanged = state.originalCurrencyId != effectiveCurrencyId
+                state.copy(
+                    originalCurrencyId = effectiveCurrencyId,
+                    rateText = if (currencyChanged) "" else state.rateText,
+                    secondaryAmountError = false,
+                )
+            }
+        }
+        maybeFetchExchangeRateForMain()
+    }
+
+    fun onPrimaryAmountChanged(rawText: String) {
+        _uiState.update { state ->
+            var isExpense = state.isExpense
+            val cleaned = if (state.mode == TransactionEditorMode.TRANSACTION) {
+                extractAmountWithSign(rawText, isExpense).also { (_, nextExpense) ->
+                    isExpense = nextExpense
+                }.first
+            } else {
+                stripSignCharacters(rawText)
+            }
+
+            var nextSecondary = state.secondaryAmountText
+            var nextRate = state.rateText
+
+            if (state.isMultiCurrency) {
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { it >= 0L }
+                val parsedRate = ExchangeRateMath.parseRate(state.rateText)
+                if (parsedPrimary != null && parsedRate != null) {
+                    val computedSecondary = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = parsedPrimary,
+                        rate = parsedRate,
+                        targetSign = 1,
+                    )
+                    nextSecondary = if (parsedPrimary == 0L) {
+                        ""
+                    } else {
+                        MoneyFormatter.formatEditableAmount(computedSecondary, state.secondaryCurrency)
+                    }
+                } else if (parsedPrimary != null && parsedPrimary > 0L) {
+                    val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText)
+                        ?.takeIf { it > 0L }
+                    if (parsedSecondary != null) {
+                        nextRate = ExchangeRateMath.calculateRate(parsedPrimary, parsedSecondary)
+                            ?.let(ExchangeRateMath::formatRateForInput)
+                            .orEmpty()
+                    }
+                }
+            }
+
+            state.copy(
+                primaryAmountText = cleaned,
+                isExpense = isExpense,
+                secondaryAmountText = nextSecondary,
+                rateText = nextRate,
+                primaryAmountError = false,
+                secondaryAmountError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onExpenseSignChanged(isExpense: Boolean) {
+        if (_uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        _uiState.update {
+            it.copy(
+                isExpense = isExpense,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onSecondaryAmountChanged(rawText: String) {
+        val cleaned = stripSignCharacters(rawText)
+        _uiState.update { state ->
+            var nextRate = state.rateText
+            if (state.isMultiCurrency) {
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
+                    ?.takeIf { it > 0L }
+                val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(cleaned)
+                    ?.takeIf { it > 0L }
+                if (parsedPrimary != null && parsedSecondary != null) {
+                    nextRate = ExchangeRateMath.calculateRate(parsedPrimary, parsedSecondary)
+                        ?.let(ExchangeRateMath::formatRateForInput)
+                        .orEmpty()
+                }
+            }
+            state.copy(
+                secondaryAmountText = cleaned,
+                rateText = nextRate,
+                secondaryAmountError = false,
+            )
+        }
+    }
+
+    fun onRateChanged(rawText: String) {
+        val cleaned = rawText.filter { it.isDigit() || it == '.' || it == ',' }
+        _uiState.update { state ->
+            var nextSecondary = state.secondaryAmountText
+            if (state.isMultiCurrency) {
+                val parsedRate = ExchangeRateMath.parseRate(cleaned)
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
+                    ?.takeIf { it > 0L }
+                if (parsedRate != null && parsedPrimary != null) {
+                    val computedSecondary = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = parsedPrimary,
+                        rate = parsedRate,
+                        targetSign = 1,
+                    )
+                    nextSecondary = MoneyFormatter.formatEditableAmount(
+                        computedSecondary,
+                        state.secondaryCurrency,
+                    )
+                }
+            }
+            state.copy(
+                rateText = cleaned,
+                secondaryAmountText = nextSecondary,
+                secondaryAmountError = false,
+            )
+        }
+    }
+
+    fun onLocationSelected(locationId: LocationId?) {
+        _uiState.update { it.copy(locationId = locationId) }
+    }
+
+    fun onNoteChanged(note: String) {
+        _uiState.update { it.copy(note = note) }
+    }
+
+    fun onProjectSelected(projectId: ProjectId?) {
+        _uiState.update { it.copy(projectId = projectId) }
+    }
+
+    fun onAttributeValueChanged(attributeId: AttributeId, value: String?) {
+        _uiState.update { state ->
+            state.copy(attributeValues = state.attributeValues + (attributeId to value))
+        }
+    }
+
+    // --- Splits management ---
+
+    fun onAddSplitClick(asTransfer: Boolean) {
+        val state = _uiState.value
+        if (asTransfer && !state.canAddSplitTransfer) return
+
+        val unsplit = state.unsplitAmountMinorUnits
+        val localId = nextLocalSplitId--
+        val primaryCurrency = state.primaryCurrency
+        val initialIsExpense = if (asTransfer) true else unsplit <= 0L
+        val initialFromAmountText = if (unsplit != 0L) {
+            MoneyFormatter.formatEditableAmount(abs(unsplit), primaryCurrency)
+        } else {
+            ""
+        }
+
+        _uiState.update {
+            it.copy(
+                splitEditor = SplitEditorDialogState(
+                    localId = localId,
+                    existingId = TransactionId(0),
+                    isNew = true,
+                    isTransfer = asTransfer,
+                    fromAmountText = initialFromAmountText,
+                    isExpense = initialIsExpense,
+                    baseUnsplitAmount = unsplit,
+                ),
+            )
+        }
+    }
+
+    fun onEditSplitClick(localId: Long) {
+        val state = _uiState.value
+        val split = state.splits.firstOrNull { it.localId == localId } ?: return
+        val primaryCurrency = state.primaryCurrency
+        val toCurrency = split.toAccountId?.let { id ->
+            state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                state.currencies.firstOrNull { it.id == cid }
+            }
+        }
+        val isSplitMultiCurrency = split.isTransfer &&
+            primaryCurrency != null &&
+            toCurrency != null &&
+            primaryCurrency.id != toCurrency.id
+
+        val initialAttrs = if (split.isTransfer) {
+            emptyMap()
+        } else {
+            initializeAttributeValues(
+                categoryId = split.categoryId,
+                existingValues = split.attributes,
+                categories = state.categories,
+                categoryAttributes = state.categoryAttributes,
+                attributes = state.attributes,
+            )
+        }
+
+        _uiState.update {
+            it.copy(
+                splitEditor = SplitEditorDialogState(
+                    localId = split.localId,
+                    existingId = split.existingId,
+                    isNew = false,
+                    isTransfer = split.isTransfer,
+                    categoryId = split.categoryId,
+                    toAccountId = split.toAccountId,
+                    fromAmountText = if (split.fromAmount != 0L) {
+                        MoneyFormatter.formatEditableAmount(abs(split.fromAmount), primaryCurrency)
+                    } else {
+                        ""
+                    },
+                    isExpense = split.fromAmount <= 0L,
+                    toAmountText = if (isSplitMultiCurrency && split.toAmount != 0L) {
+                        MoneyFormatter.formatEditableAmount(abs(split.toAmount), toCurrency)
+                    } else {
+                        ""
+                    },
+                    rateText = if (isSplitMultiCurrency) {
+                        ExchangeRateMath.calculateRate(split.fromAmount, split.toAmount)
+                            ?.let(ExchangeRateMath::formatRateForInput)
+                            .orEmpty()
+                    } else {
+                        ""
+                    },
+                    projectId = split.projectId,
+                    note = split.note,
+                    attributeValues = initialAttrs,
+                    baseUnsplitAmount = split.fromAmount + state.unsplitAmountMinorUnits,
+                ),
+            )
+        }
+    }
+
+    fun onDeleteSplitClick(localId: Long) {
+        _uiState.update { state ->
+            state.copy(
+                splits = state.splits.filterNot { it.localId == localId },
+                splitsEmptyError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onAdjustParentAmountToSplits() {
+        _uiState.update { state ->
+            val splitsSum = state.splits.sumOf { it.fromAmount }
+            val nextIsExpense = splitsSum <= 0L
+            val nextPrimaryText = if (splitsSum != 0L) {
+                MoneyFormatter.formatEditableAmount(abs(splitsSum), state.primaryCurrency)
+            } else {
+                ""
+            }
+            var nextSecondaryText = state.secondaryAmountText
+            if (state.isMultiCurrency) {
+                val parsedRate = ExchangeRateMath.parseRate(state.rateText)
+                if (parsedRate != null) {
+                    val computedSecondary = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = abs(splitsSum),
+                        rate = parsedRate,
+                        targetSign = 1,
+                    )
+                    nextSecondaryText = if (splitsSum == 0L) {
+                        ""
+                    } else {
+                        MoneyFormatter.formatEditableAmount(computedSecondary, state.secondaryCurrency)
+                    }
+                }
+            }
+            state.copy(
+                primaryAmountText = nextPrimaryText,
+                isExpense = nextIsExpense,
+                secondaryAmountText = nextSecondaryText,
+                primaryAmountError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onAdjustSplitsEvenly() {
+        _uiState.update { state ->
+            val unsplit = state.unsplitAmountMinorUnits
+            if (state.splits.isEmpty() || unsplit == 0L) return@update state
+            val adjustedAmounts = SplitAdjuster.adjustEvenly(
+                amounts = state.splits.map { it.fromAmount },
+                unsplitAmount = unsplit,
+            )
+            state.copy(
+                splits = applyAdjustedSplitAmounts(state, adjustedAmounts),
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onAdjustLastSplit() {
+        _uiState.update { state ->
+            val unsplit = state.unsplitAmountMinorUnits
+            if (state.splits.isEmpty() || unsplit == 0L) return@update state
+            val adjustedAmounts = SplitAdjuster.adjustLast(
+                amounts = state.splits.map { it.fromAmount },
+                unsplitAmount = unsplit,
+            )
+            state.copy(
+                splits = applyAdjustedSplitAmounts(state, adjustedAmounts),
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    fun onDismissSplitEditor() {
+        _uiState.update { it.copy(splitEditor = null) }
+    }
+
+    fun onSplitCategorySelected(categoryId: CategoryId?) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
+            val nextIsExpense = if (!editor.isTransfer && selectedCategory != null) {
+                selectedCategory.type == CategoryType.EXPENSE
+            } else {
+                editor.isExpense
+            }
+            val nextAttrs = initializeAttributeValues(
+                categoryId = categoryId,
+                existingValues = editor.attributeValues,
+                categories = state.categories,
+                categoryAttributes = state.categoryAttributes,
+                attributes = state.attributes,
+            )
+            state.copy(
+                splitEditor = editor.copy(
+                    categoryId = categoryId,
+                    isExpense = nextIsExpense,
+                    attributeValues = nextAttrs,
+                ),
+            )
+        }
+    }
+
+    fun onSplitToAccountSelected(accountId: AccountId) {
+        val state = _uiState.value
+        val editor = state.splitEditor ?: return
+        val fromCurrency = state.fromAccountCurrency
+        val newToCurrency = state.accounts.firstOrNull { it.id == accountId }
+            ?.currencyId?.let { cid -> state.currencies.firstOrNull { it.id == cid } }
+        val prevToCurrency = editor.toAccountId?.let { id ->
+            state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                state.currencies.firstOrNull { it.id == cid }
+            }
+        }
+        val sameCurrency = fromCurrency != null && newToCurrency != null && fromCurrency.id == newToCurrency.id
+
+        _uiState.update { current ->
+            val currentEditor = current.splitEditor ?: return@update current
+            current.copy(
+                splitEditor = currentEditor.copy(
+                    toAccountId = accountId,
+                    toAmountText = if (sameCurrency) "" else currentEditor.toAmountText,
+                    rateText = if (sameCurrency || prevToCurrency?.id != newToCurrency?.id) "" else currentEditor.rateText,
+                    toAccountError = false,
+                    sameAccountError = false,
+                    toAmountError = false,
+                ),
+            )
+        }
+        maybeFetchExchangeRateForSplit()
+    }
+
+    fun onSplitFromAmountChanged(rawText: String) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            var isExpense = editor.isExpense
+            val cleaned = if (!editor.isTransfer) {
+                extractAmountWithSign(rawText, isExpense).also { (_, nextExpense) ->
+                    isExpense = nextExpense
+                }.first
+            } else {
+                stripSignCharacters(rawText)
+            }
+
+            val fromCurrency = state.fromAccountCurrency
+            val toCurrency = editor.toAccountId?.let { id ->
+                state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                    state.currencies.firstOrNull { it.id == cid }
+                }
+            }
+            val isSplitMultiCurrency = editor.isTransfer &&
+                fromCurrency != null &&
+                toCurrency != null &&
+                fromCurrency.id != toCurrency.id
+
+            var nextToText = editor.toAmountText
+            var nextRateText = editor.rateText
+            if (isSplitMultiCurrency) {
+                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { it >= 0L }
+                val parsedRate = ExchangeRateMath.parseRate(editor.rateText)
+                if (parsedFrom != null && parsedRate != null) {
+                    val computedTo = ExchangeRateMath.calculateTargetAmount(parsedFrom, parsedRate, 1)
+                    nextToText = if (parsedFrom == 0L) {
+                        ""
+                    } else {
+                        MoneyFormatter.formatEditableAmount(computedTo, toCurrency)
+                    }
+                } else if (parsedFrom != null && parsedFrom > 0L) {
+                    val parsedTo = MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText)?.takeIf { it > 0L }
+                    if (parsedTo != null) {
+                        nextRateText = ExchangeRateMath.calculateRate(parsedFrom, parsedTo)
+                            ?.let(ExchangeRateMath::formatRateForInput)
+                            .orEmpty()
+                    }
+                }
+            }
+
+            state.copy(
+                splitEditor = editor.copy(
+                    fromAmountText = cleaned,
+                    isExpense = isExpense,
+                    toAmountText = nextToText,
+                    rateText = nextRateText,
+                    fromAmountError = false,
+                    toAmountError = false,
+                ),
+            )
+        }
+    }
+
+    fun onSplitExpenseSignChanged(isExpense: Boolean) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            if (editor.isTransfer) return@update state
+            state.copy(splitEditor = editor.copy(isExpense = isExpense))
+        }
+    }
+
+    fun onSplitToAmountChanged(rawText: String) {
+        val cleaned = stripSignCharacters(rawText)
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { it > 0L }
+            val parsedTo = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { it > 0L }
+            val nextRate = if (parsedFrom != null && parsedTo != null) {
+                ExchangeRateMath.calculateRate(parsedFrom, parsedTo)
+                    ?.let(ExchangeRateMath::formatRateForInput)
+                    .orEmpty()
+            } else {
+                editor.rateText
+            }
+            state.copy(
+                splitEditor = editor.copy(
+                    toAmountText = cleaned,
+                    rateText = nextRate,
+                    toAmountError = false,
+                ),
+            )
+        }
+    }
+
+    fun onSplitRateChanged(rawText: String) {
+        val cleaned = rawText.filter { it.isDigit() || it == '.' || it == ',' }
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            val toCurrency = editor.toAccountId?.let { id ->
+                state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                    state.currencies.firstOrNull { it.id == cid }
+                }
+            }
+            val parsedRate = ExchangeRateMath.parseRate(cleaned)
+            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { it > 0L }
+            val nextTo = if (parsedRate != null && parsedFrom != null) {
+                val computedTo = ExchangeRateMath.calculateTargetAmount(parsedFrom, parsedRate, 1)
+                MoneyFormatter.formatEditableAmount(computedTo, toCurrency)
+            } else {
+                editor.toAmountText
+            }
+            state.copy(
+                splitEditor = editor.copy(
+                    rateText = cleaned,
+                    toAmountText = nextTo,
+                    toAmountError = false,
+                ),
+            )
+        }
+    }
+
+    fun onSplitProjectSelected(projectId: ProjectId?) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            state.copy(splitEditor = editor.copy(projectId = projectId))
+        }
+    }
+
+    fun onSplitNoteChanged(note: String) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            state.copy(splitEditor = editor.copy(note = note))
+        }
+    }
+
+    fun onSplitAttributeValueChanged(attributeId: AttributeId, value: String?) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            state.copy(
+                splitEditor = editor.copy(
+                    attributeValues = editor.attributeValues + (attributeId to value),
+                ),
+            )
+        }
+    }
+
+    fun onSaveSplit() {
+        val state = _uiState.value
+        val editor = state.splitEditor ?: return
+
+        val fromMag = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { it >= 0L }
+        val fromAmountError = fromMag == null
+
+        val toAccountError = editor.isTransfer && editor.toAccountId == null
+        val sameAccountError = editor.isTransfer &&
+            editor.toAccountId != null &&
+            editor.toAccountId == state.fromAccountId
+
+        val fromCurrency = state.fromAccountCurrency
+        val toCurrency = editor.toAccountId?.let { id ->
+            state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                state.currencies.firstOrNull { it.id == cid }
+            }
+        }
+        val isSplitMultiCurrency = editor.isTransfer &&
+            fromCurrency != null &&
+            toCurrency != null &&
+            fromCurrency.id != toCurrency.id
+
+        val toMag = if (isSplitMultiCurrency) {
+            MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText)?.takeIf { it >= 0L }
+        } else {
+            fromMag
+        }
+        val toAmountError = isSplitMultiCurrency && toMag == null
+
+        if (fromAmountError || toAccountError || sameAccountError || toAmountError) {
+            _uiState.update { current ->
+                current.copy(
+                    splitEditor = current.splitEditor?.copy(
+                        fromAmountError = fromAmountError,
+                        toAccountError = toAccountError,
+                        sameAccountError = sameAccountError,
+                        toAmountError = toAmountError,
+                    ),
+                )
+            }
+            return
+        }
+
+        val resolvedFromMag = fromMag
+        val signedFromAmount = when {
+            resolvedFromMag == 0L -> 0L
+            editor.isTransfer -> -resolvedFromMag
+            editor.isExpense -> -resolvedFromMag
+            else -> resolvedFromMag
+        }
+        val finalToAmount = if (editor.isTransfer) (toMag ?: resolvedFromMag) else 0L
+
+        val savedItem = SplitItemDraft(
+            localId = editor.localId,
+            existingId = editor.existingId,
+            isTransfer = editor.isTransfer,
+            categoryId = if (editor.isTransfer) null else editor.categoryId,
+            toAccountId = if (editor.isTransfer) editor.toAccountId else null,
+            fromAmount = signedFromAmount,
+            toAmount = finalToAmount,
+            projectId = editor.projectId,
+            note = editor.note,
+            attributes = if (editor.isTransfer) emptyMap() else editor.attributeValues,
+        )
+
+        _uiState.update { current ->
+            val exists = current.splits.any { it.localId == savedItem.localId }
+            val updatedSplits = if (exists) {
+                current.splits.map { if (it.localId == savedItem.localId) savedItem else it }
+            } else {
+                current.splits + savedItem
+            }
+            current.copy(
+                splits = updatedSplits,
+                splitEditor = null,
+                splitsEmptyError = false,
+                unsplitAmountError = false,
+            )
+        }
+    }
+
+    // --- Save / Save & New ---
+
+    fun save(saveAndNew: Boolean = false) {
+        val current = _uiState.value
+        if (current.isLoading || current.isSaving || current.isSaved) return
+
+        when (val validation = validateTransactionEditState(current)) {
+            is TransactionValidationResult.Invalid -> {
+                _uiState.update {
+                    it.copy(
+                        templateNameError = validation.templateNameError,
+                        fromAccountError = validation.fromAccountError,
+                        toAccountError = validation.toAccountError,
+                        sameAccountError = validation.sameAccountError,
+                        primaryAmountError = validation.primaryAmountError,
+                        secondaryAmountError = validation.secondaryAmountError,
+                        splitsEmptyError = validation.splitsEmptyError,
+                        unsplitAmountError = validation.unsplitAmountError,
+                    )
+                }
+            }
+            is TransactionValidationResult.Valid -> {
+                _uiState.update { it.copy(isSaving = true) }
+                viewModelScope.launch {
+                    try {
+                        transactionRepository.saveTransaction(validation.draft)
+                        if (saveAndNew && !current.isEditMode) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    isSaving = false,
+                                    savedAndNewCount = state.savedAndNewCount + 1,
+                                    // Preserve mode, transactionType, datetime, and fromAccountId like Financisto
+                                    status = TransactionStatus.UNRECONCILED,
+                                    templateName = "",
+                                    toAccountId = null,
+                                    payeeId = null,
+                                    categoryId = null,
+                                    isSplitMode = false,
+                                    originalCurrencyId = null,
+                                    primaryAmountText = "",
+                                    isExpense = true,
+                                    secondaryAmountText = "",
+                                    rateText = "",
+                                    locationId = null,
+                                    note = "",
+                                    projectId = null,
+                                    attributeValues = emptyMap(),
+                                    splits = emptyList(),
+                                    splitEditor = null,
+                                    templateNameError = false,
+                                    fromAccountError = false,
+                                    toAccountError = false,
+                                    sameAccountError = false,
+                                    primaryAmountError = false,
+                                    secondaryAmountError = false,
+                                    splitsEmptyError = false,
+                                    unsplitAmountError = false,
+                                )
+                            }
+                        } else {
+                            _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                        }
+                    } catch (_: Exception) {
+                        _uiState.update { it.copy(isSaving = false) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun maybeFetchExchangeRateForMain() {
+        val state = _uiState.value
+        if (!state.isMultiCurrency) return
+        val fromCurrency = state.primaryCurrency ?: return
+        val toCurrency = state.secondaryCurrency ?: return
+        if (fromCurrency.id == toCurrency.id) return
+
+        viewModelScope.launch {
+            val latestRate = transactionRepository.findLatestExchangeRate(
+                fromCurrencyId = fromCurrency.id,
+                toCurrencyId = toCurrency.id,
+            ) ?: return@launch
+
+            _uiState.update { current ->
+                if (!current.isMultiCurrency) return@update current
+                if (current.primaryCurrency?.id != fromCurrency.id || current.secondaryCurrency?.id != toCurrency.id) {
+                    return@update current
+                }
+                if (current.rateText.isNotBlank()) return@update current
+
+                val formattedRate = ExchangeRateMath.formatRateForInput(latestRate)
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(current.primaryAmountText)
+                    ?.takeIf { it > 0L }
+                val nextSecondary = if (parsedPrimary != null && current.secondaryAmountText.isBlank()) {
+                    val computed = ExchangeRateMath.calculateTargetAmount(parsedPrimary, latestRate, 1)
+                    MoneyFormatter.formatEditableAmount(computed, toCurrency)
+                } else {
+                    current.secondaryAmountText
+                }
+                current.copy(
+                    rateText = formattedRate,
+                    secondaryAmountText = nextSecondary,
+                )
+            }
+        }
+    }
+
+    private fun maybeFetchExchangeRateForSplit() {
+        val state = _uiState.value
+        val editor = state.splitEditor ?: return
+        if (!editor.isTransfer) return
+        val fromCurrency = state.fromAccountCurrency ?: return
+        val toCurrency = editor.toAccountId?.let { id ->
+            state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                state.currencies.firstOrNull { it.id == cid }
+            }
+        } ?: return
+        if (fromCurrency.id == toCurrency.id) return
+
+        viewModelScope.launch {
+            val latestRate = transactionRepository.findLatestExchangeRate(
+                fromCurrencyId = fromCurrency.id,
+                toCurrencyId = toCurrency.id,
+            ) ?: return@launch
+
+            _uiState.update { current ->
+                val currentEditor = current.splitEditor ?: return@update current
+                if (!currentEditor.isTransfer || currentEditor.rateText.isNotBlank()) return@update current
+                val currentToCurrencyId = currentEditor.toAccountId?.let { id ->
+                    current.accounts.firstOrNull { it.id == id }?.currencyId
+                }
+                if (current.fromAccountCurrency?.id != fromCurrency.id || currentToCurrencyId != toCurrency.id) {
+                    return@update current
+                }
+                val formattedRate = ExchangeRateMath.formatRateForInput(latestRate)
+                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(currentEditor.fromAmountText)
+                    ?.takeIf { it > 0L }
+                val nextTo = if (parsedFrom != null && currentEditor.toAmountText.isBlank()) {
+                    val computed = ExchangeRateMath.calculateTargetAmount(parsedFrom, latestRate, 1)
+                    MoneyFormatter.formatEditableAmount(computed, toCurrency)
+                } else {
+                    currentEditor.toAmountText
+                }
+                current.copy(
+                    splitEditor = currentEditor.copy(
+                        rateText = formattedRate,
+                        toAmountText = nextTo,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun applyAdjustedSplitAmounts(
+        state: TransactionEditUiState,
+        adjustedAmounts: List<Long>,
+    ): List<SplitItemDraft> {
+        val fromCurrencyId = state.fromAccountCurrency?.id
+        return state.splits.mapIndexed { index, split ->
+            val newFrom = adjustedAmounts[index]
+            if (!split.isTransfer) {
+                split.copy(fromAmount = newFrom)
+            } else {
+                val toCurrencyId = split.toAccountId?.let { id ->
+                    state.accounts.firstOrNull { it.id == id }?.currencyId
+                }
+                val newTo = if (fromCurrencyId != null && toCurrencyId == fromCurrencyId) {
+                    abs(newFrom)
+                } else {
+                    val rate = ExchangeRateMath.calculateRate(split.fromAmount, split.toAmount)
+                    if (rate != null) {
+                        (abs(newFrom).toDouble() * rate).roundToLong()
+                    } else {
+                        abs(newFrom)
+                    }
+                }
+                split.copy(fromAmount = newFrom, toAmount = newTo)
+            }
+        }
+    }
+
+    private data class InitialLoadBundle(
+        val accounts: List<Account>,
+        val currencies: List<Currency>,
+        val categories: List<Category>,
+        val payees: List<Payee>,
+        val projects: List<Project>,
+        val locations: List<Location>,
+        val attributes: List<Attribute>,
+        val categoryAttributes: List<CategoryAttribute>,
+        val loadedTransaction: dev.jmakovicka.fintozzi.data.repository.LoadedTransactionForEdit?,
+    )
+}
+
+private fun Transaction.toPreservedLegacyFields(): PreservedLegacyFields = PreservedLegacyFields(
+    recurrence = recurrence,
+    notificationOptions = notificationOptions,
+    lastRecurrence = lastRecurrence,
+    provider = provider,
+    accuracy = accuracy,
+    latitude = latitude,
+    longitude = longitude,
+    attachedPicture = attachedPicture,
+    blobKey = blobKey,
+    isCCardPayment = isCCardPayment,
+    remoteKey = remoteKey,
+)
+
+private fun filterVisibleAccounts(
+    all: List<Account>,
+    selectedIds: Set<AccountId>,
+): List<Account> = all.filter { it.isActive || it.id in selectedIds }
+
+private fun filterVisibleCategories(
+    all: List<Category>,
+    selectedIds: Set<CategoryId>,
+): List<Category> {
+    val byId = all.associateBy { it.id }
+    val requiredIds = HashSet(selectedIds)
+    for (selectedId in selectedIds) {
+        var current = byId[selectedId]?.parentId
+        while (current != null && requiredIds.add(current)) {
+            current = byId[current]?.parentId
+        }
+    }
+    return all.filter { it.isActive || it.id in requiredIds }
+}
+
+private fun filterVisiblePayees(
+    all: List<Payee>,
+    selectedId: PayeeId?,
+): List<Payee> = all.filter { it.isActive || it.id == selectedId }
+
+private fun filterVisibleProjects(
+    all: List<Project>,
+    selectedIds: Set<ProjectId>,
+): List<Project> = all.filter { it.isActive || it.id in selectedIds }
+
+private fun filterVisibleLocations(
+    all: List<Location>,
+    selectedId: LocationId?,
+): List<Location> = all.filter { it.isActive || it.id == selectedId }
+
+private fun initializeAttributeValues(
+    categoryId: CategoryId?,
+    existingValues: Map<AttributeId, String?>,
+    categories: List<Category>,
+    categoryAttributes: List<CategoryAttribute>,
+    attributes: List<Attribute>,
+): Map<AttributeId, String?> {
+    val applicable = CategoryAttributeResolver.attributesForCategory(
+        categoryId = categoryId,
+        categories = categories,
+        categoryAttributes = categoryAttributes,
+        attributes = attributes,
+    )
+    if (applicable.isEmpty()) return existingValues
+    val updated = existingValues.toMutableMap()
+    for (attribute in applicable) {
+        if (attribute.id !in updated) {
+            updated[attribute.id] = when (attribute.type) {
+                AttributeType.CHECKBOX -> {
+                    val defaultChecked = attribute.defaultValue.equals("true", ignoreCase = true)
+                    defaultChecked.toString()
+                }
+                else -> attribute.defaultValue.orEmpty()
+            }
+        }
+    }
+    return updated
+}
+
+private fun extractAmountWithSign(rawText: String, currentExpense: Boolean): Pair<String, Boolean> {
+    var isExpense = currentExpense
+    val cleaned = buildString(rawText.length) {
+        for (ch in rawText) {
+            when (ch) {
+                '-', '\u2212' -> isExpense = true
+                '+' -> isExpense = false
+                else -> append(ch)
+            }
+        }
+    }
+    return cleaned to isExpense
+}
+
+private fun stripSignCharacters(rawText: String): String = buildString(rawText.length) {
+    for (ch in rawText) {
+        if (ch != '-' && ch != '\u2212' && ch != '+') {
+            append(ch)
+        }
+    }
+}
