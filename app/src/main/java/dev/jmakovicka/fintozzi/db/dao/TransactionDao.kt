@@ -8,7 +8,9 @@ import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import kotlin.time.Instant
 
 
 @Dao
@@ -151,4 +153,19 @@ abstract class TransactionDao : TransactionSummaryDao() {
 
     @Query("SELECT * FROM `Transaction`")
     abstract suspend fun getAll(): List<Transaction>
+
+    @Query(
+        """
+        UPDATE `Transaction`
+        SET
+            status = :status,
+            updateDatetime = :updateDatetime
+        WHERE id = :transactionId OR parentId = :transactionId
+        """
+    )
+    abstract suspend fun updateStatusWithSplits(
+        transactionId: TransactionId,
+        status: TransactionStatus,
+        updateDatetime: Instant,
+    ): Int
 }

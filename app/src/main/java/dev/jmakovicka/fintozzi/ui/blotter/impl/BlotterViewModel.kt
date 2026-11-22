@@ -509,6 +509,24 @@ internal class BlotterViewModel @AssistedInject constructor(
         }
     }
 
+    fun clearTransaction(transactionId: TransactionId) {
+        viewModelScope.launch {
+            transactionRepository.updateTransactionStatus(
+                transactionId = transactionId,
+                status = TransactionStatus.CLEARED,
+            )
+        }
+    }
+
+    fun reconcileTransaction(transactionId: TransactionId) {
+        viewModelScope.launch {
+            transactionRepository.updateTransactionStatus(
+                transactionId = transactionId,
+                status = TransactionStatus.RECONCILED,
+            )
+        }
+    }
+
     private companion object {
         const val PAGE_SIZE = 60
         const val PREFETCH_DISTANCE = 20

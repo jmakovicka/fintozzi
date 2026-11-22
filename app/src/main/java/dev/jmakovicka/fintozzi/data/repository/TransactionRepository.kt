@@ -228,6 +228,26 @@ class TransactionRepository @Inject constructor(
                 transactionDao.deleteTransaction(target) > 0
             }
         }
+
+    /**
+     * Updates the status (e.g. [TransactionStatus.CLEARED] or [TransactionStatus.RECONCILED]) of
+     * a transaction and any of its splits, redirecting a split child to its parent transaction.
+     */
+    suspend fun updateTransactionStatus(
+        transactionId: TransactionId,
+        status: TransactionStatus,
+        now: Instant = Clock.System.now(),
+    ): Boolean = database.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction false
+            val targetId = raw.parentId ?: raw.id
+            transactionDao.updateStatusWithSplits(
+                transactionId = targetId,
+                status = status,
+                updateDatetime = now,
+            ) > 0
+        }
+    }
 }
 
 private fun Map<AttributeId, String?>.toTransactionAttributes(

@@ -168,6 +168,8 @@ internal fun BlotterScreen(
                 viewModel.dismissTransactionActions()
                 when (action) {
                     BlotterQuickAction.EDIT -> onEditTransactionClick(transactionInfo.id)
+                    BlotterQuickAction.CLEAR -> viewModel.clearTransaction(transactionInfo.id)
+                    BlotterQuickAction.RECONCILE -> viewModel.reconcileTransaction(transactionInfo.id)
                     BlotterQuickAction.DELETE -> pendingDeleteTransaction = transactionInfo
                     else -> Unit
                 }
