@@ -16,7 +16,6 @@ This file contains the main points for new contributors and AI assistants
     -   `ui/<feature>/api/` and `ui/<feature>/impl/` — Public `@Serializable` navigation keys (`api`) and `internal` Compose screens, ViewModels, and Hilt entry-provider bindings (`impl`).
 -   **Unit Tests**: `app/src/test/` contains **JUnit 5 (Jupiter)** unit tests (`org.junit.jupiter.api.*`) that run on the local JVM (`./gradlew testDebugUnitTest`). These cover pure-Kotlin logic that doesn't require an Android device, such as calculators, recurrence, formatting, validation, navigation, serialization, and converters.
 -   **Android Tests**: `app/src/androidTest/` contains **JUnit 4 (`AndroidJUnit4`)** instrumented tests that run on an Android device or emulator (`./gradlew connectedDebugAndroidTest`). Use these for Room database integration tests, DAO/repository transactions, and Compose UI tests.
--   **AI Conversation History**: `doc/ai` archives conversations with AI assistants for reference on project decisions and code generation. This is for historical context and is not part of the main application.
 
 
 ## Code Style & Architecture Conventions
