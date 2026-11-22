@@ -557,19 +557,12 @@ class BackupParser(
                 fromAmount = row.longValue("from_amount", 0L),
                 toAmount = row.longValue("to_amount", 0L),
                 datetime = Instant.fromEpochMilliseconds(row.longValue("datetime", 0L)),
-                provider = row["provider"],
-                accuracy = row["accuracy"]?.toDoubleOrNull() ?: 0.0,
-                latitude = row["latitude"]?.toDoubleOrNull() ?: 0.0,
-                longitude = row["longitude"]?.toDoubleOrNull() ?: 0.0,
                 type = transactionType,
                 isSplitParent = isSplitParent,
                 templateName = row["template_name"],
                 recurrence = row["recurrence"],
                 notificationOptions = row["notification_options"],
                 status = parseTransactionStatus(row["status"]),
-                attachedPicture = row["attached_picture"],
-                isCCardPayment = row.booleanValue("is_ccard_payment", default = null)
-                    ?: row.booleanValue("is_c_card_payment", false),
                 lastRecurrence = row["last_recurrence"]?.toLongOrNull()
                     ?.takeUnless { isLegacy && it == 0L },
                 payeeId = row.positiveLong("payee_id")?.let(::PayeeId)?.takeIf { it in payeeIds },
@@ -578,11 +571,9 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                remoteKey = row["remote_key"],
                 originalCurrencyId = row.positiveLong("original_currency_id")?.let(::CurrencyId)
                     ?.takeIf { it in currencyIds },
                 originalFromAmount = row.longValue("original_from_amount", 0L),
-                blobKey = row["blob_key"],
             )
         }.distinctBy { it.id }
 

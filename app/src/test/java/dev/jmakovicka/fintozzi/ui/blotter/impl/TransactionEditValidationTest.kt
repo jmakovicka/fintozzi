@@ -64,9 +64,10 @@ class TransactionEditValidationTest {
                 attrTax.id to "true",
                 attrOther.id to "should be dropped",
             ),
-            preservedLegacyFields = PreservedLegacyFields(
-                attachedPicture = "legacy.jpg",
-                isCCardPayment = true,
+            preservedScheduledFields = PreservedScheduledFields(
+                recurrence = "DAILY:interval=1",
+                notificationOptions = "DEFAULT",
+                lastRecurrence = 1_761_200_000_000L,
             ),
         )
 
@@ -78,8 +79,9 @@ class TransactionEditValidationTest {
         assertEquals(-54_25L, result.draft.fromAmount)
         assertEquals(0L, result.draft.toAmount)
         assertEquals(mapOf(attrTax.id to "true"), result.draft.attributes)
-        assertEquals("legacy.jpg", result.draft.preservedAttachedPicture)
-        assertTrue(result.draft.preservedIsCCardPayment)
+        assertEquals("DAILY:interval=1", result.draft.preservedRecurrence)
+        assertEquals("DEFAULT", result.draft.preservedNotificationOptions)
+        assertEquals(1_761_200_000_000L, result.draft.preservedLastRecurrence)
     }
 
     @Test

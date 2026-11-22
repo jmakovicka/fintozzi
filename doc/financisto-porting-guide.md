@@ -73,6 +73,7 @@ Keep these structural improvements in mind whenever porting screens or writing b
 | Category hierarchy | Nested set (`left`, `right`) maintained manually in `CategoryTree` + `DatabaseAdapter`. | Adjacency list (`Category.parentId: CategoryId?`) + `sortOrder`. |
 | Transaction kind | `is_template` integer (`0` = regular, `1` = template, `2` = scheduled). | `Transaction.type: TransactionType` (`REGULAR`, `TEMPLATE`, `SCHEDULED`). |
 | Account `cardIssuer` | Hardcoded `CardIssuer` / `ElectronicPaymentType` enum string in `account.card_issuer`. | **Dropped.** `Account.issuer` is used for bank, card issuer, and electronic provider names; [`AccountType`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/AccountType.kt) capability flags drive conditional fields. |
+| Legacy `Transaction` columns | Dead inline GPS columns (`provider`, `accuracy`, `latitude`, `longitude`), Flowzr sync keys (`remote_key`, `blob_key`), `attached_picture`, and `is_ccard_payment`. | **Dropped from `Transaction`.** Safely ignored by [`BackupParser`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupParser.kt) when importing legacy `.backup` files. |
 | Foreign keys | Unenforced SQLite integer columns (`0` means unset). | Real Room `@ForeignKey` constraints (`CASCADE` / `SET_NULL` / `RESTRICT`). |
 | Timestamps | Raw epoch-ms `Long` columns (`creation_date`, `last_transaction_date`, `datetime`, `updated_on`). | `kotlin.time.Instant` / `LocalDate` via `@ColumnTypeConverters`. |
 
@@ -299,8 +300,8 @@ Supports combining AND criteria across:
   - **Location** (selector with autocomplete + inline creation + `+` button).
   - **Note** (multi-line text).
   - **Project** (hidden when Split category is selected because each split carries its own project).
-  - **Credit Card Payment checkbox (`isCCardPayment`):** *Drop in Fintozzi* (only used by dropped credit card statements; column remains in Room for `.backup` tolerance only).
-  - **Photo Attachment (`attachedPicture`/`blobKey`):** *Drop in Fintozzi* (already broken/stubbed in upstream `AbstractTransactionActivity.requestImage()`). Future hook: Android AICore receipt scanning to pre-fill payee/amount/date/splits.
+  - **Credit Card Payment checkbox (`isCCardPayment`):** *Dropped in Fintozzi* (only used by dropped credit card statements; column dropped from `Transaction` and ignored on legacy `.backup` import).
+  - **Photo Attachment (`attachedPicture`/`blobKey`):** *Dropped in Fintozzi* (already broken/stubbed in upstream `AbstractTransactionActivity.requestImage()`; columns dropped from `Transaction`). Future hook: Android AICore receipt scanning to pre-fill payee/amount/date/splits.
 - **Bottom Buttons:**
   - Create mode: **Save** (saves & closes) and **Save & New** (saves and immediately reopens a fresh form preserving the previously chosen `dateTime` for rapid batch entry).
   - Edit mode: **Save** and **Cancel**.
@@ -546,9 +547,9 @@ Do **not** port any of the following:
 - **SMS Processing:** `SmsReceiver`, `SmsTransactionProcessor`, `SmsTemplate`, `SmsDragListActivity`, `SmsTemplateActivity`, `RECEIVE_SMS` permission, and the SMS Templates section inside `CategoryActivity`.
 - **Home Screen Widgets:** `AccountWidget`, `AccountWidget3x1`, `AccountWidget4x1`, and all `AccountWidget.updateWidgets()` calls.
 - **QIF Import/Export:** `export/qif/*`, `QifExportActivity`, `QifImportActivity` (preserve CSV + native `.backup` only).
-- **Credit Card Statements & Monthly View:** `MonthlyViewActivity`, `CCardStatementClosingDayActivity`, `ccard_closing_date` table, `isCCardPayment` transaction checkbox, and `closingDay`/`paymentDay` statement logic (columns remain in Room solely for `.backup` tolerance).
+- **Credit Card Statements & Monthly View:** `MonthlyViewActivity`, `CCardStatementClosingDayActivity`, `ccard_closing_date` table, `isCCardPayment` transaction checkbox (dropped from `Transaction`), and `closingDay`/`paymentDay` statement logic.
 - **App Lock (PIN / Biometric):** `PinProtection`, `PinActivity`, `PinDialogPreference`, and `pin_protection_*` preferences.
-- **Legacy Photo Attachments:** `attached_picture` / `blob_key` file handling (`PicturesUtil`) — columns remain nullable in Room for `.backup` tolerance only.
+- **Legacy Photo Attachments:** `attached_picture` / `blob_key` file handling (`PicturesUtil`) — columns dropped from `Transaction` and ignored by `BackupParser` on legacy `.backup` import.
 - **Deprecated Android Infrastructure:** `TabActivity`, `ListActivity`, `PreferenceActivity`, `AsyncTask`, `CursorAdapter`/`startManagingCursor`, `ProgressDialog`, `JobIntentService`, `GreenDroid QuickActionGrid`, `FolderBrowser`, `achartengine`, legacy Google Drive v3/Dropbox upload hooks.
 
 ---

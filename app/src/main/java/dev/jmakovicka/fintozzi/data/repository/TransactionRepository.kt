@@ -69,14 +69,6 @@ data class TransactionDraftForSave(
     val preservedRecurrence: String? = null,
     val preservedNotificationOptions: String? = null,
     val preservedLastRecurrence: Long? = null,
-    val preservedProvider: String? = null,
-    val preservedAccuracy: Double = 0.0,
-    val preservedLatitude: Double = 0.0,
-    val preservedLongitude: Double = 0.0,
-    val preservedAttachedPicture: String? = null,
-    val preservedBlobKey: String? = null,
-    val preservedIsCCardPayment: Boolean = false,
-    val preservedRemoteKey: String? = null,
 )
 
 @Singleton
@@ -147,10 +139,6 @@ class TransactionRepository @Inject constructor(
             fromAmount = draft.fromAmount,
             toAmount = if (isSplit) 0L else draft.toAmount,
             datetime = draft.datetime,
-            provider = draft.preservedProvider,
-            accuracy = draft.preservedAccuracy,
-            latitude = draft.preservedLatitude,
-            longitude = draft.preservedLongitude,
             type = draft.type,
             isSplitParent = isSplit,
             templateName = if (draft.type == TransactionType.TEMPLATE || draft.type == TransactionType.SCHEDULED) {
@@ -161,16 +149,12 @@ class TransactionRepository @Inject constructor(
             recurrence = draft.preservedRecurrence,
             notificationOptions = draft.preservedNotificationOptions,
             status = draft.status,
-            attachedPicture = draft.preservedAttachedPicture,
-            isCCardPayment = draft.preservedIsCCardPayment,
             lastRecurrence = draft.preservedLastRecurrence,
             payeeId = draft.payeeId,
             parentId = null,
             updateDatetime = now,
-            remoteKey = draft.preservedRemoteKey,
             originalCurrencyId = draft.originalCurrencyId,
             originalFromAmount = if (draft.originalCurrencyId != null) draft.originalFromAmount else 0L,
-            blobKey = draft.preservedBlobKey,
         )
 
         val splitEntities = draft.splits.map { split ->

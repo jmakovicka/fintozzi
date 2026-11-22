@@ -103,18 +103,10 @@ internal data class SplitEditorDialogState(
     val toAmountError: Boolean = false,
 )
 
-internal data class PreservedLegacyFields(
+internal data class PreservedScheduledFields(
     val recurrence: String? = null,
     val notificationOptions: String? = null,
     val lastRecurrence: Long? = null,
-    val provider: String? = null,
-    val accuracy: Double = 0.0,
-    val latitude: Double = 0.0,
-    val longitude: Double = 0.0,
-    val attachedPicture: String? = null,
-    val blobKey: String? = null,
-    val isCCardPayment: Boolean = false,
-    val remoteKey: String? = null,
 )
 
 internal data class TransactionEditUiState(
@@ -151,7 +143,7 @@ internal data class TransactionEditUiState(
     val attributeValues: Map<AttributeId, String?> = emptyMap(),
     val splits: List<SplitItemDraft> = emptyList(),
     val splitEditor: SplitEditorDialogState? = null,
-    val preservedLegacyFields: PreservedLegacyFields = PreservedLegacyFields(),
+    val preservedScheduledFields: PreservedScheduledFields = PreservedScheduledFields(),
     // Reference data
     val accounts: List<Account> = emptyList(),
     val currencies: List<Currency> = emptyList(),
@@ -460,7 +452,7 @@ internal fun validateTransactionEditState(
         TransactionEditorMode.TRANSFER -> if (state.showPayeeInTransfer) state.payeeId else null
     }
 
-    val preserved = state.preservedLegacyFields
+    val preserved = state.preservedScheduledFields
 
     return TransactionValidationResult.Valid(
         draft = TransactionDraftForSave(
@@ -485,14 +477,6 @@ internal fun validateTransactionEditState(
             preservedRecurrence = preserved.recurrence,
             preservedNotificationOptions = preserved.notificationOptions,
             preservedLastRecurrence = preserved.lastRecurrence,
-            preservedProvider = preserved.provider,
-            preservedAccuracy = preserved.accuracy,
-            preservedLatitude = preserved.latitude,
-            preservedLongitude = preserved.longitude,
-            preservedAttachedPicture = preserved.attachedPicture,
-            preservedBlobKey = preserved.blobKey,
-            preservedIsCCardPayment = preserved.isCCardPayment,
-            preservedRemoteKey = preserved.remoteKey,
         ),
     )
 }
@@ -740,7 +724,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     projectId = if (isSplitMode) null else tx.projectId,
                     attributeValues = initialAttrValues,
                     splits = splitDrafts,
-                    preservedLegacyFields = tx.toPreservedLegacyFields(),
+                    preservedScheduledFields = tx.toPreservedScheduledFields(),
                     accounts = filterVisibleAccounts(
                         sortedAccounts,
                         buildSet {
@@ -1772,19 +1756,12 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     )
 }
 
-private fun Transaction.toPreservedLegacyFields(): PreservedLegacyFields = PreservedLegacyFields(
-    recurrence = recurrence,
-    notificationOptions = notificationOptions,
-    lastRecurrence = lastRecurrence,
-    provider = provider,
-    accuracy = accuracy,
-    latitude = latitude,
-    longitude = longitude,
-    attachedPicture = attachedPicture,
-    blobKey = blobKey,
-    isCCardPayment = isCCardPayment,
-    remoteKey = remoteKey,
-)
+private fun Transaction.toPreservedScheduledFields(): PreservedScheduledFields =
+    PreservedScheduledFields(
+        recurrence = recurrence,
+        notificationOptions = notificationOptions,
+        lastRecurrence = lastRecurrence,
+    )
 
 private fun filterVisibleAccounts(
     all: List<Account>,

@@ -221,7 +221,14 @@ class BackupCodecAndParserTest {
             is_template:1
             template_name:Weekly Shop
             status:CL
+            provider:gps
+            accuracy:10.5
+            latitude:50.08
+            longitude:14.42
+            attached_picture:legacy.jpg
             is_ccard_payment:0
+            remote_key:flowzr_1
+            blob_key:blob_1
             parent_id:0
             original_currency_id:0
             updated_on:1704067205000
@@ -479,7 +486,6 @@ class BackupCodecAndParserTest {
                     type = TransactionType.REGULAR,
                     isSplitParent = false,
                     status = TransactionStatus.RECONCILED,
-                    isCCardPayment = true,
                 ),
             ),
             transactionAttributes = listOf(
@@ -527,7 +533,6 @@ class BackupCodecAndParserTest {
         assertTrue(plainText.contains("\$ENTITY:transaction"))
         assertTrue(plainText.contains("creation_datetime:"))
         assertTrue(plainText.contains("is_split_parent:0"))
-        assertTrue(plainText.contains("is_ccard_payment:1"))
         assertTrue(plainText.contains("note:Line one Line two"))
         assertTrue(plainText.contains("rate_date:2025-03-15"))
         assertTrue(plainText.contains("\$ENTITY:budget_category"))
