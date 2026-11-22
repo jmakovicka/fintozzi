@@ -1,0 +1,362 @@
+package dev.jmakovicka.fintozzi.data.budget
+
+import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
+import dev.jmakovicka.fintozzi.db.dao.BudgetTransactionSlice
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Instant
+
+class BudgetCalculatorTest {
+
+    private val utc = TimeZone.UTC
+    private val usd = Currency(id = CurrencyId(1), name = "USD", title = "US Dollar", symbol = "$", isDefault = true)
+    private val eur = Currency(id = CurrencyId(2), name = "EUR", title = "Euro", symbol = "€")
+    private val created = Instant.parse("2026-01-01T00:00:00Z")
+
+    private val checkingUsd = Account(id = AccountId(1), title = "Checking", creationDatetime = created, currencyId = usd.id)
+    private val savingsUsd = Account(id = AccountId(2), title = "Savings", creationDatetime = created, currencyId = usd.id)
+    private val euroCard = Account(id = AccountId(3), title = "Euro Card", creationDatetime = created, currencyId = eur.id)
+
+    private val food = Category(id = CategoryId(10), title = "Food", type = CategoryType.EXPENSE)
+    private val groceries = Category(id = CategoryId(11), title = "Groceries", parentId = food.id, type = CategoryType.EXPENSE)
+    private val transport = Category(id = CategoryId(12), title = "Transport", type = CategoryType.EXPENSE)
+
+    private val projTrip = Project(id = ProjectId(20), title = "Trip")
+    private val projHome = Project(id = ProjectId(21), title = "Home")
+
+    private val accounts = listOf(checkingUsd, savingsUsd, euroCard)
+    private val currencies = listOf(usd, eur)
+    private val categories = listOf(food, groceries, transport)
+    private val projects = listOf(projTrip, projHome)
+
+    private val novStart = Instant.parse("2026-11-01T00:00:00Z")
+    private val novEnd = Instant.parse("2026-11-30T23:59:59.999Z")
+
+    @Test
+    fun `spending budget respects includeSubcategories and includeCredit`() {
+        val transactions = listOf(
+            // Subcategory expense
+            BudgetTransactionSlice(
+                id = TransactionId(1),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -120_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-05T12:00:00Z"),
+            ),
+            // Refund in Food parent category
+            BudgetTransactionSlice(
+                id = TransactionId(2),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = food.id,
+                projectId = null,
+                fromAmount = 20_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-06T12:00:00Z"),
+            ),
+            // Different currency (ignored)
+            BudgetTransactionSlice(
+                id = TransactionId(3),
+                fromAccountId = euroCard.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -50_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-07T12:00:00Z"),
+            ),
+            // Outside period (ignored)
+            BudgetTransactionSlice(
+                id = TransactionId(4),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -90_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-10-31T23:59:59Z"),
+            ),
+        )
+
+        val withSubAndCredit = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(1),
+                title = "Food",
+                amount = 300_00L,
+                includeSubcategories = true,
+                includeCredit = true,
+                startDate = novStart,
+                endDate = novEnd,
+                budgetCurrencyId = usd.id,
+            ),
+            categoryIds = setOf(food.id),
+            projectIds = emptySet(),
+        )
+
+        val computed = BudgetCalculator.computeBudgets(
+            budgets = listOf(withSubAndCredit),
+            transactions = transactions,
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
+            sortOrder = BudgetSortOrder.DATE,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        ).single()
+
+        // -120 + 20 = -100 spent, 300 + (-100) = +200 remaining
+        assertEquals(-100_00L, computed.spent)
+        assertEquals(200_00L, computed.balance)
+        assertFalse(computed.isOverBudget)
+        assertEquals(200f / 300f, computed.progress, 0.001f)
+
+        // Disable includeCredit: ignores +20 refund -> -120 spent, +180 remaining
+        val noCredit = withSubAndCredit.copy(
+            budget = withSubAndCredit.budget.copy(includeCredit = false),
+        )
+        val computedNoCredit = BudgetCalculator.computeBudgets(
+            budgets = listOf(noCredit),
+            transactions = transactions,
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.DATE,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        ).single()
+        assertEquals(-120_00L, computedNoCredit.spent)
+        assertEquals(180_00L, computedNoCredit.balance)
+
+        // Disable includeSubcategories: ignores groceries (-120), keeps Food (+20)
+        val noSub = withSubAndCredit.copy(
+            budget = withSubAndCredit.budget.copy(includeSubcategories = false),
+        )
+        val computedNoSub = BudgetCalculator.computeBudgets(
+            budgets = listOf(noSub),
+            transactions = transactions,
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.DATE,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        ).single()
+        assertEquals(20_00L, computedNoSub.spent)
+        assertEquals(320_00L, computedNoSub.balance)
+    }
+
+    @Test
+    fun `expanded flag switches category and project combination from AND to OR`() {
+        val transactions = listOf(
+            // Matches category only
+            BudgetTransactionSlice(
+                id = TransactionId(1),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = projHome.id,
+                fromAmount = -30_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-10T10:00:00Z"),
+            ),
+            // Matches project only
+            BudgetTransactionSlice(
+                id = TransactionId(2),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = transport.id,
+                projectId = projTrip.id,
+                fromAmount = -40_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-11T10:00:00Z"),
+            ),
+            // Matches both
+            BudgetTransactionSlice(
+                id = TransactionId(3),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = projTrip.id,
+                fromAmount = -50_00L,
+                toAmount = 0L,
+                datetime = Instant.parse("2026-11-12T10:00:00Z"),
+            ),
+        )
+
+        val strictAnd = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(1),
+                title = "Trip Food",
+                amount = 100_00L,
+                expanded = false,
+                startDate = novStart,
+                endDate = novEnd,
+                budgetCurrencyId = usd.id,
+            ),
+            categoryIds = setOf(groceries.id),
+            projectIds = setOf(projTrip.id),
+        )
+        val easedOr = strictAnd.copy(budget = strictAnd.budget.copy(id = BudgetId(2), expanded = true))
+
+        val results = BudgetCalculator.computeBudgets(
+            budgets = listOf(strictAnd, easedOr),
+            transactions = transactions,
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.DATE,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        ).associateBy { it.budget.id }
+
+        assertEquals(-50_00L, results.getValue(BudgetId(1)).spent)
+        assertEquals(-120_00L, results.getValue(BudgetId(2)).spent)
+        assertTrue(results.getValue(BudgetId(2)).isOverBudget)
+    }
+
+    @Test
+    fun `saving budget targeting account counts incoming transfers toward goal`() {
+        val transferToSavings = BudgetTransactionSlice(
+            id = TransactionId(1),
+            fromAccountId = checkingUsd.id,
+            toAccountId = savingsUsd.id,
+            categoryId = null,
+            projectId = null,
+            fromAmount = -350_00L,
+            toAmount = 350_00L,
+            datetime = Instant.parse("2026-11-10T10:00:00Z"),
+        )
+        val savingBudget = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(1),
+                title = "Save to Savings",
+                amount = -500_00L,
+                includeCredit = true,
+                startDate = novStart,
+                endDate = novEnd,
+                budgetAccountId = savingsUsd.id,
+            ),
+            categoryIds = emptySet(),
+            projectIds = emptySet(),
+        )
+
+        val computed = BudgetCalculator.computeBudgets(
+            budgets = listOf(savingBudget),
+            transactions = listOf(transferToSavings),
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.DATE,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        ).single()
+
+        assertTrue(computed.isSaving)
+        assertEquals(350_00L, computed.spent)
+        assertEquals(-150_00L, computed.balance)
+        assertEquals(0.7f, computed.progress, 0.001f)
+        assertFalse(computed.isGoalReached)
+    }
+
+    @Test
+    fun `totals breakdown converts multi-currency budget balances and reports missing rates`() {
+        val usdBudget = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(1),
+                title = "USD Food",
+                amount = 200_00L,
+                startDate = novStart,
+                endDate = novEnd,
+                budgetCurrencyId = usd.id,
+            ),
+            categoryIds = emptySet(),
+            projectIds = emptySet(),
+        )
+        val eurBudget = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(2),
+                title = "EUR Trip",
+                amount = 100_00L,
+                startDate = novStart,
+                endDate = novEnd,
+                budgetCurrencyId = eur.id,
+            ),
+            categoryIds = emptySet(),
+            projectIds = emptySet(),
+        )
+
+        val computed = BudgetCalculator.computeBudgets(
+            budgets = listOf(usdBudget, eurBudget),
+            transactions = emptyList(),
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories,
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.NAME,
+            today = LocalDate(2026, 11, 15),
+            timeZone = utc,
+        )
+
+        val currenciesById = currencies.associateBy { it.id }
+
+        // With exchange rate 1 EUR = 1.10 USD -> 200 + 110 = 310 USD
+        val withRate = BudgetCalculator.calculateTotalsBreakdown(
+            computedBudgets = computed,
+            currencies = currenciesById,
+            exchangeRates = listOf(
+                CurrencyExchangeRate(
+                    fromCurrencyId = eur.id,
+                    toCurrencyId = usd.id,
+                    rateDate = LocalDate(2026, 11, 1),
+                    rate = 1.1,
+                ),
+            ),
+        )
+        val homeValue = withRate.homeTotal as HomeTotalSummary.Value
+        assertEquals(310_00L, homeValue.amount)
+        assertEquals(usd.id, homeValue.currency.id)
+        assertEquals(2, withRate.entries.size)
+
+        // Without exchange rate -> MissingExchangeRates
+        val withoutRate = BudgetCalculator.calculateTotalsBreakdown(
+            computedBudgets = computed,
+            currencies = currenciesById,
+            exchangeRates = emptyList(),
+        )
+        val missing = withoutRate.homeTotal as HomeTotalSummary.MissingExchangeRates
+        assertEquals(listOf(eur), missing.missingCurrencies)
+    }
+}

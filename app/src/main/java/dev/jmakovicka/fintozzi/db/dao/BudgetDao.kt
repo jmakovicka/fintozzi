@@ -4,20 +4,61 @@ import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
+import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+data class BudgetTransactionSlice(
+    val id: TransactionId,
+    val fromAccountId: AccountId,
+    val toAccountId: AccountId?,
+    val categoryId: CategoryId?,
+    val projectId: ProjectId?,
+    val fromAmount: Long,
+    val toAmount: Long,
+    val datetime: Instant,
+)
 
 @Dao
 interface BudgetDao {
+    @Insert
+    suspend fun insert(budget: Budget): Long
+
     @Insert
     suspend fun insertAll(vararg budgets: Budget): List<Long>
 
     @Delete
     suspend fun delete(budget: Budget)
 
+    @Query("DELETE FROM Budget WHERE id = :id")
+    suspend fun deleteById(id: BudgetId)
+
+    @Query("DELETE FROM Budget WHERE id = :id OR parentBudgetId = :id")
+    suspend fun deleteByIdOrParentId(id: BudgetId)
+
+    @Query("SELECT * FROM Budget WHERE id = :id")
+    suspend fun getById(id: BudgetId): Budget?
+
     @Query("SELECT * FROM Budget")
     suspend fun getAll(): List<Budget>
 
     @Query("SELECT * FROM Budget")
     fun observeAll(): Flow<List<Budget>>
+
+    @Query(
+        """
+        SELECT id, fromAccountId, toAccountId, categoryId, projectId, fromAmount, toAmount, datetime
+        FROM `Transaction`
+        WHERE type = :type AND isSplitParent = 0
+        """
+    )
+    fun observeRegularLeafTransactions(
+        type: TransactionType = TransactionType.REGULAR,
+    ): Flow<List<BudgetTransactionSlice>>
 }

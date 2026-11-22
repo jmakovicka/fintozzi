@@ -1,5 +1,12 @@
 package dev.jmakovicka.fintozzi.ui.budgets.impl
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -7,12 +14,97 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
+import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
+import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
-internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder(
+    navigator: Navigator,
+) {
     entry<BudgetsNavKey> {
-        // TODO: BudgetsScreen()
+        BudgetsScreen(
+            onBudgetClick = { budgetId, title ->
+                navigator.navigate(
+                    BudgetBlotterNavKey(
+                        budgetId = budgetId.value,
+                        budgetTitle = title,
+                    ),
+                )
+            },
+            onCreateBudgetClick = {
+                // Wired in Budget Editor milestone
+            },
+            onEditBudgetClick = { _ ->
+                // Wired in Budget Editor milestone
+            },
+            onTotalClick = { period ->
+                navigator.navigate(BudgetTotalsNavKey.from(period))
+            },
+        )
+    }
+
+    entry<BudgetBlotterNavKey> { key ->
+        val viewModel = hiltViewModel<BudgetBlotterViewModel, BudgetBlotterViewModel.Factory>(
+            creationCallback = { factory -> factory.create(budgetId = key.budgetId) },
+        )
+        BudgetBlotterScreen(
+            viewModel = viewModel,
+            initialTitle = key.budgetTitle,
+            onNavigateBack = navigator::navigateBack,
+            onTransactionClick = { txId ->
+                navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
+            },
+            onNewTransactionClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                        preselectedAccountId = accountId?.value,
+                    ),
+                )
+            },
+        )
+    }
+
+    entry<BudgetTotalsNavKey> { key ->
+        val viewModel = hiltViewModel<BudgetTotalsViewModel, BudgetTotalsViewModel.Factory>(
+            creationCallback = { factory -> factory.create(navKey = key) },
+        )
+        val uiState by viewModel.uiState.collectAsState()
+        val locale = LocalLocale.current.platformLocale
+        val dateFormatter = remember(locale) {
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(locale)
+                .withZone(ZoneOffset.UTC)
+        }
+        val period = viewModel.period
+        val subtitle = if (period != null) {
+            stringResource(
+                R.string.totals_breakdown_budgets_period_subtitle,
+                formatBudgetPeriodLabel(period, dateFormatter),
+            )
+        } else {
+            stringResource(R.string.totals_breakdown_budgets_all_subtitle)
+        }
+
+        TotalsBreakdownScreen(
+            title = stringResource(R.string.totals_breakdown_budgets_title),
+            subtitle = subtitle,
+            uiState = uiState,
+            onNavigateBack = navigator::navigateBack,
+            itemCountLabel = { count ->
+                pluralStringResource(R.plurals.totals_breakdown_budget_count, count, count)
+            },
+            emptySubtitle = stringResource(R.string.totals_breakdown_empty_budgets_subtitle),
+        )
     }
 }
 
@@ -22,7 +114,7 @@ object BudgetsModule {
 
     @IntoSet
     @Provides
-    fun provideBudgetsEntryBuilder(): EntryProviderInstaller = { _ ->
-        budgetsEntryBuilder()
+    fun provideBudgetsEntryBuilder(): EntryProviderInstaller = { navigator ->
+        budgetsEntryBuilder(navigator)
     }
 }

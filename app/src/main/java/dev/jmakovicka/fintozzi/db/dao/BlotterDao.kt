@@ -308,6 +308,15 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
+        WHERE `Transaction`.id IN (:transactionIds)
+        ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
+        """
+    )
+    suspend fun getBlotterEntriesByIds(transactionIds: List<TransactionId>): List<BlotterEntry>
+
+    @Query(
+        """
+        $V_BLOTTER
         WHERE `Transaction`.parentId = :parentId
         ORDER BY `Transaction`.id ASC
         """

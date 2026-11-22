@@ -320,4 +320,62 @@
         <item quantity="one">Filtered · %1$d filter active</item>
         <item quantity="other">Filtered · %1$d filters active</item>
     </plurals>
+    <plurals name="totals_breakdown_budget_count">
+        <item quantity="one">%1$d budget</item>
+        <item quantity="other">%1$d budgets</item>
+    </plurals>
+
+    <!-- Budgets screen -->
+    <string name="budget_create">Add budget</string>
+    <string name="budget_filter">Filter budgets</string>
+    <string name="budget_total_content_description">Budgets total remaining</string>
+    <string name="budget_more_actions">Budget actions</string>
+    <string name="budget_untitled">Untitled budget</string>
+    <string name="budget_all_categories">All categories</string>
+    <string name="budget_all_accounts_in_currency">All %1$s accounts</string>
+    <string name="budget_all_periods">All periods</string>
+    <string name="budget_show_all_periods">Show all periods</string>
+    <string name="budget_empty_title">No budgets yet</string>
+    <string name="budget_empty_subtitle">Create a budget to track spending limits or saving goals.</string>
+    <string name="budget_empty_filtered_title">No budgets in this period</string>
+    <string name="budget_empty_filtered_subtitle">Try another period or show all budgets.</string>
+    <string name="budget_type_spending_label">Spending</string>
+    <string name="budget_type_saving_label">Saving</string>
+    <string name="budget_metric_spent">Spent</string>
+    <string name="budget_metric_saved">Saved</string>
+    <string name="budget_metric_target">Budget</string>
+    <string name="budget_metric_goal">Goal</string>
+    <string name="budget_metric_remaining">Remaining</string>
+    <string name="budget_metric_over">Over</string>
+    <string name="budget_info_scope">Scope</string>
+    <string name="budget_info_categories">Categories</string>
+    <string name="budget_info_projects">Projects</string>
+    <string name="budget_info_period">Period</string>
+    <string name="budget_info_options">Options</string>
+    <string name="budget_option_include_subcategories">Include subcategories</string>
+    <string name="budget_option_include_credit">Include credits</string>
+    <string name="budget_option_ease_conditions">Category OR project</string>
+    <string name="budget_action_view_transactions">View transactions</string>
+    <string name="budget_action_edit">Edit</string>
+    <string name="budget_action_delete">Delete</string>
+    <string name="budget_delete_confirm_title">Delete budget?</string>
+    <string name="budget_delete_confirm_message">Delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="budget_delete_recurring_title">Delete recurring budget?</string>
+    <string name="budget_delete_recurring_message">\"%1$s\" is part of a recurring budget. Choose whether to delete only this entry or all entries in the series.</string>
+    <string name="budget_delete_recurring_root_message">Delete recurring budget \"%1$s\" and all of its entries?</string>
+    <string name="budget_delete_one_entry">This entry</string>
+    <string name="budget_delete_all_entries">All entries</string>
+    <string name="budget_filter_sheet_title">Filter &amp; sort</string>
+    <string name="budget_sort_by">Sort by</string>
+    <string name="budget_sort_date">Date</string>
+    <string name="budget_sort_name">Name</string>
+    <string name="budget_sort_amount">Amount</string>
+    <string name="budget_blotter_empty_title">No matching transactions</string>
+    <string name="budget_blotter_empty_subtitle">Transactions matching this budget\'s filters and period will appear here.</string>
+    <string name="budget_blotter_not_found">Budget not found.</string>
+    <string name="budget_blotter_total_content_description">Budget spent total</string>
+    <string name="totals_breakdown_budgets_title">Budgets total</string>
+    <string name="totals_breakdown_budgets_all_subtitle">Remaining across all budgets</string>
+    <string name="totals_breakdown_budgets_period_subtitle">Remaining · %1$s</string>
+    <string name="totals_breakdown_empty_budgets_subtitle">No budgets match the selected period.</string>
 </resources>
