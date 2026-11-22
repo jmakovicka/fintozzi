@@ -127,6 +127,15 @@ internal class AccountViewModel @Inject constructor(
         initialValue = AccountListUiState(),
     )
 
+    fun setAccountActive(accountId: AccountId, isActive: Boolean) {
+        viewModelScope.launch {
+            accountRepository.setAccountActive(
+                accountId = accountId,
+                isActive = isActive,
+            )
+        }
+    }
+
     fun deleteAccount(accountId: AccountId) {
         viewModelScope.launch {
             accountRepository.deleteAccount(accountId)

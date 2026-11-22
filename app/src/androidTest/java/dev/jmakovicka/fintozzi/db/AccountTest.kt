@@ -4,6 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.account.AccountTotalCalculator
+import dev.jmakovicka.fintozzi.data.account.AccountsTotalResult
+import dev.jmakovicka.fintozzi.data.repository.AccountRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -18,12 +21,15 @@ import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.time.Instant
 
 @RunWith(AndroidJUnit4::class)
 @HiltAndroidTest
@@ -43,6 +49,8 @@ class AccountTest {
     lateinit var categoryDao: CategoryDao
     @Inject
     lateinit var transactionDao: TransactionDao
+    @Inject
+    lateinit var accountRepository: AccountRepository
 
     private lateinit var accountIds: Map<String, AccountId>
     private lateinit var currencyIds: Map<String, CurrencyId>
@@ -755,5 +763,55 @@ class AccountTest {
 
         transactionDao.deleteTransaction(splitParent)
         assertAccountBalances("Cash1" to 1000)
+    }
+
+    @Test
+    fun setAccountActive_closesAndReopensAccountPreservingBalanceAndTotals() = runBlocking {
+        val cash1 = accountIds["Cash1"]!!
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash1,
+                fromAmount = 2_500L,
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+            ),
+        )
+        assertAccountBalances("Cash1" to 2_500L)
+
+        val closeTime = Instant.fromEpochMilliseconds(5_000L)
+        assertTrue(accountRepository.setAccountActive(cash1, isActive = false, now = closeTime))
+
+        val closedAccount = accountDao.getById(cash1)!!
+        assertFalse(closedAccount.isActive)
+        assertEquals(closeTime, closedAccount.updateDatetime)
+        assertEquals(2_500L, closedAccount.totalAmount)
+        assertEquals(1, transactionDao.getAll().size)
+
+        val currenciesById = currencyDao.getAll().associateBy { it.id }
+        val totalWhileClosed = AccountTotalCalculator.calculateHomeTotal(
+            accounts = listOf(closedAccount),
+            currencies = currenciesById,
+            exchangeRates = emptyList(),
+        )
+        assertTrue(totalWhileClosed is AccountsTotalResult.Value)
+        assertEquals(0L, (totalWhileClosed as AccountsTotalResult.Value).amount)
+
+        val reopenTime = Instant.fromEpochMilliseconds(9_000L)
+        assertTrue(accountRepository.setAccountActive(cash1, isActive = true, now = reopenTime))
+
+        val reopenedAccount = accountDao.getById(cash1)!!
+        assertTrue(reopenedAccount.isActive)
+        assertEquals(reopenTime, reopenedAccount.updateDatetime)
+        assertEquals(2_500L, reopenedAccount.totalAmount)
+        assertEquals(1, transactionDao.getAll().size)
+
+        val totalAfterReopen = AccountTotalCalculator.calculateHomeTotal(
+            accounts = listOf(reopenedAccount),
+            currencies = currenciesById,
+            exchangeRates = emptyList(),
+        )
+        assertTrue(totalAfterReopen is AccountsTotalResult.Value)
+        assertEquals(2_500L, (totalAfterReopen as AccountsTotalResult.Value).amount)
+
+        assertFalse(accountRepository.setAccountActive(AccountId(999_999L), isActive = false))
     }
 }

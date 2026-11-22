@@ -60,6 +60,21 @@ interface AccountDao {
         updateDatetime: Instant,
     )
 
+    @Query(
+        """
+        UPDATE Account
+        SET
+            isActive = :isActive,
+            updateDatetime = :updateDatetime
+        WHERE id = :accountId
+        """
+    )
+    suspend fun updateActiveStatus(
+        accountId: AccountId,
+        isActive: Boolean,
+        updateDatetime: Instant,
+    ): Int
+
     @Query("SELECT * FROM Account")
     suspend fun getAll(): List<Account>
 

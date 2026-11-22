@@ -30,6 +30,8 @@
     <string name="account_action_edit">Edit account</string>
     <string name="account_action_close">Close account</string>
     <string name="account_action_reopen">Reopen account</string>
+    <string name="account_close_confirm_title">Close account?</string>
+    <string name="account_close_confirm_message">Close \"%1$s\"? Closed accounts are excluded from totals and hidden when creating new transactions, while keeping their history. You can reopen it at any time.</string>
     <string name="account_action_delete">Delete account</string>
     <string name="account_delete_confirm_title">Delete account?</string>
     <string name="account_delete_confirm_message">Delete \"%1$s\" and its transactions? Transfers to or from other accounts will be kept on those accounts as regular transactions. This action cannot be undone.</string>
@@ -254,6 +256,7 @@
     <string name="backup_restore_unknown_error">An unexpected error occurred.</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
     <string name="action_delete">Delete</string>
 
     <!-- Calculator bottom sheet -->

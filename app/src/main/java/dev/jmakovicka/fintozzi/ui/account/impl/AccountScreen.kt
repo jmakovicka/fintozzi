@@ -103,6 +103,7 @@ internal fun AccountScreen(
         onEditAccountClick = onEditAccountClick,
         onNewTransactionClick = onNewTransactionClick,
         onNewTransferClick = onNewTransferClick,
+        onSetAccountActiveClick = viewModel::setAccountActive,
         onDeleteAccountClick = viewModel::deleteAccount,
         onTotalClick = onTotalClick,
         modifier = modifier,
@@ -120,6 +121,7 @@ internal fun AccountScreenContent(
     onNewTransferClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetAccountActiveClick: (AccountId, Boolean) -> Unit = { _, _ -> },
     onDeleteAccountClick: (AccountId) -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -134,6 +136,7 @@ internal fun AccountScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
     var actionsAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
+    var pendingCloseAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
     var pendingDeleteAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
 
     Column(
@@ -242,8 +245,53 @@ internal fun AccountScreenContent(
                     AccountQuickAction.EDIT -> onEditAccountClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSACTION -> onNewTransactionClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSFER -> onNewTransferClick(selectedAccount.id)
+                    AccountQuickAction.TOGGLE_ACTIVE -> {
+                        if (selectedAccount.isActive) {
+                            pendingCloseAccount = selectedAccount
+                        } else {
+                            onSetAccountActiveClick(selectedAccount.id, true)
+                        }
+                    }
                     AccountQuickAction.DELETE -> pendingDeleteAccount = selectedAccount
                     else -> Unit
+                }
+            },
+        )
+    }
+
+    pendingCloseAccount?.let { accountToClose ->
+        AlertDialog(
+            onDismissRequest = { pendingCloseAccount = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                )
+            },
+            title = {
+                Text(text = stringResource(R.string.account_close_confirm_title))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.account_close_confirm_message,
+                        accountToClose.title,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingCloseAccount = null
+                        onSetAccountActiveClick(accountToClose.id, false)
+                    },
+                ) {
+                    Text(text = stringResource(R.string.action_close))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCloseAccount = null }) {
+                    Text(text = stringResource(R.string.action_cancel))
                 }
             },
         )

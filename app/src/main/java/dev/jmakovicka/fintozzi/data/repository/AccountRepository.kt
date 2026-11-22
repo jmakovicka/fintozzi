@@ -120,6 +120,22 @@ class AccountRepository @Inject constructor(
     }
 
     /**
+     * Marks [accountId] as active (reopened) or inactive (closed) without altering its
+     * transactions or balances.
+     *
+     * @return `true` if the account existed and was updated.
+     */
+    suspend fun setAccountActive(
+        accountId: AccountId,
+        isActive: Boolean,
+        now: Instant = Clock.System.now(),
+    ): Boolean = accountDao.updateActiveStatus(
+        accountId = accountId,
+        isActive = isActive,
+        updateDatetime = now,
+    ) > 0
+
+    /**
      * Deletes [accountId] and all transactions owned exclusively by it.
      *
      * Matching Financisto's account deletion semantics, transfers (including split transfers)
