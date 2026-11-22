@@ -118,4 +118,25 @@ class AccountRepository @Inject constructor(
             updateDatetime = now,
         )
     }
+
+    /**
+     * Deletes [accountId] and all transactions owned exclusively by it.
+     *
+     * Matching Financisto's account deletion semantics, transfers (including split transfers)
+     * involving another account are preserved on the surviving account as regular transactions
+     * so the surviving account's history and running balances remain intact.
+     */
+    suspend fun deleteAccount(
+        accountId: AccountId,
+        now: Instant = Clock.System.now(),
+    ): Boolean = database.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            accountDao.orphanTransfersToAccount(accountId, now)
+            accountDao.orphanTransfersFromAccount(accountId, now)
+            accountDao.deleteRunningBalancesForAccount(accountId)
+            accountDao.deleteSplitChildrenForAccount(accountId)
+            accountDao.deleteTransactionsForAccount(accountId)
+            accountDao.deleteById(accountId) > 0
+        }
+    }
 }

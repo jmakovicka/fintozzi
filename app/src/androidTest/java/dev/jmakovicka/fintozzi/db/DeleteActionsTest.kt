@@ -1,0 +1,241 @@
+package dev.jmakovicka.fintozzi.db
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.repository.AccountRepository
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.AttributeDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import javax.inject.Inject
+import kotlin.time.Instant
+
+@RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(AppModule::class)
+class DeleteActionsTest {
+
+    @get:Rule
+    var hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var db: MainDatabase
+
+    @Inject
+    lateinit var currencyDao: CurrencyDao
+
+    @Inject
+    lateinit var accountDao: AccountDao
+
+    @Inject
+    lateinit var categoryDao: CategoryDao
+
+    @Inject
+    lateinit var attributeDao: AttributeDao
+
+    @Inject
+    lateinit var transactionDao: TransactionDao
+
+    @Inject
+    lateinit var transactionAttributeDao: TransactionAttributeDao
+
+    @Inject
+    lateinit var blotterDao: BlotterDao
+
+    @Inject
+    lateinit var accountRepository: AccountRepository
+
+    @Before
+    fun setUp() {
+        hiltRule.inject()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun deleteAccount_orphansTransfersAndSplitTransfersAndCleansSplitsAndAttributes() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("AccountA" to "EUR", "AccountB" to "EUR"),
+            currencyIds,
+        )
+        val accountA = accountIds["AccountA"]!!
+        val accountB = accountIds["AccountB"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Tag")).single())
+
+        // 1. Regular expense on A with attribute
+        val regularOnA = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountA,
+                categoryId = categoryIds["A"],
+                fromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+            ),
+        )
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = regularOnA.id, attributeId = attrId, value = "v1"),
+        )
+
+        // 2. Transfer from A (-500) to B (+500) -> should survive on B as +500 regular transaction
+        val transferAtoB = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountA,
+                toAccountId = accountB,
+                fromAmount = -500L,
+                toAmount = 500L,
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+            ),
+        )
+
+        // 3. Transfer from B (-200) to A (+200) -> should survive on B as -200 regular transaction
+        val transferBtoA = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountB,
+                toAccountId = accountA,
+                fromAmount = -200L,
+                toAmount = 200L,
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+            ),
+        )
+
+        // 4. Split on A (-800): child1 (-300, category A) + split-transfer child2 (-500 -> B +500)
+        val splitOnA = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = accountA,
+                fromAmount = -800L,
+                datetime = Instant.fromEpochMilliseconds(4_000L),
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountA,
+                    categoryId = categoryIds["A"],
+                    fromAmount = -300L,
+                    datetime = Instant.fromEpochMilliseconds(4_000L),
+                ),
+                Transaction(
+                    fromAccountId = accountA,
+                    toAccountId = accountB,
+                    fromAmount = -500L,
+                    toAmount = 500L,
+                    datetime = Instant.fromEpochMilliseconds(4_000L),
+                ),
+            ),
+        )
+        val splitTransferFromAToB = transactionDao.getSplitsForTransaction(splitOnA.id)
+            .single { it.toAccountId == accountB }
+
+        // 5. Split on B (-400): child1 (-150, category A) + split-transfer child2 (-250 -> A +250)
+        val splitOnB = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = accountB,
+                fromAmount = -400L,
+                datetime = Instant.fromEpochMilliseconds(5_000L),
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountB,
+                    categoryId = categoryIds["A"],
+                    fromAmount = -150L,
+                    datetime = Instant.fromEpochMilliseconds(5_000L),
+                ),
+                Transaction(
+                    fromAccountId = accountB,
+                    toAccountId = accountA,
+                    fromAmount = -250L,
+                    toAmount = 250L,
+                    datetime = Instant.fromEpochMilliseconds(5_000L),
+                ),
+            ),
+        )
+        val splitTransferFromBToA = transactionDao.getSplitsForTransaction(splitOnB.id)
+            .single { it.toAccountId == accountA }
+
+        // Before deletion: B has +500 - 200 + 500 - 400 = +400
+        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
+
+        // Delete Account A
+        val deleted = accountRepository.deleteAccount(accountA)
+        assertTrue(deleted)
+        assertNull(accountDao.getById(accountA))
+
+        // Account B balance and running balance must be completely unchanged
+        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(400L, transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(10_000L)))
+
+        // Regular tx and split parent on A are deleted, along with A's attributes
+        assertNull(transactionDao.getTransaction(regularOnA.id))
+        assertNull(transactionDao.getTransaction(splitOnA.id))
+        assertTrue(transactionAttributeDao.getAll().isEmpty())
+
+        // Transfer A -> B became regular +500 on B
+        val orphanedAtoB = transactionDao.getTransaction(transferAtoB.id)
+        assertNotNull(orphanedAtoB)
+        assertEquals(accountB, orphanedAtoB!!.fromAccountId)
+        assertEquals(500L, orphanedAtoB.fromAmount)
+        assertNull(orphanedAtoB.toAccountId)
+        assertEquals(0L, orphanedAtoB.toAmount)
+        assertNull(orphanedAtoB.parentId)
+
+        // Transfer B -> A became regular -200 on B
+        val orphanedBtoA = transactionDao.getTransaction(transferBtoA.id)
+        assertNotNull(orphanedBtoA)
+        assertEquals(accountB, orphanedBtoA!!.fromAccountId)
+        assertEquals(-200L, orphanedBtoA.fromAmount)
+        assertNull(orphanedBtoA.toAccountId)
+        assertEquals(0L, orphanedBtoA.toAmount)
+
+        // Split-transfer A -> B became standalone +500 regular transaction on B
+        val orphanedSplitAtoB = transactionDao.getTransaction(splitTransferFromAToB.id)
+        assertNotNull(orphanedSplitAtoB)
+        assertEquals(accountB, orphanedSplitAtoB!!.fromAccountId)
+        assertEquals(500L, orphanedSplitAtoB.fromAmount)
+        assertNull(orphanedSplitAtoB.toAccountId)
+        assertNull(orphanedSplitAtoB.parentId)
+
+        // Split-transfer B -> A became regular split child under splitOnB
+        val orphanedSplitBtoA = transactionDao.getTransaction(splitTransferFromBToA.id)
+        assertNotNull(orphanedSplitBtoA)
+        assertEquals(accountB, orphanedSplitBtoA!!.fromAccountId)
+        assertEquals(-250L, orphanedSplitBtoA.fromAmount)
+        assertNull(orphanedSplitBtoA.toAccountId)
+        assertEquals(0L, orphanedSplitBtoA.toAmount)
+        assertEquals(splitOnB.id, orphanedSplitBtoA.parentId!!)
+
+        // Account B's blotter still loads cleanly with all 4 top-level entries
+        val blotterB = blotterDao.getTransactionsForAccount(accountB)
+        assertEquals(4, blotterB.size)
+
+        // Deleting an already-missing account returns false
+        assertFalse(accountRepository.deleteAccount(accountA))
+    }
+}

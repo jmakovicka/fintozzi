@@ -71,4 +71,51 @@ interface AccountDao {
 
     @Query("SELECT lastTransactionDatetime FROM Account WHERE id = :accountId")
     suspend fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant?
+
+    @Query(
+        """
+        UPDATE `Transaction`
+        SET
+            toAccountId = NULL,
+            toAmount = 0,
+            updateDatetime = :updateDatetime
+        WHERE toAccountId = :accountId AND fromAccountId != :accountId
+        """
+    )
+    suspend fun orphanTransfersToAccount(
+        accountId: AccountId,
+        updateDatetime: Instant,
+    )
+
+    @Query(
+        """
+        UPDATE `Transaction`
+        SET
+            fromAccountId = toAccountId,
+            fromAmount = toAmount,
+            toAccountId = NULL,
+            toAmount = 0,
+            parentId = NULL,
+            originalCurrencyId = NULL,
+            originalFromAmount = 0,
+            updateDatetime = :updateDatetime
+        WHERE fromAccountId = :accountId AND toAccountId IS NOT NULL AND toAccountId != :accountId
+        """
+    )
+    suspend fun orphanTransfersFromAccount(
+        accountId: AccountId,
+        updateDatetime: Instant,
+    )
+
+    @Query("DELETE FROM RunningBalance WHERE accountId = :accountId")
+    suspend fun deleteRunningBalancesForAccount(accountId: AccountId)
+
+    @Query("DELETE FROM `Transaction` WHERE fromAccountId = :accountId AND parentId IS NOT NULL")
+    suspend fun deleteSplitChildrenForAccount(accountId: AccountId)
+
+    @Query("DELETE FROM `Transaction` WHERE fromAccountId = :accountId")
+    suspend fun deleteTransactionsForAccount(accountId: AccountId)
+
+    @Query("DELETE FROM Account WHERE id = :accountId")
+    suspend fun deleteById(accountId: AccountId): Int
 }

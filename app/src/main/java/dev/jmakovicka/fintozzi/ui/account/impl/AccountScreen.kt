@@ -27,11 +27,14 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +44,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -99,6 +103,7 @@ internal fun AccountScreen(
         onEditAccountClick = onEditAccountClick,
         onNewTransactionClick = onNewTransactionClick,
         onNewTransferClick = onNewTransferClick,
+        onDeleteAccountClick = viewModel::deleteAccount,
         onTotalClick = onTotalClick,
         modifier = modifier,
     )
@@ -115,6 +120,7 @@ internal fun AccountScreenContent(
     onNewTransferClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeleteAccountClick: (AccountId) -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
@@ -128,6 +134,7 @@ internal fun AccountScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
     var actionsAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
+    var pendingDeleteAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
 
     Column(
         modifier = modifier
@@ -235,7 +242,50 @@ internal fun AccountScreenContent(
                     AccountQuickAction.EDIT -> onEditAccountClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSACTION -> onNewTransactionClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSFER -> onNewTransferClick(selectedAccount.id)
+                    AccountQuickAction.DELETE -> pendingDeleteAccount = selectedAccount
                     else -> Unit
+                }
+            },
+        )
+    }
+
+    pendingDeleteAccount?.let { accountToDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteAccount = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            title = {
+                Text(text = stringResource(R.string.account_delete_confirm_title))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.account_delete_confirm_message,
+                        accountToDelete.title,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteAccount = null
+                        onDeleteAccountClick(accountToDelete.id)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(text = stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteAccount = null }) {
+                    Text(text = stringResource(R.string.action_cancel))
                 }
             },
         )

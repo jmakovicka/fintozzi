@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.account.AccountTotalCalculator
 import dev.jmakovicka.fintozzi.data.account.AccountsTotalResult
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.repository.AccountRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.time.Instant
@@ -73,6 +75,7 @@ internal data class AccountListUiState(
 
 @HiltViewModel
 internal class AccountViewModel @Inject constructor(
+    private val accountRepository: AccountRepository,
     accountDao: AccountDao,
     currencyDao: CurrencyDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
@@ -123,6 +126,12 @@ internal class AccountViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = AccountListUiState(),
     )
+
+    fun deleteAccount(accountId: AccountId) {
+        viewModelScope.launch {
+            accountRepository.deleteAccount(accountId)
+        }
+    }
 }
 
 internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {
