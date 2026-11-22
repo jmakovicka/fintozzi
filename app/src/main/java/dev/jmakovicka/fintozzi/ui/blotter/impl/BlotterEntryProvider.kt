@@ -13,6 +13,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
@@ -46,6 +47,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                 navigator.navigate(
                     TransactionEditNavKey(
                         initialMode = TransactionEditorMode.TRANSFER,
+                        preselectedAccountId = accountId?.value,
+                    ),
+                )
+            },
+            onNewTemplateClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                        initialType = TransactionType.TEMPLATE,
                         preselectedAccountId = accountId?.value,
                     ),
                 )
@@ -84,6 +94,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                 navigator.navigate(
                     TransactionEditNavKey(
                         initialMode = TransactionEditorMode.TRANSFER,
+                        preselectedAccountId = accountId?.value ?: key.accountId,
+                    ),
+                )
+            },
+            onNewTemplateClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                        initialType = TransactionType.TEMPLATE,
                         preselectedAccountId = accountId?.value ?: key.accountId,
                     ),
                 )

@@ -30,6 +30,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -538,5 +539,114 @@ class TransactionDaoTest {
 
         // 3. Missing transaction returns null
         assertNull(transactionRepository.saveAsTemplate(TransactionId(999_999L), "Missing"))
+    }
+
+    @Test
+    fun createTransactionFromTemplate_observesTemplatesAndCreatesRegularTransactionsWithBalances() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Cash" to "EUR", "Savings" to "EUR"),
+            currencyIds,
+        )
+        val cash = accountIds["Cash"]!!
+        val savings = accountIds["Savings"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Tag")).single())
+
+        // 1. Non-zero split template (with split transfer & attribute)
+        val splitTemplate = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = cash,
+                note = "Monthly bills",
+                fromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+                type = TransactionType.TEMPLATE,
+                templateName = "Bills",
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = cash,
+                    categoryId = categoryIds["A"],
+                    fromAmount = -600L,
+                    note = "Power",
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                    type = TransactionType.TEMPLATE,
+                ),
+                Transaction(
+                    fromAccountId = cash,
+                    toAccountId = savings,
+                    fromAmount = -400L,
+                    toAmount = 400L,
+                    note = "Rainy day",
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                    type = TransactionType.TEMPLATE,
+                ),
+            ),
+        )
+        val templateCatSplit = transactionDao.getSplitsForTransaction(splitTemplate.id)
+            .first { it.toAccountId == null }
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = templateCatSplit.id, attributeId = attrId, value = "AUTO"),
+        )
+
+        // 2. Zero-amount template (should flag isZeroAmount = true)
+        val zeroTemplate = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash,
+                categoryId = categoryIds["A"],
+                fromAmount = 0L,
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+                type = TransactionType.TEMPLATE,
+                templateName = "Coffee",
+            ),
+        )
+
+        // Templates do not affect balances and observeTemplates lists only parent templates newest-first
+        assertEquals(0L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(0L, accountDao.getTotalAmountForAccount(savings))
+        val observedTemplates = blotterDao.observeTemplates().first()
+        assertEquals(2, observedTemplates.size)
+        assertEquals("Coffee", observedTemplates[0].transaction.templateName)
+        assertEquals("Bills", observedTemplates[1].transaction.templateName)
+
+        // Create regular transaction from split template
+        val now1 = Instant.fromEpochMilliseconds(10_000L)
+        val createdFromSplit = transactionRepository.createTransactionFromTemplate(splitTemplate.id, now = now1)!!
+        assertFalse(createdFromSplit.isZeroAmount)
+        val createdParent = transactionDao.getTransaction(createdFromSplit.transactionId)!!
+        assertEquals(TransactionType.REGULAR, createdParent.type)
+        assertNull(createdParent.templateName)
+        assertTrue(createdParent.isSplitParent)
+        assertEquals(-1_000L, createdParent.fromAmount)
+        assertEquals(now1, createdParent.datetime)
+        assertEquals(TransactionStatus.UNRECONCILED, createdParent.status)
+
+        val createdSplits = transactionDao.getSplitsForTransaction(createdParent.id)
+        assertEquals(2, createdSplits.size)
+        assertTrue(createdSplits.all { it.type == TransactionType.REGULAR })
+        val createdCatSplit = createdSplits.first { it.toAccountId == null }
+        assertEquals("AUTO", transactionAttributeDao.getForTransactions(listOf(createdCatSplit.id)).single().value)
+
+        // Balances updated for both accounts
+        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(400L, accountDao.getTotalAmountForAccount(savings))
+
+        // Create regular transaction from zero-amount template -> flagged isZeroAmount = true
+        val now2 = Instant.fromEpochMilliseconds(11_000L)
+        val createdFromZero = transactionRepository.createTransactionFromTemplate(zeroTemplate.id, now = now2)!!
+        assertTrue(createdFromZero.isZeroAmount)
+        val createdZeroTx = transactionDao.getTransaction(createdFromZero.transactionId)!!
+        assertEquals(TransactionType.REGULAR, createdZeroTx.type)
+        assertNull(createdZeroTx.templateName)
+        assertEquals(0L, createdZeroTx.fromAmount)
+        assertEquals(now2, createdZeroTx.datetime)
+
+        // Original templates remain untouched
+        assertEquals(2, blotterDao.observeTemplates().first().size)
+        assertNull(transactionRepository.createTransactionFromTemplate(TransactionId(999_999L)))
     }
 }

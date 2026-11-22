@@ -216,6 +216,19 @@ interface BlotterDao {
         """
         $V_BLOTTER
         WHERE
+            `Transaction`.type = :type AND
+            `Transaction`.parentId IS NULL
+        ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
+        """
+    )
+    fun observeTemplates(
+        type: TransactionType = TransactionType.TEMPLATE,
+    ): Flow<List<BlotterEntry>>
+
+    @Query(
+        """
+        $V_BLOTTER
+        WHERE
             $V_BLOTTER_FILTER
         ORDER BY `Transaction`.datetime DESC
         """

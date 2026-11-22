@@ -71,6 +71,11 @@ data class TransactionDraftForSave(
     val preservedLastRecurrence: Long? = null,
 )
 
+data class CreatedFromTemplate(
+    val transactionId: TransactionId,
+    val isZeroAmount: Boolean,
+)
+
 @Singleton
 class TransactionRepository @Inject constructor(
     private val database: MainDatabase,
@@ -266,6 +271,38 @@ class TransactionRepository @Inject constructor(
         now = now,
     )
 
+    /**
+     * Creates a new [TransactionType.REGULAR] transaction from template [templateId], copying all
+     * splits (including split transfers) and transaction attributes, stamped with [now] and reset
+     * to [TransactionStatus.UNRECONCILED], updating affected account balances and running balances
+     * atomically.
+     *
+     * @return [CreatedFromTemplate] containing the new transaction ID and whether the template has
+     * a zero amount (indicating the caller should open the editor, matching Financisto), or `null`
+     * if [templateId] does not exist.
+     */
+    suspend fun createTransactionFromTemplate(
+        templateId: TransactionId,
+        now: Instant = Clock.System.now(),
+    ): CreatedFromTemplate? = database.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            val raw = transactionDao.getTransaction(templateId) ?: return@immediateTransaction null
+            val parent = raw.parentId?.let { parentId ->
+                transactionDao.getTransaction(parentId)
+            } ?: raw
+            val createdId = copyTransactionInternal(
+                parent = parent,
+                targetType = TransactionType.REGULAR,
+                templateName = null,
+                now = now,
+            )
+            CreatedFromTemplate(
+                transactionId = createdId,
+                isZeroAmount = parent.fromAmount == 0L,
+            )
+        }
+    }
+
     private suspend fun copyTransaction(
         transactionId: TransactionId,
         targetType: TransactionType,
@@ -277,74 +314,87 @@ class TransactionRepository @Inject constructor(
             val parent = raw.parentId?.let { parentId ->
                 transactionDao.getTransaction(parentId)
             } ?: raw
+            copyTransactionInternal(
+                parent = parent,
+                targetType = targetType,
+                templateName = templateName,
+                now = now,
+            )
+        }
+    }
 
-            val originalSplits = transactionDao.getSplitsForTransaction(parent.id)
-            val allOriginalIds = buildList(originalSplits.size + 1) {
-                add(parent.id)
-                originalSplits.forEach { add(it.id) }
-            }
-            val attrsByTxId = transactionAttributeDao.getForTransactions(allOriginalIds)
-                .groupBy { it.transactionId }
+    private suspend fun copyTransactionInternal(
+        parent: Transaction,
+        targetType: TransactionType,
+        templateName: String?,
+        now: Instant,
+    ): TransactionId {
+        val originalSplits = transactionDao.getSplitsForTransaction(parent.id)
+        val allOriginalIds = buildList(originalSplits.size + 1) {
+            add(parent.id)
+            originalSplits.forEach { add(it.id) }
+        }
+        val attrsByTxId = transactionAttributeDao.getForTransactions(allOriginalIds)
+            .groupBy { it.transactionId }
 
-            val isSplit = originalSplits.isNotEmpty()
-            val copiedParent = parent.copy(
+        val isSplit = originalSplits.isNotEmpty()
+        val copiedParent = parent.copy(
+            id = TransactionId(0),
+            toAccountId = if (isSplit) null else parent.toAccountId,
+            datetime = now,
+            type = targetType,
+            isSplitParent = isSplit,
+            templateName = if (targetType == TransactionType.TEMPLATE || targetType == TransactionType.SCHEDULED) {
+                templateName
+            } else {
+                null
+            },
+            recurrence = null,
+            notificationOptions = null,
+            status = TransactionStatus.UNRECONCILED,
+            lastRecurrence = null,
+            parentId = null,
+            updateDatetime = now,
+        )
+        val copiedSplits = originalSplits.map { split ->
+            split.copy(
                 id = TransactionId(0),
-                toAccountId = if (isSplit) null else parent.toAccountId,
+                fromAccountId = parent.fromAccountId,
                 datetime = now,
                 type = targetType,
-                isSplitParent = isSplit,
-                templateName = if (targetType == TransactionType.TEMPLATE || targetType == TransactionType.SCHEDULED) {
-                    templateName
-                } else {
-                    null
-                },
+                isSplitParent = false,
+                templateName = null,
                 recurrence = null,
                 notificationOptions = null,
                 status = TransactionStatus.UNRECONCILED,
                 lastRecurrence = null,
-                parentId = null,
+                payeeId = parent.payeeId,
+                parentId = null, // assigned by TransactionDao.upsertSplits
                 updateDatetime = now,
             )
-            val copiedSplits = originalSplits.map { split ->
-                split.copy(
-                    id = TransactionId(0),
-                    fromAccountId = parent.fromAccountId,
-                    datetime = now,
-                    type = targetType,
-                    isSplitParent = false,
-                    templateName = null,
-                    recurrence = null,
-                    notificationOptions = null,
-                    status = TransactionStatus.UNRECONCILED,
-                    lastRecurrence = null,
-                    payeeId = parent.payeeId,
-                    parentId = null, // assigned by TransactionDao.upsertSplits
-                    updateDatetime = now,
-                )
-            }
-
-            val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
-                transaction = copiedParent,
-                splits = copiedSplits,
-            )
-
-            val copiedAttributes = buildList {
-                attrsByTxId[parent.id].orEmpty().forEach { attr ->
-                    add(attr.copy(transactionId = savedParent.id))
-                }
-                savedSplits.forEachIndexed { index, savedSplit ->
-                    val originalSplit = originalSplits.getOrNull(index) ?: return@forEachIndexed
-                    attrsByTxId[originalSplit.id].orEmpty().forEach { attr ->
-                        add(attr.copy(transactionId = savedSplit.id))
-                    }
-                }
-            }
-            if (copiedAttributes.isNotEmpty()) {
-                transactionAttributeDao.insertAll(copiedAttributes)
-            }
-
-            savedParent.id
         }
+
+        val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
+            transaction = copiedParent,
+            splits = copiedSplits,
+        )
+
+        val copiedAttributes = buildList {
+            attrsByTxId[parent.id].orEmpty().forEach { attr ->
+                add(attr.copy(transactionId = savedParent.id))
+            }
+            savedSplits.forEachIndexed { index, savedSplit ->
+                val originalSplit = originalSplits.getOrNull(index) ?: return@forEachIndexed
+                attrsByTxId[originalSplit.id].orEmpty().forEach { attr ->
+                    add(attr.copy(transactionId = savedSplit.id))
+                }
+            }
+        }
+        if (copiedAttributes.isNotEmpty()) {
+            transactionAttributeDao.insertAll(copiedAttributes)
+        }
+
+        return savedParent.id
     }
 
     /**

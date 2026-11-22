@@ -140,9 +140,22 @@ internal data class BlotterTransactionInfoUiModel(
     val attributes: List<BlotterTransactionAttributeUiModel> = emptyList(),
 )
 
-internal sealed interface BlotterSnackbarEvent {
-    data class TransactionDuplicated(val transactionId: TransactionId) : BlotterSnackbarEvent
-    data class SavedAsTemplate(val templateId: TransactionId) : BlotterSnackbarEvent
+internal data class BlotterTemplateUiModel(
+    val id: TransactionId,
+    val name: String,
+    val subtitle: String?,
+    val kind: BlotterEntryKind,
+    val formattedAmount: String,
+    val amountTone: BlotterAmountTone,
+    val isZeroAmount: Boolean,
+    val searchMetadata: String?,
+)
+
+internal sealed interface BlotterUiEvent {
+    data class TransactionDuplicated(val transactionId: TransactionId) : BlotterUiEvent
+    data class SavedAsTemplate(val templateId: TransactionId) : BlotterUiEvent
+    data class CreatedFromTemplate(val transactionId: TransactionId) : BlotterUiEvent
+    data class OpenTransactionEditor(val transactionId: TransactionId) : BlotterUiEvent
 }
 
 internal sealed interface BlotterTotalUiModel {
@@ -241,8 +254,8 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val _selectedTransactionInfo = MutableStateFlow<BlotterTransactionInfoUiModel?>(null)
     val selectedTransactionInfo: StateFlow<BlotterTransactionInfoUiModel?> = _selectedTransactionInfo.asStateFlow()
 
-    private val _snackbarEvents = MutableSharedFlow<BlotterSnackbarEvent>(extraBufferCapacity = 1)
-    val snackbarEvents: SharedFlow<BlotterSnackbarEvent> = _snackbarEvents.asSharedFlow()
+    private val _uiEvents = MutableSharedFlow<BlotterUiEvent>(extraBufferCapacity = 1)
+    val uiEvents: SharedFlow<BlotterUiEvent> = _uiEvents.asSharedFlow()
 
     private val _filter = MutableStateFlow(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
@@ -470,6 +483,20 @@ internal class BlotterViewModel @AssistedInject constructor(
             initialValue = null,
         )
 
+    val templates: StateFlow<List<BlotterTemplateUiModel>> = combine(
+        blotterRepository.observeTemplates(),
+        currencyDao.observeAll(),
+    ) { entries, currencies ->
+        withContext(Dispatchers.Default) {
+            val currencyById = currencies.associateBy { it.id }
+            entries.map { entry -> entry.toBlotterTemplateUiModel(currencyById) }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
     init {
         viewModelScope.launch {
             combine(
@@ -524,7 +551,7 @@ internal class BlotterViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val duplicatedId = transactionRepository.duplicateTransaction(transactionId)
             if (duplicatedId != null) {
-                _snackbarEvents.tryEmit(BlotterSnackbarEvent.TransactionDuplicated(duplicatedId))
+                _uiEvents.tryEmit(BlotterUiEvent.TransactionDuplicated(duplicatedId))
             }
         }
     }
@@ -536,7 +563,24 @@ internal class BlotterViewModel @AssistedInject constructor(
                 templateName = templateName,
             )
             if (templateId != null) {
-                _snackbarEvents.tryEmit(BlotterSnackbarEvent.SavedAsTemplate(templateId))
+                _uiEvents.tryEmit(BlotterUiEvent.SavedAsTemplate(templateId))
+            }
+        }
+    }
+
+    fun createFromTemplate(
+        templateId: TransactionId,
+        editAfterCreation: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            val created = transactionRepository.createTransactionFromTemplate(templateId)
+            if (created != null) {
+                val event = if (editAfterCreation || created.isZeroAmount) {
+                    BlotterUiEvent.OpenTransactionEditor(created.transactionId)
+                } else {
+                    BlotterUiEvent.CreatedFromTemplate(created.transactionId)
+                }
+                _uiEvents.tryEmit(event)
             }
         }
     }
@@ -831,5 +875,59 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         note = trimmedNote,
         splits = mappedSplits,
         attributes = mappedAttributes,
+    )
+}
+
+internal fun BlotterEntry.toBlotterTemplateUiModel(
+    currencies: Map<CurrencyId, Currency>,
+    locale: Locale = Locale.getDefault(),
+): BlotterTemplateUiModel {
+    val listItem = toBlotterListItemUiModel(currencies, locale)
+    val tx = transaction
+    val explicitName = tx.templateName?.trim()?.takeIf(String::isNotEmpty)
+    val displayName = explicitName ?: listItem.title
+
+    val toAccountRef = toAccount
+    val isTransfer = tx.toAccountId != null && toAccountRef != null
+    val subtitleParts = buildList {
+        if (isTransfer) {
+            add(
+                BlotterFormatting.formatTransferTitle(
+                    fromAccountTitle = fromAccount.title,
+                    toAccountTitle = toAccountRef.title,
+                ),
+            )
+        } else {
+            add(fromAccount.title)
+        }
+        category?.title?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+        payeeTitle?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+        tx.note?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+    }.distinct()
+        .filterNot { it.equals(displayName, ignoreCase = true) }
+
+    val searchMetadata = listOfNotNull(
+        fromAccount.title,
+        toAccountRef?.title,
+        category?.title,
+        payeeTitle,
+        projectTitle,
+        locationName,
+        tx.note,
+    ).map { it.trim() }
+        .filter(String::isNotEmpty)
+        .distinct()
+        .joinToString(" ")
+        .ifBlank { null }
+
+    return BlotterTemplateUiModel(
+        id = tx.id,
+        name = displayName,
+        subtitle = subtitleParts.joinToString(" · ").ifBlank { null },
+        kind = listItem.kind,
+        formattedAmount = listItem.formattedAmount,
+        amountTone = listItem.amountTone,
+        isZeroAmount = tx.fromAmount == 0L,
+        searchMetadata = searchMetadata,
     )
 }

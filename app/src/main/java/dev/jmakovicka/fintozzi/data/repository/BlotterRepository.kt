@@ -168,6 +168,8 @@ class BlotterRepository @Inject constructor(
 
     fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
 
+    fun observeTemplates(): Flow<List<BlotterEntry>> = blotterDao.observeTemplates()
+
     suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
         val rawEntry = blotterDao.getBlotterEntryById(transactionId) ?: return null
         val entry = rawEntry.transaction.parentId?.let { parentId ->

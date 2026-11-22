@@ -113,6 +113,7 @@ internal fun BlotterScreen(
     onEditTransactionClick: (TransactionId) -> Unit,
     onNewTransactionClick: (AccountId?) -> Unit,
     onNewTransferClick: (AccountId?) -> Unit,
+    onNewTemplateClick: (AccountId?) -> Unit,
     onTotalClick: (BlotterFilterCriteria, String?) -> Unit,
     modifier: Modifier = Modifier,
     initialAccountTitle: String? = null,
@@ -123,6 +124,7 @@ internal fun BlotterScreen(
     val filter by viewModel.filter.collectAsState()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsState()
     val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsState()
+    val templates by viewModel.templates.collectAsState()
     val filterOptions = if (isFilterEnabled) {
         viewModel.filterOptions.collectAsState().value
     } else {
@@ -132,29 +134,42 @@ internal fun BlotterScreen(
     val now = remember(pagingItems.loadState.refresh) { Clock.System.now() }
 
     var filterSheetPage by remember { mutableStateOf<BlotterFilterPage?>(null) }
+    var showTemplatePicker by remember { mutableStateOf(false) }
     var pendingSaveAsTemplate by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
     var pendingDeleteTransaction by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
     LaunchedEffect(viewModel) {
-        viewModel.snackbarEvents.collect { event ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val (messageRes, targetId) = when (event) {
-                is BlotterSnackbarEvent.TransactionDuplicated -> {
-                    R.string.blotter_duplicate_success to event.transactionId
+        viewModel.uiEvents.collect { event ->
+            when (event) {
+                is BlotterUiEvent.OpenTransactionEditor -> {
+                    onEditTransactionClick(event.transactionId)
                 }
-                is BlotterSnackbarEvent.SavedAsTemplate -> {
-                    R.string.blotter_save_as_template_success to event.templateId
+                is BlotterUiEvent.TransactionDuplicated,
+                is BlotterUiEvent.SavedAsTemplate,
+                is BlotterUiEvent.CreatedFromTemplate -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val (messageRes, targetId) = when (event) {
+                        is BlotterUiEvent.TransactionDuplicated -> {
+                            R.string.blotter_duplicate_success to event.transactionId
+                        }
+                        is BlotterUiEvent.SavedAsTemplate -> {
+                            R.string.blotter_save_as_template_success to event.templateId
+                        }
+                        is BlotterUiEvent.CreatedFromTemplate -> {
+                            R.string.blotter_created_from_template_success to event.transactionId
+                        }
+                    }
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(messageRes),
+                        actionLabel = resources.getString(R.string.blotter_action_edit),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onEditTransactionClick(targetId)
+                    }
                 }
-            }
-            val result = snackbarHostState.showSnackbar(
-                message = resources.getString(messageRes),
-                actionLabel = resources.getString(R.string.blotter_action_edit),
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                onEditTransactionClick(targetId)
             }
         }
     }
@@ -194,7 +209,7 @@ internal fun BlotterScreen(
         onTotalClick = { onTotalClick(filter, selectedAccountTitle ?: initialAccountTitle) },
         onNewTransactionClick = { onNewTransactionClick(filter.accountId) },
         onNewTransferClick = { onNewTransferClick(filter.accountId) },
-        onNewFromTemplateClick = {},
+        onNewFromTemplateClick = { showTemplatePicker = true },
         modifier = modifier,
     )
 
@@ -284,6 +299,28 @@ internal fun BlotterScreen(
                     Text(text = stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+
+    if (showTemplatePicker) {
+        SelectTemplateBottomSheet(
+            templates = templates,
+            onSelectTemplate = { templateId, editAfterCreation ->
+                showTemplatePicker = false
+                viewModel.createFromTemplate(
+                    templateId = templateId,
+                    editAfterCreation = editAfterCreation,
+                )
+            },
+            onEditTemplate = { templateId ->
+                showTemplatePicker = false
+                onEditTransactionClick(templateId)
+            },
+            onCreateTemplate = {
+                showTemplatePicker = false
+                onNewTemplateClick(filter.accountId)
+            },
+            onDismiss = { showTemplatePicker = false },
         )
     }
 

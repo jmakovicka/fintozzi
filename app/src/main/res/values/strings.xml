@@ -101,6 +101,12 @@
     <string name="blotter_duplicate_success">Transaction duplicated</string>
     <string name="blotter_action_save_as_template">Save as template</string>
     <string name="blotter_save_as_template_success">Saved as template</string>
+    <string name="blotter_created_from_template_success">Created from template</string>
+    <string name="blotter_template_new">New</string>
+    <string name="blotter_template_picker_hint">Tap to create · Hold to create and edit</string>
+    <string name="blotter_templates_empty_title">No templates yet</string>
+    <string name="blotter_templates_empty_subtitle">Create a template or save any transaction as a template.</string>
+    <string name="blotter_templates_no_match">No matching templates</string>
     <string name="blotter_action_clear">Clear</string>
     <string name="blotter_action_reconcile">Reconcile</string>
     <string name="blotter_action_delete">Delete</string>
