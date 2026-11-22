@@ -90,6 +90,7 @@ internal fun AccountScreen(
     onEditAccountClick: (AccountId) -> Unit,
     onNewTransactionClick: (AccountId) -> Unit,
     onNewTransferClick: (AccountId) -> Unit,
+    onUpdateBalanceClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
@@ -103,6 +104,7 @@ internal fun AccountScreen(
         onEditAccountClick = onEditAccountClick,
         onNewTransactionClick = onNewTransactionClick,
         onNewTransferClick = onNewTransferClick,
+        onUpdateBalanceClick = onUpdateBalanceClick,
         onSetAccountActiveClick = viewModel::setAccountActive,
         onDeleteAccountClick = viewModel::deleteAccount,
         onTotalClick = onTotalClick,
@@ -121,6 +123,7 @@ internal fun AccountScreenContent(
     onNewTransferClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onUpdateBalanceClick: (AccountId) -> Unit = {},
     onSetAccountActiveClick: (AccountId, Boolean) -> Unit = { _, _ -> },
     onDeleteAccountClick: (AccountId) -> Unit = {},
 ) {
@@ -245,6 +248,7 @@ internal fun AccountScreenContent(
                     AccountQuickAction.EDIT -> onEditAccountClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSACTION -> onNewTransactionClick(selectedAccount.id)
                     AccountQuickAction.NEW_TRANSFER -> onNewTransferClick(selectedAccount.id)
+                    AccountQuickAction.UPDATE_BALANCE -> onUpdateBalanceClick(selectedAccount.id)
                     AccountQuickAction.TOGGLE_ACTIVE -> {
                         if (selectedAccount.isActive) {
                             pendingCloseAccount = selectedAccount
@@ -253,7 +257,6 @@ internal fun AccountScreenContent(
                         }
                     }
                     AccountQuickAction.DELETE -> pendingDeleteAccount = selectedAccount
-                    else -> Unit
                 }
             },
         )

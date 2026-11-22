@@ -236,6 +236,7 @@ internal fun TransactionEditScreenContent(
 
     val scrollState = rememberScrollState()
     val titleRes = when {
+        uiState.isUpdateBalanceMode -> R.string.transaction_edit_update_balance_title
         uiState.isTemplate && uiState.isEditMode -> R.string.transaction_edit_template_title
         uiState.isTemplate -> R.string.transaction_edit_new_template_title
         uiState.mode == TransactionEditorMode.TRANSFER && uiState.isEditMode -> R.string.transaction_edit_transfer_title
@@ -278,7 +279,12 @@ internal fun TransactionEditScreenContent(
             )
         },
         bottomBar = {
-            if (!uiState.isEditMode && !uiState.isLoading && !uiState.transactionNotFound) {
+            if (
+                !uiState.isEditMode &&
+                !uiState.isUpdateBalanceMode &&
+                !uiState.isLoading &&
+                !uiState.transactionNotFound
+            ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp,
@@ -357,7 +363,7 @@ internal fun TransactionEditScreenContent(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (!uiState.isEditMode) {
+                        if (!uiState.isEditMode && !uiState.isUpdateBalanceMode) {
                             SingleChoiceSegmentedButtonRow(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -608,7 +614,7 @@ internal fun TransactionEditScreenContent(
             categoryTree = uiState.categoryTree,
             selectedCategoryId = uiState.categoryId,
             isSplitSelected = uiState.isSplitMode,
-            allowSplitOption = uiState.mode == TransactionEditorMode.TRANSACTION,
+            allowSplitOption = uiState.mode == TransactionEditorMode.TRANSACTION && !uiState.isUpdateBalanceMode,
             onSelectCategory = { id ->
                 onCategorySelected(id)
                 showCategoryPicker = false
@@ -870,24 +876,33 @@ private fun TransactionModeFields(
         onClear = if (uiState.isSplitMode || selectedCategory != null) onCategoryClear else null,
     )
 
-    // 4. Original currency
-    val currencyValue = uiState.selectedOriginalCurrency?.let { curr ->
-        "${curr.name} (${curr.symbol})"
-    } ?: stringResource(R.string.transaction_edit_currency_as_account)
-    TransactionSelectorField(
-        label = stringResource(R.string.transaction_edit_currency_label),
-        value = currencyValue,
-        leadingIcon = Icons.Default.CurrencyExchange,
-        isPlaceholder = uiState.selectedOriginalCurrency == null,
-        onClick = onOriginalCurrencyClick,
-    )
+    // 4. Original currency (hidden in Update Balance mode)
+    if (!uiState.isUpdateBalanceMode) {
+        val currencyValue = uiState.selectedOriginalCurrency?.let { curr ->
+            "${curr.name} (${curr.symbol})"
+        } ?: stringResource(R.string.transaction_edit_currency_as_account)
+        TransactionSelectorField(
+            label = stringResource(R.string.transaction_edit_currency_label),
+            value = currencyValue,
+            leadingIcon = Icons.Default.CurrencyExchange,
+            isPlaceholder = uiState.selectedOriginalCurrency == null,
+            onClick = onOriginalCurrencyClick,
+        )
+    }
 
-    // 5. Amount (& Rate when multi-currency)
+    // 5. Amount (or New balance in Update Balance mode) & Rate when multi-currency
     val primaryCurrency = uiState.primaryCurrency
-    val primaryLabel = if (primaryCurrency != null) {
-        stringResource(R.string.transaction_edit_amount_with_currency_label, primaryCurrency.name)
-    } else {
-        stringResource(R.string.transaction_edit_amount_label)
+    val primaryLabel = when {
+        uiState.isUpdateBalanceMode && primaryCurrency != null -> {
+            stringResource(R.string.transaction_edit_new_balance_with_currency_label, primaryCurrency.name)
+        }
+        uiState.isUpdateBalanceMode -> {
+            stringResource(R.string.transaction_edit_new_balance_label)
+        }
+        primaryCurrency != null -> {
+            stringResource(R.string.transaction_edit_amount_with_currency_label, primaryCurrency.name)
+        }
+        else -> stringResource(R.string.transaction_edit_amount_label)
     }
     AmountWithCalculatorRow(
         label = primaryLabel,
@@ -898,7 +913,25 @@ private fun TransactionModeFields(
         showSignToggle = true,
         isExpense = uiState.isExpense,
         onSignChanged = onExpenseSignChanged,
+        positiveSignContentDescription = if (uiState.isUpdateBalanceMode) {
+            stringResource(R.string.transaction_edit_balance_positive)
+        } else {
+            null
+        },
+        negativeSignContentDescription = if (uiState.isUpdateBalanceMode) {
+            stringResource(R.string.transaction_edit_balance_negative)
+        } else {
+            null
+        },
     )
+
+    if (uiState.isUpdateBalanceMode) {
+        BalanceAdjustmentSummaryCard(
+            currentBalanceMinorUnits = uiState.currentBalanceMinorUnits,
+            differenceMinorUnits = uiState.balanceDifferenceMinorUnits,
+            currency = primaryCurrency,
+        )
+    }
 
     val secondaryCurrency = uiState.secondaryCurrency
     if (uiState.isMultiCurrency && primaryCurrency != null && secondaryCurrency != null) {
@@ -919,7 +952,7 @@ private fun TransactionModeFields(
     }
 
     // 6. Splits section (when Split is selected)
-    if (uiState.isSplitMode) {
+    if (!uiState.isUpdateBalanceMode && uiState.isSplitMode) {
         SplitsSection(
             uiState = uiState,
             onAddSplitClick = onAddSplitClick,
@@ -929,6 +962,91 @@ private fun TransactionModeFields(
             onAdjustSplitsEvenly = onAdjustSplitsEvenly,
             onAdjustLastSplit = onAdjustLastSplit,
         )
+    }
+}
+
+@Composable
+private fun BalanceAdjustmentSummaryCard(
+    currentBalanceMinorUnits: Long,
+    differenceMinorUnits: Long?,
+    currency: Currency?,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val formattedCurrent = MoneyFormatter.formatAmount(
+        amountMinorUnits = currentBalanceMinorUnits,
+        currency = currency,
+        addPlus = false,
+        locale = locale,
+    )
+    val formattedDiff = differenceMinorUnits?.let { diff ->
+        MoneyFormatter.formatAmount(
+            amountMinorUnits = diff,
+            currency = currency,
+            addPlus = true,
+            locale = locale,
+        )
+    } ?: "—"
+    val diffColor = if (differenceMinorUnits != null) {
+        blotterAmountColor(BlotterAmountTone.ofAmount(differenceMinorUnits))
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.transaction_edit_current_balance_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = formattedCurrent,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.transaction_edit_balance_difference_label),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = formattedDiff,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = diffColor,
+                )
+            }
+        }
     }
 }
 
@@ -1582,6 +1700,74 @@ private fun TransactionEditTemplatePreview() {
                     categoryId = previewGroceries.id,
                     primaryAmountText = "120.00",
                     isExpense = true,
+                    accounts = listOf(previewChecking, previewEuroCard),
+                    currencies = listOf(previewUsd, previewEur),
+                    categories = categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(categories),
+                ),
+                snackbarHostState = remember { SnackbarHostState() },
+                onNavigateBack = {},
+                onSaveClick = {},
+                onSaveAndNewClick = {},
+                onModeSelected = {},
+                onStatusSelected = {},
+                onDatetimeChanged = {},
+                onTemplateNameChanged = {},
+                onFromAccountSelected = {},
+                onToAccountSelected = {},
+                onPayeeSelected = {},
+                onCategorySelected = {},
+                onSplitModeSelected = {},
+                onOriginalCurrencySelected = {},
+                onPrimaryAmountChanged = {},
+                onExpenseSignChanged = {},
+                onSecondaryAmountChanged = {},
+                onRateChanged = {},
+                onLocationSelected = {},
+                onNoteChanged = {},
+                onProjectSelected = {},
+                onAttributeValueChanged = { _, _ -> },
+                onAddSplitClick = {},
+                onEditSplitClick = {},
+                onDeleteSplitClick = {},
+                onAdjustParentAmountToSplits = {},
+                onAdjustSplitsEvenly = {},
+                onAdjustLastSplit = {},
+                onSplitCategorySelected = {},
+                onSplitToAccountSelected = {},
+                onSplitFromAmountChanged = {},
+                onSplitExpenseSignChanged = {},
+                onSplitToAmountChanged = {},
+                onSplitRateChanged = {},
+                onSplitProjectSelected = {},
+                onSplitNoteChanged = {},
+                onSplitAttributeValueChanged = { _, _ -> },
+                onSaveSplit = {},
+                onDismissSplitEditor = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update Balance", showBackground = true)
+@Composable
+private fun TransactionEditUpdateBalancePreview() {
+    val categories = listOf(previewGroceries, previewDining)
+    FintozziTheme {
+        Surface {
+            TransactionEditScreenContent(
+                uiState = TransactionEditUiState(
+                    isLoading = false,
+                    isEditMode = false,
+                    isUpdateBalanceMode = true,
+                    currentBalanceMinorUnits = 125_00L,
+                    mode = TransactionEditorMode.TRANSACTION,
+                    transactionType = TransactionType.REGULAR,
+                    status = TransactionStatus.RECONCILED,
+                    datetime = previewInstant,
+                    fromAccountId = previewChecking.id,
+                    primaryAmountText = "140.50",
+                    isExpense = false,
                     accounts = listOf(previewChecking, previewEuroCard),
                     currencies = listOf(previewUsd, previewEur),
                     categories = categories,

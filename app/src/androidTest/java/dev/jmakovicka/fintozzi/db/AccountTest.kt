@@ -7,6 +7,8 @@ import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.account.AccountTotalCalculator
 import dev.jmakovicka.fintozzi.data.account.AccountsTotalResult
 import dev.jmakovicka.fintozzi.data.repository.AccountRepository
+import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
+import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -51,6 +53,8 @@ class AccountTest {
     lateinit var transactionDao: TransactionDao
     @Inject
     lateinit var accountRepository: AccountRepository
+    @Inject
+    lateinit var transactionRepository: TransactionRepository
 
     private lateinit var accountIds: Map<String, AccountId>
     private lateinit var currencyIds: Map<String, CurrencyId>
@@ -813,5 +817,47 @@ class AccountTest {
         assertEquals(2_500L, (totalAfterReopen as AccountsTotalResult.Value).amount)
 
         assertFalse(accountRepository.setAccountActive(AccountId(999_999L), isActive = false))
+    }
+
+    @Test
+    fun updateBalanceAdjustmentTransaction_reachesExactTargetBalance() = runBlocking {
+        val cash1 = accountIds["Cash1"]!!
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash1,
+                fromAmount = 10_000L,
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+            ),
+        )
+        assertAccountBalances("Cash1" to 10_000L)
+
+        // Adjust balance up from 10_000 to 13_250 (+3_250)
+        val current1 = accountDao.getTotalAmountForAccount(cash1)
+        val target1 = 13_250L
+        val tx1Id = transactionRepository.saveTransaction(
+            TransactionDraftForSave(
+                fromAccountId = cash1,
+                categoryId = categoryIds["A"],
+                note = "Balance check 1",
+                fromAmount = target1 - current1,
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+            ),
+        )
+        assertAccountBalances("Cash1" to target1)
+        assertEquals(target1, transactionDao.getAccountRunningBalance(cash1, Instant.fromEpochMilliseconds(2_000L), tx1Id))
+
+        // Adjust balance down into negative from 13_250 to -1_500 (-14_750)
+        val current2 = accountDao.getTotalAmountForAccount(cash1)
+        val target2 = -1_500L
+        val tx2Id = transactionRepository.saveTransaction(
+            TransactionDraftForSave(
+                fromAccountId = cash1,
+                note = "Balance check 2",
+                fromAmount = target2 - current2,
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+            ),
+        )
+        assertAccountBalances("Cash1" to target2)
+        assertEquals(target2, transactionDao.getAccountRunningBalance(cash1, Instant.fromEpochMilliseconds(3_000L), tx2Id))
     }
 }

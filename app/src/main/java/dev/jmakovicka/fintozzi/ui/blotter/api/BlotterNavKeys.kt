@@ -41,6 +41,7 @@ data class TransactionEditNavKey(
     val initialMode: TransactionEditorMode = TransactionEditorMode.TRANSACTION,
     val initialType: TransactionType = TransactionType.REGULAR,
     val preselectedAccountId: Long? = null,
+    val isUpdateBalanceMode: Boolean = false,
 ) : NavKey
 
 @Serializable

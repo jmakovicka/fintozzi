@@ -232,6 +232,8 @@ internal fun AmountWithCalculatorRow(
     showSignToggle: Boolean = false,
     isExpense: Boolean = true,
     onSignChanged: ((Boolean) -> Unit)? = null,
+    positiveSignContentDescription: String? = null,
+    negativeSignContentDescription: String? = null,
     imeAction: ImeAction = ImeAction.Next,
 ) {
     val placeholder = MoneyFormatter.formatEditableAmount(
@@ -265,13 +267,11 @@ internal fun AmountWithCalculatorRow(
             ) {
                 Icon(
                     imageVector = if (isExpense) Icons.Default.Remove else Icons.Default.Add,
-                    contentDescription = stringResource(
-                        if (isExpense) {
-                            R.string.transaction_edit_amount_expense
-                        } else {
-                            R.string.transaction_edit_amount_income
-                        },
-                    ),
+                    contentDescription = if (isExpense) {
+                        negativeSignContentDescription ?: stringResource(R.string.transaction_edit_amount_expense)
+                    } else {
+                        positiveSignContentDescription ?: stringResource(R.string.transaction_edit_amount_income)
+                    },
                 )
             }
         }

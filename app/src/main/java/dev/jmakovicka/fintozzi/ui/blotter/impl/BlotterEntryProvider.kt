@@ -107,6 +107,7 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                     initialMode = key.initialMode,
                     initialType = key.initialType,
                     preselectedAccountId = key.preselectedAccountId,
+                    isUpdateBalanceMode = key.isUpdateBalanceMode,
                 )
             },
         )

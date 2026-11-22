@@ -118,6 +118,7 @@
     <string name="transaction_edit_transfer_title">Edit transfer</string>
     <string name="transaction_edit_new_template_title">New template</string>
     <string name="transaction_edit_template_title">Edit template</string>
+    <string name="transaction_edit_update_balance_title">Update balance</string>
     <string name="transaction_edit_close">Close</string>
     <string name="transaction_edit_save">Save</string>
     <string name="transaction_edit_save_and_new">Save &amp; New</string>
@@ -150,6 +151,12 @@
     <string name="transaction_edit_amount_error">Enter a valid amount</string>
     <string name="transaction_edit_amount_expense">Expense</string>
     <string name="transaction_edit_amount_income">Income</string>
+    <string name="transaction_edit_new_balance_label">New balance</string>
+    <string name="transaction_edit_new_balance_with_currency_label">New balance (%1$s)</string>
+    <string name="transaction_edit_current_balance_label">Current balance</string>
+    <string name="transaction_edit_balance_difference_label">Difference</string>
+    <string name="transaction_edit_balance_positive">Positive balance</string>
+    <string name="transaction_edit_balance_negative">Negative balance</string>
     <string name="transaction_edit_calculator">Calculator</string>
     <string name="transaction_edit_rate_label">Exchange rate</string>
     <string name="transaction_edit_rate_info">1 %1$s = %2$s %3$s · 1 %3$s = %4$s %1$s</string>

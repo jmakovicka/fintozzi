@@ -196,4 +196,67 @@ class TransactionEditValidationTest {
         assertEquals(TransactionType.TEMPLATE, validResult.draft.type)
         assertEquals("  Rent  ", validResult.draft.templateName)
     }
+
+    @Test
+    fun `update balance mode saves difference between new balance and current balance`() {
+        // 1. Positive balance increase: +100.00 -> +125.50 => diff = +25.50
+        val increaseState = baseState().copy(
+            isUpdateBalanceMode = true,
+            currentBalanceMinorUnits = 100_00L,
+            primaryAmountText = "125.50",
+            isExpense = false,
+            categoryId = salary.id,
+            note = "Reconcile cash",
+        )
+        assertEquals(25_50L, increaseState.balanceDifferenceMinorUnits)
+        val increaseResult = validateTransactionEditState(increaseState) as TransactionValidationResult.Valid
+        assertEquals(25_50L, increaseResult.draft.fromAmount)
+        assertEquals(0L, increaseResult.draft.toAmount)
+        assertNull(increaseResult.draft.toAccountId)
+        assertNull(increaseResult.draft.originalCurrencyId)
+        assertEquals(0L, increaseResult.draft.originalFromAmount)
+        assertEquals(salary.id.value, increaseResult.draft.categoryId?.value)
+
+        // 2. Positive balance decrease: +100.00 -> +80.00 => diff = -20.00
+        val decreaseState = increaseState.copy(
+            primaryAmountText = "80.00",
+            isExpense = false,
+        )
+        assertEquals(-20_00L, decreaseState.balanceDifferenceMinorUnits)
+        val decreaseResult = validateTransactionEditState(decreaseState) as TransactionValidationResult.Valid
+        assertEquals(-20_00L, decreaseResult.draft.fromAmount)
+
+        // 3. Positive balance dropping into negative overdraft: +50.00 -> -20.00 => diff = -70.00
+        val overdraftState = baseState().copy(
+            isUpdateBalanceMode = true,
+            currentBalanceMinorUnits = 50_00L,
+            primaryAmountText = "20.00",
+            isExpense = true,
+        )
+        assertEquals(-70_00L, overdraftState.balanceDifferenceMinorUnits)
+        val overdraftResult = validateTransactionEditState(overdraftState) as TransactionValidationResult.Valid
+        assertEquals(-70_00L, overdraftResult.draft.fromAmount)
+
+        // 4. Negative credit card debt paid off to zero (empty input): -150.00 -> 0.00 => diff = +150.00
+        val payoffState = baseState().copy(
+            isUpdateBalanceMode = true,
+            currentBalanceMinorUnits = -150_00L,
+            primaryAmountText = "",
+            isExpense = true,
+        )
+        assertEquals(150_00L, payoffState.balanceDifferenceMinorUnits)
+        val payoffResult = validateTransactionEditState(payoffState) as TransactionValidationResult.Valid
+        assertEquals(150_00L, payoffResult.draft.fromAmount)
+
+        // 5. Invalid amount text reports null difference and primaryAmountError
+        val invalidState = baseState().copy(
+            isUpdateBalanceMode = true,
+            currentBalanceMinorUnits = 100_00L,
+            primaryAmountText = "12..34",
+            isExpense = false,
+        )
+        assertNull(invalidState.balanceDifferenceMinorUnits)
+        val invalidResult = validateTransactionEditState(invalidState) as TransactionValidationResult.Invalid
+        assertTrue(invalidResult.primaryAmountError)
+    }
 }

@@ -111,6 +111,8 @@ internal data class PreservedScheduledFields(
 
 internal data class TransactionEditUiState(
     val isEditMode: Boolean = false,
+    val isUpdateBalanceMode: Boolean = false,
+    val currentBalanceMinorUnits: Long = 0L,
     val editingTransactionId: TransactionId = TransactionId(0),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
@@ -195,16 +197,20 @@ internal data class TransactionEditUiState(
         get() = originalCurrencyId?.let { cid -> currencies.firstOrNull { it.id == cid } }
 
     val isMultiCurrency: Boolean
-        get() = when (mode) {
-            TransactionEditorMode.TRANSACTION -> {
-                val accountCurrency = fromAccountCurrency
-                val origCurrency = selectedOriginalCurrency
-                accountCurrency != null && origCurrency != null && origCurrency.id != accountCurrency.id
-            }
-            TransactionEditorMode.TRANSFER -> {
-                val fromCurr = fromAccountCurrency
-                val toCurr = toAccountCurrency
-                fromCurr != null && toCurr != null && fromCurr.id != toCurr.id
+        get() = if (isUpdateBalanceMode) {
+            false
+        } else {
+            when (mode) {
+                TransactionEditorMode.TRANSACTION -> {
+                    val accountCurrency = fromAccountCurrency
+                    val origCurrency = selectedOriginalCurrency
+                    accountCurrency != null && origCurrency != null && origCurrency.id != accountCurrency.id
+                }
+                TransactionEditorMode.TRANSFER -> {
+                    val fromCurr = fromAccountCurrency
+                    val toCurr = toAccountCurrency
+                    fromCurr != null && toCurr != null && fromCurr.id != toCurr.id
+                }
             }
         }
 
@@ -254,6 +260,13 @@ internal data class TransactionEditUiState(
             }
         }
 
+    val balanceDifferenceMinorUnits: Long?
+        get() {
+            if (!isUpdateBalanceMode) return null
+            val newBalance = signedPrimaryAmountMinorUnits ?: return null
+            return newBalance - currentBalanceMinorUnits
+        }
+
     val unsplitAmountMinorUnits: Long
         get() {
             val parentAmount = signedPrimaryAmountMinorUnits ?: 0L
@@ -261,7 +274,7 @@ internal data class TransactionEditUiState(
         }
 
     val canAddSplitTransfer: Boolean
-        get() = mode == TransactionEditorMode.TRANSACTION && !isMultiCurrency
+        get() = !isUpdateBalanceMode && mode == TransactionEditorMode.TRANSACTION && !isMultiCurrency
 }
 
 internal sealed interface TransactionValidationResult {
@@ -304,7 +317,9 @@ internal fun validateTransactionEditState(
     }
     val secondaryAmountError = state.isMultiCurrency && secondaryMagnitude == null
 
-    val isSplit = state.mode == TransactionEditorMode.TRANSACTION && state.isSplitMode
+    val isSplit = !state.isUpdateBalanceMode &&
+        state.mode == TransactionEditorMode.TRANSACTION &&
+        state.isSplitMode
     val splitsEmptyError = isSplit && state.splits.isEmpty()
 
     val signedPrimary = if (primaryMagnitude != null) {
@@ -356,14 +371,22 @@ internal fun validateTransactionEditState(
     val finalOriginalCurrencyId: CurrencyId?
     val finalOriginalFromAmount: Long
 
-    when (state.mode) {
-        TransactionEditorMode.TRANSFER -> {
+    when {
+        state.isUpdateBalanceMode -> {
+            val signedSign = if (state.isExpense) -1L else 1L
+            val newBalance = if (resolvedPrimaryMag == 0L) 0L else signedSign * resolvedPrimaryMag
+            finalFromAmount = newBalance - state.currentBalanceMinorUnits
+            finalToAmount = 0L
+            finalOriginalCurrencyId = null
+            finalOriginalFromAmount = 0L
+        }
+        state.mode == TransactionEditorMode.TRANSFER -> {
             finalFromAmount = if (resolvedPrimaryMag == 0L) 0L else -resolvedPrimaryMag
             finalToAmount = if (state.isMultiCurrency) resolvedSecondaryMag else resolvedPrimaryMag
             finalOriginalCurrencyId = null
             finalOriginalFromAmount = 0L
         }
-        TransactionEditorMode.TRANSACTION -> {
+        else -> {
             val signedSign = if (state.isExpense) -1L else 1L
             if (state.isMultiCurrency) {
                 finalOriginalCurrencyId = state.originalCurrencyId
@@ -496,6 +519,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     @Assisted private val initialMode: TransactionEditorMode,
     @Assisted private val initialType: TransactionType,
     @Assisted("preselectedAccountId") private val preselectedAccountId: Long?,
+    @Assisted("isUpdateBalanceMode") private val isUpdateBalanceMode: Boolean,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -505,16 +529,20 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             initialMode: TransactionEditorMode,
             initialType: TransactionType,
             @Assisted("preselectedAccountId") preselectedAccountId: Long?,
+            @Assisted("isUpdateBalanceMode") isUpdateBalanceMode: Boolean = false,
         ): TransactionEditViewModel
     }
 
     private var nextLocalSplitId: Long = -1L
 
+    private val effectiveUpdateBalanceMode: Boolean = editingTransactionId == null && isUpdateBalanceMode
+
     private val _uiState = MutableStateFlow(
         TransactionEditUiState(
             isEditMode = editingTransactionId != null,
-            mode = initialMode,
-            transactionType = initialType,
+            isUpdateBalanceMode = effectiveUpdateBalanceMode,
+            mode = if (effectiveUpdateBalanceMode) TransactionEditorMode.TRANSACTION else initialMode,
+            transactionType = if (effectiveUpdateBalanceMode) TransactionType.REGULAR else initialType,
         ),
     )
     val uiState: StateFlow<TransactionEditUiState> = _uiState.asStateFlow()
@@ -769,16 +797,36 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 setOfNotNull(preferredAccount?.id),
             )
             val visibleCategories = filterVisibleCategories(loaded.categories, emptySet())
+            val initialCurrentBalance = if (effectiveUpdateBalanceMode) {
+                preferredAccount?.totalAmount ?: 0L
+            } else {
+                0L
+            }
+            val initialAccountCurrency = preferredAccount?.currencyId?.let { currenciesById[it] }
+            val initialPrimaryText = if (effectiveUpdateBalanceMode && initialCurrentBalance != 0L) {
+                MoneyFormatter.formatEditableAmount(abs(initialCurrentBalance), initialAccountCurrency)
+            } else {
+                ""
+            }
+            val initialIsExpense = if (effectiveUpdateBalanceMode) {
+                initialCurrentBalance < 0L
+            } else {
+                true
+            }
 
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     isEditMode = false,
-                    mode = initialMode,
-                    transactionType = initialType,
+                    isUpdateBalanceMode = effectiveUpdateBalanceMode,
+                    currentBalanceMinorUnits = initialCurrentBalance,
+                    mode = if (effectiveUpdateBalanceMode) TransactionEditorMode.TRANSACTION else initialMode,
+                    transactionType = if (effectiveUpdateBalanceMode) TransactionType.REGULAR else initialType,
                     status = TransactionStatus.UNRECONCILED,
                     datetime = Clock.System.now(),
                     fromAccountId = preferredAccount?.id,
+                    primaryAmountText = initialPrimaryText,
+                    isExpense = initialIsExpense,
                     accounts = visibleAccounts,
                     currencies = sortedCurrencies,
                     categories = visibleCategories,
@@ -794,7 +842,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onModeSelected(mode: TransactionEditorMode) {
-        if (_uiState.value.isEditMode || _uiState.value.mode == mode) return
+        if (_uiState.value.isEditMode || _uiState.value.isUpdateBalanceMode || _uiState.value.mode == mode) return
         _uiState.update { state ->
             when (mode) {
                 TransactionEditorMode.TRANSFER -> state.copy(
@@ -843,6 +891,31 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val prevAccountCurrencyId = prevState.fromAccountCurrency?.id
         val newAccount = prevState.accounts.firstOrNull { it.id == accountId } ?: return
         val newAccountCurrencyId = newAccount.currencyId
+
+        if (prevState.isUpdateBalanceMode) {
+            val newCurrency = prevState.currencies.firstOrNull { it.id == newAccountCurrencyId }
+            val nextBalance = newAccount.totalAmount
+            _uiState.update { state ->
+                state.copy(
+                    fromAccountId = accountId,
+                    currentBalanceMinorUnits = nextBalance,
+                    originalCurrencyId = null,
+                    primaryAmountText = if (nextBalance != 0L) {
+                        MoneyFormatter.formatEditableAmount(abs(nextBalance), newCurrency)
+                    } else {
+                        ""
+                    },
+                    isExpense = nextBalance < 0L,
+                    secondaryAmountText = "",
+                    rateText = "",
+                    fromAccountError = false,
+                    sameAccountError = false,
+                    primaryAmountError = false,
+                    secondaryAmountError = false,
+                )
+            }
+            return
+        }
 
         _uiState.update { state ->
             var nextOriginalCurrencyId = state.originalCurrencyId
@@ -912,7 +985,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     fun onCategorySelected(categoryId: CategoryId?) {
         _uiState.update { state ->
             val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
-            val nextIsExpense = if (state.mode == TransactionEditorMode.TRANSACTION && selectedCategory != null) {
+            val nextIsExpense = if (
+                !state.isUpdateBalanceMode &&
+                state.mode == TransactionEditorMode.TRANSACTION &&
+                selectedCategory != null
+            ) {
                 selectedCategory.type == CategoryType.EXPENSE
             } else {
                 state.isExpense
@@ -936,7 +1013,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onSplitModeSelected() {
-        if (_uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode != TransactionEditorMode.TRANSACTION) return
         _uiState.update { state ->
             state.copy(
                 categoryId = null,
@@ -949,7 +1026,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onOriginalCurrencySelected(currencyId: CurrencyId?) {
-        if (_uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode != TransactionEditorMode.TRANSACTION) return
         _uiState.update { state ->
             val accountCurrencyId = state.fromAccountCurrency?.id
             val effectiveCurrencyId = if (currencyId == null || currencyId == accountCurrencyId) {
@@ -1588,7 +1665,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 viewModelScope.launch {
                     try {
                         transactionRepository.saveTransaction(validation.draft)
-                        if (saveAndNew && !current.isEditMode) {
+                        if (saveAndNew && !current.isEditMode && !current.isUpdateBalanceMode) {
                             _uiState.update { state ->
                                 state.copy(
                                     isSaving = false,

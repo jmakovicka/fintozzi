@@ -58,6 +58,15 @@ internal fun EntryProviderScope<NavKey>.accountEntryBuilder(
                     ),
                 )
             },
+            onUpdateBalanceClick = { accountId ->
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                        preselectedAccountId = accountId.value,
+                        isUpdateBalanceMode = true,
+                    ),
+                )
+            },
             onTotalClick = {
                 navigator.navigate(AccountTotalsNavKey)
             },
