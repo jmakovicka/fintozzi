@@ -230,6 +230,90 @@ class TransactionRepository @Inject constructor(
         }
 
     /**
+     * Duplicates a transaction (redirecting a split child to its parent, matching Financisto)
+     * as a new [TransactionType.REGULAR] transaction stamped with [now] and reset to
+     * [TransactionStatus.UNRECONCILED]. Copies all splits (including split transfers) and
+     * transaction attributes for both parent and splits, and updates affected account balances
+     * and running balances atomically.
+     *
+     * @return the newly created parent [TransactionId], or `null` if [transactionId] does not exist.
+     */
+    suspend fun duplicateTransaction(
+        transactionId: TransactionId,
+        now: Instant = Clock.System.now(),
+    ): TransactionId? = database.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction null
+            val parent = raw.parentId?.let { parentId ->
+                transactionDao.getTransaction(parentId)
+            } ?: raw
+
+            val originalSplits = transactionDao.getSplitsForTransaction(parent.id)
+            val allOriginalIds = buildList(originalSplits.size + 1) {
+                add(parent.id)
+                originalSplits.forEach { add(it.id) }
+            }
+            val attrsByTxId = transactionAttributeDao.getForTransactions(allOriginalIds)
+                .groupBy { it.transactionId }
+
+            val isSplit = originalSplits.isNotEmpty()
+            val duplicatedParent = parent.copy(
+                id = TransactionId(0),
+                toAccountId = if (isSplit) null else parent.toAccountId,
+                datetime = now,
+                type = TransactionType.REGULAR,
+                isSplitParent = isSplit,
+                templateName = null,
+                recurrence = null,
+                notificationOptions = null,
+                status = TransactionStatus.UNRECONCILED,
+                lastRecurrence = null,
+                parentId = null,
+                updateDatetime = now,
+            )
+            val duplicatedSplits = originalSplits.map { split ->
+                split.copy(
+                    id = TransactionId(0),
+                    fromAccountId = parent.fromAccountId,
+                    datetime = now,
+                    type = TransactionType.REGULAR,
+                    isSplitParent = false,
+                    templateName = null,
+                    recurrence = null,
+                    notificationOptions = null,
+                    status = TransactionStatus.UNRECONCILED,
+                    lastRecurrence = null,
+                    payeeId = parent.payeeId,
+                    parentId = null, // assigned by TransactionDao.upsertSplits
+                    updateDatetime = now,
+                )
+            }
+
+            val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
+                transaction = duplicatedParent,
+                splits = duplicatedSplits,
+            )
+
+            val duplicatedAttributes = buildList {
+                attrsByTxId[parent.id].orEmpty().forEach { attr ->
+                    add(attr.copy(transactionId = savedParent.id))
+                }
+                savedSplits.forEachIndexed { index, savedSplit ->
+                    val originalSplit = originalSplits.getOrNull(index) ?: return@forEachIndexed
+                    attrsByTxId[originalSplit.id].orEmpty().forEach { attr ->
+                        add(attr.copy(transactionId = savedSplit.id))
+                    }
+                }
+            }
+            if (duplicatedAttributes.isNotEmpty()) {
+                transactionAttributeDao.insertAll(duplicatedAttributes)
+            }
+
+            savedParent.id
+        }
+    }
+
+    /**
      * Updates the status (e.g. [TransactionStatus.CLEARED] or [TransactionStatus.RECONCILED]) of
      * a transaction and any of its splits, redirecting a split child to its parent transaction.
      */

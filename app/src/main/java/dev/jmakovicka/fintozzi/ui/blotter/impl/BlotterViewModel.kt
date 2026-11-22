@@ -45,9 +45,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -232,6 +235,9 @@ internal class BlotterViewModel @AssistedInject constructor(
 
     private val _selectedTransactionInfo = MutableStateFlow<BlotterTransactionInfoUiModel?>(null)
     val selectedTransactionInfo: StateFlow<BlotterTransactionInfoUiModel?> = _selectedTransactionInfo.asStateFlow()
+
+    private val _duplicatedEvents = MutableSharedFlow<TransactionId>(extraBufferCapacity = 1)
+    val duplicatedEvents: SharedFlow<TransactionId> = _duplicatedEvents.asSharedFlow()
 
     private val _filter = MutableStateFlow(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
@@ -506,6 +512,15 @@ internal class BlotterViewModel @AssistedInject constructor(
     fun deleteTransaction(transactionId: TransactionId) {
         viewModelScope.launch {
             transactionRepository.deleteTransaction(transactionId)
+        }
+    }
+
+    fun duplicateTransaction(transactionId: TransactionId) {
+        viewModelScope.launch {
+            val duplicatedId = transactionRepository.duplicateTransaction(transactionId)
+            if (duplicatedId != null) {
+                _duplicatedEvents.tryEmit(duplicatedId)
+            }
         }
     }
 

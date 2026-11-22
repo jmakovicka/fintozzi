@@ -6,19 +6,35 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.LocationDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Location
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -50,7 +66,22 @@ class TransactionDaoTest {
     lateinit var categoryDao: CategoryDao
 
     @Inject
+    lateinit var attributeDao: AttributeDao
+
+    @Inject
+    lateinit var payeeDao: PayeeDao
+
+    @Inject
+    lateinit var projectDao: ProjectDao
+
+    @Inject
+    lateinit var locationDao: LocationDao
+
+    @Inject
     lateinit var transactionDao: TransactionDao
+
+    @Inject
+    lateinit var transactionAttributeDao: TransactionAttributeDao
 
     @Inject
     lateinit var blotterDao: BlotterDao
@@ -168,5 +199,192 @@ class TransactionDaoTest {
 
         // Missing transaction returns false
         assertFalse(transactionRepository.updateTransactionStatus(TransactionId(999_999L), TransactionStatus.CLEARED))
+    }
+
+    @Test
+    fun duplicateTransaction_duplicatesRegularTransferAndSplitTransactionsWithAttributesAndBalances() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "Euro", name = "EUR", symbol = "€"),
+                Currency(title = "US Dollar", name = "USD", symbol = "$"),
+            ),
+        )
+        val eurId = currencyIds["EUR"]!!
+        val usdId = currencyIds["USD"]!!
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Cash" to "EUR", "Savings" to "USD"),
+            currencyIds,
+        )
+        val cash = accountIds["Cash"]!!
+        val savings = accountIds["Savings"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Supermarket")).single())
+        val projectId = ProjectId(projectDao.insertAll(Project(title = "Trip")).single())
+        val locationId = LocationId(locationDao.insertAll(Location(name = "Downtown")).single())
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Receipt")).single())
+
+        // 1. Regular foreign-currency expense with attributes and RECONCILED status
+        val originalRegular = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash,
+                categoryId = categoryIds["A"],
+                payeeId = payeeId,
+                projectId = projectId,
+                locationId = locationId,
+                note = "Groceries",
+                fromAmount = -920L,
+                originalCurrencyId = usdId,
+                originalFromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+                status = TransactionStatus.RECONCILED,
+            ),
+        )
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = originalRegular.id, attributeId = attrId, value = "R-42"),
+        )
+
+        val dupRegularNow = Instant.fromEpochMilliseconds(5_000L)
+        val dupRegularId = transactionRepository.duplicateTransaction(originalRegular.id, now = dupRegularNow)
+        assertNotNull(dupRegularId)
+        assertNotEquals(originalRegular.id.value, dupRegularId!!.value)
+
+        val dupRegular = transactionDao.getTransaction(dupRegularId)!!
+        assertEquals(cash.value, dupRegular.fromAccountId.value)
+        assertNull(dupRegular.toAccountId)
+        assertEquals(categoryIds["A"]!!.value, dupRegular.categoryId!!.value)
+        assertEquals(payeeId.value, dupRegular.payeeId!!.value)
+        assertEquals(projectId.value, dupRegular.projectId!!.value)
+        assertEquals(locationId.value, dupRegular.locationId!!.value)
+        assertEquals("Groceries", dupRegular.note)
+        assertEquals(-920L, dupRegular.fromAmount)
+        assertEquals(usdId.value, dupRegular.originalCurrencyId!!.value)
+        assertEquals(-1_000L, dupRegular.originalFromAmount)
+        assertEquals(dupRegularNow, dupRegular.datetime)
+        assertEquals(dupRegularNow, dupRegular.updateDatetime)
+        assertEquals(TransactionType.REGULAR, dupRegular.type)
+        assertEquals(TransactionStatus.UNRECONCILED, dupRegular.status)
+
+        val dupRegularAttrs = transactionAttributeDao.getForTransactions(listOf(dupRegularId))
+        assertEquals(1, dupRegularAttrs.size)
+        assertEquals(attrId.value, dupRegularAttrs.single().attributeId.value)
+        assertEquals("R-42", dupRegularAttrs.single().value)
+
+        // Original remains untouched
+        assertEquals(TransactionStatus.RECONCILED, transactionDao.getTransaction(originalRegular.id)!!.status)
+        assertEquals(-1_840L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(-1_840L, transactionDao.getAccountRunningBalance(cash, dupRegularNow, dupRegularId))
+
+        // 2. Multi-currency transfer
+        val originalTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = cash,
+                toAccountId = savings,
+                fromAmount = -500L,
+                toAmount = 550L,
+                note = "FX transfer",
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+                status = TransactionStatus.CLEARED,
+            ),
+        )
+        val dupTransferNow = Instant.fromEpochMilliseconds(6_000L)
+        val dupTransferId = transactionRepository.duplicateTransaction(originalTransfer.id, now = dupTransferNow)!!
+        val dupTransfer = transactionDao.getTransaction(dupTransferId)!!
+        assertEquals(cash.value, dupTransfer.fromAccountId.value)
+        assertEquals(savings.value, dupTransfer.toAccountId!!.value)
+        assertEquals(-500L, dupTransfer.fromAmount)
+        assertEquals(550L, dupTransfer.toAmount)
+        assertEquals("FX transfer", dupTransfer.note)
+        assertEquals(dupTransferNow, dupTransfer.datetime)
+        assertEquals(TransactionStatus.UNRECONCILED, dupTransfer.status)
+        assertEquals(-2_840L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(1_100L, accountDao.getTotalAmountForAccount(savings))
+
+        // 3. Split transaction (including a split transfer + per-split attribute), duplicated via split child
+        val originalSplitParent = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = cash,
+                payeeId = payeeId,
+                locationId = locationId,
+                note = "Mixed split",
+                fromAmount = -1_000L,
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+                status = TransactionStatus.RECONCILED,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = cash,
+                    categoryId = categoryIds["A"],
+                    projectId = projectId,
+                    note = "Food part",
+                    fromAmount = -600L,
+                    datetime = Instant.fromEpochMilliseconds(3_000L),
+                    status = TransactionStatus.RECONCILED,
+                ),
+                Transaction(
+                    fromAccountId = cash,
+                    toAccountId = savings,
+                    note = "Savings part",
+                    fromAmount = -400L,
+                    toAmount = 440L,
+                    datetime = Instant.fromEpochMilliseconds(3_000L),
+                    status = TransactionStatus.RECONCILED,
+                ),
+            ),
+        )
+        val originalSplits = transactionDao.getSplitsForTransaction(originalSplitParent.id)
+        val originalCategorySplit = originalSplits.first { it.toAccountId == null }
+        val originalTransferSplit = originalSplits.first { it.toAccountId != null }
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = originalCategorySplit.id, attributeId = attrId, value = "Split-Attr"),
+        )
+
+        val dupSplitNow = Instant.fromEpochMilliseconds(7_000L)
+        // Duplicate using the split transfer child ID -> redirects to parent
+        val dupSplitParentId = transactionRepository.duplicateTransaction(originalTransferSplit.id, now = dupSplitNow)!!
+        assertNotEquals(originalSplitParent.id.value, dupSplitParentId.value)
+
+        val dupSplitParent = transactionDao.getTransaction(dupSplitParentId)!!
+        assertTrue(dupSplitParent.isSplitParent)
+        assertNull(dupSplitParent.parentId)
+        assertNull(dupSplitParent.toAccountId)
+        assertEquals(-1_000L, dupSplitParent.fromAmount)
+        assertEquals("Mixed split", dupSplitParent.note)
+        assertEquals(dupSplitNow, dupSplitParent.datetime)
+        assertEquals(TransactionStatus.UNRECONCILED, dupSplitParent.status)
+
+        val dupSplits = transactionDao.getSplitsForTransaction(dupSplitParentId)
+        assertEquals(2, dupSplits.size)
+        assertTrue(dupSplits.all { it.parentId == dupSplitParentId })
+        assertTrue(dupSplits.all { it.datetime == dupSplitNow })
+        assertTrue(dupSplits.all { it.status == TransactionStatus.UNRECONCILED })
+
+        val dupCategorySplit = dupSplits.first { it.toAccountId == null }
+        assertEquals(categoryIds["A"]!!.value, dupCategorySplit.categoryId!!.value)
+        assertEquals(projectId.value, dupCategorySplit.projectId!!.value)
+        assertEquals("Food part", dupCategorySplit.note)
+        assertEquals(-600L, dupCategorySplit.fromAmount)
+        val dupSplitAttrs = transactionAttributeDao.getForTransactions(listOf(dupCategorySplit.id))
+        assertEquals(1, dupSplitAttrs.size)
+        assertEquals("Split-Attr", dupSplitAttrs.single().value)
+
+        val dupTransferSplit = dupSplits.first { it.toAccountId != null }
+        assertEquals(savings.value, dupTransferSplit.toAccountId!!.value)
+        assertEquals("Savings part", dupTransferSplit.note)
+        assertEquals(-400L, dupTransferSplit.fromAmount)
+        assertEquals(440L, dupTransferSplit.toAmount)
+
+        // Final balances:
+        // Cash: -920*2 (-1840) + -500*2 (-1000) + -1000*2 (-2000) = -4840
+        // Savings: 550*2 (1100) + 440*2 (880) = 1980
+        assertEquals(-4_840L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(1_980L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(-4_840L, transactionDao.getAccountRunningBalance(cash, dupSplitNow, dupSplitParentId))
+        assertEquals(1_980L, transactionDao.getAccountRunningBalance(savings, dupSplitNow, dupTransferSplit.id))
+
+        // 4. Non-existent transaction returns null
+        assertNull(transactionRepository.duplicateTransaction(TransactionId(999_999L), now = dupSplitNow))
+        assertNotNull(eurId)
     }
 }

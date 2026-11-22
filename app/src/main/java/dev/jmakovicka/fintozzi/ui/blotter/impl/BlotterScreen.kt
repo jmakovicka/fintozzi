@@ -47,11 +47,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -120,6 +126,22 @@ internal fun BlotterScreen(
 
     var filterSheetPage by remember { mutableStateOf<BlotterFilterPage?>(null) }
     var pendingDeleteTransaction by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.duplicatedEvents.collect { duplicatedId ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.blotter_duplicate_success),
+                actionLabel = resources.getString(R.string.blotter_action_edit),
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onEditTransactionClick(duplicatedId)
+            }
+        }
+    }
 
     BlotterScreenContent(
         itemCount = pagingItems.itemCount,
@@ -138,6 +160,7 @@ internal fun BlotterScreen(
         now = now,
         accountTitle = selectedAccountTitle ?: initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
+        snackbarHostState = snackbarHostState,
         onTransactionClick = viewModel::selectTransaction,
         onSearchClick = {},
         onFilterClick = {
@@ -168,6 +191,7 @@ internal fun BlotterScreen(
                 viewModel.dismissTransactionActions()
                 when (action) {
                     BlotterQuickAction.EDIT -> onEditTransactionClick(transactionInfo.id)
+                    BlotterQuickAction.DUPLICATE -> viewModel.duplicateTransaction(transactionInfo.id)
                     BlotterQuickAction.CLEAR -> viewModel.clearTransaction(transactionInfo.id)
                     BlotterQuickAction.RECONCILE -> viewModel.reconcileTransaction(transactionInfo.id)
                     BlotterQuickAction.DELETE -> pendingDeleteTransaction = transactionInfo
@@ -270,6 +294,7 @@ internal fun BlotterScreenContent(
     modifier: Modifier = Modifier,
     accountTitle: String? = null,
     isFilterEnabled: Boolean = true,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateTimeFormatter = remember(locale) {
@@ -421,17 +446,23 @@ internal fun BlotterScreenContent(
                 }
             }
 
-            FloatingBottomBar(
-                visible = scrollVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    BlotterFloatingActions(
-                        onNewTransactionClick = onNewTransactionClick,
-                        onNewTransferClick = onNewTransferClick,
-                        onNewFromTemplateClick = onNewFromTemplateClick,
-                    )
-                },
-            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                SnackbarHost(hostState = snackbarHostState)
+                FloatingBottomBar(
+                    visible = scrollVisibility.isVisible,
+                    trailingContent = {
+                        BlotterFloatingActions(
+                            onNewTransactionClick = onNewTransactionClick,
+                            onNewTransferClick = onNewTransferClick,
+                            onNewFromTemplateClick = onNewFromTemplateClick,
+                        )
+                    },
+                )
+            }
         }
     }
 }

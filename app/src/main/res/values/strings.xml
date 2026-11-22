@@ -96,6 +96,7 @@
     <string name="blotter_info_note">Note</string>
     <string name="blotter_action_edit">Edit</string>
     <string name="blotter_action_duplicate">Duplicate</string>
+    <string name="blotter_duplicate_success">Transaction duplicated</string>
     <string name="blotter_action_save_as_template">Save as template</string>
     <string name="blotter_action_clear">Clear</string>
     <string name="blotter_action_reconcile">Reconcile</string>
