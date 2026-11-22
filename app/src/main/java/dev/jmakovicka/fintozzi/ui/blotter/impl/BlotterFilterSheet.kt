@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -85,6 +84,7 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -862,7 +862,7 @@ private fun <T, K> SingleChoiceSearchPickerPage(
         onClear = onClear,
     )
 
-    if (items.size > 8) {
+    if (items.size >= 6) {
         PickerSearchField(
             query = query,
             onQueryChange = { query = it },
@@ -949,7 +949,7 @@ private fun CategoryMultiPickerPage(
         onDone = onDone,
     )
 
-    if (categories.size > 8) {
+    if (categories.size >= 6) {
         PickerSearchField(
             query = query,
             onQueryChange = { query = it },
@@ -1048,7 +1048,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
         onDone = onDone,
     )
 
-    if (items.size > 8) {
+    if (items.size >= 6) {
         PickerSearchField(
             query = query,
             onQueryChange = { query = it },
@@ -1205,38 +1205,6 @@ private fun StatusPickerPage(
             }
         }
     }
-}
-
-@Composable
-internal fun PickerSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        singleLine = true,
-        placeholder = { Text(text = stringResource(R.string.blotter_filter_search_placeholder)) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.blotter_filter_clear),
-                    )
-                }
-            }
-        },
-    )
 }
 
 @Composable

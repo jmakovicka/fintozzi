@@ -10,6 +10,7 @@ This file contains the main points for new contributors and AI assistants
 -   **Source Code**: `app/src/main/java/dev/jmakovicka/fintozzi/` contains the primary application source code, organized by layer and feature:
     -   `db/` — Room 3 database, entities, DAOs (`suspend` and `Flow`), and type converters.
     -   `data/repository/` — Repositories encapsulating multi-DAO orchestration, rate caching, and business logic.
+    -   `ui/common/` — Shared reusable Compose components and helpers (`TopBar`, `FloatingBottomBar`, `CalculatorBottomSheet`, `PickerSearchField`, `FuzzySearchMatcher`).
     -   `ui/navigation/` — Navigation 3 `NavigationState`, `Navigator`, and `TopNavKey`/`AppDestination` definitions.
     -   `ui/<feature>/api/` and `ui/<feature>/impl/` — Public `@Serializable` navigation keys (`api`) and `internal` Compose screens, ViewModels, and Hilt entry-provider bindings (`impl`).
 -   **Unit Tests**: `app/src/test/` contains JUnit Jupiter unit tests that run on the local JVM (`./gradlew testDebugUnitTest`). These cover logic that doesn't require an Android device, such as navigation, serialization, converters, and ViewModels.
@@ -32,6 +33,7 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
     -   Use `LocalResources.current.getString(...)` instead of `LocalContext.current.getString(...)` (which fails Compose lint's `LocalContextGetResourceValueCall`).
     -   Use `fontFeatureSettings = "tnum"` for monetary amounts and balances, and keep list rows compact.
     -   For row/entity actions, merge Financisto's Quick Action Grid, Context Menu, and Info Dialog into a single `ModalBottomSheet` with the info summary in the top header and grouped actions separated by hairline dividers below (see `AccountActionsSheet.kt` and `BlotterActionsSheet.kt`).
+-   **Quick search & picker filtering**: All quick search widgets and searchable entity/option pickers must use `PickerSearchField` paired with `FuzzySearchMatcher.filterAndRank(...)` from `ui/common/` (accent/diacritic-insensitive, case-insensitive, typo-tolerant, and relevance-ranked) rather than plain `.contains(..., ignoreCase = true)`.
 -   **Navigation 3 & Hilt assisted ViewModels**:
     -   Implement `TopNavKey` for top-level tabs (bottom nav shown, tab highlighted), `NavigationSuiteNavKey` for secondary screens that keep bottom nav visible with no tab highlighted (e.g., `AccountBlotterNavKey`), and plain `NavKey` for full-screen flows/editors that hide bottom nav (e.g., `AccountEditNavKey`).
     -   For parameterized destinations, use `@HiltViewModel(assistedFactory = ...)` instantiated via `hiltViewModel<Vm, Vm.Factory> { it.create(...) }` inside the feature's `*EntryProvider.kt`.

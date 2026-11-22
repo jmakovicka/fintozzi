@@ -71,6 +71,8 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 
@@ -719,6 +721,15 @@ private fun CurrencyPickerSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    var query by remember { mutableStateOf("") }
+    val filteredCurrencies = remember(currencies, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = currencies,
+            query = query,
+            primaryText = { it.name },
+            secondaryText = { "${it.title} ${it.symbol}" },
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -727,7 +738,6 @@ private fun CurrencyPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
         ) {
@@ -737,39 +747,60 @@ private fun CurrencyPickerSheet(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            if (currencies.size >= 6) {
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            currencies.forEach { currency ->
-                val isSelected = currency.id == selectedCurrencyId
-                ListItem(
-                    onClick = { onSelect(currency.id) },
-                    leadingContent = {
-                        CurrencySymbolBadge(symbol = currency.symbol)
-                    },
-                    supportingContent = if (currency.title.isNotBlank() && currency.title != currency.name) {
-                        { Text(currency.title) }
-                    } else {
-                        null
-                    },
-                    trailingContent = if (isSelected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+            if (filteredCurrencies.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.blotter_filter_empty_options),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    filteredCurrencies.forEach { currency ->
+                        val isSelected = currency.id == selectedCurrencyId
+                        ListItem(
+                            onClick = { onSelect(currency.id) },
+                            leadingContent = {
+                                CurrencySymbolBadge(symbol = currency.symbol)
+                            },
+                            supportingContent = if (currency.title.isNotBlank() && currency.title != currency.name) {
+                                { Text(currency.title) }
+                            } else {
+                                null
+                            },
+                            trailingContent = if (isSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = currency.name,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         }
-                    } else {
-                        null
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                ) {
-                    Text(
-                        text = currency.name,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    }
                 }
             }
         }

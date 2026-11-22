@@ -95,6 +95,7 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -1200,6 +1201,14 @@ private fun AttributeListPickerSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    var query by remember { mutableStateOf("") }
+    val filteredOptions = remember(options, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = options,
+            query = query,
+            primaryText = { it },
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1217,6 +1226,12 @@ private fun AttributeListPickerSheet(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             )
+            if (options.size >= 6) {
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
             HorizontalDivider(thickness = Dp.Hairline)
 
             LazyColumn(
@@ -1224,31 +1239,33 @@ private fun AttributeListPickerSheet(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
             ) {
-                item(key = "attr_clear") {
-                    val isNone = selectedValue.isNullOrBlank()
-                    ListItem(
-                        onClick = { onSelect(null) },
-                        trailingContent = if (isNone) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.transaction_edit_attribute_clear),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                if (query.isBlank()) {
+                    item(key = "attr_clear") {
+                        val isNone = selectedValue.isNullOrBlank()
+                        ListItem(
+                            onClick = { onSelect(null) },
+                            trailingContent = if (isNone) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.transaction_edit_attribute_clear),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
 
-                items(options) { option ->
+                items(filteredOptions) { option ->
                     val isSelected = option.equals(selectedValue, ignoreCase = true)
                     ListItem(
                         onClick = { onSelect(option) },
