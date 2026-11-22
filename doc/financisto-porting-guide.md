@@ -53,10 +53,15 @@ This document is the primary architectural and functional reference for porting 
 
 - **Room 3 Database & Bookkeeping** ([`MainDatabase.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/MainDatabase.kt)):
   - Entities: `Account`, `Attribute`, `Budget`, `BudgetCategory`, `BudgetProject`, `Category`, `CategoryAttribute`, `Currency`, `CurrencyExchangeRate`, `Location`, `Payee`, `Project`, `RunningBalance`, `Transaction`, `TransactionAttribute` with type-safe value-class IDs ([`EntityId.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/EntityId.kt)).
-  - Core bookkeeping DAOs and repository with tests: [`TransactionDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionDao.kt) (insert/upsert/delete + split validation + account balance updates), [`TransactionSummaryDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionSummaryDao.kt) (running balance & `lastTransactionDatetime` updates), [`BlotterDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BlotterDao.kt) (blotter view & filtered queries), and [`BlotterRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BlotterRepository.kt) (multi-currency totals with rate caching).
-- **App Shell & DI**:
-  - Hilt DI ([`AppModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/AppModule.kt), [`DatabaseModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/DatabaseModule.kt)).
-  - Navigation 3 5-tab adaptive shell ([`MainActivity.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/MainActivity.kt), [`TopNavKey.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/TopNavKey.kt), [`NavigationState.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/NavigationState.kt), [`Navigator.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/Navigator.kt)) with placeholder screens for Accounts, Blotter, Budgets, Reports, and Menu ([`MenuScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/menu/impl/MenuScreen.kt)).
+  - Core bookkeeping DAOs and repositories with tests: [`TransactionDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionDao.kt) (insert/upsert/delete + split validation + account balance updates), [`TransactionSummaryDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionSummaryDao.kt) (running balance & `lastTransactionDatetime` updates), [`BlotterDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BlotterDao.kt) (blotter view, filtered queries, transaction detail queries), [`BlotterRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BlotterRepository.kt), and [`AccountRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/AccountRepository.kt).
+  - Monetary scale & formatting: [`Currency.MAX_DECIMALS`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Currency.kt) / `MINOR_UNIT_MULTIPLIER` and [`MoneyFormatter.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/format/MoneyFormatter.kt).
+- **Backup & Restore (`.backup`)**:
+  - Full legacy & native `.backup` stream codec, parser, serializer, and post-restore balance rebuilder ([`BackupStreamCodec.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupStreamCodec.kt), [`BackupParser.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupParser.kt), [`BackupSerializer.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupSerializer.kt), [`AccountBalanceRebuilder.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/AccountBalanceRebuilder.kt), [`BackupRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BackupRepository.kt)), wired to SAF file pickers in [`MenuScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/menu/impl/MenuScreen.kt).
+- **App Shell, Navigation 3 & Implemented Screens**:
+  - Hilt DI ([`AppModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/AppModule.kt), [`DatabaseModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/DatabaseModule.kt)) and Navigation 3 adaptive shell ([`MainActivity.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/MainActivity.kt), [`TopNavKey.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/TopNavKey.kt), [`NavigationState.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/NavigationState.kt), [`Navigator.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/Navigator.kt)).
+  - **Accounts**: [`AccountScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountScreen.kt) (compact rows, credit card limit bar, home-currency total pill), [`AccountActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountActionsSheet.kt) (header with currency name & note; edit wired, other actions pending), and [`AccountEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountEditScreen.kt) (create & edit wired).
+  - **Blotter**: [`BlotterScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterScreen.kt) (Paging 3 global blotter + dedicated Account Blotter opened from Accounts), [`BlotterFilterSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterFilterSheet.kt) (multi-criteria filter), and [`BlotterActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterActionsSheet.kt) (transaction info header + unwired actions).
+  - **Menu**: [`MenuScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/menu/impl/MenuScreen.kt) (Backup/Restore wired; other entries pending). Budgets and Reports are currently placeholders.
 
 ### 1.3 Intentional Schema Divergences (Financisto vs. Fintozzi)
 
@@ -67,6 +72,7 @@ Keep these structural improvements in mind whenever porting screens or writing b
 | Sentinel "None" / "Split" rows | Stored in DB with `_id = 0` (`NO_CATEGORY`, `NO_PROJECT`, `CURRENT_LOCATION`) and `_id = -1` (`SPLIT_CATEGORY`, `DELETE_AFTER_EXPIRED` attr). | **No sentinel rows.** Nullable FKs (`categoryId: CategoryId?`, `projectId: ProjectId?`, etc.) and `Transaction.isSplitParent: Boolean`. |
 | Category hierarchy | Nested set (`left`, `right`) maintained manually in `CategoryTree` + `DatabaseAdapter`. | Adjacency list (`Category.parentId: CategoryId?`) + `sortOrder`. |
 | Transaction kind | `is_template` integer (`0` = regular, `1` = template, `2` = scheduled). | `Transaction.type: TransactionType` (`REGULAR`, `TEMPLATE`, `SCHEDULED`). |
+| Account `cardIssuer` | Hardcoded `CardIssuer` / `ElectronicPaymentType` enum string in `account.card_issuer`. | **Dropped.** `Account.issuer` is used for bank, card issuer, and electronic provider names; [`AccountType`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/AccountType.kt) capability flags drive conditional fields. |
 | Foreign keys | Unenforced SQLite integer columns (`0` means unset). | Real Room `@ForeignKey` constraints (`CASCADE` / `SET_NULL` / `RESTRICT`). |
 | Timestamps | Raw epoch-ms `Long` columns (`creation_date`, `last_transaction_date`, `datetime`, `updated_on`). | `kotlin.time.Instant` / `LocalDate` via `@ColumnTypeConverters`. |
 
@@ -189,28 +195,20 @@ flowchart TD
 
 #### Interactions & Control Flow
 - **Tap vs Long-Press:** If `quick_menu_account_enabled` is true, tap opens the 9-item Quick Action Grid; otherwise tap opens Account Blotter directly and long-press opens the Quick Action Grid. *(Modern Compose recommendation: tap opens Account Blotter; long-press or trailing overflow menu opens a ModalBottomSheet with actions.)*
-- **Account Quick Actions (9 items):**
-  1. **Info** → `AccountInfoDialog` (read-only summary with *Edit* and *Close* buttons).
-  2. **Blotter** → `BlotterActivity` filtered to `FROM_ACCOUNT_ID = id` with `IS_ACCOUNT_FILTER = true`.
-  3. **Edit** → `AccountActivity(ACCOUNT_ID_EXTRA = id)`.
-  4. **Transaction** → `TransactionActivity(ACCOUNT_ID_EXTRA = id)`.
-  5. **Transfer** → `TransferActivity(ACCOUNT_ID_EXTRA = id)`.
-  6. **Update Balance** → `TransactionActivity(ACCOUNT_ID_EXTRA = id, CURRENT_BALANCE_EXTRA = a.totalAmount)` — user enters the desired *actual* balance, and Financisto records an adjustment transaction for `newBalance - currentBalance`.
-  7. **Delete Old Transactions (Purge)** → `PurgeAccountActivity(ACCOUNT_ID = id)`: picks cutoff date (defaults to 1 year + 1 day ago) + optional DB backup checkbox. Replaces all transactions `<= date` on that account with a single cleared "Purge account" balance-snapshot transaction equal to the running balance at the nearest older transaction, while converting cross-account transfers into standalone transactions on the counterpart account (see [§6](#6-essential-bookkeeping-invariants--porting-gotchas)).
-  8. **Close / Reopen Account** → toggles `isActive` (with confirmation dialog when closing). Closed accounts cannot have new transactions created from their blotter.
-  9. **Delete Account** → confirmation dialog → deletes account and its transactions while preserving counterpart legs of transfers (see [§6](#6-essential-bookkeeping-invariants--porting-gotchas)).
+- **Account Quick Actions (Fintozzi `AccountActionsBottomSheet`):**
+  - **Header** replaces Financisto's `AccountInfoDialog`: shows account icon, title, subtitle, balance, full currency name (right-aligned under balance), and optional note.
+  - **Included actions:** *New transaction*, *New transfer*, *Update balance* (for active accounts), *Edit account*, *Close / Reopen account*, and *Delete account*.
+  - **Omitted in Fintozzi:** *Account info* (moved into sheet header), *Blotter* (redundant with tapping the account row), and *Delete old transactions / Purge* (dropped as unneeded).
 
-#### Account Editor (`AccountActivity`)
-- **Fields:**
-  - `AccountType` selector (drives conditional visibility of fields below):
-    - `CASH`, `ASSET`, `LIABILITY`, `OTHER`: title, currency, note, sort order, include in totals.
-    - `BANK`: adds `issuer`.
-    - `DEBIT_CARD`: adds `cardIssuer` (`CardIssuer`), `issuer`, `number` (last 4 digits).
-    - `CREDIT_CARD`: adds `cardIssuer` (`CardIssuer`), `issuer`, `number`, `limitAmount` (stored as `-abs(amount)`). *(Legacy `closingDay`/`paymentDay` fields drove credit card statement generation, which is dropped in Fintozzi; columns remain in Room for `.backup` tolerance only.)*
-    - `ELECTRONIC`: adds `electronicPaymentType` (stored in `cardIssuer`).
+#### Account Editor (`AccountActivity` → `AccountEditScreen`)
+- **Fields** driven by [`AccountType`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/AccountType.kt) capability flags (`hasIssuer`, `hasNumber`, `hasCreditLimit`):
+  - `CASH`, `ASSET`, `LIABILITY`, `OTHER`: title, currency, note, sort order, include in totals.
+  - `BANK`, `ELECTRONIC`: adds `issuer` (`Account.cardIssuer` is dropped in Fintozzi; `issuer` covers banks, card issuers, and electronic providers).
+  - `DEBIT_CARD`: adds `issuer`, `number` (last 4 digits).
+  - `CREDIT_CARD`: adds `issuer`, `number`, `totalLimit` (stored as `-abs(amount)`). *(Legacy `closingDay`/`paymentDay` fields drove credit card statement generation, which is dropped in Fintozzi; columns remain in Room for `.backup` tolerance only.)*
   - `title` (required).
-  - `currency` selector + inline `+` button (`CurrencySelector` preset dialog → `CurrencyActivity`).
-  - `openingAmount` (**create mode only**): if non-zero on save, inserts an initial transaction (`categoryId = null/0`, `fromAmount = amount`, note `"Opening amount (<title>)"`).
+  - `currency` selector.
+  - `openingAmount` (**create mode only**): if non-zero on save, inserts an initial transaction (`categoryId = null`, `fromAmount = amount`, note `"Opening amount (<title>)"`).
   - `note`, `sortOrder` (0–999), `isIncludeIntoTotals` (default `true`).
 - **Validation:** Currency selected, title non-empty.
 
@@ -232,7 +230,7 @@ flowchart TD
    - Transfers appear once as `From Account » To Account`, with transfer icon and both amounts/balances if multi-currency.
    - Bottom action bar: Add Transaction, Add Transfer, Create from Template (or collapsed into a single `+` Quick Action button when `collapse_blotter_buttons` is true), Filter button (highlighted when filter is active), Search toggle, Total bar.
 2. **Account Blotter (opened from an Account):**
-   - Locked to `FROM_ACCOUNT_ID = accountId` (`IS_ACCOUNT_FILTER = true`; account cannot be cleared in filter).
+   - Locked to `FROM_ACCOUNT_ID = accountId` (`IS_ACCOUNT_FILTER = true`). In Fintozzi, the filter button is hidden, its `BlotterViewModel` is isolated from the Global Blotter filter, and the bottom navigation bar remains visible with **no** tab highlighted (`AccountBlotterNavKey : NavigationSuiteNavKey`).
    - Uses `TransactionsListAdapter`:
      - Shows transactions where `from_account_id = accountId` AND incoming transfers (`to_account_id = accountId`, projected with negated sign / swapped perspective as in `v_blotter_for_account_with_splits` — already modeled in Fintozzi's [`BlotterDao.V_BLOTTER`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BlotterDao.kt)).
      - Transfers render directionally: `OtherAccount »` for incoming (`fromAmount > 0`), `« OtherAccount` for outgoing (`fromAmount < 0`).
@@ -252,9 +250,11 @@ flowchart TD
   - Primary amount (with `+` sign if positive). If `originalCurrencyId` is set: `originalAmount (accountAmount)`.
   - Running balance below amount (when `show_running_balance` is enabled; for transfers in global blotter shows `fromBalance » toBalance`).
 
-#### Interactions & Operations (`BlotterOperations`)
-- **Tap / Long-Press:** Quick Action Grid (`Info`, `Edit`, `Delete`, `Duplicate`, `Clear`, `Reconcile`) + Context menu (`View`, `Edit`, `Delete`, `Duplicate`, `Save as Template`).
-- **Split-Child Redirect Rule:** In `BlotterOperations`, if the tapped row is a split child (`parentId != null`), **all operations (View, Edit, Delete, Duplicate, Clear, Reconcile) target the parent transaction**. Deleting a split child shows a warning that the parent transaction will be deleted.
+#### Interactions & Operations (`BlotterOperations` → `BlotterActionsBottomSheet`)
+- **Tap (`BlotterActionsBottomSheet`):** Merges Financisto's `TransactionInfoDialog`, Quick Action Grid, and Context Menu into one bottom sheet:
+  - **Top Header:** Transaction info (type/category, date/time, amount, status dot + label, account or from/to accounts with amounts, original currency amount, payee, project, location + resolved address, attributes, split breakdown, and note).
+  - **Actions:** `Edit`, `Duplicate`, `Save as template`, `Clear`, `Reconcile`, and `Delete`.
+- **Split-Child Redirect Rule:** In `BlotterOperations` (and Fintozzi's `BlotterRepository.getTransactionDetails`), if the tapped row is a split child (`parentId != null`), **all operations (Info, Edit, Delete, Duplicate, Clear, Reconcile) target the parent transaction**. Deleting a split child shows a warning that the parent transaction will be deleted.
 - **Inline Search:** Clicking the search icon reveals an inline search box that live-updates a `NOTE LIKE '%...%'` criterion in the blotter filter.
 - **Totals Bar:** Displays total for current filter (in account currency for Account Blotter, or converted to Home Currency for Global Blotter). Tapping opens `BlotterTotalsDetailsActivity` for per-currency breakdown.
 
@@ -410,8 +410,8 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
    - `locations`: if `name` is present and `title` missing, copy `name` → `title`.
    - `attributes`: rename `name` → `title`.
    - `account`:
-     - Legacy `type` in `{VISA, VISA_ELECTRON, MASTERCARD, MAESTRO, AMEX}` → set `card_issuer = type`, `type = "DEBIT_CARD"`.
-     - Legacy `type == "PAYPAL"` → set `type = "ELECTRONIC"`, `card_issuer = "PAYPAL"`.
+     - Legacy `type` in `{VISA, VISA_ELECTRON, MASTERCARD, MAESTRO, AMEX}` → set `type = "DEBIT_CARD"` (and populate `issuer` from legacy `card_issuer` only if `issuer` is blank; `card_issuer` itself is dropped).
+     - Legacy `type == "PAYPAL"` → set `type = "ELECTRONIC"` (using `issuer` if blank).
      - Map column names: `creation_date` → `creationDatetime`, `last_transaction_date` → `lastTransactionDatetime`, `updated_on` → `updateDatetime`.
      - `last_category_id: 0` → `null`. (Note: `last_account_id` is currently not on Fintozzi's `Account` entity.)
    - `category`:
@@ -420,7 +420,8 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
      - Preserve `last_location_id = 0` → `null`, `last_project_id = 0` → `null`.
    - `transactions`:
      - Map `is_template` (`0`/`1`/`2`) → `type: TransactionType` (`REGULAR`/`TEMPLATE`/`SCHEDULED`).
-     - If `category_id == -1`: set `isSplitParent = true` and `categoryId = null`.
+     - Normalize `isSplitParent` from actual split children (any transaction referenced by a child's `parentId` has `isSplitParent = true`, and childless transactions have `isSplitParent = false`, rather than trusting `category_id == -1` alone).
+     - On export (`BackupSerializer`), emit transactions chronologically with each parent's split children immediately following their parent.
      - Convert sentinel zeros to `null` for all nullable FKs: `to_account_id`, `category_id`, `project_id`, `location_id`, `payee_id`, `parent_id`, `original_currency_id`.
      - **Legacy split-template fix** (`20110903_0129_alter_template_splits.sql`): propagate parent's `type` (`TEMPLATE` / `SCHEDULED`) onto its split children (`parentId == parent.id`).
      - Map `updated_on` → `updateDatetime`.
@@ -556,22 +557,21 @@ Do **not** port any of the following:
 
 These domain rules are critical to keeping financial data accurate and compatible with Financisto:
 
-1. **Fixed-Scale Monetary Amounts (`1/100`):**
-   - Every monetary `Long` (`fromAmount`, `toAmount`, `originalFromAmount`, `totalAmount`, `totalLimit`, `balance`, `Budget.amount`) is stored in **hundredths of a currency unit** (`amount / 100.0`), **regardless of `Currency.decimals`** (see [`Utils.java`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/utils/Utils.java) and [`AmountInput.java`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/widget/AmountInput.java)). `Currency.decimals` only affects display formatting.
+1. **Fixed-Scale Monetary Amounts (`Currency.MAX_DECIMALS` / `Currency.MINOR_UNIT_MULTIPLIER`):**
+   - Every monetary `Long` (`fromAmount`, `toAmount`, `originalFromAmount`, `totalAmount`, `totalLimit`, `balance`, `Budget.amount`) is stored at fixed scale [`Currency.MAX_DECIMALS`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Currency.kt) (`2`, i.e. `amount / Currency.MINOR_UNIT_MULTIPLIER`), **regardless of `Currency.decimals`** (see [`Utils.java`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/utils/Utils.java) and [`AmountInput.java`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/widget/AmountInput.java)). `Currency.decimals` only affects display formatting via [`MoneyFormatter`](../app/src/main/java/dev/jmakovicka/fintozzi/data/format/MoneyFormatter.kt).
    - Sign conventions:
      - Expense: `fromAmount < 0`, `toAccountId == null`.
      - Income: `fromAmount > 0`, `toAccountId == null`.
      - Transfer: `fromAmount < 0` (out of `fromAccountId`), `toAmount > 0` (into `toAccountId`).
      - Credit card limit: `totalLimit <= 0` (stored negative); available credit = `abs(totalLimit) + totalAmount`.
 
-2. **Account Deletion & Purge — Orphan Transfer Preservation (CRITICAL Fintozzi Gotcha!):**
+2. **Account Deletion — Orphan Transfer Preservation (CRITICAL Fintozzi Gotcha!):**
    - In Fintozzi's [`Transaction.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Transaction.kt), both `fromAccountId` and `toAccountId` have `onDelete = ForeignKey.CASCADE`.
    - **Never call `accountDao.delete(account)` directly!** Doing so would silently cascade-delete incoming transfers and corrupt the *other* account's balance!
    - Instead, replicate [`DatabaseAdapter.deleteAccount()`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/db/DatabaseAdapter.java) inside a single Room transaction **before** deleting the account:
      1. Transfers *into* the deleted account (`toAccountId = id`) → convert to plain expenses on `fromAccountId` (`toAccountId = null, toAmount = 0`).
      2. Transfers *out of* the deleted account (`fromAccountId = id AND toAccountId != null`) → convert to plain incomes on `toAccountId` (`fromAccountId = toAccountId, fromAmount = toAmount, toAccountId = null, toAmount = 0, parentId = null`).
      3. Delete remaining transactions with `fromAccountId = id`, then delete the account.
-   - Apply the same transfer-conversion logic for transactions `<= cutoffDate` in **Purge Account** ([`DatabaseAdapter.purgeAccountAtDate()`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/db/DatabaseAdapter.java)).
 
 3. **Split Transaction Invariants:**
    - A split parent has `isSplitParent = true`, `categoryId = null`, and `toAccountId = null`.

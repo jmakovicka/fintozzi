@@ -17,7 +17,7 @@ This file contains the main points for new contributors and AI assistants
 -   **AI Conversation History**: `doc/ai` archives conversations with AI assistants for reference on project decisions and code generation. This is for historical context and is not part of the main application.
 
 
-## Code Style
+## Code Style & Architecture Conventions
 
 To maintain consistency, we adhere to the official Kotlin and Android coding conventions (enforced via [`.editorconfig`](./.editorconfig)):
 
@@ -25,7 +25,21 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
 -   Adhere to the best practices recommended for [Jetpack Compose](https://developer.android.com/jetpack/compose/documentation#best-practices).
 -   Keep user-facing strings in `app/src/main/res/values/strings.xml` rather than hardcoding them in Compose UI.
 -   **Monetary scale & precision**: Never hardcode the maximum decimal digits (`2`), minor-unit multiplier (`100`), or fixed-precision placeholders (such as `"0.00"`). Always use the single source of truth in `Currency`'s companion object (`Currency.MAX_DECIMALS`, `Currency.MINOR_UNIT_MULTIPLIER`, `Currency.clampDecimals(...)`) and `MoneyFormatter` for formatting and parsing amounts.
--   Run the Android Studio formatter (`Code -> Reformat Code`) and `./gradlew testDebugUnitTest lintDebug` on your changes before committing.
+-   **Compose & Material 3 (1.5.0) conventions**:
+    -   Use the non-deprecated `ListItem(onClick = ..., leadingContent = ...) { Text(...) }` overload instead of `headlineContent` + `Modifier.clickable`.
+    -   Use `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))` for `ModalBottomSheet` (avoid deprecated `skipPartiallyExpanded`).
+    -   Pass `windowInsets = WindowInsets(0)` on screen-level `TopAppBar` composables because `MainActivity`'s outer `Scaffold` already applies system bar padding to `NavDisplay`.
+    -   Use `LocalResources.current.getString(...)` instead of `LocalContext.current.getString(...)` (which fails Compose lint's `LocalContextGetResourceValueCall`).
+    -   Use `fontFeatureSettings = "tnum"` for monetary amounts and balances, and keep list rows compact.
+    -   For row/entity actions, merge Financisto's Quick Action Grid, Context Menu, and Info Dialog into a single `ModalBottomSheet` with the info summary in the top header and grouped actions separated by hairline dividers below (see `AccountActionsSheet.kt` and `BlotterActionsSheet.kt`).
+-   **Navigation 3 & Hilt assisted ViewModels**:
+    -   Implement `TopNavKey` for top-level tabs (bottom nav shown, tab highlighted), `NavigationSuiteNavKey` for secondary screens that keep bottom nav visible with no tab highlighted (e.g., `AccountBlotterNavKey`), and plain `NavKey` for full-screen flows/editors that hide bottom nav (e.g., `AccountEditNavKey`).
+    -   For parameterized destinations, use `@HiltViewModel(assistedFactory = ...)` instantiated via `hiltViewModel<Vm, Vm.Factory> { it.create(...) }` inside the feature's `*EntryProvider.kt`.
+-   **Room 3 patterns**:
+    -   Run multi-DAO write transactions with `database.useWriterConnection { it.immediateTransaction { ... } }` (Room 3 replaces Room 2's `withTransaction`).
+    -   For entity editors, prefer explicit column-targeted `UPDATE` queries (like `AccountDao.updateEditableFields`) over `@Update` on full entities so calculated/metadata columns (`totalAmount`, `lastTransactionDatetime`, `isActive`, legacy columns) are never overwritten.
+    -   Never pass an empty collection to SQL `IN (:ids)` in a `@Query`; guard it with a boolean parameter (`:hasFilter = 0 OR col IN (:ids)`) and a non-empty sentinel list.
+-   **Formatting & verification**: Run the Android Studio formatter (`Code -> Reformat Code`) and verify with Gradle before committing. Note: run compilation tasks (`./gradlew :app:assembleDebug :app:compileDebugAndroidTestKotlin`) and test/lint tasks (`./gradlew :app:testDebugUnitTest :app:lintDebug`) in separate invocations to avoid intermittent KSP/Lint races in `lintAnalyzeDebugAndroidTest`.
 
 
 ## Libraries and tools used
