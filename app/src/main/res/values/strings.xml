@@ -103,7 +103,7 @@
     <string name="blotter_save_as_template_success">Saved as template</string>
     <string name="blotter_created_from_template_success">Created from template</string>
     <string name="blotter_template_new">New</string>
-    <string name="blotter_template_picker_hint">Tap to create · Hold to create and edit</string>
+    <string name="blotter_template_picker_hint">Tap to create · Hold to edit</string>
     <string name="blotter_templates_empty_title">No templates yet</string>
     <string name="blotter_templates_empty_subtitle">Create a template or save any transaction as a template.</string>
     <string name="blotter_templates_no_match">No matching templates</string>
@@ -129,6 +129,10 @@
     <string name="transaction_edit_close">Close</string>
     <string name="transaction_edit_save">Save</string>
     <string name="transaction_edit_save_and_new">Save &amp; New</string>
+    <string name="transaction_edit_delete_template">Delete template</string>
+    <string name="transaction_edit_delete_template_confirm_title">Delete template?</string>
+    <string name="transaction_edit_delete_template_confirm_message">Permanently delete template \"%1$s\"? Existing transactions created from it will not be affected.</string>
+    <string name="transaction_edit_delete_template_confirm_message_unnamed">Permanently delete this template? Existing transactions created from it will not be affected.</string>
     <string name="transaction_edit_saved_snackbar">Saved</string>
     <string name="transaction_edit_not_found">Transaction not found</string>
     <string name="transaction_edit_mode_transaction">Transaction</string>

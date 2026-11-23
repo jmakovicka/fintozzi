@@ -35,8 +35,10 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -119,8 +121,8 @@ internal fun TransactionEditScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(uiState.isSaved) {
-        if (uiState.isSaved) {
+    LaunchedEffect(uiState.isSaved, uiState.isDeleted) {
+        if (uiState.isSaved || uiState.isDeleted) {
             onNavigateBack()
         }
     }
@@ -139,6 +141,7 @@ internal fun TransactionEditScreen(
         onNavigateBack = onNavigateBack,
         onSaveClick = { viewModel.save(saveAndNew = false) },
         onSaveAndNewClick = { viewModel.save(saveAndNew = true) },
+        onDeleteClick = viewModel::deleteTemplate,
         onModeSelected = viewModel::onModeSelected,
         onStatusSelected = viewModel::onStatusSelected,
         onDatetimeChanged = viewModel::onDatetimeChanged,
@@ -186,6 +189,7 @@ internal fun TransactionEditScreenContent(
     onNavigateBack: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveAndNewClick: () -> Unit,
+    onDeleteClick: () -> Unit = {},
     onModeSelected: (TransactionEditorMode) -> Unit,
     onStatusSelected: (TransactionStatus) -> Unit,
     onDatetimeChanged: (Instant) -> Unit,
@@ -233,6 +237,7 @@ internal fun TransactionEditScreenContent(
     var showOriginalCurrencyPicker by remember { mutableStateOf(false) }
     var showLocationPicker by remember { mutableStateOf(false) }
     var showProjectPicker by remember { mutableStateOf(false) }
+    var showDeleteTemplateConfirm by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
     val titleRes = when {
@@ -244,7 +249,7 @@ internal fun TransactionEditScreenContent(
         uiState.isEditMode -> R.string.transaction_edit_title
         else -> R.string.transaction_edit_new_transaction_title
     }
-    val actionsEnabled = !uiState.isLoading && !uiState.isSaving && !uiState.transactionNotFound
+    val actionsEnabled = !uiState.isLoading && !uiState.isSaving && !uiState.isDeleting && !uiState.transactionNotFound
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -268,6 +273,22 @@ internal fun TransactionEditScreenContent(
                     }
                 },
                 actions = {
+                    if (uiState.canDeleteTemplate && !uiState.isLoading && !uiState.transactionNotFound) {
+                        IconButton(
+                            onClick = { showDeleteTemplateConfirm = true },
+                            enabled = actionsEnabled,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.transaction_edit_delete_template),
+                                tint = if (actionsEnabled) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
+                            )
+                        }
+                    }
                     TextButton(
                         onClick = onSaveClick,
                         enabled = actionsEnabled,
@@ -697,6 +718,49 @@ internal fun TransactionEditScreenContent(
             onAttributeValueChanged = onSplitAttributeValueChanged,
             onSave = onSaveSplit,
             onDismiss = onDismissSplitEditor,
+        )
+    }
+
+    if (showDeleteTemplateConfirm && uiState.canDeleteTemplate) {
+        val trimmedName = uiState.templateName.trim()
+        val message = if (trimmedName.isNotEmpty()) {
+            stringResource(R.string.transaction_edit_delete_template_confirm_message, trimmedName)
+        } else {
+            stringResource(R.string.transaction_edit_delete_template_confirm_message_unnamed)
+        }
+        AlertDialog(
+            onDismissRequest = { showDeleteTemplateConfirm = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            title = {
+                Text(text = stringResource(R.string.transaction_edit_delete_template_confirm_title))
+            },
+            text = {
+                Text(text = message)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteTemplateConfirm = false
+                        onDeleteClick()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(text = stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteTemplateConfirm = false }) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
         )
     }
 }

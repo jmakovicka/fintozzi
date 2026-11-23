@@ -298,4 +298,27 @@ class TransactionEditValidationTest {
         assertTrue(transferDefault.copy(showPayeeInTransfer = true).showPayeeField)
         assertFalse(emptyState.copy(mode = TransactionEditorMode.TRANSFER, showPayeeInTransfer = true).showPayeeField)
     }
+
+    @Test
+    fun `canDeleteTemplate is true only when editing an existing template`() {
+        val editingTemplate = baseState().copy(
+            isEditMode = true,
+            transactionType = TransactionType.TEMPLATE,
+            editingTransactionId = TransactionId(42),
+        )
+        assertTrue(editingTemplate.canDeleteTemplate)
+
+        // New template cannot be deleted yet
+        assertFalse(editingTemplate.copy(isEditMode = false).canDeleteTemplate)
+        assertFalse(editingTemplate.copy(editingTransactionId = TransactionId(0)).canDeleteTemplate)
+
+        // Regular transactions and transfers do not show the template delete button
+        assertFalse(editingTemplate.copy(transactionType = TransactionType.REGULAR).canDeleteTemplate)
+        assertFalse(
+            editingTemplate.copy(
+                transactionType = TransactionType.REGULAR,
+                mode = TransactionEditorMode.TRANSFER,
+            ).canDeleteTemplate,
+        )
+    }
 }

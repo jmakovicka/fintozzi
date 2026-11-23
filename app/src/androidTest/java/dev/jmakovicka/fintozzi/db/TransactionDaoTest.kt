@@ -648,5 +648,14 @@ class TransactionDaoTest {
         // Original templates remain untouched
         assertEquals(2, blotterDao.observeTemplates().first().size)
         assertNull(transactionRepository.createTransactionFromTemplate(TransactionId(999_999L)))
+
+        // Deleting a split template removes it and its splits without changing account balances or created transactions
+        assertTrue(transactionRepository.deleteTransaction(splitTemplate.id))
+        assertNull(transactionDao.getTransaction(splitTemplate.id))
+        assertTrue(transactionDao.getSplitsForTransaction(splitTemplate.id).isEmpty())
+        assertEquals(1, blotterDao.observeTemplates().first().size)
+        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(400L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(2, transactionDao.getSplitsForTransaction(createdParent.id).size)
     }
 }

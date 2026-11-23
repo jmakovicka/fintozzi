@@ -117,6 +117,8 @@ internal data class TransactionEditUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
+    val isDeleting: Boolean = false,
+    val isDeleted: Boolean = false,
     val savedAndNewCount: Int = 0,
     val transactionNotFound: Boolean = false,
     val mode: TransactionEditorMode = TransactionEditorMode.TRANSACTION,
@@ -168,6 +170,9 @@ internal data class TransactionEditUiState(
 ) {
     val isTemplate: Boolean
         get() = transactionType == TransactionType.TEMPLATE
+
+    val canDeleteTemplate: Boolean
+        get() = isEditMode && isTemplate && editingTransactionId != TransactionId(0)
 
     val isDateTimeEnabled: Boolean
         get() = transactionType != TransactionType.TEMPLATE
@@ -1654,11 +1659,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         }
     }
 
-    // --- Save / Save & New ---
+    // --- Save / Save & New / Delete template ---
 
     fun save(saveAndNew: Boolean = false) {
         val current = _uiState.value
-        if (current.isLoading || current.isSaving || current.isSaved) return
+        if (current.isLoading || current.isSaving || current.isDeleting || current.isSaved || current.isDeleted) return
 
         when (val validation = validateTransactionEditState(current)) {
             is TransactionValidationResult.Invalid -> {
@@ -1720,6 +1725,29 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         _uiState.update { it.copy(isSaving = false) }
                     }
                 }
+            }
+        }
+    }
+
+    fun deleteTemplate() {
+        val current = _uiState.value
+        if (
+            !current.canDeleteTemplate ||
+            current.isLoading ||
+            current.isSaving ||
+            current.isDeleting ||
+            current.isSaved ||
+            current.isDeleted
+        ) {
+            return
+        }
+        _uiState.update { it.copy(isDeleting = true) }
+        viewModelScope.launch {
+            try {
+                transactionRepository.deleteTransaction(current.editingTransactionId)
+                _uiState.update { it.copy(isDeleting = false, isDeleted = true) }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isDeleting = false) }
             }
         }
     }
