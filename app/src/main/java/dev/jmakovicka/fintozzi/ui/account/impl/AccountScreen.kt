@@ -599,7 +599,7 @@ private fun formatAccountDate(instant: Instant, formatter: DateTimeFormatter): S
     return formatter.format(javaInstant)
 }
 
-private fun AccountType.icon(): ImageVector = when (this) {
+internal fun AccountType.icon(): ImageVector = when (this) {
     AccountType.CASH -> Icons.Default.Payments
     AccountType.BANK -> Icons.Default.AccountBalance
     AccountType.DEBIT_CARD -> Icons.Default.CreditCard

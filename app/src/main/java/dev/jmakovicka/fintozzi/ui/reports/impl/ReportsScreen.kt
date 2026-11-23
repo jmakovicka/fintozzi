@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
@@ -32,8 +33,14 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
-internal data class ReportHubEntry(
-    val kind: BarReportKind,
+private sealed interface ReportHubDestination {
+    data object Totals : ReportHubDestination
+    data class BarReport(val kind: BarReportKind) : ReportHubDestination
+}
+
+private data class ReportHubEntry(
+    val key: String,
+    val destination: ReportHubDestination,
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int,
     val icon: ImageVector,
@@ -41,31 +48,43 @@ internal data class ReportHubEntry(
 
 private val REPORT_HUB_ENTRIES = listOf(
     ReportHubEntry(
-        kind = BarReportKind.BY_PERIOD,
+        key = "totals",
+        destination = ReportHubDestination.Totals,
+        titleRes = R.string.report_totals_title,
+        descriptionRes = R.string.report_totals_description,
+        icon = Icons.AutoMirrored.Filled.ShowChart,
+    ),
+    ReportHubEntry(
+        key = BarReportKind.BY_PERIOD.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_PERIOD),
         titleRes = R.string.report_by_period_title,
         descriptionRes = R.string.report_by_period_description,
         icon = Icons.Default.CalendarMonth,
     ),
     ReportHubEntry(
-        kind = BarReportKind.BY_CATEGORY,
+        key = BarReportKind.BY_CATEGORY.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_CATEGORY),
         titleRes = R.string.report_by_category_title,
         descriptionRes = R.string.report_by_category_description,
         icon = Icons.Default.Category,
     ),
     ReportHubEntry(
-        kind = BarReportKind.BY_PAYEE,
+        key = BarReportKind.BY_PAYEE.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_PAYEE),
         titleRes = R.string.report_by_payee_title,
         descriptionRes = R.string.report_by_payee_description,
         icon = Icons.Default.Person,
     ),
     ReportHubEntry(
-        kind = BarReportKind.BY_LOCATION,
+        key = BarReportKind.BY_LOCATION.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_LOCATION),
         titleRes = R.string.report_by_location_title,
         descriptionRes = R.string.report_by_location_description,
         icon = Icons.Default.LocationOn,
     ),
     ReportHubEntry(
-        kind = BarReportKind.BY_PROJECT,
+        key = BarReportKind.BY_PROJECT.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_PROJECT),
         titleRes = R.string.report_by_project_title,
         descriptionRes = R.string.report_by_project_description,
         icon = Icons.Default.Folder,
@@ -84,6 +103,7 @@ internal fun BarReportKind.titleRes(): Int = when (this) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReportsScreen(
+    onOpenTotalsReport: () -> Unit,
     onOpenReport: (BarReportKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,10 +122,15 @@ internal fun ReportsScreen(
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             itemsIndexed(
                 items = REPORT_HUB_ENTRIES,
-                key = { _, entry -> entry.kind.name },
+                key = { _, entry -> entry.key },
             ) { index, entry ->
                 ListItem(
-                    onClick = { onOpenReport(entry.kind) },
+                    onClick = {
+                        when (val dest = entry.destination) {
+                            ReportHubDestination.Totals -> onOpenTotalsReport()
+                            is ReportHubDestination.BarReport -> onOpenReport(dest.kind)
+                        }
+                    },
                     leadingContent = {
                         Icon(
                             imageVector = entry.icon,
@@ -142,7 +167,10 @@ internal fun ReportsScreen(
 private fun ReportsScreenPreview() {
     FintozziTheme {
         Surface {
-            ReportsScreen(onOpenReport = {})
+            ReportsScreen(
+                onOpenTotalsReport = {},
+                onOpenReport = {},
+            )
         }
     }
 }

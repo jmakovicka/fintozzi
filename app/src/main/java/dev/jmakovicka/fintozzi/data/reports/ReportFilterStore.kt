@@ -145,6 +145,30 @@ class ReportFilterStore @Inject constructor(
         }
     }
 
+    @Volatile
+    private var cachedTotalsRange: TotalsTimeRange? = null
+
+    fun peekTotalsRange(): TotalsTimeRange? = cachedTotalsRange
+
+    suspend fun loadTotalsRange(): TotalsTimeRange {
+        cachedTotalsRange?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val raw = prefs.getString(KEY_TOTALS_RANGE, null)
+            val parsed = raw?.let { name ->
+                TotalsTimeRange.entries.firstOrNull { it.name == name }
+            } ?: TotalsTimeRange.ONE_YEAR
+            cachedTotalsRange = parsed
+            parsed
+        }
+    }
+
+    fun saveTotalsRange(range: TotalsTimeRange) {
+        cachedTotalsRange = range
+        prefs.edit {
+            putString(KEY_TOTALS_RANGE, range.name)
+        }
+    }
+
     private fun sanitize(
         kind: BarReportKind,
         state: SavedReportFilterState,
@@ -158,5 +182,6 @@ class ReportFilterStore @Inject constructor(
 
     private companion object {
         const val PREFS_NAME = "report_filters"
+        const val KEY_TOTALS_RANGE = "totals_time_range"
     }
 }

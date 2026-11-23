@@ -24,4 +24,25 @@ interface RunningBalanceDao {
 
     @Query("SELECT datetime FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     suspend fun getLastAccountTransactionDatetime(accountId: AccountId): Instant?
+
+    @Query(
+        """
+        SELECT * FROM RunningBalance
+        WHERE datetime < :endExclusive
+        ORDER BY accountId ASC, datetime ASC, transactionId ASC
+        """
+    )
+    suspend fun getAllOrderedUpTo(endExclusive: Instant): List<RunningBalance>
+
+    @Query(
+        """
+        SELECT * FROM RunningBalance
+        WHERE accountId = :accountId AND datetime < :endExclusive
+        ORDER BY datetime ASC, transactionId ASC
+        """
+    )
+    suspend fun getForAccountOrderedUpTo(
+        accountId: AccountId,
+        endExclusive: Instant,
+    ): List<RunningBalance>
 }

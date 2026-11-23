@@ -449,6 +449,23 @@
 
     <!-- Reports -->
     <string name="reports_title">Reports</string>
+    <string name="report_totals_title">Totals</string>
+    <string name="report_totals_description">Track total net worth and individual account balances over time</string>
+    <string name="report_totals_net_worth">Total net worth</string>
+    <string name="report_totals_accounts_header">Accounts</string>
+    <string name="report_totals_excluded_badge">Excluded from totals</string>
+    <string name="report_totals_empty_title">No balance history</string>
+    <string name="report_totals_empty_subtitle">Transactions will populate the balance chart over time.</string>
+    <string name="report_totals_range_1m">1M</string>
+    <string name="report_totals_range_3m">3M</string>
+    <string name="report_totals_range_6m">6M</string>
+    <string name="report_totals_range_1y">1Y</string>
+    <string name="report_totals_range_5y">5Y</string>
+    <string name="report_totals_range_all">All</string>
+    <plurals name="report_totals_included_accounts">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
     <string name="report_by_period_title">By period</string>
     <string name="report_by_period_description">Compare income and expenses across recent days, weeks, and months</string>
     <string name="report_by_category_title">By category</string>

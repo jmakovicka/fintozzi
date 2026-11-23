@@ -8,12 +8,19 @@ import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportCalculator
 import dev.jmakovicka.fintozzi.data.reports.ReportIncomeExpenseMode
 import dev.jmakovicka.fintozzi.data.reports.ReportTransactionInput
+import dev.jmakovicka.fintozzi.data.reports.TotalsChartData
+import dev.jmakovicka.fintozzi.data.reports.TotalsSeriesSelection
+import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
+import dev.jmakovicka.fintozzi.data.reports.TotalsTimeSeriesCalculator
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.ReportTransactionRow
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.LocationId
@@ -34,6 +41,7 @@ import kotlin.time.Instant
 
 class ReportRepository @Inject constructor(
     private val blotterDao: BlotterDao,
+    private val runningBalanceDao: RunningBalanceDao,
 ) {
     private data class ExchangeRatePair(
         val from: CurrencyId,
@@ -163,6 +171,48 @@ class ReportRepository @Inject constructor(
                 mode = mode,
                 currency = targetCurrency,
             )
+        }
+    }
+
+    suspend fun getTotalsTimeSeries(
+        selection: TotalsSeriesSelection,
+        range: TotalsTimeRange,
+        accounts: List<Account>,
+        currencies: Map<CurrencyId, Currency>,
+        exchangeRates: List<CurrencyExchangeRate>,
+        today: LocalDate,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): TotalsChartData {
+        val endExclusive = today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
+        return when (selection) {
+            TotalsSeriesSelection.TotalNetWorth -> {
+                val runningBalances = runningBalanceDao.getAllOrderedUpTo(endExclusive)
+                TotalsTimeSeriesCalculator.buildTotalNetWorthChart(
+                    accounts = accounts,
+                    runningBalances = runningBalances,
+                    currencies = currencies,
+                    exchangeRates = exchangeRates,
+                    range = range,
+                    today = today,
+                    timeZone = timeZone,
+                )
+            }
+            is TotalsSeriesSelection.SingleAccount -> {
+                val account = accounts.firstOrNull { it.id == selection.accountId }
+                    ?: return TotalsChartData.empty(selection = selection, range = range)
+                val runningBalances = runningBalanceDao.getForAccountOrderedUpTo(
+                    accountId = selection.accountId,
+                    endExclusive = endExclusive,
+                )
+                TotalsTimeSeriesCalculator.buildSingleAccountChart(
+                    account = account,
+                    runningBalances = runningBalances,
+                    currency = currencies[account.currencyId],
+                    range = range,
+                    today = today,
+                    timeZone = timeZone,
+                )
+            }
         }
     }
 

@@ -14,15 +14,24 @@ import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.reports.api.BarReportNavKey
 import dev.jmakovicka.fintozzi.ui.reports.api.ReportsNavKey
+import dev.jmakovicka.fintozzi.ui.reports.api.TotalsReportNavKey
 
 internal fun EntryProviderScope<NavKey>.reportsEntryBuilder(
     navigator: Navigator,
 ) {
     entry<ReportsNavKey> {
         ReportsScreen(
+            onOpenTotalsReport = {
+                navigator.navigate(TotalsReportNavKey)
+            },
             onOpenReport = { kind ->
                 navigator.navigate(BarReportNavKey.from(kind = kind))
             },
+        )
+    }
+    entry<TotalsReportNavKey> {
+        TotalsReportScreen(
+            onNavigateBack = navigator::navigateBack,
         )
     }
     entry<BarReportNavKey> { key ->

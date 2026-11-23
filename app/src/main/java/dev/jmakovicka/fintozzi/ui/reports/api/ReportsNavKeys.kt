@@ -24,6 +24,9 @@ data object ReportsNavKey : TopNavKey {
 }
 
 @Serializable
+data object TotalsReportNavKey : NavKey
+
+@Serializable
 data class BarReportNavKey(
     val kind: BarReportKind,
     val parentCategoryId: Long? = null,
