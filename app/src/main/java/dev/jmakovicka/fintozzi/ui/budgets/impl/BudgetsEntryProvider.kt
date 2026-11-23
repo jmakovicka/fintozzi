@@ -22,6 +22,7 @@ import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetEditNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
+import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import java.time.ZoneOffset
@@ -100,7 +101,7 @@ internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder(
         val subtitle = if (period != null) {
             stringResource(
                 R.string.totals_breakdown_budgets_period_subtitle,
-                formatBudgetPeriodLabel(period, dateFormatter),
+                formatPeriodLabel(period, dateFormatter),
             )
         } else {
             stringResource(R.string.totals_breakdown_budgets_all_subtitle)

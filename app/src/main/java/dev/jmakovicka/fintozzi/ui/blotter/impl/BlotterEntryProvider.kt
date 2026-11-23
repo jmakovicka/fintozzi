@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,95 +28,14 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
     navigator: Navigator,
 ) {
     entry<BlotterNavKey> {
-        val viewModel = hiltViewModel<BlotterViewModel, BlotterViewModel.Factory>(
-            creationCallback = { factory -> factory.create(fixedAccountId = null) },
-        )
-        BlotterScreen(
-            viewModel = viewModel,
-            onEditTransactionClick = { txId ->
-                navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
-            },
-            onNewTransactionClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSACTION,
-                        preselectedAccountId = accountId?.value,
-                    ),
-                )
-            },
-            onNewTransferClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSFER,
-                        preselectedAccountId = accountId?.value,
-                    ),
-                )
-            },
-            onNewTemplateClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSACTION,
-                        initialType = TransactionType.TEMPLATE,
-                        preselectedAccountId = accountId?.value,
-                    ),
-                )
-            },
-            onTotalClick = { criteria, accountTitle ->
-                navigator.navigate(
-                    BlotterTotalsNavKey.from(
-                        criteria = criteria,
-                        accountTitle = accountTitle,
-                        isAccountBlotter = false,
-                    ),
-                )
-            },
-        )
+        BlotterDestination(navigator = navigator)
     }
     entry<AccountBlotterNavKey> { key ->
-        val viewModel = hiltViewModel<BlotterViewModel, BlotterViewModel.Factory>(
-            creationCallback = { factory -> factory.create(fixedAccountId = key.accountId) },
-        )
-        BlotterScreen(
-            viewModel = viewModel,
+        BlotterDestination(
+            navigator = navigator,
+            fixedAccountId = key.accountId,
             initialAccountTitle = key.accountTitle,
             isFilterEnabled = false,
-            onEditTransactionClick = { txId ->
-                navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
-            },
-            onNewTransactionClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSACTION,
-                        preselectedAccountId = accountId?.value ?: key.accountId,
-                    ),
-                )
-            },
-            onNewTransferClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSFER,
-                        preselectedAccountId = accountId?.value ?: key.accountId,
-                    ),
-                )
-            },
-            onNewTemplateClick = { accountId ->
-                navigator.navigate(
-                    TransactionEditNavKey(
-                        initialMode = TransactionEditorMode.TRANSACTION,
-                        initialType = TransactionType.TEMPLATE,
-                        preselectedAccountId = accountId?.value ?: key.accountId,
-                    ),
-                )
-            },
-            onTotalClick = { criteria, accountTitle ->
-                navigator.navigate(
-                    BlotterTotalsNavKey.from(
-                        criteria = criteria,
-                        accountTitle = accountTitle ?: key.accountTitle,
-                        isAccountBlotter = true,
-                    ),
-                )
-            },
         )
     }
     entry<TransactionEditNavKey> { key ->
@@ -169,6 +89,60 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
             emptySubtitle = stringResource(R.string.totals_breakdown_empty_blotter_subtitle),
         )
     }
+}
+
+@Composable
+private fun BlotterDestination(
+    navigator: Navigator,
+    fixedAccountId: Long? = null,
+    initialAccountTitle: String? = null,
+    isFilterEnabled: Boolean = true,
+) {
+    val viewModel = hiltViewModel<BlotterViewModel, BlotterViewModel.Factory>(
+        creationCallback = { factory -> factory.create(fixedAccountId = fixedAccountId) },
+    )
+    BlotterScreen(
+        viewModel = viewModel,
+        initialAccountTitle = initialAccountTitle,
+        isFilterEnabled = isFilterEnabled,
+        onEditTransactionClick = { txId ->
+            navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
+        },
+        onNewTransactionClick = { accountId ->
+            navigator.navigate(
+                TransactionEditNavKey(
+                    initialMode = TransactionEditorMode.TRANSACTION,
+                    preselectedAccountId = accountId?.value ?: fixedAccountId,
+                ),
+            )
+        },
+        onNewTransferClick = { accountId ->
+            navigator.navigate(
+                TransactionEditNavKey(
+                    initialMode = TransactionEditorMode.TRANSFER,
+                    preselectedAccountId = accountId?.value ?: fixedAccountId,
+                ),
+            )
+        },
+        onNewTemplateClick = { accountId ->
+            navigator.navigate(
+                TransactionEditNavKey(
+                    initialMode = TransactionEditorMode.TRANSACTION,
+                    initialType = TransactionType.TEMPLATE,
+                    preselectedAccountId = accountId?.value ?: fixedAccountId,
+                ),
+            )
+        },
+        onTotalClick = { criteria, accountTitle ->
+            navigator.navigate(
+                BlotterTotalsNavKey.from(
+                    criteria = criteria,
+                    accountTitle = accountTitle ?: initialAccountTitle,
+                    isAccountBlotter = fixedAccountId != null,
+                ),
+            )
+        },
+    )
 }
 
 @Module

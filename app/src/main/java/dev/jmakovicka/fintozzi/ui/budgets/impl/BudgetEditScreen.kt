@@ -1,7 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.budgets.impl
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +67,9 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
+import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
+import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
 import java.time.ZoneOffset
@@ -327,7 +328,7 @@ internal fun BudgetEditScreenContent(
                     )
 
                     // Account / Currency scope
-                    BudgetSelectorField(
+                    EntitySelectorField(
                         label = stringResource(R.string.budget_edit_scope_label),
                         value = scopeDisplayValue,
                         leadingIcon = scopeLeadingIcon,
@@ -338,15 +339,17 @@ internal fun BudgetEditScreenContent(
                         } else {
                             null
                         },
+                        valueMaxLines = 2,
                         onClick = { showScopePicker = true },
                     )
 
                     // Categories (multi-select)
-                    BudgetSelectorField(
+                    EntitySelectorField(
                         label = stringResource(R.string.budget_edit_categories_label),
                         value = categoriesDisplayValue,
                         leadingIcon = Icons.Default.Category,
                         isPlaceholder = selectedCategoryNames.isEmpty(),
+                        valueMaxLines = 2,
                         onClick = { showCategoryPicker = true },
                         onClear = if (uiState.selectedCategoryIds.isNotEmpty()) {
                             { onCategoriesSelected(emptySet()) }
@@ -357,11 +360,12 @@ internal fun BudgetEditScreenContent(
 
                     // Projects (multi-select; hidden when no active projects exist)
                     if (uiState.showProjectField) {
-                        BudgetSelectorField(
+                        EntitySelectorField(
                             label = stringResource(R.string.budget_edit_projects_label),
                             value = projectsDisplayValue,
                             leadingIcon = Icons.Default.Folder,
                             isPlaceholder = selectedProjectNames.isEmpty(),
+                            valueMaxLines = 2,
                             onClick = { showProjectPicker = true },
                             onClear = if (uiState.selectedProjectIds.isNotEmpty()) {
                                 { onProjectsSelected(emptySet()) }
@@ -372,16 +376,23 @@ internal fun BudgetEditScreenContent(
                     }
 
                     // Amount + calculator
-                    BudgetAmountWithCalculatorRow(
+                    AmountInputRow(
                         label = stringResource(R.string.budget_edit_amount_label),
                         amountText = uiState.amountText,
+                        onAmountChanged = onAmountChanged,
                         currency = uiState.effectiveCurrency,
                         isError = uiState.amountError,
-                        onAmountChanged = onAmountChanged,
+                        supportingText = if (uiState.amountError) {
+                            stringResource(R.string.budget_edit_amount_error)
+                        } else {
+                            null
+                        },
+                        calculatorAbsoluteResult = true,
+                        imeAction = ImeAction.Done,
                     )
 
                     // Period & Recurrence
-                    BudgetSelectorField(
+                    EntitySelectorField(
                         label = stringResource(R.string.budget_edit_period_label),
                         value = recurrenceSummary,
                         leadingIcon = if (uiState.recurrence.isRecurring) {
@@ -395,6 +406,7 @@ internal fun BudgetEditScreenContent(
                         } else {
                             null
                         },
+                        valueMaxLines = 2,
                         onClick = { showRecurrenceSheet = true },
                     )
 
@@ -413,7 +425,7 @@ internal fun BudgetEditScreenContent(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            BudgetOptionSwitchRow(
+                            LabeledSwitchRow(
                                 title = stringResource(R.string.budget_option_include_subcategories),
                                 summary = stringResource(R.string.budget_edit_include_subcategories_summary),
                                 checked = uiState.includeSubcategories,
@@ -426,7 +438,7 @@ internal fun BudgetEditScreenContent(
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
-                                BudgetOptionSwitchRow(
+                                LabeledSwitchRow(
                                     title = stringResource(R.string.budget_edit_ease_conditions_label),
                                     summary = stringResource(R.string.budget_edit_ease_conditions_summary),
                                     checked = uiState.easeConditions,
@@ -439,7 +451,7 @@ internal fun BudgetEditScreenContent(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
-                            BudgetOptionSwitchRow(
+                            LabeledSwitchRow(
                                 title = stringResource(R.string.budget_option_include_credit),
                                 summary = stringResource(R.string.budget_edit_include_credit_summary),
                                 checked = uiState.includeCredit,
@@ -451,7 +463,7 @@ internal fun BudgetEditScreenContent(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
-                            BudgetOptionSwitchRow(
+                            LabeledSwitchRow(
                                 title = stringResource(R.string.budget_edit_saving_label),
                                 summary = stringResource(R.string.budget_edit_saving_summary),
                                 checked = uiState.isSavingBudget,
@@ -501,44 +513,6 @@ internal fun BudgetEditScreenContent(
             initialRecurrence = uiState.recurrence,
             onConfirm = onRecurrenceChanged,
             onDismiss = { showRecurrenceSheet = false },
-        )
-    }
-}
-
-@Composable
-private fun BudgetOptionSwitchRow(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
         )
     }
 }

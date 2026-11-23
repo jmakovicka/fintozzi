@@ -13,24 +13,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,18 +41,18 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.budget.BudgetSortOrder
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
+import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
+import dev.jmakovicka.fintozzi.ui.common.labelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.time.Clock
-import kotlin.time.Instant
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetFilterBottomSheet(
     currentPeriod: BlotterPeriod?,
@@ -67,15 +61,7 @@ internal fun BudgetFilterBottomSheet(
     onSelectSortOrder: (BudgetSortOrder) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         BudgetFilterSheetContent(
             currentPeriod = currentPeriod,
             currentSortOrder = currentSortOrder,
@@ -244,7 +230,7 @@ internal fun BudgetFilterSheetContent(
                         )
                         Text(
                             text = "${stringResource(R.string.blotter_filter_period_from)}: ${
-                                formatUtcLocalDate(customStart, dateFormatter)
+                                formatLocalDate(customStart, dateFormatter)
                             }",
                             maxLines = 1,
                         )
@@ -260,7 +246,7 @@ internal fun BudgetFilterSheetContent(
                         )
                         Text(
                             text = "${stringResource(R.string.blotter_filter_period_to)}: ${
-                                formatUtcLocalDate(customEnd, dateFormatter)
+                                formatLocalDate(customEnd, dateFormatter)
                             }",
                             maxLines = 1,
                         )
@@ -309,77 +295,10 @@ internal fun BudgetFilterSheetContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LocalDatePickerDialog(
-    initialDate: LocalDate,
-    onDateSelected: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val initialMillis = remember(initialDate) {
-        initialDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    }
-    val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val millis = state.selectedDateMillis ?: initialMillis
-                    val date = Instant.fromEpochMilliseconds(millis)
-                        .toLocalDateTime(TimeZone.UTC)
-                        .date
-                    onDateSelected(date)
-                },
-            ) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    ) {
-        DatePicker(state = state)
-    }
-}
-
 internal fun BudgetSortOrder.labelRes(): Int = when (this) {
     BudgetSortOrder.DATE -> R.string.budget_sort_date
     BudgetSortOrder.NAME -> R.string.budget_sort_name
     BudgetSortOrder.AMOUNT -> R.string.budget_sort_amount
-}
-
-internal fun PeriodPreset.labelRes(): Int = when (this) {
-    PeriodPreset.TODAY -> R.string.blotter_filter_period_today
-    PeriodPreset.YESTERDAY -> R.string.blotter_filter_period_yesterday
-    PeriodPreset.THIS_WEEK -> R.string.blotter_filter_period_this_week
-    PeriodPreset.THIS_MONTH -> R.string.blotter_filter_period_this_month
-    PeriodPreset.LAST_WEEK -> R.string.blotter_filter_period_last_week
-    PeriodPreset.LAST_MONTH -> R.string.blotter_filter_period_last_month
-    PeriodPreset.THIS_AND_LAST_WEEK -> R.string.blotter_filter_period_this_and_last_week
-    PeriodPreset.THIS_AND_LAST_MONTH -> R.string.blotter_filter_period_this_and_last_month
-    PeriodPreset.CUSTOM -> R.string.blotter_filter_period_custom
-}
-
-private fun formatUtcLocalDate(date: LocalDate, formatter: DateTimeFormatter): String {
-    val epochMillis = date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    return formatter.format(java.time.Instant.ofEpochMilli(epochMillis))
-}
-
-@Composable
-internal fun formatBudgetPeriodLabel(
-    period: BlotterPeriod,
-    dateFormatter: DateTimeFormatter,
-): String = when (period) {
-    is BlotterPeriod.Preset -> stringResource(period.preset.labelRes())
-    is BlotterPeriod.Custom -> {
-        val start = formatUtcLocalDate(period.startDate, dateFormatter)
-        val end = formatUtcLocalDate(period.endDate, dateFormatter)
-        if (start == end) start else "$start – $end"
-    }
 }
 
 @Preview(name = "Budget Filter Sheet", showBackground = true)

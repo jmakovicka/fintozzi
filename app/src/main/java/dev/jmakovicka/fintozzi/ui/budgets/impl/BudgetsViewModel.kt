@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,26 +29,12 @@ import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal enum class BudgetAmountSign {
-    POSITIVE,
-    NEGATIVE,
-    ZERO;
-
-    companion object {
-        fun of(amount: Long): BudgetAmountSign = when {
-            amount > 0L -> POSITIVE
-            amount < 0L -> NEGATIVE
-            else -> ZERO
-        }
-    }
-}
-
 @Immutable
 internal sealed interface BudgetsTotalUiModel {
     @Immutable
     data class Value(
         val formattedAmount: String,
-        val sign: BudgetAmountSign,
+        val sign: AmountSign,
     ) : BudgetsTotalUiModel
 
     @Immutable
@@ -74,9 +61,9 @@ internal data class BudgetListItemUiModel(
     val easeConditions: Boolean,
     val formattedTargetAmount: String,
     val formattedSpentAmount: String,
-    val spentSign: BudgetAmountSign,
+    val spentSign: AmountSign,
     val formattedBalanceAmount: String,
-    val balanceSign: BudgetAmountSign,
+    val balanceSign: AmountSign,
     val progress: Float,
     val isOverBudget: Boolean,
     val isGoalReached: Boolean,
@@ -140,7 +127,7 @@ internal class BudgetsViewModel @Inject constructor(
                 HomeTotalSummary.Unavailable -> null
                 is HomeTotalSummary.Value -> BudgetsTotalUiModel.Value(
                     formattedAmount = MoneyFormatter.formatAmount(summary.amount, summary.currency),
-                    sign = BudgetAmountSign.of(summary.amount),
+                    sign = AmountSign.of(summary.amount),
                 )
                 is HomeTotalSummary.MissingExchangeRates -> BudgetsTotalUiModel.MissingRate
             }
@@ -202,9 +189,9 @@ internal fun BudgetComputedItem.toUiModel(): BudgetListItemUiModel {
         easeConditions = budget.expanded,
         formattedTargetAmount = MoneyFormatter.formatAmount(abs(budget.amount), currency),
         formattedSpentAmount = MoneyFormatter.formatAmount(spent, currency, addPlus = true),
-        spentSign = BudgetAmountSign.of(spent),
+        spentSign = AmountSign.of(spent),
         formattedBalanceAmount = MoneyFormatter.formatAmount(balance, currency, addPlus = true),
-        balanceSign = BudgetAmountSign.of(balance),
+        balanceSign = AmountSign.of(balance),
         progress = progress,
         isOverBudget = isOverBudget,
         isGoalReached = isGoalReached,

@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.account.impl
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,22 +16,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import kotlin.time.Instant
@@ -56,22 +50,13 @@ internal enum class AccountQuickAction {
     DELETE,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountActionsBottomSheet(
     account: AccountListItemUiModel,
     onDismiss: () -> Unit,
     onActionClick: (AccountQuickAction) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         AccountActionsSheetContent(
             account = account,
             onActionClick = onActionClick,
@@ -181,17 +166,17 @@ internal fun AccountActionsSheetContent(
         )
 
         if (account.isActive) {
-            AccountActionItem(
+            SheetActionItem(
                 labelRes = R.string.account_action_new_transaction,
                 icon = Icons.Default.Add,
                 onClick = { onActionClick(AccountQuickAction.NEW_TRANSACTION) },
             )
-            AccountActionItem(
+            SheetActionItem(
                 labelRes = R.string.account_action_new_transfer,
                 icon = Icons.Default.SwapHoriz,
                 onClick = { onActionClick(AccountQuickAction.NEW_TRANSFER) },
             )
-            AccountActionItem(
+            SheetActionItem(
                 labelRes = R.string.account_action_update_balance,
                 icon = Icons.Default.Calculate,
                 onClick = { onActionClick(AccountQuickAction.UPDATE_BALANCE) },
@@ -203,12 +188,12 @@ internal fun AccountActionsSheetContent(
             )
         }
 
-        AccountActionItem(
+        SheetActionItem(
             labelRes = R.string.account_action_edit,
             icon = Icons.Default.Edit,
             onClick = { onActionClick(AccountQuickAction.EDIT) },
         )
-        AccountActionItem(
+        SheetActionItem(
             labelRes = if (account.isActive) {
                 R.string.account_action_close
             } else {
@@ -224,47 +209,11 @@ internal fun AccountActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        AccountActionItem(
+        SheetActionItem(
             labelRes = R.string.account_action_delete,
             icon = Icons.Default.Delete,
             isDestructive = true,
             onClick = { onActionClick(AccountQuickAction.DELETE) },
-        )
-    }
-}
-
-@Composable
-private fun AccountActionItem(
-    @StringRes labelRes: Int,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    isDestructive: Boolean = false,
-) {
-    val contentColor = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val iconTint = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    ListItem(
-        onClick = onClick,
-        leadingContent = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) {
-        Text(
-            text = stringResource(labelRes),
-            color = contentColor,
         )
     }
 }

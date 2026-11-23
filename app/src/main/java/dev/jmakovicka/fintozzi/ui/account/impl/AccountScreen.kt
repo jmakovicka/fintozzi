@@ -57,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,6 +72,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
@@ -568,21 +569,6 @@ private fun EmptyAccountsState(
             textAlign = TextAlign.Center,
         )
     }
-}
-
-@Composable
-internal fun amountColor(sign: AmountSign, muted: Boolean = false): Color = when (sign) {
-    AmountSign.POSITIVE -> if (muted) {
-        LocalFintozziColors.current.positiveAmountMuted
-    } else {
-        LocalFintozziColors.current.positiveAmount
-    }
-    AmountSign.NEGATIVE -> if (muted) {
-        LocalFintozziColors.current.negativeAmountMuted
-    } else {
-        LocalFintozziColors.current.negativeAmount
-    }
-    AmountSign.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 internal fun buildAccountSubtitle(

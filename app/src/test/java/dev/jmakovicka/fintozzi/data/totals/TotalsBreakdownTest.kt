@@ -16,8 +16,8 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.HomeTotalCardUiModel
-import dev.jmakovicka.fintozzi.ui.common.TotalsAmountSign
 import dev.jmakovicka.fintozzi.ui.common.toUiState
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -325,13 +325,13 @@ class TotalsBreakdownTest {
 
         val eurUi = uiState.items[0]
         assertTrue(eurUi.isHomeCurrency)
-        assertEquals(TotalsAmountSign.POSITIVE, eurUi.amountSign)
+        assertEquals(AmountSign.POSITIVE, eurUi.amountSign)
         assertNull(eurUi.formattedConvertedAmount)
         assertFalse(eurUi.isMissingExchangeRate)
 
         val usdUi = uiState.items[1]
         assertFalse(usdUi.isHomeCurrency)
-        assertEquals(TotalsAmountSign.NEGATIVE, usdUi.amountSign)
+        assertEquals(AmountSign.NEGATIVE, usdUi.amountSign)
         assertNotNull(usdUi.formattedConvertedAmount)
         assertEquals("0.9", usdUi.formattedExchangeRate)
         assertFalse(usdUi.isMissingExchangeRate)

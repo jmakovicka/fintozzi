@@ -55,7 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
@@ -72,8 +71,11 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.budget.BudgetSortOrder
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.amountColor
+import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -180,7 +182,7 @@ internal fun BudgetsScreenContent(
                 }
                 if (uiState.total != null) {
                     val (valueText, valueColor) = when (val total = uiState.total) {
-                        is BudgetsTotalUiModel.Value -> total.formattedAmount to budgetAmountColor(total.sign)
+                        is BudgetsTotalUiModel.Value -> total.formattedAmount to amountColor(total.sign)
                         BudgetsTotalUiModel.MissingRate -> {
                             stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
                         }
@@ -328,7 +330,7 @@ private fun BudgetPeriodChipRow(
     onEditPeriod: () -> Unit,
     onClearPeriod: () -> Unit,
 ) {
-    val label = formatBudgetPeriodLabel(period, dateFormatter)
+    val label = formatPeriodLabel(period, dateFormatter)
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -443,7 +445,7 @@ private fun BudgetListRow(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = budgetAmountColor(item.balanceSign),
+                    color = amountColor(item.balanceSign),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -697,13 +699,6 @@ private fun EmptyBudgetsState(
 }
 
 @Composable
-internal fun budgetAmountColor(sign: BudgetAmountSign): Color = when (sign) {
-    BudgetAmountSign.POSITIVE -> LocalFintozziColors.current.positiveAmount
-    BudgetAmountSign.NEGATIVE -> LocalFintozziColors.current.negativeAmount
-    BudgetAmountSign.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-@Composable
 internal fun buildBudgetCategoriesLabel(
     categoryTitles: List<String>,
     includeSubcategories: Boolean,
@@ -759,6 +754,9 @@ internal fun formatBudgetDateRange(
     }
 }
 
+private val previewBudgetStart = Instant.parse("2026-11-01T00:00:00Z")
+private val previewBudgetEnd = Instant.parse("2026-11-30T23:59:59Z")
+
 @Preview(name = "Budgets List", showBackground = true)
 @Composable
 private fun BudgetsScreenPreview() {
@@ -770,8 +768,8 @@ private fun BudgetsScreenPreview() {
             isSaving = false,
             isRecurring = true,
             recurNum = 2,
-            startDate = Instant.parse("2026-11-01T00:00:00Z"),
-            endDate = Instant.parse("2026-11-30T23:59:59Z"),
+            startDate = previewBudgetStart,
+            endDate = previewBudgetEnd,
             scopeAccountTitle = null,
             scopeCurrencyCode = "USD",
             isCurrencyScope = true,
@@ -782,9 +780,9 @@ private fun BudgetsScreenPreview() {
             easeConditions = false,
             formattedTargetAmount = "600.00 $",
             formattedSpentAmount = "-415.50 $",
-            spentSign = BudgetAmountSign.NEGATIVE,
+            spentSign = AmountSign.NEGATIVE,
             formattedBalanceAmount = "+184.50 $",
-            balanceSign = BudgetAmountSign.POSITIVE,
+            balanceSign = AmountSign.POSITIVE,
             progress = 0.31f,
             isOverBudget = false,
             isGoalReached = false,
@@ -796,8 +794,8 @@ private fun BudgetsScreenPreview() {
             isSaving = false,
             isRecurring = false,
             recurNum = 0,
-            startDate = Instant.parse("2026-11-01T00:00:00Z"),
-            endDate = Instant.parse("2026-11-30T23:59:59Z"),
+            startDate = previewBudgetStart,
+            endDate = previewBudgetEnd,
             scopeAccountTitle = "Main Checking",
             scopeCurrencyCode = "USD",
             isCurrencyScope = false,
@@ -808,9 +806,9 @@ private fun BudgetsScreenPreview() {
             easeConditions = false,
             formattedTargetAmount = "200.00 $",
             formattedSpentAmount = "-245.00 $",
-            spentSign = BudgetAmountSign.NEGATIVE,
+            spentSign = AmountSign.NEGATIVE,
             formattedBalanceAmount = "-45.00 $",
-            balanceSign = BudgetAmountSign.NEGATIVE,
+            balanceSign = AmountSign.NEGATIVE,
             progress = 0f,
             isOverBudget = true,
             isGoalReached = false,
@@ -822,8 +820,8 @@ private fun BudgetsScreenPreview() {
             isSaving = true,
             isRecurring = false,
             recurNum = 0,
-            startDate = Instant.parse("2026-11-01T00:00:00Z"),
-            endDate = Instant.parse("2026-11-30T23:59:59Z"),
+            startDate = previewBudgetStart,
+            endDate = previewBudgetEnd,
             scopeAccountTitle = "Savings",
             scopeCurrencyCode = "USD",
             isCurrencyScope = false,
@@ -834,9 +832,9 @@ private fun BudgetsScreenPreview() {
             easeConditions = false,
             formattedTargetAmount = "500.00 $",
             formattedSpentAmount = "+350.00 $",
-            spentSign = BudgetAmountSign.POSITIVE,
+            spentSign = AmountSign.POSITIVE,
             formattedBalanceAmount = "-150.00 $",
-            balanceSign = BudgetAmountSign.NEGATIVE,
+            balanceSign = AmountSign.NEGATIVE,
             progress = 0.7f,
             isOverBudget = false,
             isGoalReached = false,
@@ -853,7 +851,7 @@ private fun BudgetsScreenPreview() {
                     sortOrder = BudgetSortOrder.DATE,
                     total = BudgetsTotalUiModel.Value(
                         formattedAmount = "-10.50 $",
-                        sign = BudgetAmountSign.NEGATIVE,
+                        sign = AmountSign.NEGATIVE,
                     ),
                 ),
                 onBudgetClick = { _, _ -> },

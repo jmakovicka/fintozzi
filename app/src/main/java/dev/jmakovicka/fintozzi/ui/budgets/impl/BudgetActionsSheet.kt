@@ -12,22 +12,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +28,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
@@ -51,7 +46,6 @@ internal enum class BudgetQuickAction {
     DELETE,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetActionsBottomSheet(
     budget: BudgetListItemUiModel,
@@ -59,15 +53,7 @@ internal fun BudgetActionsBottomSheet(
     onDismiss: () -> Unit,
     onActionClick: (BudgetQuickAction) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         BudgetActionsSheetContent(
             budget = budget,
             formattedDateRange = formattedDateRange,
@@ -168,7 +154,7 @@ internal fun BudgetActionsSheetContent(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = budgetAmountColor(budget.balanceSign),
+                        color = amountColor(budget.balanceSign),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -225,14 +211,14 @@ internal fun BudgetActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        BudgetActionRow(
+        SheetActionItem(
+            labelRes = R.string.budget_action_view_transactions,
             icon = Icons.AutoMirrored.Filled.ReceiptLong,
-            label = stringResource(R.string.budget_action_view_transactions),
             onClick = { onActionClick(BudgetQuickAction.VIEW_TRANSACTIONS) },
         )
-        BudgetActionRow(
+        SheetActionItem(
+            labelRes = R.string.budget_action_edit,
             icon = Icons.Default.Edit,
-            label = stringResource(R.string.budget_action_edit),
             onClick = { onActionClick(BudgetQuickAction.EDIT) },
         )
 
@@ -242,10 +228,10 @@ internal fun BudgetActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        BudgetActionRow(
+        SheetActionItem(
+            labelRes = R.string.budget_action_delete,
             icon = Icons.Default.Delete,
-            label = stringResource(R.string.budget_action_delete),
-            contentColor = MaterialTheme.colorScheme.error,
+            isDestructive = true,
             onClick = { onActionClick(BudgetQuickAction.DELETE) },
         )
     }
@@ -277,31 +263,8 @@ private fun BudgetInfoDetailRow(
     }
 }
 
-@Composable
-private fun BudgetActionRow(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    ListItem(
-        onClick = onClick,
-        leadingContent = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = contentColor,
-        )
-    }
-}
+private val previewBudgetActionStart = Instant.parse("2026-11-01T00:00:00Z")
+private val previewBudgetActionEnd = Instant.parse("2026-11-30T23:59:59Z")
 
 @Preview(name = "Budget Actions Sheet", showBackground = true)
 @Composable
@@ -316,8 +279,8 @@ private fun BudgetActionsSheetPreview() {
         isSaving = false,
         isRecurring = true,
         recurNum = 2,
-        startDate = Instant.parse("2026-11-01T00:00:00Z"),
-        endDate = Instant.parse("2026-11-30T23:59:59Z"),
+        startDate = previewBudgetActionStart,
+        endDate = previewBudgetActionEnd,
         scopeAccountTitle = null,
         scopeCurrencyCode = "USD",
         isCurrencyScope = true,
@@ -328,9 +291,9 @@ private fun BudgetActionsSheetPreview() {
         easeConditions = false,
         formattedTargetAmount = "600.00 $",
         formattedSpentAmount = "-415.50 $",
-        spentSign = BudgetAmountSign.NEGATIVE,
+        spentSign = AmountSign.NEGATIVE,
         formattedBalanceAmount = "+184.50 $",
-        balanceSign = BudgetAmountSign.POSITIVE,
+        balanceSign = AmountSign.POSITIVE,
         progress = 0.3075f,
         isOverBudget = false,
         isGoalReached = false,

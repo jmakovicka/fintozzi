@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,20 +24,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.time.Instant
-
-internal enum class AmountSign {
-    POSITIVE,
-    NEGATIVE,
-    ZERO;
-
-    companion object {
-        fun of(amount: Long): AmountSign = when {
-            amount > 0L -> POSITIVE
-            amount < 0L -> NEGATIVE
-            else -> ZERO
-        }
-    }
-}
 
 internal data class AccountListItemUiModel(
     val id: AccountId,

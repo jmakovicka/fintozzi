@@ -37,23 +37,16 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,19 +76,23 @@ import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
+import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
+import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.labelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 internal enum class BlotterFilterPage {
     OVERVIEW,
@@ -110,7 +107,6 @@ internal enum class BlotterFilterPage {
     STATUS,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BlotterFilterBottomSheet(
     currentFilter: BlotterFilterCriteria,
@@ -119,15 +115,7 @@ internal fun BlotterFilterBottomSheet(
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         BlotterFilterSheetContent(
             initialFilter = currentFilter,
             options = options,
@@ -458,7 +446,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             label = stringResource(R.string.blotter_filter_status),
             value = statusSummary ?: noFilterLabel,
             isActive = statusSummary != null,
-            statusDotColor = draft.status?.let { blotterStatusColor(it) },
+            statusDotColor = draft.status?.indicatorColor(),
             onClick = { onOpenPage(BlotterFilterPage.STATUS) },
             onClear = { onUpdateDraft(draft.copy(status = null)) },
         )
@@ -622,7 +610,6 @@ private fun FilterSubPageHeader(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PeriodPickerPage(
     selectedPeriod: BlotterPeriod?,
@@ -771,65 +758,26 @@ private fun PeriodPickerPage(
     if (pickingStartDate) {
         LocalDatePickerDialog(
             initialDate = customStart,
-            onConfirm = { picked ->
+            onDateSelected = { picked ->
                 customStart = picked
                 if (customEnd < picked) customEnd = picked
                 pickingStartDate = false
             },
             onDismiss = { pickingStartDate = false },
+            dismissLabelRes = R.string.blotter_filter_cancel,
         )
     }
     if (pickingEndDate) {
         LocalDatePickerDialog(
             initialDate = customEnd,
-            onConfirm = { picked ->
+            onDateSelected = { picked ->
                 customEnd = picked
                 if (customStart > picked) customStart = picked
                 pickingEndDate = false
             },
             onDismiss = { pickingEndDate = false },
+            dismissLabelRes = R.string.blotter_filter_cancel,
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LocalDatePickerDialog(
-    initialDate: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val initialMillis = remember(initialDate) {
-        initialDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    }
-    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val millis = pickerState.selectedDateMillis
-                    if (millis != null) {
-                        val date = Instant.fromEpochMilliseconds(millis)
-                            .toLocalDateTime(TimeZone.UTC)
-                            .date
-                        onConfirm(date)
-                    } else {
-                        onDismiss()
-                    }
-                },
-            ) {
-                Text(text = stringResource(R.string.action_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.blotter_filter_cancel))
-            }
-        },
-    ) {
-        DatePicker(state = pickerState)
     }
 }
 
@@ -1179,7 +1127,7 @@ private fun StatusPickerPage(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(CircleShape)
-                        .background(blotterStatusColor(status)),
+                        .background(status.indicatorColor()),
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Text(
@@ -1224,19 +1172,6 @@ private fun EmptyPickerMessage() {
 }
 
 @Composable
-internal fun formatPeriodLabel(
-    period: BlotterPeriod,
-    dateFormatter: DateTimeFormatter,
-): String = when (period) {
-    is BlotterPeriod.Preset -> stringResource(period.preset.labelRes())
-    is BlotterPeriod.Custom -> {
-        val from = formatLocalDate(period.startDate, dateFormatter)
-        val to = formatLocalDate(period.endDate, dateFormatter)
-        "$from – $to"
-    }
-}
-
-@Composable
 internal fun formatMultiSelectSummary(selectedNames: List<String>): String? = when (selectedNames.size) {
     0 -> null
     1 -> selectedNames.first()
@@ -1245,33 +1180,6 @@ internal fun formatMultiSelectSummary(selectedNames: List<String>): String? = wh
         selectedNames.first(),
         selectedNames.size - 1,
     )
-}
-
-internal fun formatLocalDate(date: LocalDate, formatter: DateTimeFormatter): String {
-    val javaDate = java.time.LocalDate.of(date.year, date.month.ordinal + 1, date.day)
-    return formatter.format(javaDate)
-}
-
-@Composable
-internal fun blotterStatusColor(status: TransactionStatus): Color = when (status) {
-    TransactionStatus.RESTORED -> LocalFintozziColors.current.statusRestored
-    TransactionStatus.PENDING -> LocalFintozziColors.current.statusPending
-    TransactionStatus.UNRECONCILED -> LocalFintozziColors.current.statusUnreconciled
-    TransactionStatus.CLEARED -> LocalFintozziColors.current.statusCleared
-    TransactionStatus.RECONCILED -> LocalFintozziColors.current.statusReconciled
-}
-
-@StringRes
-internal fun PeriodPreset.labelRes(): Int = when (this) {
-    PeriodPreset.TODAY -> R.string.blotter_filter_period_today
-    PeriodPreset.YESTERDAY -> R.string.blotter_filter_period_yesterday
-    PeriodPreset.THIS_WEEK -> R.string.blotter_filter_period_this_week
-    PeriodPreset.THIS_MONTH -> R.string.blotter_filter_period_this_month
-    PeriodPreset.LAST_WEEK -> R.string.blotter_filter_period_last_week
-    PeriodPreset.LAST_MONTH -> R.string.blotter_filter_period_last_month
-    PeriodPreset.THIS_AND_LAST_WEEK -> R.string.blotter_filter_period_this_and_last_week
-    PeriodPreset.THIS_AND_LAST_MONTH -> R.string.blotter_filter_period_this_and_last_month
-    PeriodPreset.CUSTOM -> R.string.blotter_filter_period_custom
 }
 
 @StringRes

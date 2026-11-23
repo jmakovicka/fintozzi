@@ -22,38 +22,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -87,217 +74,19 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
-import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.time.Instant as JavaInstant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.time.Instant
 
-@Composable
-internal fun BudgetSelectorField(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
-    isPlaceholder: Boolean = false,
-    isError: Boolean = false,
-    errorText: String? = null,
-    enabled: Boolean = true,
-    onClear: (() -> Unit)? = null,
-) {
-    val borderColor = if (isError) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.outline
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = RoundedCornerShape(12.dp),
-            color = Color.Transparent,
-            border = BorderStroke(width = if (isError) 1.5.dp else 1.dp, color = borderColor),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 12.dp,
-                        end = if (onClear != null && !isPlaceholder && enabled) 4.dp else 12.dp,
-                        top = 10.dp,
-                        bottom = 10.dp,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (leadingIcon != null) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Text(
-                        text = value,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isPlaceholder) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (onClear != null && !isPlaceholder && enabled) {
-                    IconButton(
-                        onClick = onClear,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = stringResource(R.string.blotter_filter_clear),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        if (errorText != null) {
-            Text(
-                text = errorText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun BudgetAmountWithCalculatorRow(
-    label: String,
-    amountText: String,
-    currency: Currency?,
-    isError: Boolean,
-    onAmountChanged: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val placeholder = MoneyFormatter.formatEditableAmount(
-        amountMinorUnits = 0L,
-        decimals = currency?.decimals,
-    )
-    val currencySymbol = currency?.symbol.orEmpty()
-    val effectiveDecimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
-    val focusManager = LocalFocusManager.current
-    var showCalculator by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = onAmountChanged,
-            label = { Text(label) },
-            placeholder = { Text(placeholder) },
-            suffix = if (currencySymbol.isNotEmpty()) {
-                { Text(currencySymbol) }
-            } else {
-                null
-            },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-            singleLine = true,
-            isError = isError,
-            supportingText = if (isError) {
-                { Text(stringResource(R.string.budget_edit_amount_error)) }
-            } else {
-                null
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-
-        FilledTonalIconButton(
-            onClick = {
-                focusManager.clearFocus()
-                showCalculator = true
-            },
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .size(48.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Calculate,
-                contentDescription = stringResource(R.string.transaction_edit_calculator),
-            )
-        }
-    }
-
-    if (showCalculator) {
-        CalculatorBottomSheet(
-            initialValue = amountText,
-            title = label,
-            maxDecimals = effectiveDecimals,
-            onConfirm = { result ->
-                val absResult = result.abs().setScale(effectiveDecimals, RoundingMode.HALF_UP)
-                val formatted = if (absResult.compareTo(BigDecimal.ZERO) == 0) {
-                    BigDecimal.ZERO.setScale(effectiveDecimals, RoundingMode.UNNECESSARY)
-                        .toPlainString()
-                } else {
-                    absResult.toPlainString()
-                }
-                onAmountChanged(formatted)
-            },
-            onDismiss = { showCalculator = false },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetScopePickerSheet(
     currencies: List<Currency>,
@@ -307,10 +96,6 @@ internal fun BudgetScopePickerSheet(
     onSelect: (BudgetScope) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     val locale = LocalLocale.current.platformLocale
     var query by remember { mutableStateOf("") }
 
@@ -337,10 +122,7 @@ internal fun BudgetScopePickerSheet(
     }
     val totalCount = currencies.size + accounts.size
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -530,7 +312,6 @@ internal fun BudgetScopePickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetCategoryMultiPickerSheet(
     categoryTree: List<CategoryTreeNode>,
@@ -538,10 +319,6 @@ internal fun BudgetCategoryMultiPickerSheet(
     onConfirm: (Set<CategoryId>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var selectedIds by remember(initialSelectedIds) { mutableStateOf(initialSelectedIds) }
     var query by remember { mutableStateOf("") }
 
@@ -557,10 +334,7 @@ internal fun BudgetCategoryMultiPickerSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -683,7 +457,6 @@ internal fun BudgetCategoryMultiPickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetProjectMultiPickerSheet(
     projects: List<Project>,
@@ -691,10 +464,6 @@ internal fun BudgetProjectMultiPickerSheet(
     onConfirm: (Set<ProjectId>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var selectedIds by remember(initialSelectedIds) { mutableStateOf(initialSelectedIds) }
     var query by remember { mutableStateOf("") }
 
@@ -706,10 +475,7 @@ internal fun BudgetProjectMultiPickerSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -810,22 +576,13 @@ internal fun BudgetProjectMultiPickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetRecurrenceBottomSheet(
     initialRecurrence: BudgetRecurrence,
     onConfirm: (BudgetRecurrence) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         BudgetRecurrenceSheetContent(
             initialRecurrence = initialRecurrence,
             onConfirm = { updated ->
@@ -981,7 +738,7 @@ internal fun BudgetRecurrenceSheetContent(
             )
             Text(
                 text = "${stringResource(R.string.budget_recur_start_date)}: ${
-                    formatUtcLocalDate(startDate, dateFormatter)
+                    formatLocalDate(startDate, dateFormatter)
                 }",
             )
         }
@@ -1020,7 +777,7 @@ internal fun BudgetRecurrenceSheetContent(
                     )
                     Text(
                         text = "${stringResource(R.string.budget_recur_end_date)}: ${
-                            formatUtcLocalDate(stopsOnDate, dateFormatter)
+                            formatLocalDate(stopsOnDate, dateFormatter)
                         }",
                     )
                 }
@@ -1096,8 +853,8 @@ internal fun BudgetRecurrenceSheetContent(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "${formatUtcLocalDate(firstStart, dateFormatter)} – ${
-                                formatUtcLocalDate(lastEnd, dateFormatter)
+                            text = "${formatLocalDate(firstStart, dateFormatter)} – ${
+                                formatLocalDate(lastEnd, dateFormatter)
                             }",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1117,9 +874,9 @@ internal fun BudgetRecurrenceSheetContent(
     }
 
     if (pickingStartDate) {
-        BudgetLocalDatePickerDialog(
+        LocalDatePickerDialog(
             initialDate = startDate,
-            onConfirm = { picked ->
+            onDateSelected = { picked ->
                 startDate = picked
                 if (stopsOnDate < picked) {
                     stopsOnDate = picked
@@ -1127,57 +884,20 @@ internal fun BudgetRecurrenceSheetContent(
                 pickingStartDate = false
             },
             onDismiss = { pickingStartDate = false },
+            confirmLabelRes = R.string.blotter_filter_apply,
         )
     }
 
     if (pickingStopDate) {
-        BudgetLocalDatePickerDialog(
+        LocalDatePickerDialog(
             initialDate = stopsOnDate,
-            onConfirm = { picked ->
+            onDateSelected = { picked ->
                 stopsOnDate = picked
                 pickingStopDate = false
             },
             onDismiss = { pickingStopDate = false },
+            confirmLabelRes = R.string.blotter_filter_apply,
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BudgetLocalDatePickerDialog(
-    initialDate: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val millis = state.selectedDateMillis
-                    if (millis != null) {
-                        val date = Instant.fromEpochMilliseconds(millis)
-                            .toLocalDateTime(TimeZone.UTC)
-                            .date
-                        onConfirm(date)
-                    } else {
-                        onDismiss()
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.blotter_filter_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    ) {
-        DatePicker(state = state)
     }
 }
 
@@ -1212,16 +932,16 @@ internal fun formatBudgetRecurrenceSummary(
     dateFormatter: DateTimeFormatter,
     resources: Resources,
 ): String {
-    val startStr = formatUtcLocalDate(recurrence.startDate, dateFormatter)
+    val startStr = formatLocalDate(recurrence.startDate, dateFormatter)
     if (!recurrence.isRecurring) {
-        val endStr = formatUtcLocalDate(recurrence.stopsOnDate, dateFormatter)
+        val endStr = formatLocalDate(recurrence.stopsOnDate, dateFormatter)
         return resources.getString(R.string.budget_recur_summary_single, startStr, endStr)
     }
 
     val intervalLabel = formatBudgetRecurrenceInterval(recurrence, resources)
     return when (recurrence.period) {
         BudgetRecurPeriod.STOPS_ON_DATE -> {
-            val endStr = formatUtcLocalDate(recurrence.stopsOnDate, dateFormatter)
+            val endStr = formatLocalDate(recurrence.stopsOnDate, dateFormatter)
             resources.getString(R.string.budget_recur_summary_until, intervalLabel, startStr, endStr)
         }
         BudgetRecurPeriod.EXACTLY_TIMES -> {
@@ -1235,14 +955,6 @@ internal fun formatBudgetRecurrenceSummary(
             )
         }
     }
-}
-
-private fun formatUtcLocalDate(
-    date: LocalDate,
-    formatter: DateTimeFormatter,
-): String {
-    val millis = date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    return formatter.format(JavaInstant.ofEpochMilli(millis))
 }
 
 @Preview(showBackground = true)

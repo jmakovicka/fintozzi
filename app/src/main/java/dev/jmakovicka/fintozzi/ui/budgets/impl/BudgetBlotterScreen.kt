@@ -56,11 +56,13 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.amountColor
+import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -157,7 +159,7 @@ internal fun BudgetBlotterScreenContent(
                 if (budget != null) {
                     TopBarTotalPill(
                         valueText = budget.formattedSpentAmount,
-                        valueColor = budgetAmountColor(budget.spentSign),
+                        valueColor = amountColor(budget.spentSign),
                         contentDescription = stringResource(R.string.budget_blotter_total_content_description),
                         onClick = {},
                         modifier = Modifier.padding(end = 12.dp),
@@ -308,7 +310,7 @@ private fun BudgetBlotterSummaryHeader(
             SummaryMetricColumn(
                 label = spentLabel,
                 value = budget.formattedSpentAmount,
-                valueColor = budgetAmountColor(budget.spentSign),
+                valueColor = amountColor(budget.spentSign),
                 alignment = Alignment.Start,
             )
             SummaryMetricColumn(
@@ -320,7 +322,7 @@ private fun BudgetBlotterSummaryHeader(
             SummaryMetricColumn(
                 label = remainingLabel,
                 value = budget.formattedBalanceAmount,
-                valueColor = budgetAmountColor(budget.balanceSign),
+                valueColor = amountColor(budget.balanceSign),
                 alignment = Alignment.End,
             )
         }
@@ -374,7 +376,7 @@ private fun BudgetBlotterTransactionRow(
         row.isTransfer -> stringResource(R.string.blotter_transfer)
         else -> stringResource(R.string.blotter_no_category)
     }
-    val statusColor = transactionStatusColor(row.status)
+    val statusColor = row.status.indicatorColor()
 
     Row(
         modifier = Modifier
@@ -430,21 +432,17 @@ private fun BudgetBlotterTransactionRow(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),
-            color = budgetAmountColor(row.amountSign),
+            color = amountColor(row.amountSign),
             maxLines = 1,
             softWrap = false,
         )
     }
 }
 
-@Composable
-private fun transactionStatusColor(status: TransactionStatus): Color = when (status) {
-    TransactionStatus.RECONCILED -> LocalFintozziColors.current.statusReconciled
-    TransactionStatus.CLEARED -> LocalFintozziColors.current.statusCleared
-    TransactionStatus.PENDING -> LocalFintozziColors.current.statusPending
-    TransactionStatus.RESTORED -> LocalFintozziColors.current.statusRestored
-    TransactionStatus.UNRECONCILED -> LocalFintozziColors.current.statusUnreconciled
-}
+private val previewBudgetBlotterStart = Instant.parse("2026-11-01T00:00:00Z")
+private val previewBudgetBlotterEnd = Instant.parse("2026-11-30T23:59:59Z")
+private val previewBudgetBlotterTx1 = Instant.parse("2026-11-18T14:30:00Z")
+private val previewBudgetBlotterTx2 = Instant.parse("2026-11-15T09:15:00Z")
 
 @Preview(name = "Budget Blotter", showBackground = true)
 @Composable
@@ -456,8 +454,8 @@ private fun BudgetBlotterScreenPreview() {
         isSaving = false,
         isRecurring = true,
         recurNum = 0,
-        startDate = Instant.parse("2026-11-01T00:00:00Z"),
-        endDate = Instant.parse("2026-11-30T23:59:59Z"),
+        startDate = previewBudgetBlotterStart,
+        endDate = previewBudgetBlotterEnd,
         scopeAccountTitle = null,
         scopeCurrencyCode = "USD",
         isCurrencyScope = true,
@@ -468,9 +466,9 @@ private fun BudgetBlotterScreenPreview() {
         easeConditions = false,
         formattedTargetAmount = "500.00 $",
         formattedSpentAmount = "-128.40 $",
-        spentSign = BudgetAmountSign.NEGATIVE,
+        spentSign = AmountSign.NEGATIVE,
         formattedBalanceAmount = "+371.60 $",
-        balanceSign = BudgetAmountSign.POSITIVE,
+        balanceSign = AmountSign.POSITIVE,
         progress = 0.743f,
         isOverBudget = false,
         isGoalReached = false,
@@ -485,9 +483,9 @@ private fun BudgetBlotterScreenPreview() {
             isTransfer = false,
             isSplitChild = false,
             status = TransactionStatus.CLEARED,
-            datetime = Instant.parse("2026-11-18T14:30:00Z"),
+            datetime = previewBudgetBlotterTx1,
             formattedAmount = "-84.20 $",
-            amountSign = BudgetAmountSign.NEGATIVE,
+            amountSign = AmountSign.NEGATIVE,
         ),
         BudgetBlotterRowUiModel(
             key = "2_out",
@@ -498,9 +496,9 @@ private fun BudgetBlotterScreenPreview() {
             isTransfer = false,
             isSplitChild = false,
             status = TransactionStatus.UNRECONCILED,
-            datetime = Instant.parse("2026-11-15T09:15:00Z"),
+            datetime = previewBudgetBlotterTx2,
             formattedAmount = "-44.20 $",
-            amountSign = BudgetAmountSign.NEGATIVE,
+            amountSign = AmountSign.NEGATIVE,
         ),
     )
     FintozziTheme {

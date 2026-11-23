@@ -3,11 +3,9 @@ package dev.jmakovicka.fintozzi.ui.account.impl
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,31 +18,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -72,10 +61,13 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
+import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 
 @Composable
 internal fun AccountEditScreen(
@@ -226,7 +218,7 @@ internal fun AccountEditScreenContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Account type selector
-                    SelectorField(
+                    EntitySelectorField(
                         label = stringResource(R.string.account_edit_type_label),
                         value = stringResource(uiState.type.labelRes()),
                         onClick = { showTypePicker = true },
@@ -263,7 +255,7 @@ internal fun AccountEditScreenContent(
                         uiState.currencies.isEmpty() -> stringResource(R.string.account_edit_currency_empty)
                         else -> stringResource(R.string.account_edit_currency_select)
                     }
-                    SelectorField(
+                    EntitySelectorField(
                         label = stringResource(R.string.account_edit_currency_label),
                         value = currencyValue,
                         isPlaceholder = selectedCurrency == null,
@@ -319,41 +311,50 @@ internal fun AccountEditScreenContent(
 
                     // Conditional: Credit limit (Credit card)
                     AnimatedVisibility(visible = uiState.type.hasCreditLimit) {
-                        OutlinedTextField(
-                            value = uiState.limitAmountText,
-                            onValueChange = onLimitAmountChanged,
-                            label = { Text(stringResource(R.string.account_edit_credit_limit_label)) },
-                            placeholder = { Text(amountPlaceholder) },
-                            suffix = if (currencySymbol.isNotEmpty()) {
-                                { Text(currencySymbol) }
-                            } else {
-                                null
-                            },
-                            singleLine = true,
+                        AmountInputRow(
+                            label = stringResource(R.string.account_edit_credit_limit_label),
+                            amountText = uiState.limitAmountText,
+                            onAmountChanged = onLimitAmountChanged,
+                            placeholder = amountPlaceholder,
+                            currencySymbol = currencySymbol,
                             isError = uiState.limitAmountError,
                             supportingText = if (uiState.limitAmountError) {
-                                { Text(stringResource(R.string.account_edit_credit_limit_error)) }
+                                stringResource(R.string.account_edit_credit_limit_error)
                             } else {
                                 null
                             },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
+                            showCalculator = false,
+                            imeAction = ImeAction.Next,
                         )
                     }
 
                     // Create mode only: Opening amount
                     if (!uiState.isEditMode) {
-                        OpeningAmountField(
+                        AmountInputRow(
+                            label = stringResource(R.string.account_edit_opening_amount_label),
                             amountText = uiState.openingAmountText,
-                            amountPlaceholder = amountPlaceholder,
-                            isNegative = uiState.isOpeningAmountNegative,
+                            onAmountChanged = onOpeningAmountChanged,
+                            placeholder = amountPlaceholder,
                             currencySymbol = currencySymbol,
                             isError = uiState.openingAmountError,
-                            onAmountChanged = onOpeningAmountChanged,
+                            supportingText = stringResource(
+                                if (uiState.openingAmountError) {
+                                    R.string.account_edit_opening_amount_error
+                                } else {
+                                    R.string.account_edit_opening_amount_hint
+                                },
+                            ),
+                            showSignToggle = true,
+                            isNegative = uiState.isOpeningAmountNegative,
                             onSignChanged = onOpeningAmountSignChanged,
+                            positiveSignContentDescription = stringResource(
+                                R.string.account_edit_opening_amount_positive,
+                            ),
+                            negativeSignContentDescription = stringResource(
+                                R.string.account_edit_opening_amount_negative,
+                            ),
+                            showCalculator = false,
+                            imeAction = ImeAction.Next,
                         )
                     }
 
@@ -403,34 +404,12 @@ internal fun AccountEditScreenContent(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onIncludeIntoTotalsChanged(!uiState.isIncludeIntoTotals) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.account_edit_include_in_totals),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = stringResource(R.string.account_edit_include_in_totals_summary),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = uiState.isIncludeIntoTotals,
-                                onCheckedChange = onIncludeIntoTotalsChanged,
-                            )
-                        }
+                        LabeledSwitchRow(
+                            title = stringResource(R.string.account_edit_include_in_totals),
+                            summary = stringResource(R.string.account_edit_include_in_totals_summary),
+                            checked = uiState.isIncludeIntoTotals,
+                            onCheckedChange = onIncludeIntoTotalsChanged,
+                        )
                     }
                 }
             }
@@ -458,163 +437,6 @@ internal fun AccountEditScreenContent(
             },
             onDismiss = { showCurrencyPicker = false },
         )
-    }
-}
-
-@Composable
-private fun OpeningAmountField(
-    amountText: String,
-    amountPlaceholder: String,
-    isNegative: Boolean,
-    currencySymbol: String,
-    isError: Boolean,
-    onAmountChanged: (String) -> Unit,
-    onSignChanged: (Boolean) -> Unit,
-) {
-    val signTint = if (isNegative) {
-        LocalFintozziColors.current.negativeAmount
-    } else {
-        LocalFintozziColors.current.positiveAmount
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilledTonalIconButton(
-            onClick = { onSignChanged(!isNegative) },
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                contentColor = signTint,
-            ),
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .size(48.dp),
-        ) {
-            Icon(
-                imageVector = if (isNegative) Icons.Default.Remove else Icons.Default.Add,
-                contentDescription = stringResource(
-                    if (isNegative) {
-                        R.string.account_edit_opening_amount_negative
-                    } else {
-                        R.string.account_edit_opening_amount_positive
-                    },
-                ),
-            )
-        }
-
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = onAmountChanged,
-            label = { Text(stringResource(R.string.account_edit_opening_amount_label)) },
-            placeholder = { Text(amountPlaceholder) },
-            suffix = if (currencySymbol.isNotEmpty()) {
-                { Text(currencySymbol) }
-            } else {
-                null
-            },
-            singleLine = true,
-            isError = isError,
-            supportingText = {
-                Text(
-                    text = stringResource(
-                        if (isError) {
-                            R.string.account_edit_opening_amount_error
-                        } else {
-                            R.string.account_edit_opening_amount_hint
-                        },
-                    ),
-                )
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Next,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SelectorField(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    leadingContent: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    isPlaceholder: Boolean = false,
-    isError: Boolean = false,
-    errorText: String? = null,
-    enabled: Boolean = true,
-) {
-    val borderColor = if (isError) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.outline
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = RoundedCornerShape(12.dp),
-            color = Color.Transparent,
-            border = BorderStroke(width = if (isError) 1.5.dp else 1.dp, color = borderColor),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                leadingContent()
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Text(
-                        text = value,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isPlaceholder) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (errorText != null) {
-            Text(
-                text = errorText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
     }
 }
 
@@ -650,22 +472,13 @@ private fun CurrencySymbolBadge(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccountTypePickerSheet(
     selectedType: AccountType,
     onSelect: (AccountType) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -713,7 +526,6 @@ private fun AccountTypePickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CurrencyPickerSheet(
     currencies: List<CurrencyOption>,
@@ -721,10 +533,6 @@ private fun CurrencyPickerSheet(
     onSelect: (CurrencyId) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var query by remember { mutableStateOf("") }
     val filteredCurrencies = remember(currencies, query) {
         FuzzySearchMatcher.filterAndRank(
@@ -735,10 +543,7 @@ private fun CurrencyPickerSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

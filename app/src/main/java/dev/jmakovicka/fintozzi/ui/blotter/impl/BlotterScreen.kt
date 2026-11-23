@@ -100,6 +100,8 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
+import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -879,7 +881,7 @@ private fun BlotterListRow(
                 .fillMaxHeight()
                 .padding(vertical = 1.dp)
                 .clip(CircleShape)
-                .background(blotterStatusColor(item.status)),
+                .background(item.status.indicatorColor()),
         )
 
         Column(

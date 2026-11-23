@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,7 @@ internal data class BudgetBlotterRowUiModel(
     val status: TransactionStatus,
     val datetime: Instant,
     val formattedAmount: String,
-    val amountSign: BudgetAmountSign,
+    val amountSign: AmountSign,
 )
 
 @Immutable
@@ -125,6 +126,6 @@ private fun BudgetBlotterTransactionItem.toRowUiModel(
         status = tx.status,
         datetime = tx.datetime,
         formattedAmount = MoneyFormatter.formatAmount(budgetSignedAmount, currency, addPlus = true),
-        amountSign = BudgetAmountSign.of(budgetSignedAmount),
+        amountSign = AmountSign.of(budgetSignedAmount),
     )
 }

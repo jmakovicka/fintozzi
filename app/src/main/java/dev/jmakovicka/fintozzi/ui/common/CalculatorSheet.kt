@@ -21,16 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +55,6 @@ import java.math.BigDecimal
  * Reusable bottom sheet calculator using the Financisto 4x5 keypad layout and
  * simple left-to-right immediate execution (no operator precedence).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorBottomSheet(
     initialValue: String,
@@ -68,18 +63,11 @@ fun CalculatorBottomSheet(
     title: String? = null,
     maxDecimals: Int = Currency.MAX_DECIMALS,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var state by remember(initialValue, maxDecimals) {
         mutableStateOf(CalculatorState.fromInitialValue(initialValue, maxDecimals))
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         CalculatorSheetContent(
             state = state,
             title = title,

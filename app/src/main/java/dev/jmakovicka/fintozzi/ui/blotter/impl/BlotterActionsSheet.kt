@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,24 +21,17 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -68,7 +63,6 @@ internal enum class BlotterQuickAction {
     DELETE,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BlotterActionsBottomSheet(
     transaction: BlotterTransactionInfoUiModel,
@@ -76,15 +70,7 @@ internal fun BlotterActionsBottomSheet(
     onDismiss: () -> Unit,
     onActionClick: (BlotterQuickAction) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         BlotterActionsSheetContent(
             transaction = transaction,
             now = now,
@@ -194,7 +180,7 @@ internal fun BlotterActionsSheetContent(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(blotterStatusColor(transaction.status)),
+                                .background(transaction.status.indicatorColor()),
                         )
                         Text(
                             text = stringResource(transaction.status.labelRes()),
@@ -366,17 +352,17 @@ internal fun BlotterActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_edit,
             icon = Icons.Default.Edit,
             onClick = { onActionClick(BlotterQuickAction.EDIT) },
         )
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_duplicate,
             icon = Icons.Default.ContentCopy,
             onClick = { onActionClick(BlotterQuickAction.DUPLICATE) },
         )
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_save_as_template,
             icon = Icons.Default.BookmarkAdd,
             onClick = { onActionClick(BlotterQuickAction.SAVE_AS_TEMPLATE) },
@@ -388,12 +374,12 @@ internal fun BlotterActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_clear,
             icon = Icons.Default.Done,
             onClick = { onActionClick(BlotterQuickAction.CLEAR) },
         )
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_reconcile,
             icon = Icons.Default.DoneAll,
             onClick = { onActionClick(BlotterQuickAction.RECONCILE) },
@@ -405,7 +391,7 @@ internal fun BlotterActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        BlotterActionItem(
+        SheetActionItem(
             labelRes = R.string.blotter_action_delete,
             icon = Icons.Default.Delete,
             isDestructive = true,
@@ -487,42 +473,6 @@ private fun TransactionInfoDetailRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun BlotterActionItem(
-    @StringRes labelRes: Int,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    isDestructive: Boolean = false,
-) {
-    val contentColor = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val iconTint = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    ListItem(
-        onClick = onClick,
-        leadingContent = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) {
-        Text(
-            text = stringResource(labelRes),
-            color = contentColor,
-        )
     }
 }
 

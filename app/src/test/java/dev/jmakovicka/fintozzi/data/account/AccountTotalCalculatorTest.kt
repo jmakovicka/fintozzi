@@ -8,7 +8,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.ui.account.impl.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.account.impl.buildAccountSubtitle
 import dev.jmakovicka.fintozzi.ui.account.impl.toUiModel
 import kotlinx.datetime.LocalDate

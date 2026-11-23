@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,21 +53,6 @@ import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
-
-enum class TotalsAmountSign {
-    POSITIVE,
-    NEGATIVE,
-    ZERO;
-
-    companion object {
-        fun of(amount: Long): TotalsAmountSign = when {
-            amount > 0L -> POSITIVE
-            amount < 0L -> NEGATIVE
-            else -> ZERO
-        }
-    }
-}
 
 @Immutable
 sealed interface HomeTotalCardUiModel {
@@ -76,7 +60,7 @@ sealed interface HomeTotalCardUiModel {
     data class Value(
         val currencyCode: String,
         val formattedAmount: String,
-        val sign: TotalsAmountSign,
+        val sign: AmountSign,
     ) : HomeTotalCardUiModel
 
     @Immutable
@@ -94,7 +78,7 @@ data class CurrencyTotalItemUiModel(
     val currencySymbol: String,
     val isHomeCurrency: Boolean,
     val formattedAmount: String,
-    val amountSign: TotalsAmountSign,
+    val amountSign: AmountSign,
     val itemCount: Int,
     val formattedConvertedAmount: String? = null,
     val formattedExchangeRate: String? = null,
@@ -125,7 +109,7 @@ fun CurrencyTotalsBreakdown.toUiState(): TotalsBreakdownUiState {
         is HomeTotalSummary.Value -> HomeTotalCardUiModel.Value(
             currencyCode = summary.currency.name,
             formattedAmount = MoneyFormatter.formatAmount(summary.amount, summary.currency),
-            sign = TotalsAmountSign.of(summary.amount),
+            sign = AmountSign.of(summary.amount),
         )
         is HomeTotalSummary.MissingExchangeRates -> HomeTotalCardUiModel.MissingRates(
             homeCurrencyCode = summary.homeCurrency.name,
@@ -154,7 +138,7 @@ fun CurrencyTotalsBreakdown.toUiState(): TotalsBreakdownUiState {
             currencySymbol = entry.currency.symbol.trim(),
             isHomeCurrency = entry.isHomeCurrency,
             formattedAmount = MoneyFormatter.formatAmount(entry.amount, entry.currency),
-            amountSign = TotalsAmountSign.of(entry.amount),
+            amountSign = AmountSign.of(entry.amount),
             itemCount = entry.itemCount,
             formattedConvertedAmount = formattedConverted,
             formattedExchangeRate = formattedRate,
@@ -336,7 +320,7 @@ private fun HomeTotalSummaryCard(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = totalsAmountColor(homeTotal.sign),
+                        color = amountColor(homeTotal.sign),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -517,7 +501,7 @@ private fun CurrencyTotalCard(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = totalsAmountColor(item.amountSign),
+                    color = amountColor(item.amountSign),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -633,13 +617,6 @@ private fun EmptyTotalsBreakdownState(
     }
 }
 
-@Composable
-private fun totalsAmountColor(sign: TotalsAmountSign): Color = when (sign) {
-    TotalsAmountSign.POSITIVE -> LocalFintozziColors.current.positiveAmount
-    TotalsAmountSign.NEGATIVE -> LocalFintozziColors.current.negativeAmount
-    TotalsAmountSign.ZERO -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
 @Preview(name = "Accounts Breakdown (Light)", showBackground = true)
 @Composable
 private fun TotalsBreakdownAccountsLightPreview() {
@@ -653,7 +630,7 @@ private fun TotalsBreakdownAccountsLightPreview() {
                     homeTotal = HomeTotalCardUiModel.Value(
                         currencyCode = "EUR",
                         formattedAmount = "40,500.00 €",
-                        sign = TotalsAmountSign.POSITIVE,
+                        sign = AmountSign.POSITIVE,
                     ),
                     items = listOf(
                         CurrencyTotalItemUiModel(
@@ -663,7 +640,7 @@ private fun TotalsBreakdownAccountsLightPreview() {
                             currencySymbol = "€",
                             isHomeCurrency = true,
                             formattedAmount = "10,000.00 €",
-                            amountSign = TotalsAmountSign.POSITIVE,
+                            amountSign = AmountSign.POSITIVE,
                             itemCount = 3,
                             homeCurrencyCode = "EUR",
                         ),
@@ -674,7 +651,7 @@ private fun TotalsBreakdownAccountsLightPreview() {
                             currencySymbol = "£",
                             isHomeCurrency = false,
                             formattedAmount = "10,000.00 £",
-                            amountSign = TotalsAmountSign.POSITIVE,
+                            amountSign = AmountSign.POSITIVE,
                             itemCount = 1,
                             formattedConvertedAmount = "12,500.00 €",
                             formattedExchangeRate = "1.25",
@@ -687,7 +664,7 @@ private fun TotalsBreakdownAccountsLightPreview() {
                             currencySymbol = "$",
                             isHomeCurrency = false,
                             formattedAmount = "20,000.00 $",
-                            amountSign = TotalsAmountSign.POSITIVE,
+                            amountSign = AmountSign.POSITIVE,
                             itemCount = 2,
                             formattedConvertedAmount = "18,000.00 €",
                             formattedExchangeRate = "0.9",
@@ -724,7 +701,7 @@ private fun TotalsBreakdownMissingRateDarkPreview() {
                             currencySymbol = "Kč",
                             isHomeCurrency = true,
                             formattedAmount = "-12,450.00 Kč",
-                            amountSign = TotalsAmountSign.NEGATIVE,
+                            amountSign = AmountSign.NEGATIVE,
                             itemCount = 18,
                             homeCurrencyCode = "CZK",
                         ),
@@ -735,7 +712,7 @@ private fun TotalsBreakdownMissingRateDarkPreview() {
                             currencySymbol = "€",
                             isHomeCurrency = false,
                             formattedAmount = "-180.00 €",
-                            amountSign = TotalsAmountSign.NEGATIVE,
+                            amountSign = AmountSign.NEGATIVE,
                             itemCount = 4,
                             formattedConvertedAmount = "-4,527.00 Kč",
                             homeCurrencyCode = "CZK",
@@ -747,7 +724,7 @@ private fun TotalsBreakdownMissingRateDarkPreview() {
                             currencySymbol = "¥",
                             isHomeCurrency = false,
                             formattedAmount = "-8,500 ¥",
-                            amountSign = TotalsAmountSign.NEGATIVE,
+                            amountSign = AmountSign.NEGATIVE,
                             itemCount = 2,
                             isMissingExchangeRate = true,
                             homeCurrencyCode = "CZK",

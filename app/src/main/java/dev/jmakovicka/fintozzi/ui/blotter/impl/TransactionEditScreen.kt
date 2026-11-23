@@ -103,6 +103,9 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
+import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
+import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import java.time.Instant as JavaInstant
@@ -500,7 +503,7 @@ internal fun TransactionEditScreenContent(
                             val selectedLocation = uiState.locationId?.let { id ->
                                 uiState.locations.firstOrNull { it.id == id }
                             }
-                            TransactionSelectorField(
+                            EntitySelectorField(
                                 label = stringResource(R.string.transaction_edit_location_label),
                                 value = selectedLocation?.name ?: stringResource(R.string.transaction_edit_no_location),
                                 leadingIcon = Icons.Default.LocationOn,
@@ -531,7 +534,7 @@ internal fun TransactionEditScreenContent(
                             val selectedProject = uiState.projectId?.let { id ->
                                 uiState.projects.firstOrNull { it.id == id }
                             }
-                            TransactionSelectorField(
+                            EntitySelectorField(
                                 label = stringResource(R.string.transaction_edit_project_label),
                                 value = selectedProject?.title.orEmpty().ifBlank {
                                     stringResource(R.string.transaction_edit_no_project)
@@ -785,7 +788,7 @@ private fun StatusDateTimeHeaderRow(
     val javaInstant = remember(datetime) {
         JavaInstant.ofEpochMilli(datetime.toEpochMilliseconds())
     }
-    val statusColor = blotterStatusColor(status)
+    val statusColor = status.indicatorColor()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -901,7 +904,7 @@ private fun TransactionModeFields(
     onAdjustLastSplit: () -> Unit,
 ) {
     // 1. Account
-    TransactionSelectorField(
+    EntitySelectorField(
         label = stringResource(R.string.transaction_edit_account_label),
         value = uiState.fromAccount?.title ?: stringResource(R.string.transaction_edit_account_select),
         leadingIcon = Icons.Default.AccountBalanceWallet,
@@ -918,7 +921,7 @@ private fun TransactionModeFields(
     // 2. Payee
     if (uiState.showPayeeField) {
         val selectedPayee = uiState.payeeId?.let { id -> uiState.payees.firstOrNull { it.id == id } }
-        TransactionSelectorField(
+        EntitySelectorField(
             label = stringResource(R.string.transaction_edit_payee_label),
             value = selectedPayee?.title.orEmpty().ifBlank { stringResource(R.string.transaction_edit_no_payee) },
             leadingIcon = Icons.Default.Person,
@@ -935,7 +938,7 @@ private fun TransactionModeFields(
         selectedCategory != null -> selectedCategory.title
         else -> stringResource(R.string.blotter_no_category)
     }
-    TransactionSelectorField(
+    EntitySelectorField(
         label = stringResource(R.string.transaction_edit_category_label),
         value = categoryDisplayValue,
         leadingIcon = if (uiState.isSplitMode) Icons.AutoMirrored.Filled.CallSplit else Icons.Default.Category,
@@ -949,7 +952,7 @@ private fun TransactionModeFields(
         val currencyValue = uiState.selectedOriginalCurrency?.let { curr ->
             "${curr.name} (${curr.symbol})"
         } ?: stringResource(R.string.transaction_edit_currency_as_account)
-        TransactionSelectorField(
+        EntitySelectorField(
             label = stringResource(R.string.transaction_edit_currency_label),
             value = currencyValue,
             leadingIcon = Icons.Default.CurrencyExchange,
@@ -972,14 +975,19 @@ private fun TransactionModeFields(
         }
         else -> stringResource(R.string.transaction_edit_amount_label)
     }
-    AmountWithCalculatorRow(
+    AmountInputRow(
         label = primaryLabel,
         amountText = uiState.primaryAmountText,
         currency = primaryCurrency,
         isError = uiState.primaryAmountError,
+        supportingText = if (uiState.primaryAmountError) {
+            stringResource(R.string.transaction_edit_amount_error)
+        } else {
+            null
+        },
         onAmountChanged = onPrimaryAmountChanged,
         showSignToggle = true,
-        isExpense = uiState.isExpense,
+        isNegative = uiState.isExpense,
         onSignChanged = onExpenseSignChanged,
         positiveSignContentDescription = if (uiState.isUpdateBalanceMode) {
             stringResource(R.string.transaction_edit_balance_positive)
@@ -1003,11 +1011,16 @@ private fun TransactionModeFields(
 
     val secondaryCurrency = uiState.secondaryCurrency
     if (uiState.isMultiCurrency && primaryCurrency != null && secondaryCurrency != null) {
-        AmountWithCalculatorRow(
+        AmountInputRow(
             label = stringResource(R.string.transaction_edit_amount_with_currency_label, secondaryCurrency.name),
             amountText = uiState.secondaryAmountText,
             currency = secondaryCurrency,
             isError = uiState.secondaryAmountError,
+            supportingText = if (uiState.secondaryAmountError) {
+                stringResource(R.string.transaction_edit_amount_error)
+            } else {
+                null
+            },
             onAmountChanged = onSecondaryAmountChanged,
             showSignToggle = false,
         )
@@ -1132,7 +1145,7 @@ private fun TransferModeFields(
     onRateChanged: (String) -> Unit,
 ) {
     // 1. Account from
-    TransactionSelectorField(
+    EntitySelectorField(
         label = stringResource(R.string.transaction_edit_account_from_label),
         value = uiState.fromAccount?.title ?: stringResource(R.string.transaction_edit_account_select),
         leadingIcon = Icons.Default.AccountBalanceWallet,
@@ -1152,7 +1165,7 @@ private fun TransferModeFields(
         uiState.toAccountError -> stringResource(R.string.transaction_edit_account_to_error)
         else -> null
     }
-    TransactionSelectorField(
+    EntitySelectorField(
         label = stringResource(R.string.transaction_edit_account_to_label),
         value = uiState.toAccount?.title ?: stringResource(R.string.transaction_edit_account_select),
         leadingIcon = Icons.Default.SwapHoriz,
@@ -1175,21 +1188,31 @@ private fun TransferModeFields(
         else -> stringResource(R.string.transaction_edit_amount_label)
     }
 
-    AmountWithCalculatorRow(
+    AmountInputRow(
         label = fromAmountLabel,
         amountText = uiState.primaryAmountText,
         currency = primaryCurrency,
         isError = uiState.primaryAmountError,
+        supportingText = if (uiState.primaryAmountError) {
+            stringResource(R.string.transaction_edit_amount_error)
+        } else {
+            null
+        },
         onAmountChanged = onPrimaryAmountChanged,
         showSignToggle = false,
     )
 
     if (uiState.isMultiCurrency && primaryCurrency != null && secondaryCurrency != null) {
-        AmountWithCalculatorRow(
+        AmountInputRow(
             label = stringResource(R.string.transaction_edit_amount_to_label, secondaryCurrency.name),
             amountText = uiState.secondaryAmountText,
             currency = secondaryCurrency,
             isError = uiState.secondaryAmountError,
+            supportingText = if (uiState.secondaryAmountError) {
+                stringResource(R.string.transaction_edit_amount_error)
+            } else {
+                null
+            },
             onAmountChanged = onSecondaryAmountChanged,
             showSignToggle = false,
         )
@@ -1204,7 +1227,7 @@ private fun TransferModeFields(
     // 4. Payee (hidden by default for transfers; shown only if legacy transfer already has one)
     if (uiState.showPayeeField) {
         val selectedPayee = uiState.payeeId?.let { id -> uiState.payees.firstOrNull { it.id == id } }
-        TransactionSelectorField(
+        EntitySelectorField(
             label = stringResource(R.string.transaction_edit_payee_label),
             value = selectedPayee?.title.orEmpty().ifBlank { stringResource(R.string.transaction_edit_no_payee) },
             leadingIcon = Icons.Default.Person,
@@ -1216,7 +1239,7 @@ private fun TransferModeFields(
 
     // 5. Category (default ntsl_show_category_in_transfer = true, non-split)
     val selectedCategory = uiState.categoryId?.let { id -> uiState.categories.firstOrNull { it.id == id } }
-    TransactionSelectorField(
+    EntitySelectorField(
         label = stringResource(R.string.transaction_edit_category_label),
         value = selectedCategory?.title ?: stringResource(R.string.blotter_no_category),
         leadingIcon = Icons.Default.Category,
