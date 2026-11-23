@@ -76,6 +76,22 @@ interface BlotterDao {
             ) AND
             (:status IS NULL OR `Transaction`.status = :status)
         """
+
+        private const val V_FILTERED_BLOTTER_PAGE_WHERE = """
+            $V_FILTERED_BLOTTER_COMMON AND
+            (
+                (:expandSplits = 0 AND (
+                    (:accountId IS NULL AND `Transaction`.parentId IS NULL) OR
+                    (:accountId IS NOT NULL AND ($V_ACCOUNT_FILTER))
+                ))
+                OR
+                (:expandSplits = 1 AND `Transaction`.isSplitParent = 0 AND (
+                    :accountId IS NULL OR
+                    `Transaction`.fromAccountId = :accountId OR
+                    `Transaction`.toAccountId = :accountId
+                ))
+            )
+        """
     }
 
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
@@ -126,19 +142,7 @@ interface BlotterDao {
         $V_BLOTTER
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         WHERE
-            $V_FILTERED_BLOTTER_COMMON AND
-            (
-                (:expandSplits = 0 AND (
-                    (:accountId IS NULL AND `Transaction`.parentId IS NULL) OR
-                    (:accountId IS NOT NULL AND ($V_ACCOUNT_FILTER))
-                ))
-                OR
-                (:expandSplits = 1 AND `Transaction`.isSplitParent = 0 AND (
-                    :accountId IS NULL OR
-                    `Transaction`.fromAccountId = :accountId OR
-                    `Transaction`.toAccountId = :accountId
-                ))
-            )
+            $V_FILTERED_BLOTTER_PAGE_WHERE
         ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
         LIMIT :limit OFFSET :offset
         """
@@ -163,6 +167,35 @@ interface BlotterDao {
         offset: Int,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
+
+    @Query(
+        """
+        SELECT COUNT(*)
+        FROM `Transaction`
+        INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
+        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE
+        """
+    )
+    suspend fun getFilteredBlotterCount(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasProjectFilter: Boolean,
+        projectIds: List<ProjectId>,
+        hasLocationFilter: Boolean,
+        locationIds: List<LocationId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        expandSplits: Boolean,
+        type: TransactionType = TransactionType.REGULAR,
+    ): Int
 
     @Query(
         """

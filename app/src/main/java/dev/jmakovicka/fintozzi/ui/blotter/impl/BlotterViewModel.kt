@@ -400,7 +400,8 @@ internal class BlotterViewModel @AssistedInject constructor(
                     pageSize = PAGE_SIZE,
                     initialLoadSize = PAGE_SIZE,
                     prefetchDistance = PREFETCH_DISTANCE,
-                    enablePlaceholders = false,
+                    enablePlaceholders = true,
+                    jumpThreshold = PAGE_SIZE * 2,
                 ),
                 pagingSourceFactory = {
                     var cachedCurrencies: Map<CurrencyId, Currency>? = null
@@ -409,11 +410,8 @@ internal class BlotterViewModel @AssistedInject constructor(
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                         .date
 
-                    BlotterPagingSource { limit, offset ->
-                        val currencies = cachedCurrencies ?: currencyDao.getAll()
-                            .associateBy { it.id }
-                            .also { cachedCurrencies = it }
-                        val expandedCategoryIds = cachedExpandedCategories ?: run {
+                    suspend fun expandedCategoryIds(): Set<CategoryId> =
+                        cachedExpandedCategories ?: run {
                             if (criteria.categoryIds.isEmpty()) {
                                 emptySet()
                             } else {
@@ -424,14 +422,28 @@ internal class BlotterViewModel @AssistedInject constructor(
                             }
                         }.also { cachedExpandedCategories = it }
 
-                        blotterRepository.getFilteredBlotterPage(
-                            criteria = criteria,
-                            expandedCategoryIds = expandedCategoryIds,
-                            today = today,
-                            limit = limit,
-                            offset = offset,
-                        ).map { entry -> entry.toBlotterListItemUiModel(currencies) }
-                    }.also { currentPagingSource.set(it) }
+                    BlotterPagingSource(
+                        loadCount = {
+                            blotterRepository.getFilteredBlotterCount(
+                                criteria = criteria,
+                                expandedCategoryIds = expandedCategoryIds(),
+                                today = today,
+                            )
+                        },
+                        loadPage = { limit, offset ->
+                            val currencies = cachedCurrencies ?: currencyDao.getAll()
+                                .associateBy { it.id }
+                                .also { cachedCurrencies = it }
+
+                            blotterRepository.getFilteredBlotterPage(
+                                criteria = criteria,
+                                expandedCategoryIds = expandedCategoryIds(),
+                                today = today,
+                                limit = limit,
+                                offset = offset,
+                            ).map { entry -> entry.toBlotterListItemUiModel(currencies) }
+                        },
+                    ).also { currentPagingSource.set(it) }
                 },
             ).flow
         }

@@ -41,15 +41,87 @@ class BlotterPagingSourceTest {
             PagingSource.LoadParams.Append(key = 2, loadSize = 2, placeholdersEnabled = false),
         ) as PagingSource.LoadResult.Page
         assertEquals(listOf("item-3", "item-4"), secondPage.data)
-        assertEquals(0, secondPage.prevKey)
+        assertEquals(2, secondPage.prevKey)
         assertEquals(4, secondPage.nextKey)
 
         val finalPage = source.load(
             PagingSource.LoadParams.Append(key = 4, loadSize = 2, placeholdersEnabled = false),
         ) as PagingSource.LoadResult.Page
         assertEquals(listOf("item-5"), finalPage.data)
-        assertEquals(2, finalPage.prevKey)
+        assertEquals(4, finalPage.prevKey)
         assertNull(finalPage.nextKey)
+    }
+
+    @Test
+    fun `paging source with total count supports placeholders, jumping, and non-overlapping prepends`() = runBlocking {
+        val allItems = (0 until 10).map { "item-$it" }
+        var countCalls = 0
+        val source = BlotterPagingSource(
+            loadCount = {
+                countCalls++
+                allItems.size
+            },
+            loadPage = { limit, offset ->
+                allItems.drop(offset).take(limit)
+            },
+        )
+
+        assertTrue(source.jumpingSupported)
+
+        // Jump directly to offset 7 (near the end)
+        val jumpedPage = source.load(
+            PagingSource.LoadParams.Refresh(key = 7, loadSize = 4, placeholdersEnabled = true),
+        ) as PagingSource.LoadResult.Page
+        assertEquals(listOf("item-7", "item-8", "item-9"), jumpedPage.data)
+        assertEquals(7, jumpedPage.itemsBefore)
+        assertEquals(0, jumpedPage.itemsAfter)
+        assertEquals(7, jumpedPage.prevKey)
+        assertNull(jumpedPage.nextKey)
+
+        // Prepend from key 7 with loadSize 4 -> items 3..6
+        val prevPage1 = source.load(
+            PagingSource.LoadParams.Prepend(key = 7, loadSize = 4, placeholdersEnabled = true),
+        ) as PagingSource.LoadResult.Page
+        assertEquals(listOf("item-3", "item-4", "item-5", "item-6"), prevPage1.data)
+        assertEquals(3, prevPage1.itemsBefore)
+        assertEquals(3, prevPage1.itemsAfter)
+        assertEquals(3, prevPage1.prevKey)
+        assertEquals(7, prevPage1.nextKey)
+
+        // Prepend from key 3 with loadSize 4 -> clamps cleanly to 0..2 without overlapping item-3
+        val prevPage2 = source.load(
+            PagingSource.LoadParams.Prepend(key = 3, loadSize = 4, placeholdersEnabled = true),
+        ) as PagingSource.LoadResult.Page
+        assertEquals(listOf("item-0", "item-1", "item-2"), prevPage2.data)
+        assertEquals(0, prevPage2.itemsBefore)
+        assertEquals(7, prevPage2.itemsAfter)
+        assertNull(prevPage2.prevKey)
+        assertEquals(3, prevPage2.nextKey)
+
+        // Count should be cached per paging source snapshot
+        assertEquals(1, countCalls)
+    }
+
+    @Test
+    fun `paging source with zero total count returns empty page without loading rows`() = runBlocking {
+        var pageCalled = false
+        val source = BlotterPagingSource<String>(
+            loadCount = { 0 },
+            loadPage = { _, _ ->
+                pageCalled = true
+                emptyList()
+            },
+        )
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 20, placeholdersEnabled = true),
+        ) as PagingSource.LoadResult.Page
+        assertTrue(page.data.isEmpty())
+        assertEquals(0, page.itemsBefore)
+        assertEquals(0, page.itemsAfter)
+        assertNull(page.prevKey)
+        assertNull(page.nextKey)
+        assertTrue(!pageCalled)
     }
 
     @Test

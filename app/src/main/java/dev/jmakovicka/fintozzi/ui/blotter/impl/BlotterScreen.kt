@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
@@ -99,6 +100,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
@@ -185,13 +187,7 @@ internal fun BlotterScreen(
 
     BlotterScreenContent(
         itemCount = pagingItems.itemCount,
-        itemKey = { index ->
-            if (index in 0 until pagingItems.itemCount) {
-                pagingItems.peek(index)?.id?.value ?: index
-            } else {
-                index
-            }
-        },
+        itemKey = pagingItems.itemKey { it.id.value },
         itemAt = { index -> pagingItems[index] },
         isInitialLoading = isInitialLoading,
         total = total,
@@ -602,16 +598,25 @@ internal fun BlotterScreenContent(
                                 isFuture = item.datetime > now,
                                 onClick = { onTransactionClick(item) },
                             )
-                            if (index < itemCount - 1) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 26.dp, end = 16.dp),
-                                    thickness = Dp.Hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
+                        } else {
+                            BlotterPlaceholderRow()
+                        }
+                        if (index < itemCount - 1) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 26.dp, end = 16.dp),
+                                thickness = Dp.Hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
                         }
                     }
                 }
+
+                LazyColumnFastScrollbar(
+                    listState = listState,
+                    onDraggingChanged = { dragging ->
+                        if (dragging) scrollVisibility.hide()
+                    },
+                )
             }
 
             Column(
@@ -954,6 +959,75 @@ private fun BlotterListRow(
                     softWrap = false,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun BlotterPlaceholderRow(
+    modifier: Modifier = Modifier,
+) {
+    val placeholderColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(62.dp)
+            .padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(placeholderColor),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.65f)
+                    .height(13.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+            Box(
+                modifier = Modifier
+                    .width(110.dp)
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+        }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(68.dp)
+                    .height(13.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+            Box(
+                modifier = Modifier
+                    .width(54.dp)
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
         }
     }
 }

@@ -58,6 +58,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
@@ -261,6 +262,15 @@ internal fun BudgetBlotterScreenContent(
                                 }
                             }
                         }
+                    }
+
+                    if (uiState.transactions.isNotEmpty()) {
+                        LazyColumnFastScrollbar(
+                            listState = listState,
+                            onDraggingChanged = { dragging ->
+                                if (dragging) scrollVisibility.hide()
+                            },
+                        )
                     }
 
                     FloatingBottomBar(

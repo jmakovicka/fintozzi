@@ -210,6 +210,32 @@ class BlotterRepository @Inject constructor(
         )
     }
 
+    suspend fun getFilteredBlotterCount(
+        criteria: BlotterFilterCriteria,
+        expandedCategoryIds: Set<CategoryId>,
+        today: LocalDate,
+    ): Int {
+        val filter = prepareFilter(criteria, expandedCategoryIds, today)
+
+        return blotterDao.getFilteredBlotterCount(
+            periodStart = filter.periodStart,
+            periodEndExclusive = filter.periodEndExclusive,
+            accountId = filter.accountId,
+            currencyId = filter.currencyId,
+            hasCategoryFilter = filter.hasCategoryFilter,
+            categoryIds = filter.categoryIds,
+            hasPayeeFilter = filter.hasPayeeFilter,
+            payeeIds = filter.payeeIds,
+            hasProjectFilter = filter.hasProjectFilter,
+            projectIds = filter.projectIds,
+            hasLocationFilter = filter.hasLocationFilter,
+            locationIds = filter.locationIds,
+            notePattern = filter.notePattern,
+            status = filter.status,
+            expandSplits = criteria.shouldExpandSplits,
+        )
+    }
+
     fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
 
     fun observeTemplates(): Flow<List<BlotterEntry>> = blotterDao.observeTemplates()
