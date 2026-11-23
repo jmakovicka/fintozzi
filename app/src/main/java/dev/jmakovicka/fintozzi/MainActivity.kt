@@ -5,12 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -90,18 +92,20 @@ fun FintozziApp(
     val adaptiveLayoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(
         currentWindowAdaptiveInfoV2()
     )
+    val effectiveLayoutType = if (showNavigationSuite) {
+        adaptiveLayoutType
+    } else {
+        NavigationSuiteType.None
+    }
 
     NavigationSuiteScaffold(
-        layoutType = if (showNavigationSuite) {
-            adaptiveLayoutType
-        } else {
-            NavigationSuiteType.None
-        },
-        navigationSuiteItems = {
+        navigationSuiteType = effectiveLayoutType,
+        navigationItems = {
             if (showNavigationSuite) {
                 TOP_LEVEL_ROUTES.forEach { route ->
                     val destination = route.destination
-                    item(
+                    NavigationSuiteItem(
+                        navigationSuiteType = effectiveLayoutType,
                         icon = {
                             Icon(
                                 destination.icon,
@@ -114,13 +118,15 @@ fun FintozziApp(
                     )
                 }
             }
-        }
+        },
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             NavDisplay(
                 entries = navigator.state.toDecoratedEntries(entryProvider),
                 onBack = navigator::navigateBack,
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
             )
         }
     }
