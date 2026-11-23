@@ -439,11 +439,11 @@ private fun BudgetBlotterTransactionRow(
 
 @Composable
 private fun transactionStatusColor(status: TransactionStatus): Color = when (status) {
-    TransactionStatus.RECONCILED -> LocalFintozziColors.current.positiveAmount
-    TransactionStatus.CLEARED -> MaterialTheme.colorScheme.primary
-    TransactionStatus.PENDING -> MaterialTheme.colorScheme.tertiary
-    TransactionStatus.RESTORED -> MaterialTheme.colorScheme.secondary
-    TransactionStatus.UNRECONCILED -> MaterialTheme.colorScheme.outlineVariant
+    TransactionStatus.RECONCILED -> LocalFintozziColors.current.statusReconciled
+    TransactionStatus.CLEARED -> LocalFintozziColors.current.statusCleared
+    TransactionStatus.PENDING -> LocalFintozziColors.current.statusPending
+    TransactionStatus.RESTORED -> LocalFintozziColors.current.statusRestored
+    TransactionStatus.UNRECONCILED -> LocalFintozziColors.current.statusUnreconciled
 }
 
 @Preview(name = "Budget Blotter", showBackground = true)
