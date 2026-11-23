@@ -171,8 +171,8 @@ object AccountTotalCalculator {
         from: CurrencyId,
         to: CurrencyId,
     ): Double? {
-        val direct = latestRates[from to to]
-        val inverse = latestRates[to to from]?.takeIf { it.rate > 0.0 }
+        val direct = latestRates[from to to]?.takeIf { it.rate.isFinite() && it.rate > 0.0 }
+        val inverse = latestRates[to to from]?.takeIf { it.rate.isFinite() && it.rate > 0.0 }
 
         return when {
             direct != null && inverse != null -> {

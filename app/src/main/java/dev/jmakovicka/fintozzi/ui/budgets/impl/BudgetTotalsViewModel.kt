@@ -13,8 +13,10 @@ import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownUiState
 import dev.jmakovicka.fintozzi.ui.common.toUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
@@ -56,6 +58,7 @@ internal class BudgetTotalsViewModel @AssistedInject constructor(
                 exchangeRates = workspace.exchangeRates,
             ).toUiState()
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

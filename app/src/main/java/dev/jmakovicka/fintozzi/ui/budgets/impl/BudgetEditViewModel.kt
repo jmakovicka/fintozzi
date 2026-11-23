@@ -23,6 +23,7 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -390,8 +391,14 @@ class BudgetEditViewModel @AssistedInject constructor(
                 recurrence = current.recurrence,
                 sortOrder = current.preservedSortOrder,
             )
-            budgetRepository.saveBudget(draft)
-            _uiState.update { it.copy(isSaving = false, isSaved = true) }
+            try {
+                budgetRepository.saveBudget(draft)
+                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSaving = false) }
+            }
         }
     }
 
@@ -402,7 +409,7 @@ class BudgetEditViewModel @AssistedInject constructor(
         .filter { it.isActive || it.id == pinnedAccountId }
         .sortedWith(
             compareByDescending<Account> { it.isActive }
-                .thenBy { it.sortOrder }
+                .thenByDescending { it.sortOrder }
                 .thenBy { it.title.lowercase() },
         )
 

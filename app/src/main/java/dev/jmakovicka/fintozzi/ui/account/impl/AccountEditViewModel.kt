@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -319,6 +320,8 @@ internal class AccountEditViewModel @AssistedInject constructor(
                             )
                         }
                         _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (_: Exception) {
                         _uiState.update { it.copy(isSaving = false) }
                     }

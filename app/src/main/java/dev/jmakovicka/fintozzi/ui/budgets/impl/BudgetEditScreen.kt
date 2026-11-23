@@ -40,11 +40,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
@@ -80,7 +81,7 @@ internal fun BudgetEditScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
@@ -130,6 +131,9 @@ internal fun BudgetEditScreenContent(
     var showRecurrenceSheet by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val isScrolled by remember(scrollState) {
+        derivedStateOf { scrollState.canScrollBackward }
+    }
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
@@ -174,7 +178,7 @@ internal fun BudgetEditScreenContent(
             windowInsets = WindowInsets(0),
         )
 
-        if (scrollState.canScrollBackward) {
+        if (isScrolled) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,

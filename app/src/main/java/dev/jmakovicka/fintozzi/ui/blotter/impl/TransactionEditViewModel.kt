@@ -47,6 +47,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -1721,6 +1722,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         } else {
                             _uiState.update { it.copy(isSaving = false, isSaved = true) }
                         }
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (_: Exception) {
                         _uiState.update { it.copy(isSaving = false) }
                     }
@@ -1746,6 +1749,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             try {
                 transactionRepository.deleteTransaction(current.editingTransactionId)
                 _uiState.update { it.copy(isDeleting = false, isDeleted = true) }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (_: Exception) {
                 _uiState.update { it.copy(isDeleting = false) }
             }

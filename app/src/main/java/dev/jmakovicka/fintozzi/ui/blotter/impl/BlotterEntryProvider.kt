@@ -1,10 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -139,8 +139,8 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
         val viewModel = hiltViewModel<BlotterTotalsViewModel, BlotterTotalsViewModel.Factory>(
             creationCallback = { factory -> factory.create(navKey = key) },
         )
-        val uiState by viewModel.uiState.collectAsState()
-        val accountTitle by viewModel.accountTitle.collectAsState()
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val accountTitle by viewModel.accountTitle.collectAsStateWithLifecycle()
         val criteria = viewModel.criteria
 
         val screenTitle = if (key.isAccountBlotter) {

@@ -1,10 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.account.impl
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -83,7 +83,7 @@ internal fun EntryProviderScope<NavKey>.accountEntryBuilder(
     }
     entry<AccountTotalsNavKey> {
         val viewModel = hiltViewModel<AccountTotalsViewModel>()
-        val uiState by viewModel.uiState.collectAsState()
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         TotalsBreakdownScreen(
             title = stringResource(R.string.totals_breakdown_accounts_title),
             subtitle = stringResource(R.string.totals_breakdown_accounts_subtitle),

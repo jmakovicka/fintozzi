@@ -61,12 +61,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,13 +123,13 @@ internal fun BlotterScreen(
     isFilterEnabled: Boolean = viewModel.isFilterEditable,
 ) {
     val pagingItems = viewModel.items.collectAsLazyPagingItems()
-    val total by viewModel.total.collectAsState()
-    val filter by viewModel.filter.collectAsState()
-    val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsState()
-    val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsState()
-    val templates by viewModel.templates.collectAsState()
+    val total by viewModel.total.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsStateWithLifecycle()
+    val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsStateWithLifecycle()
+    val templates by viewModel.templates.collectAsStateWithLifecycle()
     val filterOptions = if (isFilterEnabled) {
-        viewModel.filterOptions.collectAsState().value
+        viewModel.filterOptions.collectAsStateWithLifecycle().value
     } else {
         BlotterFilterOptions()
     }
@@ -142,6 +144,7 @@ internal fun BlotterScreen(
     val resources = LocalResources.current
 
     LaunchedEffect(viewModel) {
+        var snackbarJob: Job? = null
         viewModel.uiEvents.collect { event ->
             when (event) {
                 is BlotterUiEvent.OpenTransactionEditor -> {
@@ -150,6 +153,7 @@ internal fun BlotterScreen(
                 is BlotterUiEvent.TransactionDuplicated,
                 is BlotterUiEvent.SavedAsTemplate,
                 is BlotterUiEvent.CreatedFromTemplate -> {
+                    snackbarJob?.cancel()
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val (messageRes, targetId) = when (event) {
                         is BlotterUiEvent.TransactionDuplicated -> {
@@ -162,13 +166,15 @@ internal fun BlotterScreen(
                             R.string.blotter_created_from_template_success to event.transactionId
                         }
                     }
-                    val result = snackbarHostState.showSnackbar(
-                        message = resources.getString(messageRes),
-                        actionLabel = resources.getString(R.string.blotter_action_edit),
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        onEditTransactionClick(targetId)
+                    snackbarJob = this@LaunchedEffect.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.getString(messageRes),
+                            actionLabel = resources.getString(R.string.blotter_action_edit),
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            onEditTransactionClick(targetId)
+                        }
                     }
                 }
             }

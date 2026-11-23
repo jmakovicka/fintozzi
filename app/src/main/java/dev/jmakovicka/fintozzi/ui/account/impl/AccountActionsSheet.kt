@@ -269,6 +269,8 @@ private fun AccountActionItem(
     }
 }
 
+private val previewAccountActionDate = Instant.fromEpochMilliseconds(1763596800000L)
+
 @Preview(name = "Account Actions Sheet Light", showBackground = true)
 @Composable
 private fun AccountActionsSheetPreview() {
@@ -283,7 +285,7 @@ private fun AccountActionsSheetPreview() {
                     number = "4821",
                     isActive = true,
                     isIncludeIntoTotals = true,
-                    displayDate = Instant.fromEpochMilliseconds(1763596800000L),
+                    displayDate = previewAccountActionDate,
                     formattedPrimaryAmount = "4,820.00 €",
                     primaryAmountSign = AmountSign.POSITIVE,
                     currencyName = "Euro",
@@ -309,7 +311,7 @@ private fun AccountActionsSheetNoNotePreview() {
                     number = "4821",
                     isActive = true,
                     isIncludeIntoTotals = true,
-                    displayDate = Instant.fromEpochMilliseconds(1763596800000L),
+                    displayDate = previewAccountActionDate,
                     formattedPrimaryAmount = "4,820.00 €",
                     primaryAmountSign = AmountSign.POSITIVE,
                     currencyName = "Euro",

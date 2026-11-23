@@ -526,6 +526,11 @@ private fun BlotterActionItem(
     }
 }
 
+private val previewActionsNow = Instant.fromEpochMilliseconds(1_763_700_000_000L)
+private val previewExpenseDatetime = Instant.fromEpochMilliseconds(1_763_683_200_000L)
+private val previewTransferDatetime = Instant.fromEpochMilliseconds(1_763_650_000_000L)
+private val previewSplitDatetime = Instant.fromEpochMilliseconds(1_763_596_800_000L)
+
 @Preview(name = "Blotter Actions Sheet (Expense)", showBackground = true)
 @Composable
 private fun BlotterActionsSheetExpensePreview() {
@@ -536,7 +541,7 @@ private fun BlotterActionsSheetExpensePreview() {
                     id = TransactionId(6),
                     kind = BlotterEntryKind.EXPENSE,
                     status = TransactionStatus.CLEARED,
-                    datetime = Instant.fromEpochMilliseconds(1_763_683_200_000L),
+                    datetime = previewExpenseDatetime,
                     headerTitle = "Dining",
                     formattedPrimaryAmount = "-17.10 €",
                     amountTone = BlotterAmountTone.NEGATIVE,
@@ -553,7 +558,7 @@ private fun BlotterActionsSheetExpensePreview() {
                         ),
                     ),
                 ),
-                now = Instant.fromEpochMilliseconds(1_763_700_000_000L),
+                now = previewActionsNow,
                 onActionClick = {},
             )
         }
@@ -570,7 +575,7 @@ private fun BlotterActionsSheetTransferPreview() {
                     id = TransactionId(3),
                     kind = BlotterEntryKind.TRANSFER,
                     status = TransactionStatus.RECONCILED,
-                    datetime = Instant.fromEpochMilliseconds(1_763_650_000_000L),
+                    datetime = previewTransferDatetime,
                     headerTitle = null,
                     formattedPrimaryAmount = "100.00 € » $108.50",
                     amountTone = BlotterAmountTone.TRANSFER,
@@ -580,7 +585,7 @@ private fun BlotterActionsSheetTransferPreview() {
                     formattedToAmount = "+$108.50",
                     note = "Top up before conference",
                 ),
-                now = Instant.fromEpochMilliseconds(1_763_700_000_000L),
+                now = previewActionsNow,
                 onActionClick = {},
             )
         }
@@ -597,7 +602,7 @@ private fun BlotterActionsSheetSplitPreview() {
                     id = TransactionId(4),
                     kind = BlotterEntryKind.SPLIT,
                     status = TransactionStatus.UNRECONCILED,
-                    datetime = Instant.fromEpochMilliseconds(1_763_596_800_000L),
+                    datetime = previewSplitDatetime,
                     headerTitle = null,
                     formattedPrimaryAmount = "-126.40 €",
                     amountTone = BlotterAmountTone.NEGATIVE,
@@ -625,7 +630,7 @@ private fun BlotterActionsSheetSplitPreview() {
                         ),
                     ),
                 ),
-                now = Instant.fromEpochMilliseconds(1_763_700_000_000L),
+                now = previewActionsNow,
                 onActionClick = {},
             )
         }

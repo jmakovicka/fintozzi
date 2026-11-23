@@ -7,6 +7,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BudgetBlotterTransactionItem
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
@@ -15,8 +16,10 @@ import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlin.time.Instant
@@ -75,6 +78,7 @@ internal class BudgetBlotterViewModel @AssistedInject constructor(
                 )
             }
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -88,7 +92,7 @@ private fun BudgetBlotterTransactionItem.toRowUiModel(
     val tx = entry.transaction
     val isTransfer = tx.toAccountId != null
     val accountLabel = if (isTransfer && entry.toAccount != null) {
-        "${entry.fromAccount.title} → ${entry.toAccount.title}"
+        BlotterFormatting.formatTransferTitle(entry.fromAccount.title, entry.toAccount.title)
     } else {
         entry.fromAccount.title
     }

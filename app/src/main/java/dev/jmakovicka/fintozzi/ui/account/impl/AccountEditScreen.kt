@@ -47,11 +47,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,7 +83,7 @@ internal fun AccountEditScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
 
     LaunchedEffect(uiState.isSaved) {
@@ -136,6 +137,9 @@ internal fun AccountEditScreenContent(
     var showTypePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    val isScrolled by remember(scrollState) {
+        derivedStateOf { scrollState.canScrollBackward }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -171,7 +175,7 @@ internal fun AccountEditScreenContent(
             windowInsets = WindowInsets(0),
         )
 
-        if (scrollState.canScrollBackward) {
+        if (isScrolled) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,

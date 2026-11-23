@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.ui.blotter.impl
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import kotlinx.coroutines.CancellationException
 
 /**
  * Offset-based [PagingSource] backed by [loadPage].
@@ -29,6 +30,8 @@ internal class BlotterPagingSource<T : Any>(
                 prevKey = prevKey,
                 nextKey = nextKey,
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             LoadResult.Error(e)
         }

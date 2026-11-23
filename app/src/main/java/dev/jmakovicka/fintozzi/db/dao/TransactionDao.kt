@@ -24,9 +24,6 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @Delete
     protected abstract suspend fun delete(transaction: Transaction)
 
-    @Query("DELETE FROM `Transaction` WHERE parentId = :transactionId")
-    protected abstract suspend fun deleteSplits(transactionId: TransactionId)
-
     private fun checkSplits(transaction: Transaction, splits: List<Transaction>) {
         // Do not check the splits if there are none.
         if (splits.isEmpty()) {
@@ -47,7 +44,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         // All splits must have the same 'datetime' as the parent transaction.
         val mismatchedSplitDatetime = splits.find { it.datetime != transaction.datetime }
         require(mismatchedSplitDatetime == null) {
-            "Split with fromAccountId (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's datetime (${transaction.datetime})."
+            "Split with datetime (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's datetime (${transaction.datetime})."
         }
 
         // The sum of split amounts must equal the parent transaction's amount.

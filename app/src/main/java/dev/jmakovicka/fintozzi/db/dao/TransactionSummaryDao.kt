@@ -174,7 +174,7 @@ abstract class TransactionSummaryDao {
     @Query(
         """
         SELECT balance FROM RunningBalance
-            WHERE accountId = :accountId AND (datetime < :datetime OR (datetime == :datetime AND transactionId <= :transactionId))
+            WHERE accountId = :accountId AND (datetime < :datetime OR (datetime = :datetime AND transactionId <= :transactionId))
             ORDER BY datetime DESC, transactionId DESC
             LIMIT 1
         """

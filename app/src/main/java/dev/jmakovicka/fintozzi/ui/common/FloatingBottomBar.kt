@@ -18,6 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
+private val FloatingBottomBarSlideSpec = spring<IntOffset>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
 /**
  * Scroll-aware floating bottom overlay pairing a bottom-start slot with a bottom-end action slot
  * (such as a standard FAB or FAB group).
@@ -31,16 +36,11 @@ fun FloatingBottomBar(
     leadingContent: @Composable () -> Unit = {},
     trailingContent: @Composable () -> Unit = {},
 ) {
-    val slideSpec = spring<IntOffset>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow,
-    )
-
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = slideInVertically(animationSpec = slideSpec) { it * 2 } + fadeIn(),
-        exit = slideOutVertically(animationSpec = slideSpec) { it * 2 } + fadeOut(),
+        enter = slideInVertically(animationSpec = FloatingBottomBarSlideSpec) { it * 2 } + fadeIn(),
+        exit = slideOutVertically(animationSpec = FloatingBottomBarSlideSpec) { it * 2 } + fadeOut(),
     ) {
         Row(
             modifier = Modifier

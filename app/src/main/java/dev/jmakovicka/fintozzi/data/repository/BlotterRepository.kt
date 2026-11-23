@@ -406,19 +406,23 @@ class BlotterRepository @Inject constructor(
         to: CurrencyId,
         date: LocalDate
     ): Double? {
-        val directRequest = ExchangeRateRequest(from, to)
-        rateCache[directRequest]?.let { rates ->
-            val rateDate = rates.headMap(date.plus(1, DateTimeUnit.DAY)).keys.lastOrNull()
-            if (rateDate != null) return rates[rateDate]
-        }
+        val nextDay = date.plus(1, DateTimeUnit.DAY)
+        val directRates = rateCache[ExchangeRateRequest(from, to)]
+        val directDate = directRates?.headMap(nextDay)?.keys?.lastOrNull()
+        val directRate = directDate?.let { directRates[it] }?.takeIf { it.isFinite() && it > 0.0 }
 
-        val inverseRequest = ExchangeRateRequest(to, from)
-        rateCache[inverseRequest]?.let { rates ->
-            val rateDate = rates.headMap(date.plus(1, DateTimeUnit.DAY)).keys.lastOrNull()
-            if (rateDate != null) return 1.0 / rates[rateDate]!!
-        }
+        val inverseRates = rateCache[ExchangeRateRequest(to, from)]
+        val inverseDate = inverseRates?.headMap(nextDay)?.keys?.lastOrNull()
+        val inverseRate = inverseDate?.let { inverseRates[it] }?.takeIf { it.isFinite() && it > 0.0 }
 
-        return null
+        return when {
+            directRate != null && inverseRate != null -> {
+                if (directDate >= inverseDate) directRate else 1.0 / inverseRate
+            }
+            directRate != null -> directRate
+            inverseRate != null -> 1.0 / inverseRate
+            else -> null
+        }
     }
 
     private suspend fun fetchRatesForRange(

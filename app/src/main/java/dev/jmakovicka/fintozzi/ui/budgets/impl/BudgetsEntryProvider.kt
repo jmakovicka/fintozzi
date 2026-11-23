@@ -1,12 +1,12 @@
 package dev.jmakovicka.fintozzi.ui.budgets.impl
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -89,7 +89,7 @@ internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder(
         val viewModel = hiltViewModel<BudgetTotalsViewModel, BudgetTotalsViewModel.Factory>(
             creationCallback = { factory -> factory.create(navKey = key) },
         )
-        val uiState by viewModel.uiState.collectAsState()
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val locale = LocalLocale.current.platformLocale
         val dateFormatter = remember(locale) {
             DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)

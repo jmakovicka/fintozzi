@@ -22,7 +22,7 @@ import kotlin.time.Instant
         ),
     ],
     indices = [
-        // Index for querying by account (performance for Account Blotter)
+        // Foreign keys
         Index(value = ["currencyId"]),
         Index(value = ["lastCategoryId"]),
     ]
