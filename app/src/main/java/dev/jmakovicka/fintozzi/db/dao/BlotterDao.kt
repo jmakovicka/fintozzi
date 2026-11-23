@@ -35,6 +35,21 @@ data class TransactionAttributeDetail(
     val value: String?,
 )
 
+data class ReportTransactionRow(
+    val id: TransactionId,
+    val datetime: Instant,
+    val fromAccountId: AccountId,
+    val toAccountId: AccountId?,
+    val fromAccountCurrencyId: CurrencyId,
+    val fromAmount: Long,
+    val originalCurrencyId: CurrencyId?,
+    val originalFromAmount: Long,
+    val categoryId: CategoryId?,
+    val payeeId: PayeeId?,
+    val projectId: ProjectId?,
+    val locationId: LocationId?,
+)
+
 @Dao
 interface BlotterDao {
     companion object {
@@ -228,6 +243,51 @@ interface BlotterDao {
         status: TransactionStatus?,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
+
+    @Query(
+        """
+        SELECT
+            `Transaction`.id,
+            `Transaction`.datetime,
+            `Transaction`.fromAccountId,
+            `Transaction`.toAccountId,
+            a1.currencyId AS fromAccountCurrencyId,
+            `Transaction`.fromAmount,
+            `Transaction`.originalCurrencyId,
+            `Transaction`.originalFromAmount,
+            `Transaction`.categoryId,
+            COALESCE(`Transaction`.payeeId, parent_tx.payeeId) AS payeeId,
+            `Transaction`.projectId,
+            COALESCE(`Transaction`.locationId, parent_tx.locationId) AS locationId
+        FROM `Transaction`
+        INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
+        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        WHERE
+            $V_FILTERED_BLOTTER_COMMON AND
+            `Transaction`.isSplitParent = 0 AND
+            a1.isIncludeIntoTotals = 1 AND
+            (:includeTransfers = 1 OR `Transaction`.toAccountId IS NULL) AND
+            (:accountId IS NULL OR `Transaction`.fromAccountId = :accountId)
+        """
+    )
+    suspend fun getFilteredTransactionsForReport(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasProjectFilter: Boolean,
+        projectIds: List<ProjectId>,
+        hasLocationFilter: Boolean,
+        locationIds: List<LocationId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        includeTransfers: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<ReportTransactionRow>
 
     @Query(
         """

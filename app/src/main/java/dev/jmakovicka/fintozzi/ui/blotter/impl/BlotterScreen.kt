@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
@@ -125,6 +126,7 @@ internal fun BlotterScreen(
     modifier: Modifier = Modifier,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = viewModel.isFilterEditable,
+    onNavigateBack: (() -> Unit)? = null,
 ) {
     val pagingItems = viewModel.items.collectAsLazyPagingItems()
     val total by viewModel.total.collectAsStateWithLifecycle()
@@ -196,6 +198,7 @@ internal fun BlotterScreen(
         now = now,
         accountTitle = selectedAccountTitle ?: initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
+        onNavigateBack = onNavigateBack,
         snackbarHostState = snackbarHostState,
         onTransactionClick = viewModel::selectTransaction,
         onSearchClick = {},
@@ -458,6 +461,7 @@ internal fun BlotterScreenContent(
     modifier: Modifier = Modifier,
     accountTitle: String? = null,
     isFilterEnabled: Boolean = true,
+    onNavigateBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -491,6 +495,16 @@ internal fun BlotterScreenContent(
             .nestedScroll(scrollVisibility.nestedScrollConnection),
     ) {
         TopAppBar(
+            navigationIcon = {
+                if (onNavigateBack != null) {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.totals_breakdown_back),
+                        )
+                    }
+                }
+            },
             title = {
                 Text(
                     text = headingTitle,
@@ -648,24 +662,27 @@ private data class ActiveFilterChipModel(
 )
 
 @Composable
-private fun ActiveFilterChipRow(
+internal fun ActiveFilterChipRow(
     filter: BlotterFilterCriteria,
     options: BlotterFilterOptions,
     dateFormatter: DateTimeFormatter,
     onEditPage: (BlotterFilterPage) -> Unit,
     onUpdateFilter: (BlotterFilterCriteria) -> Unit,
     onClearAll: () -> Unit,
+    showPeriodFilter: Boolean = true,
 ) {
     val chips = buildList {
-        filter.period?.let { period ->
-            add(
-                ActiveFilterChipModel(
-                    key = "period",
-                    label = formatPeriodLabel(period, dateFormatter),
-                    page = BlotterFilterPage.PERIOD,
-                    onRemove = { onUpdateFilter(filter.copy(period = null)) },
-                ),
-            )
+        if (showPeriodFilter) {
+            filter.period?.let { period ->
+                add(
+                    ActiveFilterChipModel(
+                        key = "period",
+                        label = formatPeriodLabel(period, dateFormatter),
+                        page = BlotterFilterPage.PERIOD,
+                        onRemove = { onUpdateFilter(filter.copy(period = null)) },
+                    ),
+                )
+            }
         }
         filter.accountId?.let { id ->
             val label = options.accounts.firstOrNull { it.id == id }?.title

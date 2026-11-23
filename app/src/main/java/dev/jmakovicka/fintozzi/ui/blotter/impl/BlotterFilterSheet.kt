@@ -112,6 +112,7 @@ internal fun BlotterFilterBottomSheet(
     currentFilter: BlotterFilterCriteria,
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
+    showPeriodFilter: Boolean = true,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -120,6 +121,7 @@ internal fun BlotterFilterBottomSheet(
             initialFilter = currentFilter,
             options = options,
             initialPage = initialPage,
+            showPeriodFilter = showPeriodFilter,
             onApply = onApply,
             onDismiss = onDismiss,
         )
@@ -131,12 +133,21 @@ internal fun BlotterFilterSheetContent(
     initialFilter: BlotterFilterCriteria,
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
+    showPeriodFilter: Boolean = true,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by remember(initialFilter) { mutableStateOf(initialFilter) }
-    var currentPage by remember(initialPage) { mutableStateOf(initialPage) }
+    var currentPage by remember(initialPage, showPeriodFilter) {
+        mutableStateOf(
+            if (!showPeriodFilter && initialPage == BlotterFilterPage.PERIOD) {
+                BlotterFilterPage.OVERVIEW
+            } else {
+                initialPage
+            },
+        )
+    }
 
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
@@ -158,6 +169,7 @@ internal fun BlotterFilterSheetContent(
                 draft = draft,
                 options = options,
                 dateFormatter = dateFormatter,
+                showPeriodFilter = showPeriodFilter,
                 onOpenPage = { currentPage = it },
                 onUpdateDraft = { draft = it },
                 onClearAll = { draft = BlotterFilterCriteria.EMPTY },
@@ -314,6 +326,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     draft: BlotterFilterCriteria,
     options: BlotterFilterOptions,
     dateFormatter: DateTimeFormatter,
+    showPeriodFilter: Boolean,
     onOpenPage: (BlotterFilterPage) -> Unit,
     onUpdateDraft: (BlotterFilterCriteria) -> Unit,
     onClearAll: () -> Unit,
@@ -377,14 +390,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             .weight(1f, fill = false)
             .verticalScroll(rememberScrollState()),
     ) {
-        FilterOverviewRow(
-            icon = Icons.Default.CalendarMonth,
-            label = stringResource(R.string.blotter_filter_period),
-            value = periodSummary ?: noFilterLabel,
-            isActive = periodSummary != null,
-            onClick = { onOpenPage(BlotterFilterPage.PERIOD) },
-            onClear = { onUpdateDraft(draft.copy(period = null)) },
-        )
+        if (showPeriodFilter) {
+            FilterOverviewRow(
+                icon = Icons.Default.CalendarMonth,
+                label = stringResource(R.string.blotter_filter_period),
+                value = periodSummary ?: noFilterLabel,
+                isActive = periodSummary != null,
+                onClick = { onOpenPage(BlotterFilterPage.PERIOD) },
+                onClear = { onUpdateDraft(draft.copy(period = null)) },
+            )
+        }
         FilterOverviewRow(
             icon = Icons.Default.AccountBalance,
             label = stringResource(R.string.blotter_filter_account),

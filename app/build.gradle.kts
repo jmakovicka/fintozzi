@@ -81,6 +81,8 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.paging.runtime.ktx)
     implementation(libs.androidx.paging.compose)
+    implementation(libs.vico.compose)
+    implementation(libs.vico.compose.m3)
 
     ksp(libs.androidx.room3.compiler)
     implementation(libs.androidx.room3.runtime)

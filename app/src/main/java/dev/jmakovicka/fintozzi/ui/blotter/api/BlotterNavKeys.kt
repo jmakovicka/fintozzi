@@ -30,6 +30,74 @@ data class AccountBlotterNavKey(
 ) : NavigationSuiteNavKey
 
 @Serializable
+data class FilteredBlotterNavKey(
+    val title: String? = null,
+    val periodPreset: PeriodPreset? = null,
+    val customStartDateIso: String? = null,
+    val customEndDateIso: String? = null,
+    val accountId: Long? = null,
+    val currencyId: Long? = null,
+    val categoryIds: List<Long> = emptyList(),
+    val payeeIds: List<Long> = emptyList(),
+    val projectIds: List<Long> = emptyList(),
+    val locationIds: List<Long> = emptyList(),
+    val noteQuery: String? = null,
+    val status: TransactionStatus? = null,
+) : NavKey {
+
+    fun toFilterCriteria(): BlotterFilterCriteria {
+        val period = when {
+            periodPreset != null && periodPreset != PeriodPreset.CUSTOM -> {
+                BlotterPeriod.Preset(periodPreset)
+            }
+            customStartDateIso != null && customEndDateIso != null -> {
+                BlotterPeriod.Custom(
+                    startDate = LocalDate.parse(customStartDateIso),
+                    endDate = LocalDate.parse(customEndDateIso),
+                )
+            }
+            else -> null
+        }
+
+        return BlotterFilterCriteria(
+            period = period,
+            accountId = accountId?.let(::AccountId),
+            currencyId = currencyId?.let(::CurrencyId),
+            categoryIds = categoryIds.map(::CategoryId).toSet(),
+            payeeIds = payeeIds.map(::PayeeId).toSet(),
+            projectIds = projectIds.map(::ProjectId).toSet(),
+            locationIds = locationIds.map(::LocationId).toSet(),
+            noteQuery = noteQuery,
+            status = status,
+        )
+    }
+
+    companion object {
+        fun from(
+            criteria: BlotterFilterCriteria,
+            title: String? = null,
+        ): FilteredBlotterNavKey {
+            val preset = (criteria.period as? BlotterPeriod.Preset)?.preset
+            val custom = criteria.period as? BlotterPeriod.Custom
+            return FilteredBlotterNavKey(
+                title = title,
+                periodPreset = preset,
+                customStartDateIso = custom?.startDate?.toString(),
+                customEndDateIso = custom?.endDate?.toString(),
+                accountId = criteria.accountId?.value,
+                currencyId = criteria.currencyId?.value,
+                categoryIds = criteria.categoryIds.map { it.value }.sorted(),
+                payeeIds = criteria.payeeIds.map { it.value }.sorted(),
+                projectIds = criteria.projectIds.map { it.value }.sorted(),
+                locationIds = criteria.locationIds.map { it.value }.sorted(),
+                noteQuery = criteria.normalizedNoteQuery,
+                status = criteria.status,
+            )
+        }
+    }
+}
+
+@Serializable
 enum class TransactionEditorMode {
     TRANSACTION,
     TRANSFER,

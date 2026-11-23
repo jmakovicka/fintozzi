@@ -239,11 +239,15 @@ internal class BlotterViewModel @AssistedInject constructor(
     locationDao: LocationDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
     @Assisted fixedAccountId: Long?,
+    @Assisted initialFilter: BlotterFilterCriteria,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        fun create(fixedAccountId: Long?): BlotterViewModel
+        fun create(
+            fixedAccountId: Long?,
+            initialFilter: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
+        ): BlotterViewModel
     }
 
     private val lockedAccountId: AccountId? = fixedAccountId?.let(::AccountId)
@@ -259,7 +263,7 @@ internal class BlotterViewModel @AssistedInject constructor(
     val uiEvents: SharedFlow<BlotterUiEvent> = _uiEvents.asSharedFlow()
 
     private val _filter = MutableStateFlow(
-        lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: BlotterFilterCriteria.EMPTY,
+        lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: initialFilter,
     )
     val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
 

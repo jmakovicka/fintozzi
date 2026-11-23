@@ -14,10 +14,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
@@ -36,6 +38,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
             fixedAccountId = key.accountId,
             initialAccountTitle = key.accountTitle,
             isFilterEnabled = false,
+        )
+    }
+    entry<FilteredBlotterNavKey> { key ->
+        BlotterDestination(
+            navigator = navigator,
+            initialFilter = key.toFilterCriteria(),
+            initialAccountTitle = key.title,
+            isFilterEnabled = true,
+            onNavigateBack = navigator::navigateBack,
         )
     }
     entry<TransactionEditNavKey> { key ->
@@ -95,16 +106,24 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
 private fun BlotterDestination(
     navigator: Navigator,
     fixedAccountId: Long? = null,
+    initialFilter: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = true,
+    onNavigateBack: (() -> Unit)? = null,
 ) {
     val viewModel = hiltViewModel<BlotterViewModel, BlotterViewModel.Factory>(
-        creationCallback = { factory -> factory.create(fixedAccountId = fixedAccountId) },
+        creationCallback = { factory ->
+            factory.create(
+                fixedAccountId = fixedAccountId,
+                initialFilter = initialFilter,
+            )
+        },
     )
     BlotterScreen(
         viewModel = viewModel,
         initialAccountTitle = initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
+        onNavigateBack = onNavigateBack,
         onEditTransactionClick = { txId ->
             navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
         },

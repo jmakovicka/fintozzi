@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.reports.impl
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -7,12 +8,50 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.data.reports.BarReportKind
+import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
+import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+import dev.jmakovicka.fintozzi.ui.reports.api.BarReportNavKey
 import dev.jmakovicka.fintozzi.ui.reports.api.ReportsNavKey
 
-internal fun EntryProviderScope<NavKey>.reportsEntryBuilder() {
+internal fun EntryProviderScope<NavKey>.reportsEntryBuilder(
+    navigator: Navigator,
+) {
     entry<ReportsNavKey> {
-        // TODO: ReportsScreen()
+        ReportsScreen(
+            onOpenReport = { kind ->
+                navigator.navigate(BarReportNavKey.from(kind = kind))
+            },
+        )
+    }
+    entry<BarReportNavKey> { key ->
+        val viewModel = hiltViewModel<BarReportViewModel, BarReportViewModel.Factory>(
+            creationCallback = { factory -> factory.create(navKey = key) },
+        )
+        BarReportScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+            onOpenSubCategories = { item, mode, filter ->
+                navigator.navigate(
+                    BarReportNavKey.from(
+                        kind = BarReportKind.BY_CATEGORY,
+                        criteria = filter,
+                        parentCategoryId = item.entityId,
+                        parentCategoryTitle = item.label,
+                        initialMode = mode,
+                    ),
+                )
+            },
+            onOpenFilteredBlotter = { criteria, title ->
+                navigator.navigate(
+                    FilteredBlotterNavKey.from(
+                        criteria = criteria,
+                        title = title,
+                    ),
+                )
+            },
+        )
     }
 }
 
@@ -22,7 +61,7 @@ object ReportsModule {
 
     @IntoSet
     @Provides
-    fun provideReportsEntryBuilder(): EntryProviderInstaller = { _ ->
-        reportsEntryBuilder()
+    fun provideReportsEntryBuilder(): EntryProviderInstaller = { navigator ->
+        reportsEntryBuilder(navigator)
     }
 }

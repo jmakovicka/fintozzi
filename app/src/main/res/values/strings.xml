@@ -446,4 +446,36 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+
+    <!-- Reports -->
+    <string name="reports_title">Reports</string>
+    <string name="report_by_period_title">By period</string>
+    <string name="report_by_period_description">Compare income and expenses across recent days, weeks, and months</string>
+    <string name="report_by_category_title">By category</string>
+    <string name="report_by_category_description">Breakdown by top-level categories with subcategory drill-down</string>
+    <string name="report_by_payee_title">By payee</string>
+    <string name="report_by_payee_description">Spending and income grouped by payee</string>
+    <string name="report_by_location_title">By location</string>
+    <string name="report_by_location_description">Spending and income grouped by location</string>
+    <string name="report_by_project_title">By project</string>
+    <string name="report_by_project_description">Spending and income grouped by project</string>
+    <string name="report_mode_both">Both</string>
+    <string name="report_mode_expense">Expense</string>
+    <string name="report_mode_income">Income</string>
+    <string name="report_mode_summary">Net</string>
+    <string name="report_summary_income">Income</string>
+    <string name="report_summary_expense">Expense</string>
+    <string name="report_summary_net">Net</string>
+    <string name="report_breakdown_header">Breakdown</string>
+    <string name="report_subcategories_badge">Subcategories</string>
+    <string name="report_missing_exchange_rates">Some transactions were excluded because no exchange rate to %1$s was found.</string>
+    <string name="report_empty_title">No report data</string>
+    <string name="report_empty_subtitle">No transactions match the current report filters.</string>
+    <string name="report_empty_filtered_action">Clear filters</string>
+    <string name="report_navigate_back">Back</string>
+    <string name="report_filter">Filter report</string>
+    <plurals name="report_transaction_count">
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
 </resources>
