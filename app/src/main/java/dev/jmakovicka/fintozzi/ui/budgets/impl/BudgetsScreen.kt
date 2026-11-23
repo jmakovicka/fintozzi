@@ -77,6 +77,7 @@ import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -410,7 +411,7 @@ private fun BudgetListRow(
                 if (dateCaption != null) {
                     Text(
                         text = dateCaption,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -418,14 +419,14 @@ private fun BudgetListRow(
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = scopeLine,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -438,7 +439,7 @@ private fun BudgetListRow(
             ) {
                 Text(
                     text = item.formattedBalanceAmount,
-                    style = MaterialTheme.typography.titleSmall.copy(
+                    style = MaterialTheme.typography.titleSmall.increaseFontSize().copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
@@ -448,7 +449,7 @@ private fun BudgetListRow(
                 )
                 Text(
                     text = "${item.formattedSpentAmount} / ${item.formattedTargetAmount}",
-                    style = MaterialTheme.typography.bodySmall.copy(
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                         fontFeatureSettings = "tnum",
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

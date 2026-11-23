@@ -53,6 +53,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -151,14 +152,14 @@ internal fun BlotterActionsSheetContent(
                 ) {
                     Text(
                         text = headline,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = formattedDateTime,
-                        style = MaterialTheme.typography.bodySmall.copy(
+                        style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                             fontWeight = if (isFuture) FontWeight.Medium else FontWeight.Normal,
                         ),
                         color = if (isFuture) {
@@ -177,7 +178,7 @@ internal fun BlotterActionsSheetContent(
                 ) {
                     Text(
                         text = transaction.formattedPrimaryAmount,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize().copy(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -197,7 +198,7 @@ internal fun BlotterActionsSheetContent(
                         )
                         Text(
                             text = stringResource(transaction.status.labelRes()),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -309,7 +310,7 @@ internal fun BlotterActionsSheetContent(
                             )
                             Text(
                                 text = stringResource(R.string.blotter_info_splits),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.increaseFontSize(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             transaction.splits.forEach { split ->
@@ -322,7 +323,7 @@ internal fun BlotterActionsSheetContent(
                                 ) {
                                     Text(
                                         text = split.label ?: stringResource(R.string.blotter_no_category),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                                         color = if (split.label != null) {
                                             MaterialTheme.colorScheme.onSurface
                                         } else {
@@ -334,7 +335,7 @@ internal fun BlotterActionsSheetContent(
                                     )
                                     Text(
                                         text = split.formattedAmount,
-                                        style = MaterialTheme.typography.bodySmall.copy(
+                                        style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                                             fontWeight = FontWeight.Medium,
                                             fontFeatureSettings = "tnum",
                                         ),
@@ -352,7 +353,7 @@ internal fun BlotterActionsSheetContent(
             if (transaction.note != null) {
                 Text(
                     text = transaction.note,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -450,7 +451,7 @@ private fun TransactionInfoDetailRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -462,7 +463,7 @@ private fun TransactionInfoDetailRow(
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall.copy(
+                style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                     fontWeight = FontWeight.Medium,
                     fontFeatureSettings = if (isTabularValue) "tnum" else null,
                 ),
@@ -475,7 +476,7 @@ private fun TransactionInfoDetailRow(
             if (trailingAmount != null) {
                 Text(
                     text = trailingAmount,
-                    style = MaterialTheme.typography.bodySmall.copy(
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                         fontWeight = FontWeight.Medium,
                         fontFeatureSettings = "tnum",
                     ),

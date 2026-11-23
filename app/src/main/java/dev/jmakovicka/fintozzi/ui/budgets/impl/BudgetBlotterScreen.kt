@@ -61,6 +61,7 @@ import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -347,12 +348,12 @@ private fun SummaryMetricColumn(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.increaseFontSize(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall.copy(
+            style = MaterialTheme.typography.titleSmall.increaseFontSize().copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),
@@ -400,7 +401,7 @@ private fun BudgetBlotterTransactionRow(
         ) {
             Text(
                 text = displayTitle,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.increaseFontSize(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -408,7 +409,7 @@ private fun BudgetBlotterTransactionRow(
             if (row.subtitle != null) {
                 Text(
                     text = row.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -416,7 +417,7 @@ private fun BudgetBlotterTransactionRow(
             }
             Text(
                 text = "${row.accountLabel} · $formattedDateTime",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.increaseFontSize(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -425,7 +426,7 @@ private fun BudgetBlotterTransactionRow(
 
         Text(
             text = row.formattedAmount,
-            style = MaterialTheme.typography.titleSmall.copy(
+            style = MaterialTheme.typography.titleSmall.increaseFontSize().copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),

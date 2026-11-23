@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -139,7 +140,7 @@ internal fun BudgetActionsSheetContent(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -150,7 +151,7 @@ internal fun BudgetActionsSheetContent(
                             if (budget.isRecurring) add("#${budget.recurNum + 1}")
                             if (formattedDateRange != null) add(formattedDateRange)
                         }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -163,7 +164,7 @@ internal fun BudgetActionsSheetContent(
                 ) {
                     Text(
                         text = budget.formattedBalanceAmount,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize().copy(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -173,7 +174,7 @@ internal fun BudgetActionsSheetContent(
                     )
                     Text(
                         text = "${budget.formattedSpentAmount} / ${budget.formattedTargetAmount}",
-                        style = MaterialTheme.typography.bodySmall.copy(
+                        style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
                             fontFeatureSettings = "tnum",
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -262,13 +263,13 @@ private fun BudgetInfoDetailRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(0.32f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(0.68f),

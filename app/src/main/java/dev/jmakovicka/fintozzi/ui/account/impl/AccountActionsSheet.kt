@@ -44,6 +44,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import kotlin.time.Instant
 
 internal enum class AccountQuickAction {
@@ -122,14 +123,14 @@ internal fun AccountActionsSheetContent(
                 ) {
                     Text(
                         text = account.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -142,7 +143,7 @@ internal fun AccountActionsSheetContent(
                 ) {
                     Text(
                         text = account.formattedPrimaryAmount,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleMedium.increaseFontSize().copy(
                             fontWeight = if (isAmountMuted) FontWeight.Medium else FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
@@ -153,7 +154,7 @@ internal fun AccountActionsSheetContent(
                     if (account.currencyName != null) {
                         Text(
                             text = account.currencyName,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -166,7 +167,7 @@ internal fun AccountActionsSheetContent(
             if (account.note != null) {
                 Text(
                     text = account.note,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )

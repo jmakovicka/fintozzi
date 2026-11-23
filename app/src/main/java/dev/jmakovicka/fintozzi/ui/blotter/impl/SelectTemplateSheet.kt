@@ -54,6 +54,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +116,7 @@ internal fun SelectTemplateSheetContent(
         ) {
             Text(
                 text = stringResource(R.string.blotter_new_from_template),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.increaseFontSize(),
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
@@ -139,7 +140,7 @@ internal fun SelectTemplateSheetContent(
             )
             Text(
                 text = stringResource(R.string.blotter_template_picker_hint),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
@@ -289,7 +290,7 @@ private fun BlotterTemplateRow(
             if (template.subtitle != null) {
                 Text(
                     text = template.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
