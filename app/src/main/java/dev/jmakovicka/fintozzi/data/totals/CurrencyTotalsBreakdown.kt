@@ -47,5 +47,32 @@ data class CurrencyTotalsBreakdown(
             compareByDescending<CurrencyTotalEntry> { it.isHomeCurrency }
                 .thenBy { it.currency.name.lowercase() }
                 .thenBy { it.currency.id.value }
+
+        fun fromEntries(
+            entries: List<CurrencyTotalEntry>,
+            homeCurrency: Currency,
+        ): CurrencyTotalsBreakdown {
+            val sorted = entries.sortedWith(ENTRY_COMPARATOR)
+            val missingCurrencies = sorted
+                .filter { !it.isHomeCurrency && it.convertedAmount == null }
+                .map { it.currency }
+
+            val homeTotal = if (missingCurrencies.isNotEmpty()) {
+                HomeTotalSummary.MissingExchangeRates(
+                    homeCurrency = homeCurrency,
+                    missingCurrencies = missingCurrencies,
+                )
+            } else {
+                HomeTotalSummary.Value(
+                    amount = sorted.sumOf { it.convertedAmount ?: 0L },
+                    currency = homeCurrency,
+                )
+            }
+
+            return CurrencyTotalsBreakdown(
+                entries = sorted,
+                homeTotal = homeTotal,
+            )
+        }
     }
 }

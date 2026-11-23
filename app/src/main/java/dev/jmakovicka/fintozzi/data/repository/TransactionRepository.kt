@@ -83,15 +83,19 @@ class TransactionRepository @Inject constructor(
     private val transactionAttributeDao: TransactionAttributeDao,
     private val exchangeRateDao: CurrencyExchangeRateDao,
 ) {
+    private suspend fun resolveParentTransaction(transactionId: TransactionId): Transaction? {
+        val raw = transactionDao.getTransaction(transactionId) ?: return null
+        return raw.parentId?.let { parentId ->
+            transactionDao.getTransaction(parentId)
+        } ?: raw
+    }
+
     /**
      * Loads a transaction (redirecting a split child to its parent, matching Financisto) together
      * with its splits and transaction attributes.
      */
     suspend fun loadTransactionForEdit(transactionId: TransactionId): LoadedTransactionForEdit? {
-        val raw = transactionDao.getTransaction(transactionId) ?: return null
-        val parent = raw.parentId?.let { parentId ->
-            transactionDao.getTransaction(parentId)
-        } ?: raw
+        val parent = resolveParentTransaction(transactionId) ?: return null
 
         val splits = transactionDao.getSplitsForTransaction(parent.id)
         val allIds = buildList(splits.size + 1) {
@@ -226,10 +230,7 @@ class TransactionRepository @Inject constructor(
     suspend fun deleteTransaction(transactionId: TransactionId): Boolean =
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction false
-                val target = raw.parentId?.let { parentId ->
-                    transactionDao.getTransaction(parentId)
-                } ?: raw
+                val target = resolveParentTransaction(transactionId) ?: return@immediateTransaction false
                 transactionDao.deleteTransaction(target) > 0
             }
         }
@@ -286,10 +287,7 @@ class TransactionRepository @Inject constructor(
         now: Instant = Clock.System.now(),
     ): CreatedFromTemplate? = database.useWriterConnection { transactor ->
         transactor.immediateTransaction {
-            val raw = transactionDao.getTransaction(templateId) ?: return@immediateTransaction null
-            val parent = raw.parentId?.let { parentId ->
-                transactionDao.getTransaction(parentId)
-            } ?: raw
+            val parent = resolveParentTransaction(templateId) ?: return@immediateTransaction null
             val createdId = copyTransactionInternal(
                 parent = parent,
                 targetType = TransactionType.REGULAR,
@@ -310,10 +308,7 @@ class TransactionRepository @Inject constructor(
         now: Instant,
     ): TransactionId? = database.useWriterConnection { transactor ->
         transactor.immediateTransaction {
-            val raw = transactionDao.getTransaction(transactionId) ?: return@immediateTransaction null
-            val parent = raw.parentId?.let { parentId ->
-                transactionDao.getTransaction(parentId)
-            } ?: raw
+            val parent = resolveParentTransaction(transactionId) ?: return@immediateTransaction null
             copyTransactionInternal(
                 parent = parent,
                 targetType = targetType,

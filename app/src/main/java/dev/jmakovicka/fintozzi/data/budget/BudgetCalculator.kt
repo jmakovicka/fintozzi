@@ -2,9 +2,9 @@ package dev.jmakovicka.fintozzi.data.budget
 
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
-import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
+import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.dao.BudgetTransactionSlice
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -21,7 +21,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.math.abs
-import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 enum class BudgetSortOrder {
@@ -304,7 +303,7 @@ object BudgetCalculator {
         exchangeRates: List<CurrencyExchangeRate>,
     ): CurrencyTotalsBreakdown {
         if (currencies.isEmpty() || computedBudgets.isEmpty()) {
-            val homeCurrency = resolveHomeCurrency(emptyList(), currencies)
+            val homeCurrency = TotalsCalculatorUtils.resolveHomeCurrency(currencies)
             return if (homeCurrency != null) {
                 CurrencyTotalsBreakdown(
                     entries = emptyList(),
@@ -316,70 +315,21 @@ object BudgetCalculator {
         }
 
         val withCurrency = computedBudgets.filter { it.effectiveCurrency != null }
-        val homeCurrency = resolveHomeCurrency(withCurrency.mapNotNull { it.effectiveCurrency }, currencies)
-            ?: return CurrencyTotalsBreakdown.EMPTY
+        val homeCurrency = TotalsCalculatorUtils.resolveHomeCurrency(
+            currencies = currencies,
+            preferredCurrencies = withCurrency.mapNotNull { it.effectiveCurrency },
+        ) ?: return CurrencyTotalsBreakdown.EMPTY
 
-        if (withCurrency.isEmpty()) {
-            return CurrencyTotalsBreakdown(
-                entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
-            )
-        }
-
-        val latestRates = buildLatestRateMap(exchangeRates)
-        val entries = withCurrency
-            .groupBy { it.effectiveCurrency!!.id }
-            .map { (currencyId, groupBudgets) ->
-                val currency = currencies[currencyId]
-                    ?: groupBudgets.first().effectiveCurrency
-                    ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
-                val nativeBalance = groupBudgets.sumOf { it.balance }
-                val isHome = currencyId == homeCurrency.id
-                if (isHome) {
-                    CurrencyTotalEntry(
-                        currency = currency,
-                        amount = nativeBalance,
-                        itemCount = groupBudgets.size,
-                        isHomeCurrency = true,
-                        convertedAmount = nativeBalance,
-                        exchangeRate = null,
-                    )
-                } else {
-                    val rate = findLatestRate(latestRates, currencyId, homeCurrency.id)
-                    val convertedAmount = rate?.let { r ->
-                        groupBudgets.sumOf { (it.balance * r).roundToLong() }
-                    }
-                    CurrencyTotalEntry(
-                        currency = currency,
-                        amount = nativeBalance,
-                        itemCount = groupBudgets.size,
-                        isHomeCurrency = false,
-                        convertedAmount = convertedAmount,
-                        exchangeRate = rate,
-                    )
-                }
-            }
-            .sortedWith(CurrencyTotalsBreakdown.ENTRY_COMPARATOR)
-
-        val missingCurrencies = entries
-            .filter { !it.isHomeCurrency && it.convertedAmount == null }
-            .map { it.currency }
-
-        val homeTotal = if (missingCurrencies.isNotEmpty()) {
-            HomeTotalSummary.MissingExchangeRates(
-                homeCurrency = homeCurrency,
-                missingCurrencies = missingCurrencies,
-            )
-        } else {
-            HomeTotalSummary.Value(
-                amount = entries.sumOf { it.convertedAmount ?: 0L },
-                currency = homeCurrency,
-            )
-        }
-
-        return CurrencyTotalsBreakdown(
-            entries = entries,
-            homeTotal = homeTotal,
+        return TotalsCalculatorUtils.calculateTotalsBreakdown(
+            items = withCurrency,
+            currencies = currencies,
+            exchangeRates = exchangeRates,
+            homeCurrency = homeCurrency,
+            currencyIdSelector = { it.effectiveCurrency!!.id },
+            amountSelector = { it.balance },
+            fallbackCurrencyProvider = { id, group ->
+                group.first().effectiveCurrency ?: CurrencyTotalsBreakdown.fallbackCurrency(id)
+            },
         )
     }
 
@@ -412,55 +362,5 @@ object BudgetCalculator {
         targetCurrencyId != null -> accountsById[accountId]?.currencyId == targetCurrencyId
         targetAccountId != null -> accountId == targetAccountId
         else -> true
-    }
-
-    private fun resolveHomeCurrency(
-        budgetCurrencies: List<Currency>,
-        currencies: Map<CurrencyId, Currency>,
-    ): Currency? {
-        val defaultCurrency = currencies.values
-            .filter { it.isDefault }
-            .minWithOrNull(compareBy<Currency> { it.sortOrder }.thenBy { it.id.value })
-        if (defaultCurrency != null) return defaultCurrency
-
-        val distinctBudgetCurrencies = budgetCurrencies.distinctBy { it.id }
-        if (distinctBudgetCurrencies.size == 1) {
-            return distinctBudgetCurrencies.first()
-        }
-
-        return currencies.values
-            .minWithOrNull(compareBy<Currency> { it.sortOrder }.thenBy { it.id.value })
-    }
-
-    private fun buildLatestRateMap(
-        exchangeRates: List<CurrencyExchangeRate>,
-    ): Map<Pair<CurrencyId, CurrencyId>, CurrencyExchangeRate> {
-        val latest = HashMap<Pair<CurrencyId, CurrencyId>, CurrencyExchangeRate>()
-        for (rate in exchangeRates) {
-            val key = rate.fromCurrencyId to rate.toCurrencyId
-            val existing = latest[key]
-            if (existing == null || rate.rateDate > existing.rateDate) {
-                latest[key] = rate
-            }
-        }
-        return latest
-    }
-
-    private fun findLatestRate(
-        latestRates: Map<Pair<CurrencyId, CurrencyId>, CurrencyExchangeRate>,
-        from: CurrencyId,
-        to: CurrencyId,
-    ): Double? {
-        val direct = latestRates[from to to]?.takeIf { it.rate.isFinite() && it.rate > 0.0 }
-        val inverse = latestRates[to to from]?.takeIf { it.rate.isFinite() && it.rate > 0.0 }
-
-        return when {
-            direct != null && inverse != null -> {
-                if (direct.rateDate >= inverse.rateDate) direct.rate else 1.0 / inverse.rate
-            }
-            direct != null -> direct.rate
-            inverse != null -> 1.0 / inverse.rate
-            else -> null
-        }
     }
 }

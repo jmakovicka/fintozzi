@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.account.AccountTotalCalculator
 import dev.jmakovicka.fintozzi.data.account.AccountsTotalResult
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.AccountRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -88,11 +89,7 @@ internal class AccountViewModel @Inject constructor(
     ) { accounts, currencies, exchangeRates ->
         val currencyById = currencies.associateBy { it.id }
 
-        val sortedAccounts = accounts.sortedWith(
-            compareByDescending<Account> { it.isActive }
-                .thenByDescending { it.sortOrder }
-                .thenBy { it.title.lowercase() }
-        )
+        val sortedAccounts = accounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
 
         val items = sortedAccounts.map { account ->
             account.toUiModel(currencyById[account.currencyId])

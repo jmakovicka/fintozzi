@@ -106,68 +106,51 @@ abstract class TransactionSummaryDao {
         recalculateLastTransactionDatetime(accountId)
     }
 
-    protected suspend fun onTransactionCreated(transaction: Transaction) {
+    private suspend fun forEachAffectedBalanceEntry(
+        transaction: Transaction,
+        action: suspend (
+            accountId: AccountId,
+            transactionId: TransactionId,
+            datetime: Instant,
+            amount: Long,
+        ) -> Unit,
+    ) {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
         if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
             // Combine fromAmount and toAmount to avoid (accountId, transactionId) PK collision in RunningBalance
-            applyBalanceEntry(
+            action(
                 transaction.fromAccountId,
                 transaction.id,
                 transaction.datetime,
-                transaction.fromAmount + transaction.toAmount
+                transaction.fromAmount + transaction.toAmount,
             )
             return
         }
         if (transaction.parentId == null) {
-            applyBalanceEntry(
+            action(
                 transaction.fromAccountId,
                 transaction.id,
                 transaction.datetime,
-                transaction.fromAmount
+                transaction.fromAmount,
             )
         }
         transaction.toAccountId?.let { toId ->
-            applyBalanceEntry(
+            action(
                 toId,
                 transaction.id,
                 transaction.datetime,
-                transaction.toAmount
+                transaction.toAmount,
             )
         }
     }
 
-    protected suspend fun onTransactionDeleted(transaction: Transaction) {
-        if (transaction.type != TransactionType.REGULAR) {
-            return
-        }
-        if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
-            revertBalanceEntry(
-                transaction.fromAccountId,
-                transaction.id,
-                transaction.datetime,
-                transaction.fromAmount + transaction.toAmount
-            )
-            return
-        }
-        if (transaction.parentId == null) {
-            revertBalanceEntry(
-                transaction.fromAccountId,
-                transaction.id,
-                transaction.datetime,
-                transaction.fromAmount
-            )
-        }
-        transaction.toAccountId?.let { toId ->
-            revertBalanceEntry(
-                toId,
-                transaction.id,
-                transaction.datetime,
-                transaction.toAmount
-            )
-        }
-    }
+    protected suspend fun onTransactionCreated(transaction: Transaction) =
+        forEachAffectedBalanceEntry(transaction, ::applyBalanceEntry)
+
+    protected suspend fun onTransactionDeleted(transaction: Transaction) =
+        forEachAffectedBalanceEntry(transaction, ::revertBalanceEntry)
 
     // Queries for running_balance
 

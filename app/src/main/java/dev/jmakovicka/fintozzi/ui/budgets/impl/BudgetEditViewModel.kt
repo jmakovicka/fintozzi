@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurInterval
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurPeriod
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BudgetDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
@@ -405,38 +406,19 @@ class BudgetEditViewModel @AssistedInject constructor(
     private fun filterAccounts(
         allAccounts: List<Account>,
         pinnedAccountId: AccountId?,
-    ): List<Account> = allAccounts
-        .filter { it.isActive || it.id == pinnedAccountId }
-        .sortedWith(
-            compareByDescending<Account> { it.isActive }
-                .thenByDescending { it.sortOrder }
-                .thenBy { it.title.lowercase() },
-        )
+    ): List<Account> = EntityFilterUtils
+        .filterVisibleAccounts(allAccounts, setOfNotNull(pinnedAccountId))
+        .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
 
     private fun filterCategories(
         allCategories: List<Category>,
         pinnedCategoryIds: Set<CategoryId>,
-    ): List<Category> {
-        val byId = allCategories.associateBy { it.id }
-        val keptIds = HashSet<CategoryId>()
-        for (cat in allCategories) {
-            if (cat.isActive || cat.id in pinnedCategoryIds) {
-                var current: Category? = cat
-                while (current != null && keptIds.add(current.id)) {
-                    current = current.parentId?.let { byId[it] }
-                }
-            }
-        }
-        return allCategories.filter { it.id in keptIds }
-    }
+    ): List<Category> = EntityFilterUtils.filterVisibleCategories(allCategories, pinnedCategoryIds)
 
     private fun filterProjects(
         allProjects: List<Project>,
         pinnedProjectIds: Set<ProjectId>,
-    ): List<Project> = allProjects
-        .filter { it.isActive || it.id in pinnedProjectIds }
-        .sortedWith(
-            compareBy<Project> { it.sortOrder }
-                .thenBy { it.title.orEmpty().lowercase() },
-        )
+    ): List<Project> = EntityFilterUtils
+        .filterVisibleProjects(allProjects, pinnedProjectIds)
+        .sortedWith(EntityFilterUtils.PROJECT_COMPARATOR)
 }

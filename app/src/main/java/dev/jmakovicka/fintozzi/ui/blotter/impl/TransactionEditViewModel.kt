@@ -8,6 +8,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
@@ -603,11 +604,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             )
         }
 
-        val sortedAccounts = loaded.accounts.sortedWith(
-            compareByDescending<Account> { it.isActive }
-                .thenByDescending { it.sortOrder }
-                .thenBy { it.title.lowercase(Locale.getDefault()) },
-        )
+        val sortedAccounts = loaded.accounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
         val sortedCurrencies = loaded.currencies.sortedWith(
             compareByDescending<Currency> { it.isDefault }
                 .thenBy { it.name.lowercase(Locale.getDefault()) },
@@ -617,10 +614,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             compareBy<Payee> { it.sortOrder }
                 .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
         )
-        val sortedProjects = loaded.projects.sortedWith(
-            compareBy<Project> { it.sortOrder }
-                .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
-        )
+        val sortedProjects = loaded.projects.sortedWith(EntityFilterUtils.PROJECT_COMPARATOR)
         val sortedLocations = loaded.locations.sortedWith(
             compareBy<Location> { it.sortOrder }
                 .thenBy { it.name.lowercase(Locale.getDefault()) },
@@ -1891,22 +1885,12 @@ private fun Transaction.toPreservedScheduledFields(): PreservedScheduledFields =
 private fun filterVisibleAccounts(
     all: List<Account>,
     selectedIds: Set<AccountId>,
-): List<Account> = all.filter { it.isActive || it.id in selectedIds }
+): List<Account> = EntityFilterUtils.filterVisibleAccounts(all, selectedIds)
 
 private fun filterVisibleCategories(
     all: List<Category>,
     selectedIds: Set<CategoryId>,
-): List<Category> {
-    val byId = all.associateBy { it.id }
-    val requiredIds = HashSet(selectedIds)
-    for (selectedId in selectedIds) {
-        var current = byId[selectedId]?.parentId
-        while (current != null && requiredIds.add(current)) {
-            current = byId[current]?.parentId
-        }
-    }
-    return all.filter { it.isActive || it.id in requiredIds }
-}
+): List<Category> = EntityFilterUtils.filterVisibleCategories(all, selectedIds)
 
 private fun filterVisiblePayees(
     all: List<Payee>,
@@ -1916,7 +1900,7 @@ private fun filterVisiblePayees(
 private fun filterVisibleProjects(
     all: List<Project>,
     selectedIds: Set<ProjectId>,
-): List<Project> = all.filter { it.isActive || it.id in selectedIds }
+): List<Project> = EntityFilterUtils.filterVisibleProjects(all, selectedIds)
 
 private fun filterVisibleLocations(
     all: List<Location>,

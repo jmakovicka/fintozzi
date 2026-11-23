@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
@@ -311,11 +312,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                 val currencyById = refs.currencies.associateBy { it.id }
 
                 val accountOptions = refs.accounts
-                    .sortedWith(
-                        compareByDescending<Account> { it.isActive }
-                            .thenByDescending { it.sortOrder }
-                            .thenBy { it.title.lowercase() }
-                    )
+                    .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
                     .map { account ->
                         AccountFilterOption(
                             id = account.id,
