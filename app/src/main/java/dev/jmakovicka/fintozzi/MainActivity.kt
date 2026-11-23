@@ -26,6 +26,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
@@ -98,6 +99,8 @@ fun FintozziApp(
         NavigationSuiteType.None
     }
 
+    val popTransitionSpec = remember { defaultPopTransitionSpec<NavKey>() }
+
     NavigationSuiteScaffold(
         navigationSuiteType = effectiveLayoutType,
         navigationItems = {
@@ -124,6 +127,8 @@ fun FintozziApp(
             NavDisplay(
                 entries = navigator.state.toDecoratedEntries(entryProvider),
                 onBack = navigator::navigateBack,
+                popTransitionSpec = popTransitionSpec,
+                predictivePopTransitionSpec = { popTransitionSpec() },
                 modifier = Modifier
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding),
