@@ -6,6 +6,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
+import dev.jmakovicka.fintozzi.data.currency.ExchangeRateEntry
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
 import dev.jmakovicka.fintozzi.data.repository.ExchangeRateRepository
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
@@ -164,5 +165,26 @@ class ExchangeRateRepositoryTest {
         assertFalse(exchangeRateRepository.deleteRate(eurId, czkId, date))
         assertNull(exchangeRateRepository.findRate(eurId, czkId, date))
         assertTrue(exchangeRateDao.getAll().isEmpty())
+    }
+
+    @Test
+    fun saveRatesPersistsAllDirectAndInversePairsAtomically() = runBlocking {
+        val (eurId, czkId) = insertSampleCurrencies()
+        val d1 = LocalDate(2026, 11, 1)
+        val d2 = LocalDate(2026, 11, 2)
+
+        exchangeRateRepository.saveRates(
+            entries = listOf(
+                ExchangeRateEntry(eurId, czkId, d1, 25.0),
+                ExchangeRateEntry(eurId, czkId, d2, 25.5),
+            ),
+            now = t0,
+        )
+
+        assertEquals(4, exchangeRateDao.getAll().size)
+        assertEquals(25.0, exchangeRateRepository.findRate(eurId, czkId, d1)!!, 0.0)
+        assertEquals(1.0 / 25.0, exchangeRateRepository.findRate(czkId, eurId, d1)!!, 1e-9)
+        assertEquals(25.5, exchangeRateRepository.findRate(eurId, czkId, d2)!!, 0.0)
+        assertEquals(1.0 / 25.5, exchangeRateRepository.findRate(czkId, eurId, d2)!!, 1e-9)
     }
 }

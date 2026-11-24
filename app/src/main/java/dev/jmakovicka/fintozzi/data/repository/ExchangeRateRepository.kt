@@ -104,6 +104,46 @@ class ExchangeRateRepository @Inject constructor(
     }
 
     /**
+     * Atomically stores direct and reciprocal rows for all [entries] in a single transaction.
+     */
+    suspend fun saveRates(
+        entries: List<ExchangeRateEntry>,
+        now: Instant = Clock.System.now(),
+    ) {
+        if (entries.isEmpty()) return
+
+        val rows = ArrayList<CurrencyExchangeRate>(entries.size * 2)
+        for (entry in entries) {
+            require(entry.fromCurrencyId != entry.toCurrencyId) {
+                "Exchange rate currencies must be distinct (${entry.fromCurrencyId})"
+            }
+            require(ExchangeRatePairHelper.isValidRate(entry.rate)) {
+                "Exchange rate must be a finite positive number with a valid reciprocal: ${entry.rate}"
+            }
+            rows += CurrencyExchangeRate(
+                fromCurrencyId = entry.fromCurrencyId,
+                toCurrencyId = entry.toCurrencyId,
+                rateDate = entry.rateDate,
+                rate = entry.rate,
+                updateDatetime = now,
+            )
+            rows += CurrencyExchangeRate(
+                fromCurrencyId = entry.toCurrencyId,
+                toCurrencyId = entry.fromCurrencyId,
+                rateDate = entry.rateDate,
+                rate = 1.0 / entry.rate,
+                updateDatetime = now,
+            )
+        }
+
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                exchangeRateDao.upsertAll(rows)
+            }
+        }
+    }
+
+    /**
      * Atomically deletes both `(from -> to)` and `(to -> from)` rows on [rateDate].
      */
     suspend fun deleteRate(

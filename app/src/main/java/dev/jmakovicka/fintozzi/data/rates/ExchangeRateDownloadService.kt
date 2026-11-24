@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.rates
 
+import dev.jmakovicka.fintozzi.data.currency.ExchangeRateEntry
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
@@ -72,18 +73,20 @@ class ExchangeRateDownloadService @Inject constructor(
         }
 
         val now = Clock.System.now()
-        for (item in downloaded) {
+        val entriesToSave = downloaded.mapNotNull { item ->
             val rate = item.rate
             if (item.isSuccess && rate != null) {
-                exchangeRateRepository.saveRate(
+                ExchangeRateEntry(
                     fromCurrencyId = item.fromCurrency.id,
                     toCurrencyId = item.toCurrency.id,
                     rateDate = item.rateDate,
                     rate = rate,
-                    now = now,
                 )
+            } else {
+                null
             }
         }
+        exchangeRateRepository.saveRates(entries = entriesToSave, now = now)
 
         return RatesDownloadSummary(provider = provider, results = downloaded)
     }

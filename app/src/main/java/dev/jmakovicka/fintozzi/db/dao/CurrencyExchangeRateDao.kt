@@ -21,6 +21,9 @@ interface CurrencyExchangeRateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(vararg currencyExchangeRates: CurrencyExchangeRate)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(currencyExchangeRates: List<CurrencyExchangeRate>)
+
     @Delete
     suspend fun delete(currency: CurrencyExchangeRate)
 
