@@ -1,7 +1,7 @@
 package dev.jmakovicka.fintozzi.data.transaction
 
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.entities.Attribute
-import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -123,29 +123,10 @@ object CategoryAttributeResolver {
         categories: List<Category>,
         categoryAttributes: List<CategoryAttribute>,
         attributes: List<Attribute>,
-    ): List<Attribute> {
-        if (categoryId == null) return emptyList()
-
-        val categoryById = categories.associateBy { it.id }
-        val ancestorIds = LinkedHashSet<CategoryId>()
-        var current: CategoryId? = categoryId
-        while (current != null && ancestorIds.add(current)) {
-            current = categoryById[current]?.parentId
-        }
-
-        val attributeIds = LinkedHashSet<AttributeId>()
-        for (link in categoryAttributes) {
-            if (link.categoryId in ancestorIds) {
-                attributeIds.add(link.attributeId)
-            }
-        }
-        if (attributeIds.isEmpty()) return emptyList()
-
-        val attributeById = attributes.associateBy { it.id }
-        return attributeIds.mapNotNull { id -> attributeById[id]?.takeIf { it.isActive } }
-            .sortedWith(
-                compareBy<Attribute> { it.sortOrder }
-                    .thenBy { it.title.orEmpty().lowercase() },
-            )
-    }
+    ): List<Attribute> = CategoryTreeHelper.inheritedAttributes(
+        parentId = categoryId,
+        categories = categories,
+        categoryAttributes = categoryAttributes,
+        attributes = attributes,
+    )
 }

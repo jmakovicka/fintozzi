@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -175,30 +176,7 @@ object BlotterFilterUtils {
     fun expandCategoryIds(
         selectedIds: Set<CategoryId>,
         allCategories: List<Category>,
-    ): Set<CategoryId> {
-        if (selectedIds.isEmpty()) return emptySet()
-
-        val childrenByParent = allCategories.groupBy { it.parentId }
-        val expanded = LinkedHashSet<CategoryId>()
-        val queue = ArrayDeque<CategoryId>()
-
-        for (id in selectedIds) {
-            if (expanded.add(id)) {
-                queue.addLast(id)
-            }
-        }
-
-        while (queue.isNotEmpty()) {
-            val current = queue.removeFirst()
-            for (child in childrenByParent[current].orEmpty()) {
-                if (expanded.add(child.id)) {
-                    queue.addLast(child.id)
-                }
-            }
-        }
-
-        return expanded
-    }
+    ): Set<CategoryId> = CategoryTreeHelper.collectSubtreeIds(selectedIds, allCategories)
 
     /**
      * Flattens [categories] into pre-order tree depth order for hierarchical selection UIs.

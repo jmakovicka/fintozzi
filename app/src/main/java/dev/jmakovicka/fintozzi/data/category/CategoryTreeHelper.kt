@@ -152,31 +152,40 @@ object CategoryTreeHelper {
     }
 
     /**
-     * Collects [rootId] and every descendant category ID in pre-order (cycle-safe).
+     * Collects [rootIds] and every descendant category ID in breadth-first order (cycle-safe).
      */
     fun collectSubtreeIds(
-        rootId: CategoryId,
+        rootIds: Collection<CategoryId>,
         categories: List<Category>,
-    ): List<CategoryId> {
+    ): Set<CategoryId> {
+        if (rootIds.isEmpty()) return emptySet()
         val childrenByParent = categories.groupBy { it.parentId }
-        val result = ArrayList<CategoryId>()
-        val visited = HashSet<CategoryId>()
+        val expanded = LinkedHashSet<CategoryId>()
         val queue = ArrayDeque<CategoryId>()
 
-        if (visited.add(rootId)) {
-            queue.addLast(rootId)
+        for (id in rootIds) {
+            if (expanded.add(id)) {
+                queue.addLast(id)
+            }
         }
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
-            result.add(current)
             for (child in childrenByParent[current].orEmpty()) {
-                if (visited.add(child.id)) {
+                if (expanded.add(child.id)) {
                     queue.addLast(child.id)
                 }
             }
         }
-        return result
+        return expanded
     }
+
+    /**
+     * Collects [rootId] and every descendant category ID (cycle-safe).
+     */
+    fun collectSubtreeIds(
+        rootId: CategoryId,
+        categories: List<Category>,
+    ): List<CategoryId> = collectSubtreeIds(listOf(rootId), categories).toList()
 
     /**
      * Flattens [categories] in editor sort order for choosing a parent category, excluding
