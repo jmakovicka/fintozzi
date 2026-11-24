@@ -8,13 +8,10 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.planner.PlannedItemSource
 import dev.jmakovicka.fintozzi.data.planner.PlannedTransaction
-import dev.jmakovicka.fintozzi.data.planner.PlannerCalculator
 import dev.jmakovicka.fintozzi.data.planner.PlannerFilterStore
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
-import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.data.repository.PlannerRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
-import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
-import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -24,8 +21,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateRange
@@ -77,10 +74,8 @@ internal data class PlannerUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class PlannerViewModel @Inject constructor(
-    private val blotterRepository: BlotterRepository,
+    private val plannerRepository: PlannerRepository,
     private val plannerFilterStore: PlannerFilterStore,
-    currencyDao: CurrencyDao,
-    currencyExchangeRateDao: CurrencyExchangeRateDao,
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(plannerFilterStore.peek() ?: PlannerPeriod.DEFAULT)
@@ -98,36 +93,12 @@ internal class PlannerViewModel @Inject constructor(
 
     val uiState: StateFlow<PlannerUiState> = selectedPeriod
         .flatMapLatest { period ->
-            val now = Clock.System.now()
-            val timeZone = TimeZone.currentSystemDefault()
-            val window = period.resolveWindow(now = now, timeZone = timeZone)
-
-            combine(
-                blotterRepository.observeRegularTransactionsInRange(
-                    startInclusive = window.startInclusive,
-                    endInclusive = window.endInclusive,
-                ),
-                blotterRepository.observeScheduledTransactions(),
-                currencyDao.observeAll(),
-                currencyExchangeRateDao.observeAll(),
-            ) { regularEntries, scheduledEntries, currencies, _ ->
-                val currenciesById = currencies.associateBy { it.id }
-                val planned = PlannerCalculator.buildPlannedTransactions(
-                    regularTransactions = regularEntries,
-                    scheduledTransactions = scheduledEntries,
-                    windowStart = window.startInclusive,
-                    windowEnd = window.endInclusive,
-                    now = now,
-                    timeZone = timeZone,
-                )
-
-                val projectedEntries = planned.map { it.toProjectedBlotterEntry() }
-                val breakdown = blotterRepository.calculateEntriesTotalsBreakdown(
-                    entries = projectedEntries,
-                    currencies = currenciesById,
-                )
-
-                val totalUiModel = when (val home = breakdown.homeTotal) {
+            plannerRepository.observeForecast(
+                period = period,
+                now = Clock.System.now(),
+                timeZone = TimeZone.currentSystemDefault(),
+            ).map { forecast ->
+                val totalUiModel = when (val home = forecast.totalsBreakdown.homeTotal) {
                     is HomeTotalSummary.Value -> PlannerTotalUiModel.Value(
                         formattedAmount = MoneyFormatter.formatAmount(
                             amountMinorUnits = home.amount,
@@ -143,8 +114,8 @@ internal class PlannerViewModel @Inject constructor(
                 PlannerUiState(
                     isLoading = false,
                     period = period,
-                    dateRange = window.dateRange,
-                    items = planned.map { it.toUiModel(currenciesById) },
+                    dateRange = forecast.window.dateRange,
+                    items = forecast.plannedTransactions.map { it.toUiModel(forecast.currenciesById) },
                     total = totalUiModel,
                 )
             }

@@ -259,21 +259,12 @@ class BlotterRepository @Inject constructor(
             )
         }
 
-        val transactionsNeedingConversion = groupTransactionsNeedingConversion(
-            targetCurrencyId = homeCurrency.id,
-            transactions = entries,
-            accountId = null,
-        )
-        val rateTable = loadRateTable(transactionsNeedingConversion)
-
-        return calculateTotalsBreakdown(
+        return calculateBreakdownWithRates(
             transactions = entries,
             currencies = currencies,
             homeCurrency = homeCurrency,
             accountId = null,
-        ) { from, to, date ->
-            rateTable.findRate(from, to, date)
-        }
+        )
     }
 
     suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
@@ -356,19 +347,32 @@ class BlotterRepository @Inject constructor(
         )
         if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
 
+        return calculateBreakdownWithRates(
+            transactions = transactions,
+            currencies = currencies,
+            homeCurrency = homeCurrency,
+            accountId = criteria.accountId,
+        )
+    }
+
+    private suspend fun calculateBreakdownWithRates(
+        transactions: List<BlotterEntry>,
+        currencies: Map<CurrencyId, Currency>,
+        homeCurrency: Currency,
+        accountId: AccountId?,
+    ): CurrencyTotalsBreakdown {
         val transactionsNeedingConversion = groupTransactionsNeedingConversion(
             targetCurrencyId = homeCurrency.id,
             transactions = transactions,
-            accountId = criteria.accountId,
+            accountId = accountId,
         )
-
         val rateTable = loadRateTable(transactionsNeedingConversion)
 
         return calculateTotalsBreakdown(
             transactions = transactions,
             currencies = currencies,
             homeCurrency = homeCurrency,
-            accountId = criteria.accountId,
+            accountId = accountId,
         ) { from, to, date ->
             rateTable.findRate(from, to, date)
         }
