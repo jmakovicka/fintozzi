@@ -54,6 +54,7 @@ fun SpecificDayPostfix.labelRes(): Int = when (this) {
 fun formatScheduledRecurrenceShort(
     recurrence: ScheduledRecurrence?,
     resources: Resources,
+    locale: Locale,
 ): String {
     if (recurrence == null || !recurrence.isRecurring) {
         return resources.getString(R.string.scheduled_recurrence_none)
@@ -89,7 +90,7 @@ fun formatScheduledRecurrenceShort(
                     R.string.scheduled_summary_monthly_specific,
                     base,
                     resources.getString(recurrence.specificDayPrefix.labelRes()),
-                    resources.getString(recurrence.specificDayPostfix.labelRes()).lowercase(),
+                    resources.getString(recurrence.specificDayPostfix.labelRes()).lowercase(locale),
                 )
             }
         }
@@ -106,7 +107,7 @@ fun formatScheduledRecurrenceFull(
     if (recurrence == null || !recurrence.isRecurring) {
         return resources.getString(R.string.scheduled_recurrence_none)
     }
-    val patternText = formatScheduledRecurrenceShort(recurrence, resources)
+    val patternText = formatScheduledRecurrenceShort(recurrence, resources, locale)
     val dtFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(locale)
         .withZone(zoneId)

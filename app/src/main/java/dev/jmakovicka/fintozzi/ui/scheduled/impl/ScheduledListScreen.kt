@@ -91,6 +91,7 @@ import java.time.Instant as JavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 import kotlin.time.Instant
 
 @Composable
@@ -274,8 +275,8 @@ internal fun ScheduledListScreenContent(
                                 items = displayedItems,
                                 key = { _, item -> item.id.value },
                             ) { index, item ->
-                                val scheduleText = remember(item, dateTimeFormatter, resources) {
-                                    formatScheduledRowSubtitle(item, dateTimeFormatter, resources)
+                                val scheduleText = remember(item, dateTimeFormatter, resources, locale) {
+                                    formatScheduledRowSubtitle(item, dateTimeFormatter, resources, locale)
                                 }
                                 ScheduledListRow(
                                     item = item,
@@ -514,6 +515,7 @@ private fun formatScheduledRowSubtitle(
     item: ScheduledListItemUiModel,
     formatter: DateTimeFormatter,
     resources: android.content.res.Resources,
+    locale: Locale,
 ): String {
     val next = item.nextOccurrence
     val datePart = when {
@@ -532,7 +534,7 @@ private fun formatScheduledRowSubtitle(
         }
     }
     return if (item.recurrence != null) {
-        val shortRule = formatScheduledRecurrenceShort(item.recurrence, resources)
+        val shortRule = formatScheduledRecurrenceShort(item.recurrence, resources, locale)
         "$datePart \u2022 $shortRule"
     } else {
         datePart
