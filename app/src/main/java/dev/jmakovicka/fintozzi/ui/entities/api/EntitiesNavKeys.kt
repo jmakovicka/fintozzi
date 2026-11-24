@@ -40,3 +40,11 @@ data class CategoryEditNavKey(
     val categoryId: Long? = null,
     val initialParentId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object PayeeListNavKey : NavKey
+
+@Serializable
+data class PayeeEditNavKey(
+    val payeeId: Long? = null,
+) : NavKey

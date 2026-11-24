@@ -8,6 +8,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CategoryEditNavKey
@@ -17,6 +19,8 @@ import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.PayeeEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.PayeeListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -32,8 +36,9 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                     EntityMenuItem.EXCHANGE_RATES -> navigator.navigate(ExchangeRateListNavKey)
                     EntityMenuItem.CATEGORIES -> navigator.navigate(CategoryListNavKey)
                     EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
-                    else -> {
-                        // Remaining entity editors will be wired here as they are implemented
+                    EntityMenuItem.PAYEES -> navigator.navigate(PayeeListNavKey)
+                    EntityMenuItem.PROJECTS -> {
+                        // Projects editor will be wired next
                     }
                 }
             },
@@ -149,6 +154,34 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             creationCallback = { factory -> factory.create(attributeId = key.attributeId) },
         )
         AttributeEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<PayeeListNavKey> {
+        PayeeListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onAddPayee = {
+                navigator.navigate(PayeeEditNavKey(payeeId = null))
+            },
+            onEditPayee = { payeeId ->
+                navigator.navigate(PayeeEditNavKey(payeeId = payeeId.value))
+            },
+            onViewTransactions = { payeeId, title ->
+                navigator.navigate(
+                    FilteredBlotterNavKey.from(
+                        criteria = BlotterFilterCriteria(payeeIds = setOf(payeeId)),
+                        title = title,
+                    ),
+                )
+            },
+        )
+    }
+    entry<PayeeEditNavKey> { key ->
+        val viewModel = hiltViewModel<PayeeEditViewModel, PayeeEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(payeeId = key.payeeId) },
+        )
+        PayeeEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

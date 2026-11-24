@@ -714,4 +714,37 @@
     <string name="category_edit_attributes_picker_title">Add attribute</string>
     <string name="category_edit_attributes_picker_no_matches">No matching attributes</string>
     <string name="category_edit_parent_attributes_label">Inherited from parent</string>
+
+    <!-- Payees -->
+    <string name="payees_title">Payees</string>
+    <string name="payee_add">Add payee</string>
+    <string name="payee_search_placeholder">Search payees…</string>
+    <string name="payee_search_no_matches">No matching payees</string>
+    <string name="payee_show_inactive">Show inactive (%1$d)</string>
+    <string name="payee_show_inactive_action">Show inactive</string>
+    <string name="payee_inactive_badge">Inactive</string>
+    <string name="payee_empty_title">No payees</string>
+    <string name="payee_empty_subtitle">Tap + to add people or merchants you transact with.</string>
+    <string name="payee_empty_active_title">No active payees</string>
+    <string name="payee_empty_active_subtitle">All payees are currently inactive.</string>
+    <plurals name="payee_usage_transactions">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <string name="payee_usage_none">No transactions</string>
+    <string name="payee_action_view_transactions">View transactions</string>
+    <string name="payee_action_edit">Edit</string>
+    <string name="payee_action_deactivate">Deactivate</string>
+    <string name="payee_action_activate">Activate</string>
+    <string name="payee_action_delete">Delete</string>
+    <string name="payee_delete_confirm_title">Delete payee?</string>
+    <string name="payee_delete_confirm_message">Delete \"%1$s\"?</string>
+    <string name="payee_delete_confirm_message_used">Delete \"%1$s\"? The payee will be cleared from %2$s.</string>
+    <string name="payee_edit_new_title">New payee</string>
+    <string name="payee_edit_title">Edit payee</string>
+    <string name="payee_edit_save">Save</string>
+    <string name="payee_edit_name_label">Title</string>
+    <string name="payee_edit_name_error">Enter a payee title</string>
+    <string name="payee_edit_active_label">Active</string>
+    <string name="payee_edit_active_summary">Show this payee in transaction pickers</string>
 </resources>

@@ -2,13 +2,24 @@ package dev.jmakovicka.fintozzi.db.dao
 
 import androidx.room3.Dao
 import androidx.room3.Delete
+import androidx.room3.Embedded
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+data class PayeeWithUsage(
+    @Embedded val payee: Payee,
+    val transactionCount: Int,
+)
 
 @Dao
 interface PayeeDao {
+    @Insert
+    suspend fun insert(payee: Payee): Long
+
     @Insert
     suspend fun insertAll(vararg payees: Payee): List<Long>
 
@@ -20,4 +31,44 @@ interface PayeeDao {
 
     @Query("SELECT * FROM Payee")
     fun observeAll(): Flow<List<Payee>>
+
+    @Query(
+        """
+        SELECT p.*,
+               (SELECT COUNT(*) FROM `Transaction` t WHERE t.payeeId = p.id) AS transactionCount
+        FROM Payee p
+        WHERE p.id > 0
+        ORDER BY p.isActive DESC, p.title COLLATE NOCASE ASC, p.id ASC
+        """,
+    )
+    fun observeAllWithUsage(): Flow<List<PayeeWithUsage>>
+
+    @Query("SELECT * FROM Payee WHERE id = :payeeId")
+    suspend fun getById(payeeId: PayeeId): Payee?
+
+    @Query(
+        """
+        UPDATE Payee SET
+            title = :title,
+            isActive = :isActive,
+            updateDatetime = :updateDatetime
+        WHERE id = :payeeId
+        """,
+    )
+    suspend fun updateEditableFields(
+        payeeId: PayeeId,
+        title: String,
+        isActive: Boolean,
+        updateDatetime: Instant,
+    )
+
+    @Query("UPDATE Payee SET isActive = :isActive, updateDatetime = :updateDatetime WHERE id = :payeeId")
+    suspend fun setActive(
+        payeeId: PayeeId,
+        isActive: Boolean,
+        updateDatetime: Instant,
+    )
+
+    @Query("DELETE FROM Payee WHERE id = :payeeId")
+    suspend fun deleteById(payeeId: PayeeId): Int
 }
