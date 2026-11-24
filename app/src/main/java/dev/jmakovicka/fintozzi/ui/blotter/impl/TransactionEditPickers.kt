@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.attribute.AttributeValueCodec
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.transaction.CategoryAttributeResolver
@@ -256,14 +257,14 @@ internal fun CategoryAttributesSection(
                     )
                 }
                 AttributeType.CHECKBOX -> {
-                    val checked = currentValue.equals("true", ignoreCase = true)
-                    val subtitle = attribute.listValues
-                        ?.split(';')
-                        ?.map(String::trim)
-                        ?.filter(String::isNotEmpty)
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.joinToString(" / ")
-                        ?: "${stringResource(R.string.attribute_checkbox_yes)} / ${stringResource(R.string.attribute_checkbox_no)}"
+                    val checked = AttributeValueCodec.parseCheckboxDefault(currentValue)
+                    val (checkedLabel, uncheckedLabel) =
+                        AttributeValueCodec.parseCheckboxLabels(attribute.listValues)
+                    val subtitle = if (checkedLabel.isNotEmpty() && uncheckedLabel.isNotEmpty()) {
+                        "$checkedLabel / $uncheckedLabel"
+                    } else {
+                        "${stringResource(R.string.attribute_checkbox_yes)} / ${stringResource(R.string.attribute_checkbox_no)}"
+                    }
 
                     Surface(
                         onClick = { onValueChanged(attribute.id, (!checked).toString()) },
@@ -301,7 +302,7 @@ internal fun CategoryAttributesSection(
 
     pickingListAttribute?.let { attr ->
         val options = remember(attr.listValues) {
-            attr.listValues?.split(';')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+            AttributeValueCodec.parseListOptions(attr.listValues)
         }
         AttributeListPickerSheet(
             title = attr.title.orEmpty(),

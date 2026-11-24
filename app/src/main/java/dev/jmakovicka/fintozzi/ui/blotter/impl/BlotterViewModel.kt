@@ -10,6 +10,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jmakovicka.fintozzi.data.attribute.AttributeValueCodec
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
@@ -748,13 +749,11 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         val name = attr.name?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
         val displayValue: AttributeDisplayValue? = when (attr.type) {
             AttributeType.CHECKBOX -> {
-                val checked = attr.value.equals("true", ignoreCase = true)
-                val customLabels = attr.listValues
-                    ?.split(';')
-                    ?.map { it.trim() }
-                    ?.takeIf { it.size > 1 && it[0].isNotEmpty() && it[1].isNotEmpty() }
-                if (customLabels != null) {
-                    AttributeDisplayValue.Text(customLabels[if (checked) 0 else 1])
+                val checked = AttributeValueCodec.parseCheckboxDefault(attr.value)
+                val (checkedLabel, uncheckedLabel) =
+                    AttributeValueCodec.parseCheckboxLabels(attr.listValues)
+                if (checkedLabel.isNotEmpty() && uncheckedLabel.isNotEmpty()) {
+                    AttributeDisplayValue.Text(if (checked) checkedLabel else uncheckedLabel)
                 } else {
                     AttributeDisplayValue.BooleanFlag(checked)
                 }
