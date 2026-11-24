@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -258,7 +257,7 @@ internal fun TotalsReportScreenContent(
 
                 if (chartData.hasMissingExchangeRates) {
                     item(key = "missing_rates_notice") {
-                        TotalsMissingRatesBanner(
+                        MissingExchangeRatesBanner(
                             currencyName = chartData.currency?.name.orEmpty(),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -531,37 +530,6 @@ private fun EmptyChartPlaceholder() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-@Composable
-private fun TotalsMissingRatesBanner(
-    currencyName: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Default.WarningAmber,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = stringResource(R.string.report_missing_exchange_rates, currencyName),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
     }
 }
 

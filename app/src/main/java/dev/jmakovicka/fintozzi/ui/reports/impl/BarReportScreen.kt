@@ -473,7 +473,7 @@ private fun SummaryMetricColumn(
 }
 
 @Composable
-private fun MissingExchangeRatesBanner(
+internal fun MissingExchangeRatesBanner(
     currencyName: String,
     modifier: Modifier = Modifier,
 ) {
