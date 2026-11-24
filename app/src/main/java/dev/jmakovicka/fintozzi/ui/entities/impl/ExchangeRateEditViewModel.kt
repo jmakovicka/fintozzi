@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
+import dev.jmakovicka.fintozzi.data.rates.ExchangeRateDownloadService
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
 import dev.jmakovicka.fintozzi.data.repository.ExchangeRateRepository
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
@@ -30,6 +31,8 @@ internal data class ExchangeRateEditUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isInvalid: Boolean = false,
+    val isDownloadingRate: Boolean = false,
+    val downloadError: String? = null,
     val fromCurrency: Currency? = null,
     val toCurrency: Currency? = null,
     val rateDate: LocalDate = LocalDate(2026, 1, 1),
@@ -46,6 +49,7 @@ internal data class ExchangeRateEditUiState(
 internal class ExchangeRateEditViewModel @AssistedInject constructor(
     private val currencyRepository: CurrencyRepository,
     private val exchangeRateRepository: ExchangeRateRepository,
+    private val exchangeRateDownloadService: ExchangeRateDownloadService,
     @Assisted("fromCurrencyId") private val initialFromCurrencyId: Long,
     @Assisted("toCurrencyId") private val initialToCurrencyId: Long,
     @Assisted("rateDateIso") private val initialRateDateIso: String?,
@@ -196,9 +200,60 @@ internal class ExchangeRateEditViewModel @AssistedInject constructor(
         }
     }
 
+    fun downloadRate() {
+        val current = _uiState.value
+        if (current.isDownloadingRate || current.isSaving || current.isLoading) return
+        val from = current.fromCurrency ?: return
+        val to = current.toCurrency ?: return
+        val targetDate = current.rateDate
+
+        _uiState.update { it.copy(isDownloadingRate = true, downloadError = null) }
+        viewModelScope.launch {
+            try {
+                val downloaded = exchangeRateDownloadService.downloadSingleRate(
+                    fromCurrency = from,
+                    toCurrency = to,
+                    date = targetDate,
+                )
+                val rate = downloaded.rate
+                if (downloaded.isSuccess && rate != null) {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingRate = false,
+                            rateText = ExchangeRateMath.formatRateForInput(rate),
+                            showRateError = false,
+                            downloadError = null,
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingRate = false,
+                            downloadError = downloaded.errorMessage.orEmpty(),
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                _uiState.update { it.copy(isDownloadingRate = false) }
+                throw ce
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isDownloadingRate = false,
+                        downloadError = e.message.orEmpty(),
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearDownloadError() {
+        _uiState.update { it.copy(downloadError = null) }
+    }
+
     fun save() {
         val current = _uiState.value
-        if (current.isSaving || current.isLoading) return
+        if (current.isSaving || current.isLoading || current.isDownloadingRate) return
         val from = current.fromCurrency ?: return
         val to = current.toCurrency ?: return
         val rate = current.parsedRate

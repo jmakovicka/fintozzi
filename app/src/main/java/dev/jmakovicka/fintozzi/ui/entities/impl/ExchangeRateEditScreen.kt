@@ -40,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,12 +81,25 @@ internal fun ExchangeRateEditScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val resources = LocalResources.current
 
     LaunchedEffect(uiState.isSaved, uiState.isInvalid) {
         if (uiState.isSaved || uiState.isInvalid) {
             onNavigateBack()
+        }
+    }
+
+    LaunchedEffect(uiState.downloadError) {
+        val error = uiState.downloadError
+        if (error != null) {
+            val detail = error.ifBlank {
+                resources.getString(R.string.exchange_rate_download_unknown_error)
+            }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.exchange_rate_download_single_error, detail),
+            )
+            viewModel.clearDownloadError()
         }
     }
 
@@ -99,14 +111,7 @@ internal fun ExchangeRateEditScreen(
         onDateSelected = viewModel::onDateSelected,
         onRateChanged = viewModel::onRateChanged,
         onFlipDirection = viewModel::onFlipDirection,
-        onDownloadRateClick = {
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = resources.getString(R.string.exchange_rate_download_placeholder),
-                )
-            }
-        },
+        onDownloadRateClick = viewModel::downloadRate,
         modifier = modifier,
     )
 }
@@ -158,7 +163,7 @@ internal fun ExchangeRateEditScreenContent(
             actions = {
                 TextButton(
                     onClick = onSaveClick,
-                    enabled = !uiState.isLoading && !uiState.isSaving &&
+                    enabled = !uiState.isLoading && !uiState.isSaving && !uiState.isDownloadingRate &&
                         uiState.fromCurrency != null && uiState.toCurrency != null,
                 ) {
                     Text(text = stringResource(R.string.exchange_rate_edit_save))
@@ -235,6 +240,7 @@ internal fun ExchangeRateEditScreenContent(
                                         focusManager.clearFocus()
                                         onFlipDirection()
                                     },
+                                    enabled = !uiState.isDownloadingRate,
                                     modifier = Modifier.size(40.dp),
                                 ) {
                                     Icon(
@@ -310,7 +316,7 @@ internal fun ExchangeRateEditScreenContent(
                         }
                     }
 
-                    // Rate input + calculator + dummy download action
+                    // Rate input + calculator + online download action
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top,
@@ -319,6 +325,7 @@ internal fun ExchangeRateEditScreenContent(
                         OutlinedTextField(
                             value = uiState.rateText,
                             onValueChange = onRateChanged,
+                            enabled = !uiState.isDownloadingRate,
                             modifier = Modifier.weight(1f),
                             label = {
                                 Text(text = stringResource(R.string.exchange_rate_edit_rate_label))
@@ -347,6 +354,7 @@ internal fun ExchangeRateEditScreenContent(
                                 focusManager.clearFocus()
                                 showCalculator = true
                             },
+                            enabled = !uiState.isDownloadingRate,
                             modifier = Modifier
                                 .padding(top = 8.dp)
                                 .size(48.dp),
@@ -362,14 +370,22 @@ internal fun ExchangeRateEditScreenContent(
                                 focusManager.clearFocus()
                                 onDownloadRateClick()
                             },
+                            enabled = !uiState.isDownloadingRate,
                             modifier = Modifier
                                 .padding(top = 8.dp)
                                 .size(48.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CloudDownload,
-                                contentDescription = stringResource(R.string.exchange_rate_download_single),
-                            )
+                            if (uiState.isDownloadingRate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDownload,
+                                    contentDescription = stringResource(R.string.exchange_rate_download_single),
+                                )
+                            }
                         }
                     }
                 }

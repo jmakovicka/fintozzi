@@ -52,7 +52,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,21 +107,13 @@ internal fun ExchangeRateListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
 
     ExchangeRateListScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
-        onDownloadRatesClick = {
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = resources.getString(R.string.exchange_rate_download_placeholder),
-                )
-            }
-        },
+        onDownloadRatesClick = viewModel::downloadAllRates,
+        onDismissDownloadSummary = viewModel::dismissDownloadSummary,
         onSelectFromCurrency = viewModel::onSelectFromCurrency,
         onSelectToCurrency = viewModel::onSelectToCurrency,
         onFlipCurrencies = viewModel::onFlipCurrencies,
@@ -140,6 +131,7 @@ internal fun ExchangeRateListScreenContent(
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
     onDownloadRatesClick: () -> Unit,
+    onDismissDownloadSummary: () -> Unit,
     onSelectFromCurrency: (CurrencyId) -> Unit,
     onSelectToCurrency: (CurrencyId) -> Unit,
     onFlipCurrencies: () -> Unit,
@@ -179,11 +171,21 @@ internal fun ExchangeRateListScreenContent(
             },
             actions = {
                 if (uiState.hasEnoughCurrencies) {
-                    IconButton(onClick = onDownloadRatesClick) {
-                        Icon(
-                            imageVector = Icons.Default.CloudDownload,
-                            contentDescription = stringResource(R.string.exchange_rate_download_all),
-                        )
+                    IconButton(
+                        onClick = onDownloadRatesClick,
+                        enabled = !uiState.isDownloadingRates,
+                    ) {
+                        if (uiState.isDownloadingRates) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.CloudDownload,
+                                contentDescription = stringResource(R.string.exchange_rate_download_all),
+                            )
+                        }
                     }
                 }
             },
@@ -377,6 +379,13 @@ internal fun ExchangeRateListScreenContent(
                     Text(text = stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+
+    uiState.downloadSummary?.let { summary ->
+        ExchangeRateDownloadResultDialog(
+            summary = summary,
+            onDismiss = onDismissDownloadSummary,
         )
     }
 }
@@ -880,6 +889,7 @@ private fun ExchangeRateListScreenPreview() {
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
                 onDownloadRatesClick = {},
+                onDismissDownloadSummary = {},
                 onSelectFromCurrency = {},
                 onSelectToCurrency = {},
                 onFlipCurrencies = {},

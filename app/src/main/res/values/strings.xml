@@ -519,7 +519,7 @@
     <string name="currencies_title">Currencies</string>
     <string name="currency_add">Add currency</string>
     <string name="currency_download_rates">Download exchange rates</string>
-    <string name="currency_download_rates_placeholder">Exchange rate download is not implemented yet.</string>
+    <string name="currency_download_rates_need_two">Add at least two currencies to download exchange rates.</string>
     <string name="currency_default_badge">Home</string>
     <string name="currency_empty_title">No currencies</string>
     <string name="currency_empty_subtitle">Add a currency from presets or create a custom one.</string>
@@ -565,7 +565,14 @@
     <string name="exchange_rate_add">Add exchange rate</string>
     <string name="exchange_rate_download_all">Download exchange rates</string>
     <string name="exchange_rate_download_single">Download rate</string>
-    <string name="exchange_rate_download_placeholder">Exchange rate download is not implemented yet.</string>
+    <string name="exchange_rate_download_result_updated">Exchange rates updated</string>
+    <string name="exchange_rate_download_result_partial">Exchange rates partially updated</string>
+    <string name="exchange_rate_download_result_failed">Exchange rate download failed</string>
+    <string name="exchange_rate_download_result_provider">Provider: %1$s</string>
+    <string name="exchange_rate_download_result_pair_ok">%1$s → %2$s = %3$s</string>
+    <string name="exchange_rate_download_result_pair_error">%1$s → %2$s — %3$s</string>
+    <string name="exchange_rate_download_single_error">Unable to download rate: %1$s</string>
+    <string name="exchange_rate_download_unknown_error">Unknown error</string>
     <string name="exchange_rate_from_label">From</string>
     <string name="exchange_rate_to_label">To</string>
     <string name="exchange_rate_flip">Swap currencies</string>

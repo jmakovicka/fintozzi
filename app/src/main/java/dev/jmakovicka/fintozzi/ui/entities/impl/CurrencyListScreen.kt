@@ -103,13 +103,18 @@ internal fun CurrencyListScreen(
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onDownloadRatesClick = {
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = resources.getString(R.string.currency_download_rates_placeholder),
-                )
+            if (uiState.currencies.size < 2) {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.currency_download_rates_need_two),
+                    )
+                }
+            } else {
+                viewModel.downloadAllRates()
             }
         },
+        onDismissDownloadSummary = viewModel::dismissDownloadSummary,
         onAddClick = viewModel::openPresetPicker,
         onDismissPresetPicker = viewModel::dismissPresetPicker,
         onSelectPreset = viewModel::addPreset,
@@ -132,6 +137,7 @@ internal fun CurrencyListScreenContent(
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
     onDownloadRatesClick: () -> Unit,
+    onDismissDownloadSummary: () -> Unit,
     onAddClick: () -> Unit,
     onDismissPresetPicker: () -> Unit,
     onSelectPreset: (CurrencyPreset) -> Unit,
@@ -167,11 +173,21 @@ internal fun CurrencyListScreenContent(
                 )
             },
             actions = {
-                IconButton(onClick = onDownloadRatesClick) {
-                    Icon(
-                        imageVector = Icons.Default.CloudDownload,
-                        contentDescription = stringResource(R.string.currency_download_rates),
-                    )
+                IconButton(
+                    onClick = onDownloadRatesClick,
+                    enabled = !uiState.isDownloadingRates,
+                ) {
+                    if (uiState.isDownloadingRates) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = stringResource(R.string.currency_download_rates),
+                        )
+                    }
                 }
             },
             windowInsets = WindowInsets(0),
@@ -326,6 +342,13 @@ internal fun CurrencyListScreenContent(
                     Text(stringResource(R.string.action_ok))
                 }
             },
+        )
+    }
+
+    uiState.downloadSummary?.let { summary ->
+        ExchangeRateDownloadResultDialog(
+            summary = summary,
+            onDismiss = onDismissDownloadSummary,
         )
     }
 
@@ -773,6 +796,7 @@ private fun CurrencyListScreenPreview() {
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
                 onDownloadRatesClick = {},
+                onDismissDownloadSummary = {},
                 onAddClick = {},
                 onDismissPresetPicker = {},
                 onSelectPreset = {},

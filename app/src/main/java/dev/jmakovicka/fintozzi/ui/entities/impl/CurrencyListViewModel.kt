@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPresetAssetLoader
+import dev.jmakovicka.fintozzi.data.rates.ExchangeRateDownloadService
+import dev.jmakovicka.fintozzi.data.rates.RatesDownloadSummary
 import dev.jmakovicka.fintozzi.data.repository.CurrencyDeleteResult
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -25,26 +27,35 @@ internal data class CurrencyListUiState(
     val isPresetPickerVisible: Boolean = false,
     val isPresetsLoading: Boolean = false,
     val deleteInUseCurrencyTitle: String? = null,
+    val isDownloadingRates: Boolean = false,
+    val downloadSummary: RatesDownloadSummary? = null,
+)
+
+private data class DownloadOverlayState(
+    val isDownloading: Boolean = false,
+    val summary: RatesDownloadSummary? = null,
 )
 
 @HiltViewModel
 internal class CurrencyListViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val presetLoader: CurrencyPresetAssetLoader,
+    private val exchangeRateDownloadService: ExchangeRateDownloadService,
 ) : ViewModel() {
 
     private val presetsFlow = MutableStateFlow<List<CurrencyPreset>>(emptyList())
     private val presetPickerVisibleFlow = MutableStateFlow(false)
     private val presetsLoadingFlow = MutableStateFlow(false)
     private val deleteInUseTitleFlow = MutableStateFlow<String?>(null)
+    private val downloadStateFlow = MutableStateFlow(DownloadOverlayState())
 
     val uiState: StateFlow<CurrencyListUiState> = combine(
         currencyRepository.observeAllOrdered(),
         presetsFlow,
-        presetPickerVisibleFlow,
-        presetsLoadingFlow,
+        combine(presetPickerVisibleFlow, presetsLoadingFlow, ::Pair),
         deleteInUseTitleFlow,
-    ) { currencies, presets, pickerVisible, presetsLoading, deleteInUseTitle ->
+        downloadStateFlow,
+    ) { currencies, presets, (pickerVisible, presetsLoading), deleteInUseTitle, downloadState ->
         CurrencyListUiState(
             isLoading = false,
             currencies = currencies,
@@ -52,6 +63,8 @@ internal class CurrencyListViewModel @Inject constructor(
             isPresetPickerVisible = pickerVisible,
             isPresetsLoading = presetsLoading,
             deleteInUseCurrencyTitle = deleteInUseTitle,
+            isDownloadingRates = downloadState.isDownloading,
+            downloadSummary = downloadState.summary,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -104,5 +117,28 @@ internal class CurrencyListViewModel @Inject constructor(
 
     fun dismissDeleteInUseDialog() {
         deleteInUseTitleFlow.value = null
+    }
+
+    fun downloadAllRates() {
+        if (downloadStateFlow.value.isDownloading) return
+        viewModelScope.launch {
+            downloadStateFlow.value = DownloadOverlayState(isDownloading = true, summary = null)
+            try {
+                val summary = exchangeRateDownloadService.downloadAllRates()
+                downloadStateFlow.value = DownloadOverlayState(
+                    isDownloading = false,
+                    summary = summary.takeIf { it.results.isNotEmpty() },
+                )
+            } catch (ce: CancellationException) {
+                downloadStateFlow.value = DownloadOverlayState(isDownloading = false, summary = null)
+                throw ce
+            } catch (_: Exception) {
+                downloadStateFlow.value = DownloadOverlayState(isDownloading = false, summary = null)
+            }
+        }
+    }
+
+    fun dismissDownloadSummary() {
+        downloadStateFlow.value = downloadStateFlow.value.copy(summary = null)
     }
 }

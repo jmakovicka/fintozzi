@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRateEntry
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
+import dev.jmakovicka.fintozzi.data.rates.ExchangeRateDownloadService
+import dev.jmakovicka.fintozzi.data.rates.RatesDownloadSummary
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
 import dev.jmakovicka.fintozzi.data.repository.ExchangeRateRepository
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -28,23 +30,32 @@ internal data class ExchangeRateListUiState(
     val fromCurrency: Currency? = null,
     val toCurrency: Currency? = null,
     val rates: List<ExchangeRateEntry> = emptyList(),
+    val isDownloadingRates: Boolean = false,
+    val downloadSummary: RatesDownloadSummary? = null,
 ) {
     val hasEnoughCurrencies: Boolean
         get() = currencies.size >= 2 && fromCurrency != null && toCurrency != null
 }
+
+private data class RatesDownloadUiState(
+    val isDownloading: Boolean = false,
+    val summary: RatesDownloadSummary? = null,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class ExchangeRateListViewModel @Inject constructor(
     currencyRepository: CurrencyRepository,
     private val exchangeRateRepository: ExchangeRateRepository,
+    private val exchangeRateDownloadService: ExchangeRateDownloadService,
 ) : ViewModel() {
 
     private val _selectedPair = MutableStateFlow<Pair<CurrencyId, CurrencyId>?>(null)
+    private val _downloadState = MutableStateFlow(RatesDownloadUiState())
 
     private val currenciesFlow = currencyRepository.observeAllOrdered()
 
-    val uiState: StateFlow<ExchangeRateListUiState> = combine(
+    private val baseStateFlow = combine(
         currenciesFlow,
         _selectedPair,
     ) { currencies, currentPair ->
@@ -78,6 +89,16 @@ internal class ExchangeRateListViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    val uiState: StateFlow<ExchangeRateListUiState> = combine(
+        baseStateFlow,
+        _downloadState,
+    ) { base, download ->
+        base.copy(
+            isDownloadingRates = download.isDownloading,
+            downloadSummary = download.summary,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -131,5 +152,28 @@ internal class ExchangeRateListViewModel @Inject constructor(
                 // Ignore transient DB errors
             }
         }
+    }
+
+    fun downloadAllRates() {
+        if (_downloadState.value.isDownloading) return
+        viewModelScope.launch {
+            _downloadState.value = RatesDownloadUiState(isDownloading = true, summary = null)
+            try {
+                val summary = exchangeRateDownloadService.downloadAllRates()
+                _downloadState.value = RatesDownloadUiState(
+                    isDownloading = false,
+                    summary = summary.takeIf { it.results.isNotEmpty() },
+                )
+            } catch (ce: CancellationException) {
+                _downloadState.value = RatesDownloadUiState(isDownloading = false, summary = null)
+                throw ce
+            } catch (_: Exception) {
+                _downloadState.value = RatesDownloadUiState(isDownloading = false, summary = null)
+            }
+        }
+    }
+
+    fun dismissDownloadSummary() {
+        _downloadState.value = _downloadState.value.copy(summary = null)
     }
 }
