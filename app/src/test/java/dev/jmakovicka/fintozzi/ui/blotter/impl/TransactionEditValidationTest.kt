@@ -18,7 +18,12 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -314,5 +319,68 @@ class TransactionEditValidationTest {
                 mode = TransactionEditorMode.TRANSFER,
             ).canDeleteTemplate,
         )
+    }
+
+    @Test
+    fun `scheduled transaction serializes recurrence, resolves notification options, and manages editor flags`() {
+        val recurrence = ScheduledRecurrence(
+            frequency = ScheduledFrequency.MONTHLY,
+            startDate = LocalDate(2026, 5, 1),
+            startTime = LocalTime(9, 0),
+            interval = 1,
+            monthlyPattern = ScheduledMonthlyPattern.EVERY_NTH_DAY,
+            monthlyDayOfMonth = 1,
+        )
+
+        // One-time scheduled transaction keeps header date/time enabled and clears recurrence on save
+        val oneTimeState = baseState().copy(
+            transactionType = TransactionType.SCHEDULED,
+            primaryAmountText = "120.00",
+            scheduledRecurrence = null,
+            hasEditedRecurrence = true,
+            notifyOnExecution = false,
+            preservedScheduledFields = PreservedScheduledFields(
+                recurrence = "2026-01-01T09:00:00~DAILY:interval@1#~INDEFINETELY:null",
+                notificationOptions = "content://sound;SHORT;BLUE;",
+                lastRecurrence = 1_761_200_000_000L,
+            ),
+        )
+        assertTrue(oneTimeState.isScheduled)
+        assertTrue(oneTimeState.isDateTimeEnabled)
+        val oneTimeResult = validateTransactionEditState(oneTimeState) as TransactionValidationResult.Valid
+        assertEquals(TransactionType.SCHEDULED, oneTimeResult.draft.type)
+        assertNull(oneTimeResult.draft.preservedRecurrence)
+        assertEquals(";OFF;OFF;", oneTimeResult.draft.preservedNotificationOptions)
+        assertEquals(1_761_200_000_000L, oneTimeResult.draft.preservedLastRecurrence)
+
+        // Unedited legacy recurrence string is preserved verbatim when scheduledRecurrence is null
+        val uneditedLegacyState = oneTimeState.copy(
+            hasEditedRecurrence = false,
+            notifyOnExecution = true,
+        )
+        val uneditedResult = validateTransactionEditState(uneditedLegacyState) as TransactionValidationResult.Valid
+        assertEquals(
+            "2026-01-01T09:00:00~DAILY:interval@1#~INDEFINETELY:null",
+            uneditedResult.draft.preservedRecurrence,
+        )
+        assertEquals("content://sound;SHORT;BLUE;", uneditedResult.draft.preservedNotificationOptions)
+
+        // Recurring scheduled transaction disables header date/time and serializes Financisto wire string
+        val recurringState = baseState().copy(
+            isEditMode = true,
+            editingTransactionId = TransactionId(99),
+            transactionType = TransactionType.SCHEDULED,
+            primaryAmountText = "850.00",
+            scheduledRecurrence = recurrence,
+            hasEditedRecurrence = true,
+            notifyOnExecution = true,
+        )
+        assertFalse(recurringState.isDateTimeEnabled)
+        assertTrue(recurringState.canDeleteScheduled)
+        assertTrue(recurringState.canDeleteInEditor)
+        assertFalse(recurringState.canDeleteTemplate)
+        val recurringResult = validateTransactionEditState(recurringState) as TransactionValidationResult.Valid
+        assertEquals(recurrence.toWireStringOrNull(), recurringResult.draft.preservedRecurrence)
+        assertNull(recurringResult.draft.preservedNotificationOptions)
     }
 }

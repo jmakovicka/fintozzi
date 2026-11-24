@@ -53,6 +53,15 @@ fun TransactionStatus.indicatorColor(): Color = when (this) {
 }
 
 @StringRes
+fun TransactionStatus.statusLabelRes(): Int = when (this) {
+    TransactionStatus.RESTORED -> R.string.transaction_status_restored
+    TransactionStatus.PENDING -> R.string.transaction_status_pending
+    TransactionStatus.UNRECONCILED -> R.string.transaction_status_unreconciled
+    TransactionStatus.CLEARED -> R.string.transaction_status_cleared
+    TransactionStatus.RECONCILED -> R.string.transaction_status_reconciled
+}
+
+@StringRes
 fun PeriodPreset.labelRes(): Int = when (this) {
     PeriodPreset.TODAY -> R.string.blotter_filter_period_today
     PeriodPreset.YESTERDAY -> R.string.blotter_filter_period_yesterday

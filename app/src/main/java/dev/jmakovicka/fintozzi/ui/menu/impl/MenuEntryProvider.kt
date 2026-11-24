@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.preferences.api.PreferencesNavKey
+import dev.jmakovicka.fintozzi.ui.scheduled.api.ScheduledListNavKey
 
 internal fun EntryProviderScope<NavKey>.menuEntryBuilder(
     navigator: Navigator,
@@ -22,6 +23,7 @@ internal fun EntryProviderScope<NavKey>.menuEntryBuilder(
             onOpenPreferences = { navigator.navigate(PreferencesNavKey) },
             onOpenEntities = { navigator.navigate(EntitiesNavKey) },
             onOpenMassOperations = { navigator.navigate(MassOperationsNavKey()) },
+            onOpenScheduled = { navigator.navigate(ScheduledListNavKey) },
         )
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -82,6 +83,9 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Attribute
@@ -102,9 +106,13 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
+import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
+import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceFull
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.time.Instant as JavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -146,6 +154,8 @@ internal fun TransactionEditScreen(
         onStatusSelected = viewModel::onStatusSelected,
         onDatetimeChanged = viewModel::onDatetimeChanged,
         onTemplateNameChanged = viewModel::onTemplateNameChanged,
+        onScheduledRecurrenceChanged = viewModel::onScheduledRecurrenceChanged,
+        onNotifyOnExecutionChanged = viewModel::onNotifyOnExecutionChanged,
         onFromAccountSelected = viewModel::onFromAccountSelected,
         onToAccountSelected = viewModel::onToAccountSelected,
         onPayeeSelected = viewModel::onPayeeSelected,
@@ -193,6 +203,8 @@ internal fun TransactionEditScreenContent(
     onStatusSelected: (TransactionStatus) -> Unit,
     onDatetimeChanged: (Instant) -> Unit,
     onTemplateNameChanged: (String) -> Unit,
+    onScheduledRecurrenceChanged: (ScheduledRecurrence?) -> Unit = {},
+    onNotifyOnExecutionChanged: (Boolean) -> Unit = {},
     onFromAccountSelected: (AccountId) -> Unit,
     onToAccountSelected: (AccountId) -> Unit,
     onPayeeSelected: (PayeeId?) -> Unit,
@@ -228,19 +240,28 @@ internal fun TransactionEditScreenContent(
     var showStatusPicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showRecurrenceSheet by remember { mutableStateOf(false) }
     var showFromAccountPicker by remember { mutableStateOf(false) }
     var showToAccountPicker by remember { mutableStateOf(false) }
     var showPayeePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showOriginalCurrencyPicker by remember { mutableStateOf(false) }
     var showProjectPicker by remember { mutableStateOf(false) }
-    var showDeleteTemplateConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val resources = LocalResources.current
+    val locale = LocalLocale.current.platformLocale
     val titleRes = when {
         uiState.isUpdateBalanceMode -> R.string.transaction_edit_update_balance_title
         uiState.isTemplate && uiState.isEditMode -> R.string.transaction_edit_template_title
         uiState.isTemplate -> R.string.transaction_edit_new_template_title
+        uiState.isScheduled && uiState.mode == TransactionEditorMode.TRANSFER && uiState.isEditMode ->
+            R.string.transaction_edit_scheduled_transfer_title
+        uiState.isScheduled && uiState.mode == TransactionEditorMode.TRANSFER ->
+            R.string.transaction_edit_new_scheduled_transfer_title
+        uiState.isScheduled && uiState.isEditMode -> R.string.transaction_edit_scheduled_title
+        uiState.isScheduled -> R.string.transaction_edit_new_scheduled_title
         uiState.mode == TransactionEditorMode.TRANSFER && uiState.isEditMode -> R.string.transaction_edit_transfer_title
         uiState.mode == TransactionEditorMode.TRANSFER -> R.string.transaction_edit_new_transfer_title
         uiState.isEditMode -> R.string.transaction_edit_title
@@ -270,14 +291,20 @@ internal fun TransactionEditScreenContent(
                     }
                 },
                 actions = {
-                    if (uiState.canDeleteTemplate && !uiState.isLoading && !uiState.transactionNotFound) {
+                    if (uiState.canDeleteInEditor && !uiState.isLoading && !uiState.transactionNotFound) {
                         IconButton(
-                            onClick = { showDeleteTemplateConfirm = true },
+                            onClick = { showDeleteConfirm = true },
                             enabled = actionsEnabled,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.transaction_edit_delete_template),
+                                contentDescription = stringResource(
+                                    if (uiState.isScheduled) {
+                                        R.string.transaction_edit_delete_scheduled
+                                    } else {
+                                        R.string.transaction_edit_delete_template
+                                    },
+                                ),
                                 tint = if (actionsEnabled) {
                                     MaterialTheme.colorScheme.error
                                 } else {
@@ -447,6 +474,38 @@ internal fun TransactionEditScreenContent(
                                     imeAction = ImeAction.Next,
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        if (uiState.isScheduled) {
+                            val recurrenceSummary = remember(uiState.scheduledRecurrence, resources, locale) {
+                                formatScheduledRecurrenceFull(
+                                    recurrence = uiState.scheduledRecurrence,
+                                    resources = resources,
+                                    locale = locale,
+                                )
+                            }
+                            EntitySelectorField(
+                                label = stringResource(R.string.scheduled_recurrence_label),
+                                value = recurrenceSummary,
+                                leadingIcon = Icons.Default.Repeat,
+                                isPlaceholder = uiState.scheduledRecurrence == null,
+                                onClick = { showRecurrenceSheet = true },
+                                onClear = if (uiState.scheduledRecurrence != null) {
+                                    { onScheduledRecurrenceChanged(null) }
+                                } else {
+                                    null
+                                },
+                            )
+                            LabeledSwitchRow(
+                                title = stringResource(R.string.scheduled_notify_label),
+                                summary = stringResource(R.string.scheduled_notify_subtitle),
+                                checked = uiState.notifyOnExecution,
+                                onCheckedChange = onNotifyOnExecutionChanged,
+                            )
+                            HorizontalDivider(
+                                thickness = Dp.Hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant,
                             )
                         }
 
@@ -677,15 +736,33 @@ internal fun TransactionEditScreenContent(
         )
     }
 
-    if (showDeleteTemplateConfirm && uiState.canDeleteTemplate) {
-        val trimmedName = uiState.templateName.trim()
-        val message = if (trimmedName.isNotEmpty()) {
-            stringResource(R.string.transaction_edit_delete_template_confirm_message, trimmedName)
+    if (showRecurrenceSheet && uiState.isScheduled) {
+        ScheduledRecurrenceBottomSheet(
+            initialRecurrence = uiState.scheduledRecurrence,
+            anchorDatetime = uiState.datetime,
+            onConfirm = onScheduledRecurrenceChanged,
+            onDismiss = { showRecurrenceSheet = false },
+        )
+    }
+
+    if (showDeleteConfirm && uiState.canDeleteInEditor) {
+        val deleteTitle = if (uiState.isScheduled) {
+            stringResource(R.string.scheduled_delete_title)
         } else {
-            stringResource(R.string.transaction_edit_delete_template_confirm_message_unnamed)
+            stringResource(R.string.transaction_edit_delete_template_confirm_title)
+        }
+        val deleteMessage = if (uiState.isScheduled) {
+            stringResource(R.string.scheduled_delete_message)
+        } else {
+            val trimmedName = uiState.templateName.trim()
+            if (trimmedName.isNotEmpty()) {
+                stringResource(R.string.transaction_edit_delete_template_confirm_message, trimmedName)
+            } else {
+                stringResource(R.string.transaction_edit_delete_template_confirm_message_unnamed)
+            }
         }
         AlertDialog(
-            onDismissRequest = { showDeleteTemplateConfirm = false },
+            onDismissRequest = { showDeleteConfirm = false },
             icon = {
                 Icon(
                     imageVector = Icons.Default.Delete,
@@ -694,15 +771,15 @@ internal fun TransactionEditScreenContent(
                 )
             },
             title = {
-                Text(text = stringResource(R.string.transaction_edit_delete_template_confirm_title))
+                Text(text = deleteTitle)
             },
             text = {
-                Text(text = message)
+                Text(text = deleteMessage)
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showDeleteTemplateConfirm = false
+                        showDeleteConfirm = false
                         onDeleteClick()
                     },
                     colors = ButtonDefaults.textButtonColors(
@@ -713,7 +790,7 @@ internal fun TransactionEditScreenContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteTemplateConfirm = false }) {
+                TextButton(onClick = { showDeleteConfirm = false }) {
                     Text(text = stringResource(R.string.action_cancel))
                 }
             },
@@ -1815,6 +1892,81 @@ private fun TransactionEditUpdateBalancePreview() {
                     fromAccountId = previewChecking.id,
                     primaryAmountText = "140.50",
                     isExpense = false,
+                    accounts = listOf(previewChecking, previewEuroCard),
+                    currencies = listOf(previewUsd, previewEur),
+                    categories = categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(categories),
+                ),
+                snackbarHostState = remember { SnackbarHostState() },
+                onNavigateBack = {},
+                onSaveClick = {},
+                onSaveAndNewClick = {},
+                onModeSelected = {},
+                onStatusSelected = {},
+                onDatetimeChanged = {},
+                onTemplateNameChanged = {},
+                onFromAccountSelected = {},
+                onToAccountSelected = {},
+                onPayeeSelected = {},
+                onCategorySelected = {},
+                onSplitModeSelected = {},
+                onOriginalCurrencySelected = {},
+                onPrimaryAmountChanged = {},
+                onExpenseSignChanged = {},
+                onSecondaryAmountChanged = {},
+                onRateChanged = {},
+                onNoteChanged = {},
+                onProjectSelected = {},
+                onAttributeValueChanged = { _, _ -> },
+                onAddSplitClick = {},
+                onEditSplitClick = {},
+                onDeleteSplitClick = {},
+                onAdjustParentAmountToSplits = {},
+                onAdjustSplitsEvenly = {},
+                onAdjustLastSplit = {},
+                onSplitCategorySelected = {},
+                onSplitToAccountSelected = {},
+                onSplitFromAmountChanged = {},
+                onSplitExpenseSignChanged = {},
+                onSplitToAmountChanged = {},
+                onSplitRateChanged = {},
+                onSplitProjectSelected = {},
+                onSplitNoteChanged = {},
+                onSplitAttributeValueChanged = { _, _ -> },
+                onSaveSplit = {},
+                onDismissSplitEditor = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Scheduled Transaction", showBackground = true)
+@Composable
+private fun TransactionEditScheduledPreview() {
+    val categories = listOf(previewGroceries, previewDining)
+    FintozziTheme {
+        Surface {
+            TransactionEditScreenContent(
+                uiState = TransactionEditUiState(
+                    isLoading = false,
+                    isEditMode = false,
+                    mode = TransactionEditorMode.TRANSACTION,
+                    transactionType = TransactionType.SCHEDULED,
+                    status = TransactionStatus.UNRECONCILED,
+                    datetime = previewInstant,
+                    fromAccountId = previewChecking.id,
+                    categoryId = previewGroceries.id,
+                    primaryAmountText = "1200.00",
+                    isExpense = true,
+                    note = "Monthly apartment rent",
+                    scheduledRecurrence = ScheduledRecurrence(
+                        frequency = ScheduledFrequency.MONTHLY,
+                        startDate = LocalDate(2026, 12, 1),
+                        startTime = LocalTime(9, 0),
+                        monthlyPattern = ScheduledMonthlyPattern.EVERY_NTH_DAY,
+                        monthlyDayOfMonth = 1,
+                    ),
+                    notifyOnExecution = true,
                     accounts = listOf(previewChecking, previewEuroCard),
                     currencies = listOf(previewUsd, previewEur),
                     categories = categories,

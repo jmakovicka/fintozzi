@@ -13,6 +13,8 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationOptions
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.data.transaction.CategoryAttributeResolver
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.data.transaction.SplitAdjuster
@@ -145,6 +147,9 @@ internal data class TransactionEditUiState(
     val attributeValues: Map<AttributeId, String?> = emptyMap(),
     val splits: List<SplitItemDraft> = emptyList(),
     val splitEditor: SplitEditorDialogState? = null,
+    val scheduledRecurrence: ScheduledRecurrence? = null,
+    val notifyOnExecution: Boolean = true,
+    val hasEditedRecurrence: Boolean = false,
     val preservedScheduledFields: PreservedScheduledFields = PreservedScheduledFields(),
     // Reference data
     val accounts: List<Account> = emptyList(),
@@ -168,11 +173,21 @@ internal data class TransactionEditUiState(
     val isTemplate: Boolean
         get() = transactionType == TransactionType.TEMPLATE
 
+    val isScheduled: Boolean
+        get() = transactionType == TransactionType.SCHEDULED
+
     val canDeleteTemplate: Boolean
         get() = isEditMode && isTemplate && editingTransactionId != TransactionId(0)
 
+    val canDeleteScheduled: Boolean
+        get() = isEditMode && isScheduled && editingTransactionId != TransactionId(0)
+
+    val canDeleteInEditor: Boolean
+        get() = canDeleteTemplate || canDeleteScheduled
+
     val isDateTimeEnabled: Boolean
-        get() = transactionType != TransactionType.TEMPLATE
+        get() = transactionType != TransactionType.TEMPLATE &&
+            !(transactionType == TransactionType.SCHEDULED && scheduledRecurrence != null)
 
     val showPayeeField: Boolean
         get() = when (mode) {
@@ -490,6 +505,23 @@ internal fun validateTransactionEditState(
     }
 
     val preserved = state.preservedScheduledFields
+    val finalRecurrence = if (state.isScheduled) {
+        when {
+            state.scheduledRecurrence != null -> state.scheduledRecurrence.toWireStringOrNull()
+            state.hasEditedRecurrence -> null
+            else -> preserved.recurrence
+        }
+    } else {
+        preserved.recurrence
+    }
+    val finalNotificationOptions = if (state.isScheduled) {
+        ScheduledNotificationOptions.resolveForSave(
+            enabled = state.notifyOnExecution,
+            originalRaw = preserved.notificationOptions,
+        )
+    } else {
+        preserved.notificationOptions
+    }
 
     return TransactionValidationResult.Valid(
         draft = TransactionDraftForSave(
@@ -510,8 +542,8 @@ internal fun validateTransactionEditState(
             originalFromAmount = finalOriginalFromAmount,
             attributes = filteredParentAttributes,
             splits = splitDrafts,
-            preservedRecurrence = preserved.recurrence,
-            preservedNotificationOptions = preserved.notificationOptions,
+            preservedRecurrence = finalRecurrence,
+            preservedNotificationOptions = finalNotificationOptions,
             preservedLastRecurrence = preserved.lastRecurrence,
         ),
     )
@@ -725,6 +757,13 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 attributes = loaded.attributes,
             )
 
+            val parsedRecurrence = if (tx.type == TransactionType.SCHEDULED) {
+                ScheduledRecurrence.parse(tx.recurrence)?.takeIf { it.isRecurring }
+            } else {
+                null
+            }
+            val initialNotifyOnExecution = ScheduledNotificationOptions.isEnabled(tx.notificationOptions)
+
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -733,7 +772,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     mode = mode,
                     transactionType = tx.type,
                     status = tx.status,
-                    datetime = tx.datetime,
+                    datetime = parsedRecurrence?.startInstant() ?: tx.datetime,
                     templateName = tx.templateName.orEmpty(),
                     fromAccountId = tx.fromAccountId,
                     toAccountId = tx.toAccountId,
@@ -750,6 +789,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     projectId = if (isSplitMode) null else tx.projectId,
                     attributeValues = initialAttrValues,
                     splits = splitDrafts,
+                    scheduledRecurrence = parsedRecurrence,
+                    notifyOnExecution = initialNotifyOnExecution,
+                    hasEditedRecurrence = false,
                     preservedScheduledFields = tx.toPreservedScheduledFields(),
                     accounts = filterVisibleAccounts(
                         sortedAccounts,
@@ -880,6 +922,21 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onTemplateNameChanged(name: String) {
         _uiState.update { it.copy(templateName = name, templateNameError = false) }
+    }
+
+    fun onScheduledRecurrenceChanged(recurrence: ScheduledRecurrence?) {
+        val effective = recurrence?.takeIf { it.isRecurring }
+        _uiState.update { state ->
+            state.copy(
+                scheduledRecurrence = effective,
+                hasEditedRecurrence = true,
+                datetime = effective?.startInstant() ?: state.datetime,
+            )
+        }
+    }
+
+    fun onNotifyOnExecutionChanged(enabled: Boolean) {
+        _uiState.update { it.copy(notifyOnExecution = enabled) }
     }
 
     fun onFromAccountSelected(accountId: AccountId) {
@@ -1679,6 +1736,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                     attributeValues = emptyMap(),
                                     splits = emptyList(),
                                     splitEditor = null,
+                                    scheduledRecurrence = null,
+                                    notifyOnExecution = true,
+                                    hasEditedRecurrence = false,
                                     templateNameError = false,
                                     fromAccountError = false,
                                     toAccountError = false,
@@ -1705,7 +1765,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     fun deleteTemplate() {
         val current = _uiState.value
         if (
-            !current.canDeleteTemplate ||
+            !current.canDeleteInEditor ||
             current.isLoading ||
             current.isSaving ||
             current.isDeleting ||

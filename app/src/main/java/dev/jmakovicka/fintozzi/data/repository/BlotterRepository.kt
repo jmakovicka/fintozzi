@@ -19,6 +19,7 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -233,6 +234,9 @@ class BlotterRepository @Inject constructor(
     fun observeGlobalBlotterCount(): Flow<Int> = blotterDao.observeGlobalBlotterCount()
 
     fun observeTemplates(): Flow<List<BlotterEntry>> = blotterDao.observeTemplates()
+
+    fun observeScheduledTransactions(): Flow<List<BlotterEntry>> =
+        blotterDao.observeTemplates(type = TransactionType.SCHEDULED)
 
     suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
         val rawEntry = blotterDao.getBlotterEntryById(transactionId) ?: return null

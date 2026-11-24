@@ -821,4 +821,119 @@
         <item quantity="other">Deleted %d transactions</item>
     </plurals>
     <string name="mass_op_error">Could not complete mass operation</string>
+
+    <!-- Scheduled Transactions & Recurrence -->
+    <string name="scheduled_title">Scheduled transactions</string>
+    <string name="scheduled_search_hint">Search scheduled transactions</string>
+    <string name="scheduled_empty_title">No scheduled transactions</string>
+    <string name="scheduled_empty_subtitle">Add recurring bills, salaries, or future one-time transactions and transfers</string>
+    <string name="scheduled_no_matches">No matching scheduled transactions</string>
+    <string name="scheduled_new_transaction">New transaction</string>
+    <string name="scheduled_new_transfer">New transfer</string>
+    <string name="scheduled_next_run">Next: %1$s</string>
+    <string name="scheduled_one_time_at">One-time: %1$s</string>
+    <string name="scheduled_expired">Expired</string>
+    <string name="scheduled_past_due">Due: %1$s</string>
+    <string name="scheduled_action_post_now">Post transaction now</string>
+    <string name="scheduled_post_now_success">Transaction posted to blotter</string>
+    <string name="scheduled_action_error">Could not update scheduled transaction</string>
+    <string name="scheduled_delete_title">Delete scheduled transaction?</string>
+    <string name="scheduled_delete_message">This will remove the scheduled entry. Already posted transactions will not be affected.</string>
+    <string name="scheduled_detail_next_occurrence">Next occurrence</string>
+    <string name="scheduled_detail_recurrence">Recurrence</string>
+    <string name="scheduled_detail_notifications">Notifications</string>
+    <string name="scheduled_notifications_on">Enabled</string>
+    <string name="scheduled_notifications_off">Muted</string>
+
+    <string name="transaction_edit_new_scheduled_title">New scheduled transaction</string>
+    <string name="transaction_edit_scheduled_title">Edit scheduled transaction</string>
+    <string name="transaction_edit_new_scheduled_transfer_title">New scheduled transfer</string>
+    <string name="transaction_edit_scheduled_transfer_title">Edit scheduled transfer</string>
+    <string name="transaction_edit_delete_scheduled">Delete scheduled transaction</string>
+    <string name="scheduled_recurrence_label">Recurrence</string>
+    <string name="scheduled_recurrence_none">Does not repeat (one-time)</string>
+    <string name="scheduled_notify_label">Notify when executed</string>
+    <string name="scheduled_notify_subtitle">Show a notification when this scheduled transaction runs</string>
+
+    <string name="scheduled_recur_sheet_title">Recurrence</string>
+    <string name="scheduled_recur_apply">Apply</string>
+    <string name="scheduled_recur_freq_label">Repeat</string>
+    <string name="scheduled_recur_freq_none">One-time</string>
+    <string name="scheduled_recur_freq_daily">Daily</string>
+    <string name="scheduled_recur_freq_weekly">Weekly</string>
+    <string name="scheduled_recur_freq_monthly">Monthly</string>
+    <string name="scheduled_recur_freq_custom">Custom</string>
+    <string name="scheduled_recur_every_days_label">Repeat every (days)</string>
+    <string name="scheduled_recur_every_weeks_label">Repeat every (weeks)</string>
+    <string name="scheduled_recur_every_months_label">Repeat every (months)</string>
+    <string name="scheduled_recur_interval_error">Enter a number of 1 or more</string>
+    <string name="scheduled_recur_weekdays_label">Repeat on</string>
+    <string name="scheduled_recur_weekdays_error">Select at least one day</string>
+    <string name="scheduled_day_mon_short">Mon</string>
+    <string name="scheduled_day_tue_short">Tue</string>
+    <string name="scheduled_day_wed_short">Wed</string>
+    <string name="scheduled_day_thu_short">Thu</string>
+    <string name="scheduled_day_fri_short">Fri</string>
+    <string name="scheduled_day_sat_short">Sat</string>
+    <string name="scheduled_day_sun_short">Sun</string>
+    <string name="scheduled_recur_monthly_pattern_label">Monthly pattern</string>
+    <string name="scheduled_recur_monthly_nth_day">Day of month</string>
+    <string name="scheduled_recur_monthly_specific_day">Specific day</string>
+    <string name="scheduled_recur_day_of_month_label">Day of month (1–31)</string>
+    <string name="scheduled_recur_day_of_month_error">Enter a day between 1 and 31</string>
+    <string name="scheduled_recur_specific_ordinal_label">Occurrence</string>
+    <string name="scheduled_recur_specific_day_label">Day</string>
+    <string name="scheduled_ordinal_first">First</string>
+    <string name="scheduled_ordinal_second">Second</string>
+    <string name="scheduled_ordinal_third">Third</string>
+    <string name="scheduled_ordinal_fourth">Fourth</string>
+    <string name="scheduled_ordinal_last">Last</string>
+    <string name="scheduled_day_kind_day">Day</string>
+    <string name="scheduled_day_kind_weekday">Weekday</string>
+    <string name="scheduled_day_kind_weekend">Weekend day</string>
+    <string name="scheduled_day_kind_sunday">Sunday</string>
+    <string name="scheduled_day_kind_monday">Monday</string>
+    <string name="scheduled_day_kind_tuesday">Tuesday</string>
+    <string name="scheduled_day_kind_wednesday">Wednesday</string>
+    <string name="scheduled_day_kind_thursday">Thursday</string>
+    <string name="scheduled_day_kind_friday">Friday</string>
+    <string name="scheduled_day_kind_saturday">Saturday</string>
+    <string name="scheduled_recur_rrule_label">RFC 2445 RRULE</string>
+    <string name="scheduled_recur_rrule_helper">Example: FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13</string>
+    <string name="scheduled_recur_rrule_error">Enter a valid RRULE (e.g. FREQ=YEARLY;INTERVAL=1)</string>
+    <string name="scheduled_recur_starts_date_label">Start date</string>
+    <string name="scheduled_recur_starts_time_label">Start time</string>
+    <string name="scheduled_recur_ends_label">Ends</string>
+    <string name="scheduled_recur_until_never">Never</string>
+    <string name="scheduled_recur_until_times">After N times</string>
+    <string name="scheduled_recur_until_date">On date</string>
+    <string name="scheduled_recur_times_label">Number of occurrences</string>
+    <string name="scheduled_recur_times_error">Enter 1 or more occurrences</string>
+    <string name="scheduled_recur_stops_on_label">End date</string>
+    <string name="scheduled_recur_stops_on_error">End date must be on or after start date</string>
+    <string name="scheduled_recur_preview_title">Upcoming occurrences</string>
+    <string name="scheduled_recur_preview_empty">No upcoming occurrences match this schedule</string>
+
+    <plurals name="scheduled_summary_every_n_days">
+        <item quantity="one">Daily</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="scheduled_summary_every_n_weeks">
+        <item quantity="one">Weekly</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="scheduled_summary_every_n_months">
+        <item quantity="one">Monthly</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <string name="scheduled_summary_monthly_day">%1$s (day %2$d)</string>
+    <string name="scheduled_summary_monthly_specific">%1$s (%2$s %3$s)</string>
+    <string name="scheduled_summary_weekly_days">%1$s (%2$s)</string>
+    <string name="scheduled_summary_custom">Custom rule</string>
+    <string name="scheduled_summary_starts_on">Starts %1$s</string>
+    <plurals name="scheduled_summary_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <string name="scheduled_summary_until_date">Until %1$s</string>
 </resources>
