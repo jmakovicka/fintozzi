@@ -229,79 +229,76 @@ object ReportCalculator {
         payees: Map<PayeeId, Payee>,
         mode: ReportIncomeExpenseMode,
         currency: Currency?,
-    ): BarReportData {
-        val buckets = LinkedHashMap<PayeeId, BucketAccumulator>()
-        for (tx in transactions) {
-            val payeeId = tx.payeeId ?: continue
-            if (payeeId.value <= 0L) continue
-            val title = payees[payeeId]?.title?.trim()?.takeIf(String::isNotEmpty) ?: continue
-            val bucket = buckets.getOrPut(payeeId) {
-                BucketAccumulator(
-                    key = "payee:${payeeId.value}",
-                    entityId = payeeId.value,
-                    label = title,
-                )
-            }
-            bucket.add(tx.convertedAmount)
-        }
-        return finalizeRankedReport(
-            kind = BarReportKind.BY_PAYEE,
-            mode = mode,
-            currency = currency,
-            buckets = buckets.values,
-        )
-    }
+    ): BarReportData = buildEntityReport(
+        kind = BarReportKind.BY_PAYEE,
+        keyPrefix = "payee",
+        transactions = transactions,
+        mode = mode,
+        currency = currency,
+        idSelector = { it.payeeId },
+        rawId = { it.value },
+        labelSelector = { payees[it]?.title },
+    )
 
     fun buildLocationReport(
         transactions: List<ReportTransactionInput>,
         locations: Map<LocationId, Location>,
         mode: ReportIncomeExpenseMode,
         currency: Currency?,
-    ): BarReportData {
-        val buckets = LinkedHashMap<LocationId, BucketAccumulator>()
-        for (tx in transactions) {
-            val locationId = tx.locationId ?: continue
-            if (locationId.value <= 0L) continue
-            val name = locations[locationId]?.name?.trim()?.takeIf(String::isNotEmpty) ?: continue
-            val bucket = buckets.getOrPut(locationId) {
-                BucketAccumulator(
-                    key = "location:${locationId.value}",
-                    entityId = locationId.value,
-                    label = name,
-                )
-            }
-            bucket.add(tx.convertedAmount)
-        }
-        return finalizeRankedReport(
-            kind = BarReportKind.BY_LOCATION,
-            mode = mode,
-            currency = currency,
-            buckets = buckets.values,
-        )
-    }
+    ): BarReportData = buildEntityReport(
+        kind = BarReportKind.BY_LOCATION,
+        keyPrefix = "location",
+        transactions = transactions,
+        mode = mode,
+        currency = currency,
+        idSelector = { it.locationId },
+        rawId = { it.value },
+        labelSelector = { locations[it]?.name },
+    )
 
     fun buildProjectReport(
         transactions: List<ReportTransactionInput>,
         projects: Map<ProjectId, Project>,
         mode: ReportIncomeExpenseMode,
         currency: Currency?,
+    ): BarReportData = buildEntityReport(
+        kind = BarReportKind.BY_PROJECT,
+        keyPrefix = "project",
+        transactions = transactions,
+        mode = mode,
+        currency = currency,
+        idSelector = { it.projectId },
+        rawId = { it.value },
+        labelSelector = { projects[it]?.title },
+    )
+
+    private inline fun <ID> buildEntityReport(
+        kind: BarReportKind,
+        keyPrefix: String,
+        transactions: List<ReportTransactionInput>,
+        mode: ReportIncomeExpenseMode,
+        currency: Currency?,
+        idSelector: (ReportTransactionInput) -> ID?,
+        rawId: (ID) -> Long,
+        labelSelector: (ID) -> String?,
     ): BarReportData {
-        val buckets = LinkedHashMap<ProjectId, BucketAccumulator>()
+        val buckets = LinkedHashMap<ID, BucketAccumulator>()
         for (tx in transactions) {
-            val projectId = tx.projectId ?: continue
-            if (projectId.value <= 0L) continue
-            val title = projects[projectId]?.title?.trim()?.takeIf(String::isNotEmpty) ?: continue
-            val bucket = buckets.getOrPut(projectId) {
+            val id = idSelector(tx) ?: continue
+            val numericId = rawId(id)
+            if (numericId <= 0L) continue
+            val label = labelSelector(id)?.trim()?.takeIf(String::isNotEmpty) ?: continue
+            val bucket = buckets.getOrPut(id) {
                 BucketAccumulator(
-                    key = "project:${projectId.value}",
-                    entityId = projectId.value,
-                    label = title,
+                    key = "$keyPrefix:$numericId",
+                    entityId = numericId,
+                    label = label,
                 )
             }
             bucket.add(tx.convertedAmount)
         }
         return finalizeRankedReport(
-            kind = BarReportKind.BY_PROJECT,
+            kind = kind,
             mode = mode,
             currency = currency,
             buckets = buckets.values,
