@@ -68,6 +68,7 @@ import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
 import java.time.Instant as JavaInstant
 import java.time.ZoneId
@@ -241,23 +242,19 @@ internal fun PlannerScreenContent(
                     }
                 }
                 uiState.items.isEmpty() -> {
-                    Column(
+                    EmptyStatePlaceholder(
+                        icon = Icons.Default.DateRange,
+                        title = stringResource(R.string.planner_empty_title),
+                        subtitle = stringResource(R.string.planner_empty_subtitle),
+                        action = {
+                            OutlinedButton(onClick = { showPeriodSheet = true }) {
+                                Text(text = stringResource(R.string.planner_empty_change_period))
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        EmptyStatePlaceholder(
-                            icon = Icons.Default.DateRange,
-                            title = stringResource(R.string.planner_empty_title),
-                            subtitle = stringResource(R.string.planner_empty_subtitle),
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        OutlinedButton(onClick = { showPeriodSheet = true }) {
-                            Text(text = stringResource(R.string.planner_empty_change_period))
-                        }
-                    }
+                    )
                 }
                 else -> {
                     LazyColumn(
@@ -320,7 +317,7 @@ private fun PlannerListRow(
         item.status.indicatorColor()
     }
     val amountTextColor = if (item.isTransfer) {
-        MaterialTheme.colorScheme.onSurface
+        LocalFintozziColors.current.transferAmount
     } else {
         amountColor(item.amountSign)
     }
