@@ -1,0 +1,297 @@
+package dev.jmakovicka.fintozzi.db
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.currency.CurrencyEditableFields
+import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
+import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
+import dev.jmakovicka.fintozzi.data.repository.CurrencyDeleteResult
+import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Budget
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import javax.inject.Inject
+import kotlin.time.Instant
+
+@RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(AppModule::class)
+class CurrencyRepositoryTest {
+
+    @get:Rule
+    var hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var db: MainDatabase
+
+    @Inject
+    lateinit var currencyRepository: CurrencyRepository
+
+    @Inject
+    lateinit var currencyDao: CurrencyDao
+
+    @Inject
+    lateinit var currencyExchangeRateDao: CurrencyExchangeRateDao
+
+    @Inject
+    lateinit var accountDao: AccountDao
+
+    @Inject
+    lateinit var transactionDao: TransactionDao
+
+    @Inject
+    lateinit var budgetDao: BudgetDao
+
+    private val t0 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+
+    @Before
+    fun setup() {
+        hiltRule.inject()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun firstCurrencyBecomesDefaultAndMakeDefaultTransfersFlag() = runBlocking {
+        val czkId = currencyRepository.createFromPreset(
+            CurrencyPreset(
+                code = "CZK",
+                title = "Czech koruna",
+                symbol = "Kč",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+            ),
+            now = t0,
+        )
+        val eurId = currencyRepository.createFromPreset(
+            CurrencyPreset(
+                code = "EUR",
+                title = "Euro",
+                symbol = "€",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+            ),
+            now = t0,
+        )
+        val audId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Australian dollar",
+                code = "aud",
+                symbol = "A$",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.COMMA,
+                symbolFormat = SymbolFormat.LEFT,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+
+        val initial = currencyRepository.observeAllOrdered().first()
+        assertEquals(listOf(czkId, audId, eurId), initial.map { it.id })
+        assertTrue(initial[0].isDefault)
+        assertFalse(initial[1].isDefault)
+        assertFalse(initial[2].isDefault)
+        assertEquals("AUD", initial[1].name)
+
+        currencyRepository.makeDefault(eurId, now = t0)
+        val afterDefaultChange = currencyRepository.observeAllOrdered().first()
+        assertEquals(listOf(eurId, audId, czkId), afterDefaultChange.map { it.id })
+        assertTrue(afterDefaultChange.first { it.id == eurId }.isDefault)
+        assertFalse(afterDefaultChange.first { it.id == czkId }.isDefault)
+    }
+
+    @Test
+    fun updateCurrencyPreservesMetadataAndCanSwitchDefault() = runBlocking {
+        val id1 = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Euro",
+                code = "EUR",
+                symbol = "€",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = true,
+            ),
+            now = t0,
+        )
+        val id2 = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Dollar",
+                code = "USD",
+                symbol = "$",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.COMMA,
+                symbolFormat = SymbolFormat.LEFT,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+
+        currencyRepository.updateCurrency(
+            currencyId = id2,
+            fields = CurrencyEditableFields(
+                title = "US Dollar",
+                code = "usd",
+                symbol = "US$",
+                decimals = 0,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.NONE,
+                symbolFormat = SymbolFormat.LEFT_SPACE,
+                isDefault = true,
+            ),
+            now = t0,
+        )
+
+        val updated = currencyRepository.getCurrency(id2)!!
+        assertEquals("US Dollar", updated.title)
+        assertEquals("USD", updated.name)
+        assertEquals("US$", updated.symbol)
+        assertEquals(0, updated.decimals)
+        assertEquals("''", updated.groupSeparator)
+        assertEquals(SymbolFormat.LEFT_SPACE, updated.symbolFormat)
+        assertTrue(updated.isDefault)
+        assertFalse(currencyRepository.getCurrency(id1)!!.isDefault)
+    }
+
+    @Test
+    fun deleteCurrencyDeletesUnusedAndBlocksWhenReferenced() = runBlocking {
+        val eurId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Euro",
+                code = "EUR",
+                symbol = "€",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = true,
+            ),
+            now = t0,
+        )
+        val usdId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "US Dollar",
+                code = "USD",
+                symbol = "$",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.COMMA,
+                symbolFormat = SymbolFormat.LEFT,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+        val gbpId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Pound",
+                code = "GBP",
+                symbol = "£",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.COMMA,
+                symbolFormat = SymbolFormat.LEFT,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+        val chfId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Swiss Franc",
+                code = "CHF",
+                symbol = "CHF",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.LEFT_SPACE,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+
+        // Exchange rate alone should NOT block deletion (cascades cleanly)
+        currencyExchangeRateDao.insert(
+            CurrencyExchangeRate(
+                fromCurrencyId = chfId,
+                toCurrencyId = eurId,
+                rateDate = LocalDate(2026, 1, 1),
+                rate = 1.05,
+            ),
+        )
+        assertEquals(CurrencyDeleteResult.DELETED, currencyRepository.deleteCurrency(chfId))
+        assertNull(currencyRepository.getCurrency(chfId))
+
+        // Account blocks deletion (and account is NOT cascade-deleted)
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Main EUR",
+                    creationDatetime = t0,
+                    currencyId = eurId,
+                ),
+            ),
+        )
+        assertEquals(CurrencyDeleteResult.IN_USE, currencyRepository.deleteCurrency(eurId))
+        assertNotNull(currencyRepository.getCurrency(eurId))
+        assertNotNull(accountDao.getById(accountId))
+
+        // Transaction originalCurrencyId blocks deletion
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = -1000L,
+                originalFromAmount = -1100L,
+                originalCurrencyId = usdId,
+                datetime = t0,
+            ),
+        )
+        assertEquals(CurrencyDeleteResult.IN_USE, currencyRepository.deleteCurrency(usdId))
+        assertNotNull(currencyRepository.getCurrency(usdId))
+
+        // Budget currencyId blocks deletion
+        budgetDao.insert(
+            Budget(
+                title = "GBP Budget",
+                currencyId = gbpId,
+                budgetCurrencyId = gbpId,
+                amount = 50_000L,
+                recur = "2026-01-01~MONTHLY~0~INDEFINITELY~null",
+            ),
+        )
+        assertEquals(CurrencyDeleteResult.IN_USE, currencyRepository.deleteCurrency(gbpId))
+        assertNotNull(currencyRepository.getCurrency(gbpId))
+    }
+}

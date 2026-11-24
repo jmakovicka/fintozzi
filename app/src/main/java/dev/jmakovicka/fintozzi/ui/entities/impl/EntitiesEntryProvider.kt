@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dagger.Module
@@ -7,6 +8,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
@@ -17,9 +20,34 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
     entry<EntitiesNavKey> {
         EntitiesScreen(
             onNavigateBack = navigator::navigateBack,
-            onEntityClick = {
-                // Entity editor screens will be wired here as they are implemented
+            onEntityClick = { item ->
+                when (item) {
+                    EntityMenuItem.CURRENCIES -> navigator.navigate(CurrencyListNavKey)
+                    else -> {
+                        // Remaining entity editors will be wired here as they are implemented
+                    }
+                }
             },
+        )
+    }
+    entry<CurrencyListNavKey> {
+        CurrencyListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onCreateCustomCurrency = {
+                navigator.navigate(CurrencyEditNavKey(currencyId = null))
+            },
+            onEditCurrency = { currencyId ->
+                navigator.navigate(CurrencyEditNavKey(currencyId = currencyId.value))
+            },
+        )
+    }
+    entry<CurrencyEditNavKey> { key ->
+        val viewModel = hiltViewModel<CurrencyEditViewModel, CurrencyEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(currencyId = key.currencyId) },
+        )
+        CurrencyEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
         )
     }
 }
