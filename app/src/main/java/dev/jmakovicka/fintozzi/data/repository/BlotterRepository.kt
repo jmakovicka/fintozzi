@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
@@ -31,7 +32,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import java.util.SortedMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
@@ -61,11 +61,6 @@ data class BlotterTransactionDetails(
 class BlotterRepository @Inject constructor(
     private val blotterDao: BlotterDao
 ) {
-    private data class ExchangeRateRequest(
-        val from: CurrencyId,
-        val to: CurrencyId
-    )
-
     private data class PreparedBlotterFilter(
         val periodStart: Instant?,
         val periodEndExclusive: Instant?,
@@ -330,11 +325,7 @@ class BlotterRepository @Inject constructor(
             accountId = criteria.accountId,
         )
 
-        val rateCache = if (transactionsNeedingConversion.isEmpty()) {
-            emptyMap()
-        } else {
-            buildRateCache(transactionsNeedingConversion)
-        }
+        val rateTable = loadRateTable(transactionsNeedingConversion)
 
         return calculateTotalsBreakdown(
             transactions = transactions,
@@ -342,7 +333,7 @@ class BlotterRepository @Inject constructor(
             homeCurrency = homeCurrency,
             accountId = criteria.accountId,
         ) { from, to, date ->
-            findRate(rateCache, from, to, date)
+            rateTable.findRate(from, to, date)
         }
     }
 
@@ -386,18 +377,18 @@ class BlotterRepository @Inject constructor(
         targetCurrencyId: CurrencyId,
         transactions: List<BlotterEntry>,
         accountId: AccountId?,
-    ): Map<ExchangeRateRequest, List<BlotterEntry>> = transactions
+    ): Map<Pair<CurrencyId, CurrencyId>, List<BlotterEntry>> = transactions
         .filter { getConvertedAmount(targetCurrencyId, accountId, it) == null }
         .groupBy { entry ->
             val side = requireNotNull(resolveIncludedSide(entry, accountId))
-            ExchangeRateRequest(from = side.nativeCurrencyId, to = targetCurrencyId)
+            side.nativeCurrencyId to targetCurrencyId
         }
 
     /**
      * Calculates the total balance of a list of transactions in a specified target currency.
      *
-     * Minimizes database queries for currency exchange rates by grouping required currency pairs,
-     * batch-fetching historical rates up to the max transaction date, and caching them in a SortedMap.
+     * Minimizes database queries for currency exchange rates by grouping required currency pairs
+     * and batch-fetching historical rates into a [HistoricalRateTable].
      *
      * @return The total balance in the target currency, or null if any transaction could not be converted.
      */
@@ -416,11 +407,11 @@ class BlotterRepository @Inject constructor(
             return transactions.sumOf { getConvertedAmount(targetCurrencyId, accountId, it)!! }
         }
 
-        val rateCache = buildRateCache(transactionsNeedingConversion)
+        val rateTable = loadRateTable(transactionsNeedingConversion)
 
         val amounts = transactions.mapNotNull { entry ->
             getConvertedAmount(targetCurrencyId, accountId, entry) { from, to, date ->
-                findRate(rateCache, from, to, date)
+                rateTable.findRate(from, to, date)
             }
         }
 
@@ -431,66 +422,17 @@ class BlotterRepository @Inject constructor(
         return amounts.sum()
     }
 
-    private suspend fun buildRateCache(
-        transactionsByRequest: Map<ExchangeRateRequest, List<BlotterEntry>>
-    ): Map<ExchangeRateRequest, SortedMap<LocalDate, Double>> {
-        val rateCache = mutableMapOf<ExchangeRateRequest, SortedMap<LocalDate, Double>>()
-
-        transactionsByRequest.forEach { (request, entries) ->
-            val dateRange = findDateRange(entries)
-
-            val directRates = fetchRatesForRange(request.from, request.to, dateRange)
-            rateCache[request] = directRates
-
-            val inverseRequest = ExchangeRateRequest(from = request.to, to = request.from)
-            if (rateCache.containsKey(inverseRequest)) return@forEach
-
-            val inverseRates = fetchRatesForRange(request.to, request.from, dateRange)
-            rateCache[inverseRequest] = inverseRates
+    private suspend fun loadRateTable(
+        transactionsByPair: Map<Pair<CurrencyId, CurrencyId>, List<BlotterEntry>>,
+    ): HistoricalRateTable {
+        if (transactionsByPair.isEmpty()) return HistoricalRateTable.EMPTY
+        val maxDateByPair = transactionsByPair.mapValues { (_, entries) ->
+            entries.maxOf { it.transaction.datetime }.toLocalDateTime(TimeZone.UTC).date
         }
-        return rateCache
-    }
-
-    private fun findRate(
-        rateCache: Map<ExchangeRateRequest, SortedMap<LocalDate, Double>>,
-        from: CurrencyId,
-        to: CurrencyId,
-        date: LocalDate
-    ): Double? {
-        val nextDay = date.plus(1, DateTimeUnit.DAY)
-        val directRates = rateCache[ExchangeRateRequest(from, to)]
-        val directDate = directRates?.headMap(nextDay)?.keys?.lastOrNull()
-        val directRate = directDate?.let { directRates[it] }
-
-        val inverseRates = rateCache[ExchangeRateRequest(to, from)]
-        val inverseDate = inverseRates?.headMap(nextDay)?.keys?.lastOrNull()
-        val inverseRate = inverseDate?.let { inverseRates[it] }
-
-        return TotalsCalculatorUtils.selectValidRate(
-            directRate = directRate,
-            directDate = directDate,
-            inverseRate = inverseRate,
-            inverseDate = inverseDate,
+        return HistoricalRateTable.loadForPairs(
+            maxDateByPair = maxDateByPair,
+            fetchRatesUpTo = blotterDao::getCurrencyExchangeRatesUpTo,
         )
-    }
-
-    private suspend fun fetchRatesForRange(
-        from: CurrencyId,
-        to: CurrencyId,
-        range: ClosedRange<LocalDate>
-    ): SortedMap<LocalDate, Double> {
-        val rates = blotterDao.getCurrencyExchangeRatesUpTo(
-            fromCurrencyId = from,
-            toCurrencyId = to,
-            endRateDate = range.endInclusive
-        )
-        return rates.associateTo(sortedMapOf()) { it.rateDate to it.rate }
-    }
-
-    private fun findDateRange(entries: List<BlotterEntry>): ClosedRange<LocalDate> {
-        val minDate = entries.minOf { it.transaction.datetime }.toLocalDateTime(TimeZone.UTC).date
-        val maxDate = entries.maxOf { it.transaction.datetime }.toLocalDateTime(TimeZone.UTC).date
-        return minDate..maxDate
     }
 
     private data class IncludedBlotterSide(

@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.reports
 
+import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -15,15 +16,9 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import java.util.SortedMap
 import kotlin.math.roundToLong
 
 object TotalsTimeSeriesCalculator {
-
-    private data class RatePair(
-        val from: CurrencyId,
-        val to: CurrencyId,
-    )
 
     /**
      * Includes active accounts marked [Account.isIncludeIntoTotals], plus closed accounts marked
@@ -172,7 +167,7 @@ object TotalsTimeSeriesCalculator {
             earliestDate = earliestDate,
             today = today,
         )
-        val rateLookup = buildRateLookup(exchangeRates)
+        val rateTable = HistoricalRateTable.fromRates(exchangeRates)
         val totalsBySample = LongArray(sampleDates.size)
         var hasMissingRates = false
 
@@ -193,11 +188,11 @@ object TotalsTimeSeriesCalculator {
                 for (i in sampleDates.indices) {
                     val nativeAmount = nativeBalances[i]
                     if (nativeAmount == 0L) continue
-                    val rate = lookupHistoricalRate(
+                    val rate = rateTable.findRate(
                         fromCurrencyId = account.currencyId,
                         toCurrencyId = homeCurrency.id,
                         date = sampleDates[i],
-                        rateLookup = rateLookup,
+                        fallbackToEarliest = true,
                     )
                     if (rate == null) {
                         hasMissingRates = true
@@ -279,58 +274,6 @@ object TotalsTimeSeriesCalculator {
             startAmount = points.firstOrNull()?.amount ?: account.totalAmount,
             hasMissingExchangeRates = false,
             includedAccountCount = 1,
-        )
-    }
-
-    private fun buildRateLookup(
-        exchangeRates: List<CurrencyExchangeRate>,
-    ): Map<RatePair, SortedMap<LocalDate, Double>> {
-        val map = HashMap<RatePair, SortedMap<LocalDate, Double>>()
-        for (rate in exchangeRates) {
-            if (!rate.rate.isFinite() || rate.rate <= 0.0) continue
-            val pair = RatePair(from = rate.fromCurrencyId, to = rate.toCurrencyId)
-            map.getOrPut(pair) { sortedMapOf() }[rate.rateDate] = rate.rate
-        }
-        return map
-    }
-
-    private fun lookupHistoricalRate(
-        fromCurrencyId: CurrencyId,
-        toCurrencyId: CurrencyId,
-        date: LocalDate,
-        rateLookup: Map<RatePair, SortedMap<LocalDate, Double>>,
-    ): Double? {
-        if (fromCurrencyId == toCurrencyId) return 1.0
-        val nextDay = date.plus(1, DateTimeUnit.DAY)
-
-        val directMap = rateLookup[RatePair(fromCurrencyId, toCurrencyId)]
-        val directDate = directMap?.headMap(nextDay)?.keys?.lastOrNull()
-        val directRate = directDate?.let { directMap[it] }
-
-        val inverseMap = rateLookup[RatePair(toCurrencyId, fromCurrencyId)]
-        val inverseDate = inverseMap?.headMap(nextDay)?.keys?.lastOrNull()
-        val inverseRate = inverseDate?.let { inverseMap[it] }
-
-        TotalsCalculatorUtils.selectValidRate(
-            directRate = directRate,
-            directDate = directDate,
-            inverseRate = inverseRate,
-            inverseDate = inverseDate,
-        )?.let { return it }
-
-        // If `date` predates the first recorded rate, fall back to the earliest known rate
-        // so foreign-currency balances don't drop artificially to zero before the first rate entry.
-        val earliestDirectDate = directMap?.keys?.firstOrNull()
-        val earliestDirectRate = earliestDirectDate?.let { directMap[it] }
-        val earliestInverseDate = inverseMap?.keys?.firstOrNull()
-        val earliestInverseRate = earliestInverseDate?.let { inverseMap[it] }
-
-        return TotalsCalculatorUtils.selectValidRate(
-            directRate = earliestDirectRate,
-            directDate = earliestDirectDate,
-            inverseRate = earliestInverseRate,
-            inverseDate = earliestInverseDate,
-            preferEarlier = true,
         )
     }
 

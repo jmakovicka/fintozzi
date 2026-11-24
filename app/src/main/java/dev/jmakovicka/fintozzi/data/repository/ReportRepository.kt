@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.data.reports.TotalsChartData
 import dev.jmakovicka.fintozzi.data.reports.TotalsSeriesSelection
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeSeriesCalculator
+import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.ReportTransactionRow
@@ -34,19 +35,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import java.util.SortedMap
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.math.roundToLong
 import kotlin.time.Instant
 
+@Singleton
 class ReportRepository @Inject constructor(
     private val blotterDao: BlotterDao,
     private val runningBalanceDao: RunningBalanceDao,
 ) {
-    private data class ExchangeRatePair(
-        val from: CurrencyId,
-        val to: CurrencyId,
-    )
 
     suspend fun getBarReport(
         kind: BarReportKind,
@@ -121,12 +119,12 @@ class ReportRepository @Inject constructor(
             return BarReportData.empty(kind = kind, mode = mode, currency = targetCurrency)
         }
 
-        val rateCache = buildRateCache(rows = rows, targetCurrencyId = targetCurrency.id)
+        val rateTable = loadRateTable(rows = rows, targetCurrencyId = targetCurrency.id)
         val inputs = rows.map { row ->
             val converted = convertAmount(
                 row = row,
                 targetCurrencyId = targetCurrency.id,
-                rateCache = rateCache,
+                rateTable = rateTable,
             )
             ReportTransactionInput(
                 datetime = row.datetime,
@@ -244,66 +242,39 @@ class ReportRepository @Inject constructor(
             range.endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
     }
 
-    private suspend fun buildRateCache(
+    private suspend fun loadRateTable(
         rows: List<ReportTransactionRow>,
         targetCurrencyId: CurrencyId,
-    ): Map<ExchangeRatePair, SortedMap<LocalDate, Double>> {
-        val needingConversion = rows
+    ): HistoricalRateTable {
+        val maxDateByPair = rows
             .filter { row ->
                 row.fromAccountCurrencyId != targetCurrencyId &&
                     row.originalCurrencyId != targetCurrencyId
             }
-            .groupBy { ExchangeRatePair(from = it.fromAccountCurrencyId, to = targetCurrencyId) }
-
-        if (needingConversion.isEmpty()) return emptyMap()
-
-        val rateCache = HashMap<ExchangeRatePair, SortedMap<LocalDate, Double>>()
-        for ((pair, groupRows) in needingConversion) {
-            val maxDate = groupRows.maxOf { it.datetime }.toLocalDateTime(TimeZone.UTC).date
-            val directRates = blotterDao.getCurrencyExchangeRatesUpTo(
-                fromCurrencyId = pair.from,
-                toCurrencyId = pair.to,
-                endRateDate = maxDate,
-            ).associateTo(sortedMapOf()) { it.rateDate to it.rate }
-            rateCache[pair] = directRates
-
-            val inversePair = ExchangeRatePair(from = pair.to, to = pair.from)
-            if (!rateCache.containsKey(inversePair)) {
-                val inverseRates = blotterDao.getCurrencyExchangeRatesUpTo(
-                    fromCurrencyId = inversePair.from,
-                    toCurrencyId = inversePair.to,
-                    endRateDate = maxDate,
-                ).associateTo(sortedMapOf()) { it.rateDate to it.rate }
-                rateCache[inversePair] = inverseRates
+            .groupBy { it.fromAccountCurrencyId to targetCurrencyId }
+            .mapValues { (_, groupRows) ->
+                groupRows.maxOf { it.datetime }.toLocalDateTime(TimeZone.UTC).date
             }
-        }
-        return rateCache
+
+        return HistoricalRateTable.loadForPairs(
+            maxDateByPair = maxDateByPair,
+            fetchRatesUpTo = blotterDao::getCurrencyExchangeRatesUpTo,
+        )
     }
 
     private fun convertAmount(
         row: ReportTransactionRow,
         targetCurrencyId: CurrencyId,
-        rateCache: Map<ExchangeRatePair, SortedMap<LocalDate, Double>>,
+        rateTable: HistoricalRateTable,
     ): Long? {
         if (row.fromAccountCurrencyId == targetCurrencyId) return row.fromAmount
         if (row.originalCurrencyId == targetCurrencyId) return row.originalFromAmount
 
         val txDate = row.datetime.toLocalDateTime(TimeZone.UTC).date
-        val nextDay = txDate.plus(1, DateTimeUnit.DAY)
-
-        val directRates = rateCache[ExchangeRatePair(row.fromAccountCurrencyId, targetCurrencyId)]
-        val directDate = directRates?.headMap(nextDay)?.keys?.lastOrNull()
-        val directRate = directDate?.let { directRates[it] }
-
-        val inverseRates = rateCache[ExchangeRatePair(targetCurrencyId, row.fromAccountCurrencyId)]
-        val inverseDate = inverseRates?.headMap(nextDay)?.keys?.lastOrNull()
-        val inverseRate = inverseDate?.let { inverseRates[it] }
-
-        val rate = TotalsCalculatorUtils.selectValidRate(
-            directRate = directRate,
-            directDate = directDate,
-            inverseRate = inverseRate,
-            inverseDate = inverseDate,
+        val rate = rateTable.findRate(
+            fromCurrencyId = row.fromAccountCurrencyId,
+            toCurrencyId = targetCurrencyId,
+            date = txDate,
         ) ?: return null
 
         return (row.fromAmount * rate).roundToLong()
