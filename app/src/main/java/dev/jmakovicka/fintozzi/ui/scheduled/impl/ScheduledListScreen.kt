@@ -230,7 +230,6 @@ internal fun ScheduledListScreenContent(
                         query = uiState.searchQuery,
                         onQueryChange = onSearchQueryChanged,
                         placeholder = stringResource(R.string.scheduled_search_hint),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
 
