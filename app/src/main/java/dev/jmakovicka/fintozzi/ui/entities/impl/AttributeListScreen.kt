@@ -89,7 +89,7 @@ internal fun AttributeType.icon(): ImageVector = when (this) {
     AttributeType.CHECKBOX -> Icons.Default.CheckBox
 }
 
-private fun Attribute.displayTitle(): String =
+internal fun Attribute.displayTitle(): String =
     title?.trim()?.takeIf(String::isNotEmpty) ?: "#${id.value}"
 
 @Composable

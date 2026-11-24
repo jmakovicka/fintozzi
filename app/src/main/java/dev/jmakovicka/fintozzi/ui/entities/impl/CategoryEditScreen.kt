@@ -333,7 +333,7 @@ internal fun CategoryEditScreenContent(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             assigned.forEach { attribute ->
-                                val title = attribute.title?.trim().orEmpty().ifEmpty { "#${attribute.id.value}" }
+                                val title = attribute.displayTitle()
                                 InputChip(
                                     selected = true,
                                     onClick = { onRemoveAttribute(attribute.id) },
@@ -374,7 +374,7 @@ internal fun CategoryEditScreenContent(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             uiState.inheritedAttributes.forEach { attribute ->
-                                val title = attribute.title?.trim().orEmpty().ifEmpty { "#${attribute.id.value}" }
+                                val title = attribute.displayTitle()
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -582,7 +582,7 @@ private fun CategoryAttributePickerSheet(
                     .heightIn(max = 380.dp),
             ) {
                 items(filtered, key = { it.id.value }) { attribute ->
-                    val title = attribute.title?.trim().orEmpty().ifEmpty { "#${attribute.id.value}" }
+                    val title = attribute.displayTitle()
                     ListItem(
                         onClick = { onSelect(attribute.id) },
                         leadingContent = {
