@@ -29,6 +29,24 @@ interface AccountDao {
     @Query("SELECT * FROM Account WHERE id = :accountId")
     suspend fun getById(accountId: AccountId): Account?
 
+    @Query("SELECT * FROM Account WHERE id IN (:accountIds)")
+    suspend fun getByIds(accountIds: List<AccountId>): List<Account>
+
+    @Query(
+        """
+        UPDATE Account
+        SET
+            totalAmount = :totalAmount,
+            lastTransactionDatetime = :lastTransactionDatetime
+        WHERE id = :accountId
+        """
+    )
+    suspend fun updateBalanceSummary(
+        accountId: AccountId,
+        totalAmount: Long,
+        lastTransactionDatetime: Instant?,
+    )
+
     @Query(
         """
         UPDATE Account

@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.ui.blotter.api.MassOperationsNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
@@ -20,6 +21,7 @@ internal fun EntryProviderScope<NavKey>.menuEntryBuilder(
         MenuScreen(
             onOpenPreferences = { navigator.navigate(PreferencesNavKey) },
             onOpenEntities = { navigator.navigate(EntitiesNavKey) },
+            onOpenMassOperations = { navigator.navigate(MassOperationsNavKey()) },
         )
     }
 }

@@ -14,6 +14,8 @@ import dev.jmakovicka.fintozzi.data.attribute.AttributeValueCodec
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
+import dev.jmakovicka.fintozzi.data.blotter.BlotterMassOperation
+import dev.jmakovicka.fintozzi.data.blotter.BlotterMassSelectionState
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
@@ -40,6 +42,7 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -154,6 +157,12 @@ internal sealed interface BlotterUiEvent {
     data class SavedAsTemplate(val templateId: TransactionId) : BlotterUiEvent
     data class CreatedFromTemplate(val transactionId: TransactionId) : BlotterUiEvent
     data class OpenTransactionEditor(val transactionId: TransactionId) : BlotterUiEvent
+    data class MassOperationCompleted(
+        val operation: BlotterMassOperation,
+        val affectedCount: Int,
+    ) : BlotterUiEvent
+
+    data object MassOperationFailed : BlotterUiEvent
 }
 
 internal sealed interface BlotterTotalUiModel {
@@ -302,6 +311,7 @@ internal class BlotterViewModel @AssistedInject constructor(
     currencyExchangeRateDao: CurrencyExchangeRateDao,
     @Assisted fixedAccountId: Long?,
     @Assisted initialFilter: BlotterFilterCriteria,
+    @Assisted val isMassOperationsMode: Boolean,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -309,6 +319,7 @@ internal class BlotterViewModel @AssistedInject constructor(
         fun create(
             fixedAccountId: Long?,
             initialFilter: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
+            isMassOperationsMode: Boolean = false,
         ): BlotterViewModel
     }
 
@@ -320,6 +331,12 @@ internal class BlotterViewModel @AssistedInject constructor(
 
     private val _selectedTransactionInfo = MutableStateFlow<BlotterTransactionInfoUiModel?>(null)
     val selectedTransactionInfo: StateFlow<BlotterTransactionInfoUiModel?> = _selectedTransactionInfo.asStateFlow()
+
+    private val _selection = MutableStateFlow(BlotterMassSelectionState.EMPTY)
+    val selection: StateFlow<BlotterMassSelectionState> = _selection.asStateFlow()
+
+    private val _isExecutingMassOp = MutableStateFlow(false)
+    val isExecutingMassOp: StateFlow<Boolean> = _isExecutingMassOp.asStateFlow()
 
     private val _uiEvents = MutableSharedFlow<BlotterUiEvent>(extraBufferCapacity = 1)
     val uiEvents: SharedFlow<BlotterUiEvent> = _uiEvents.asSharedFlow()
@@ -444,48 +461,52 @@ internal class BlotterViewModel @AssistedInject constructor(
         }
         .cachedIn(viewModelScope)
 
-    val total: StateFlow<BlotterTotalUiModel?> = combine(
-        _filter,
-        blotterRepository.observeGlobalBlotterCount(),
-        primaryReferenceEntities,
-        currencyExchangeRateDao.observeAll(),
-    ) { criteria, _, (accounts, currencies, categories), _ ->
-        Triple(criteria, accounts to currencies, categories)
-    }
-        .mapLatest { (criteria, accountsAndCurrencies, categories) ->
-            withContext(Dispatchers.Default) {
-                val (accounts, currencies) = accountsAndCurrencies
-                val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
-                    emptySet()
-                } else {
-                    BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
-                }
-                val today = Clock.System.now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                    .date
-                when (
-                    val result = blotterRepository.getFilteredBlotterTotal(
-                        criteria = criteria,
-                        expandedCategoryIds = expandedCategoryIds,
-                        accounts = accounts.associateBy { it.id },
-                        currencies = currencies.associateBy { it.id },
-                        today = today,
-                    )
-                ) {
-                    BlotterTotalResult.Empty -> null
-                    BlotterTotalResult.MissingExchangeRate -> BlotterTotalUiModel.MissingRate
-                    is BlotterTotalResult.Value -> BlotterTotalUiModel.Value(
-                        formattedAmount = MoneyFormatter.formatAmount(result.amount, result.currency),
-                        tone = BlotterAmountTone.ofAmount(result.amount),
-                    )
+    val total: StateFlow<BlotterTotalUiModel?> = if (isMassOperationsMode) {
+        MutableStateFlow<BlotterTotalUiModel?>(null).asStateFlow()
+    } else {
+        combine(
+            _filter,
+            blotterRepository.observeGlobalBlotterCount(),
+            primaryReferenceEntities,
+            currencyExchangeRateDao.observeAll(),
+        ) { criteria, _, (accounts, currencies, categories), _ ->
+            Triple(criteria, accounts to currencies, categories)
+        }
+            .mapLatest { (criteria, accountsAndCurrencies, categories) ->
+                withContext(Dispatchers.Default) {
+                    val (accounts, currencies) = accountsAndCurrencies
+                    val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
+                        emptySet()
+                    } else {
+                        BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                    }
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
+                    when (
+                        val result = blotterRepository.getFilteredBlotterTotal(
+                            criteria = criteria,
+                            expandedCategoryIds = expandedCategoryIds,
+                            accounts = accounts.associateBy { it.id },
+                            currencies = currencies.associateBy { it.id },
+                            today = today,
+                        )
+                    ) {
+                        BlotterTotalResult.Empty -> null
+                        BlotterTotalResult.MissingExchangeRate -> BlotterTotalUiModel.MissingRate
+                        is BlotterTotalResult.Value -> BlotterTotalUiModel.Value(
+                            formattedAmount = MoneyFormatter.formatAmount(result.amount, result.currency),
+                            tone = BlotterAmountTone.ofAmount(result.amount),
+                        )
+                    }
                 }
             }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
-        )
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null,
+            )
+    }
 
     val templates: StateFlow<List<BlotterTemplateUiModel>> = combine(
         blotterRepository.observeTemplates(),
@@ -517,11 +538,101 @@ internal class BlotterViewModel @AssistedInject constructor(
     fun applyFilter(criteria: BlotterFilterCriteria) {
         if (!isFilterEditable) return
         _filter.value = criteria.copy(noteQuery = criteria.normalizedNoteQuery)
+        if (isMassOperationsMode) {
+            _selection.value = BlotterMassSelectionState.EMPTY
+        }
     }
 
     fun clearFilter() {
         if (!isFilterEditable) return
         _filter.value = BlotterFilterCriteria.EMPTY
+        if (isMassOperationsMode) {
+            _selection.value = BlotterMassSelectionState.EMPTY
+        }
+    }
+
+    fun toggleSelection(transactionId: TransactionId) {
+        if (!isMassOperationsMode || _isExecutingMassOp.value) return
+        _selection.value = _selection.value.toggle(transactionId)
+    }
+
+    fun selectAll() {
+        if (!isMassOperationsMode || _isExecutingMassOp.value) return
+        _selection.value = _selection.value.selectAll()
+    }
+
+    fun clearSelection() {
+        if (!isMassOperationsMode || _isExecutingMassOp.value) return
+        _selection.value = BlotterMassSelectionState.EMPTY
+    }
+
+    fun executeMassOperation(operation: BlotterMassOperation) {
+        if (!isMassOperationsMode || _isExecutingMassOp.value) return
+        val currentSelection = _selection.value
+        if (!currentSelection.allSelected && currentSelection.toggledIds.isEmpty()) return
+        val criteria = _filter.value
+
+        _isExecutingMassOp.value = true
+        viewModelScope.launch {
+            try {
+                val targetIds = if (currentSelection.allSelected) {
+                    val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
+                        emptySet()
+                    } else {
+                        BlotterFilterUtils.expandCategoryIds(
+                            selectedIds = criteria.categoryIds,
+                            allCategories = categoryDao.getAll(),
+                        )
+                    }
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .date
+                    val allMatchingIds = blotterRepository.getFilteredBlotterTransactionIds(
+                        criteria = criteria,
+                        expandedCategoryIds = expandedCategoryIds,
+                        today = today,
+                    )
+                    currentSelection.resolveSelectedIds(allMatchingIds)
+                } else {
+                    currentSelection.toggledIds.toList()
+                }
+
+                val affectedCount = if (targetIds.isEmpty()) {
+                    0
+                } else {
+                    when (operation) {
+                        BlotterMassOperation.CLEAR -> transactionRepository.massUpdateTransactionStatus(
+                            transactionIds = targetIds,
+                            status = TransactionStatus.CLEARED,
+                        )
+                        BlotterMassOperation.RECONCILE -> transactionRepository.massUpdateTransactionStatus(
+                            transactionIds = targetIds,
+                            status = TransactionStatus.RECONCILED,
+                        )
+                        BlotterMassOperation.DELETE -> transactionRepository.massDeleteTransactions(
+                            transactionIds = targetIds,
+                        )
+                    }
+                }
+
+                _selection.value = BlotterMassSelectionState.EMPTY
+                currentPagingSource.get()?.invalidate()
+                if (affectedCount > 0) {
+                    _uiEvents.tryEmit(
+                        BlotterUiEvent.MassOperationCompleted(
+                            operation = operation,
+                            affectedCount = affectedCount,
+                        ),
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _uiEvents.tryEmit(BlotterUiEvent.MassOperationFailed)
+            } finally {
+                _isExecutingMassOp.value = false
+            }
+        }
     }
 
     fun selectTransaction(item: BlotterListItemUiModel) {

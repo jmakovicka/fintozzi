@@ -784,4 +784,41 @@
     <string name="project_edit_name_error">Enter a project title</string>
     <string name="project_edit_active_label">Active</string>
     <string name="project_edit_active_summary">Show this project in transaction and budget pickers</string>
+
+    <!-- Mass Operations -->
+    <string name="mass_op_title">Mass operations</string>
+    <string name="mass_op_selected_count">%1$d selected</string>
+    <string name="mass_op_select_all">Select all</string>
+    <string name="mass_op_deselect_all">Deselect all</string>
+    <string name="mass_op_clear">Clear</string>
+    <string name="mass_op_reconcile">Reconcile</string>
+    <string name="mass_op_delete">Delete</string>
+    <string name="mass_op_confirm_clear_title">Clear transactions?</string>
+    <string name="mass_op_confirm_reconcile_title">Reconcile transactions?</string>
+    <string name="mass_op_confirm_delete_title">Delete transactions?</string>
+    <plurals name="mass_op_confirm_clear_message">
+        <item quantity="one">Mark %d selected transaction as cleared?</item>
+        <item quantity="other">Mark %d selected transactions as cleared?</item>
+    </plurals>
+    <plurals name="mass_op_confirm_reconcile_message">
+        <item quantity="one">Mark %d selected transaction as reconciled?</item>
+        <item quantity="other">Mark %d selected transactions as reconciled?</item>
+    </plurals>
+    <plurals name="mass_op_confirm_delete_message">
+        <item quantity="one">Delete %d selected transaction? Account balances and running balances will be recalculated. This cannot be undone.</item>
+        <item quantity="other">Delete %d selected transactions? Account balances and running balances will be recalculated. This cannot be undone.</item>
+    </plurals>
+    <plurals name="mass_op_clear_success">
+        <item quantity="one">Cleared %d transaction</item>
+        <item quantity="other">Cleared %d transactions</item>
+    </plurals>
+    <plurals name="mass_op_reconcile_success">
+        <item quantity="one">Reconciled %d transaction</item>
+        <item quantity="other">Reconciled %d transactions</item>
+    </plurals>
+    <plurals name="mass_op_delete_success">
+        <item quantity="one">Deleted %d transaction</item>
+        <item quantity="other">Deleted %d transactions</item>
+    </plurals>
+    <string name="mass_op_error">Could not complete mass operation</string>
 </resources>

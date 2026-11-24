@@ -13,8 +13,14 @@ interface RunningBalanceDao {
     @Insert
     suspend fun insertAll(vararg runningBalances: RunningBalance): List<Long>
 
+    @Insert
+    suspend fun insertList(runningBalances: List<RunningBalance>): List<Long>
+
     @Delete
     suspend fun delete(runningBalance: RunningBalance)
+
+    @Query("DELETE FROM RunningBalance WHERE accountId IN (:accountIds)")
+    suspend fun deleteForAccounts(accountIds: List<AccountId>)
 
     @Query("SELECT * FROM RunningBalance")
     suspend fun getAll(): List<RunningBalance>

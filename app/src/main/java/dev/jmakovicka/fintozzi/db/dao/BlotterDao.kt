@@ -207,6 +207,34 @@ interface BlotterDao {
 
     @Query(
         """
+        SELECT `Transaction`.id
+        FROM `Transaction`
+        INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
+        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE
+        ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
+        """
+    )
+    suspend fun getFilteredBlotterTransactionIds(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasProjectFilter: Boolean,
+        projectIds: List<ProjectId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        expandSplits: Boolean,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<TransactionId>
+
+    @Query(
+        """
         $V_BLOTTER
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         WHERE

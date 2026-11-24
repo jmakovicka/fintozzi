@@ -40,6 +40,22 @@ data class FilteredBlotterNavKey(
 }
 
 @Serializable
+data class MassOperationsNavKey(
+    val filter: SerializedBlotterFilter = SerializedBlotterFilter(),
+) : NavKey {
+
+    fun toFilterCriteria(): BlotterFilterCriteria = filter.toFilterCriteria()
+
+    companion object {
+        fun from(
+            criteria: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
+        ): MassOperationsNavKey = MassOperationsNavKey(
+            filter = SerializedBlotterFilter.from(criteria),
+        )
+    }
+}
+
+@Serializable
 enum class TransactionEditorMode {
     TRANSACTION,
     TRANSFER,

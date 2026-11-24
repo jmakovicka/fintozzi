@@ -1,0 +1,311 @@
+package dev.jmakovicka.fintozzi.db
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.AttributeDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import javax.inject.Inject
+import kotlin.time.Instant
+
+@RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(AppModule::class)
+class MassOperationsRepositoryTest {
+
+    @get:Rule
+    var hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var db: MainDatabase
+
+    @Inject
+    lateinit var transactionRepository: TransactionRepository
+
+    @Inject
+    lateinit var blotterRepository: BlotterRepository
+
+    @Inject
+    lateinit var currencyDao: CurrencyDao
+
+    @Inject
+    lateinit var accountDao: AccountDao
+
+    @Inject
+    lateinit var categoryDao: CategoryDao
+
+    @Inject
+    lateinit var attributeDao: AttributeDao
+
+    @Inject
+    lateinit var transactionDao: TransactionDao
+
+    @Inject
+    lateinit var transactionAttributeDao: TransactionAttributeDao
+
+    @Inject
+    lateinit var runningBalanceDao: RunningBalanceDao
+
+    private val t1 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+    private val t2 = Instant.fromEpochMilliseconds(1_700_000_060_000L)
+    private val t3 = Instant.fromEpochMilliseconds(1_700_000_120_000L)
+    private val t4 = Instant.fromEpochMilliseconds(1_700_000_180_000L)
+
+    @Before
+    fun setup() {
+        hiltRule.inject()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun massUpdateStatusResolvesSplitChildrenAndDeduplicatesParents() = runBlocking {
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val accountId = AccountId(
+            accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val catA = CategoryId(categoryDao.insert(Category(title = "Food")))
+        val catB = CategoryId(categoryDao.insert(Category(title = "Home")))
+
+        val regularTx = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = catA,
+                fromAmount = -1000L,
+                datetime = t1,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+        )
+        val untouchedTx = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = catB,
+                fromAmount = -2000L,
+                datetime = t2,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+        )
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = -5000L,
+                datetime = t3,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+            splits = listOf(
+                Transaction(fromAccountId = accountId, categoryId = catA, fromAmount = -3000L, datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catB, fromAmount = -2000L, datetime = t3),
+            ),
+        )
+        val splits = transactionDao.getSplitsForTransaction(splitParent.id)
+        assertEquals(2, splits.size)
+
+        // Passing both split children + regularTx should update 2 distinct parents (and both splits)
+        val clearedCount = transactionRepository.massUpdateTransactionStatus(
+            transactionIds = listOf(regularTx.id, splits[0].id, splits[1].id),
+            status = TransactionStatus.CLEARED,
+            now = t4,
+        )
+        assertEquals(2, clearedCount)
+
+        assertEquals(TransactionStatus.CLEARED, transactionDao.getTransaction(regularTx.id)!!.status)
+        assertEquals(TransactionStatus.CLEARED, transactionDao.getTransaction(splitParent.id)!!.status)
+        transactionDao.getSplitsForTransaction(splitParent.id).forEach { split ->
+            assertEquals(TransactionStatus.CLEARED, split.status)
+        }
+        assertEquals(TransactionStatus.UNRECONCILED, transactionDao.getTransaction(untouchedTx.id)!!.status)
+
+        // Reconcile the split via one child ID
+        val reconciledCount = transactionRepository.massUpdateTransactionStatus(
+            transactionIds = listOf(splits[0].id),
+            status = TransactionStatus.RECONCILED,
+            now = t4,
+        )
+        assertEquals(1, reconciledCount)
+        assertEquals(TransactionStatus.RECONCILED, transactionDao.getTransaction(splitParent.id)!!.status)
+        transactionDao.getSplitsForTransaction(splitParent.id).forEach { split ->
+            assertEquals(TransactionStatus.RECONCILED, split.status)
+        }
+    }
+
+    @Test
+    fun massDeleteRemovesSplitsAttributesAndRebuildsAffectedRunningBalances() = runBlocking {
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val checkingId = AccountId(
+            accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val savingsId = AccountId(
+            accountDao.insert(Account(title = "Savings", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val untouchedAccId = AccountId(
+            accountDao.insert(Account(title = "Cash", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val catId = CategoryId(categoryDao.insert(Category(title = "Shopping")))
+        val attrId = AttributeId(attributeDao.insert(Attribute(type = AttributeType.TEXT, title = "Note")))
+
+        // Checking: +10_000 (t1), transfer -3_000 -> Savings +3_000 (t2), split -2_000 (t3), -1_000 (t4)
+        val txDeposit = transactionDao.insertTransaction(
+            Transaction(fromAccountId = checkingId, fromAmount = 10_000L, datetime = t1),
+        )
+        val txTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = checkingId,
+                toAccountId = savingsId,
+                fromAmount = -3_000L,
+                toAmount = 3_000L,
+                datetime = t2,
+            ),
+        )
+        val txSplitParent = transactionDao.insertTransaction(
+            Transaction(fromAccountId = checkingId, fromAmount = -2_000L, datetime = t3),
+            splits = listOf(
+                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -1_500L, datetime = t3),
+                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -500L, datetime = t3),
+            ),
+        )
+        val txSplitChildren = transactionDao.getSplitsForTransaction(txSplitParent.id)
+        transactionAttributeDao.insertAll(
+            TransactionAttribute(transactionId = txSplitChildren[0].id, attributeId = attrId, value = "receipt"),
+        )
+        val txFinal = transactionDao.insertTransaction(
+            Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -1_000L, datetime = t4),
+        )
+        val txUntouched = transactionDao.insertTransaction(
+            Transaction(fromAccountId = untouchedAccId, fromAmount = 5_000L, datetime = t1),
+        )
+
+        // Delete transfer + split (referenced via split child)
+        val deletedCount = transactionRepository.massDeleteTransactions(
+            listOf(txTransfer.id, txSplitChildren[0].id),
+        )
+        assertEquals(2, deletedCount)
+
+        assertNull(transactionDao.getTransaction(txTransfer.id))
+        assertNull(transactionDao.getTransaction(txSplitParent.id))
+        assertTrue(transactionDao.getSplitsForTransaction(txSplitParent.id).isEmpty())
+        assertTrue(transactionAttributeDao.getAll().isEmpty())
+        assertNotNull(transactionDao.getTransaction(txDeposit.id))
+        assertNotNull(transactionDao.getTransaction(txFinal.id))
+        assertNotNull(transactionDao.getTransaction(txUntouched.id))
+
+        // Checking remaining: +10_000 (t1), -1_000 (t4) -> total 9_000, lastDatetime = t4
+        assertEquals(9_000L, accountDao.getTotalAmountForAccount(checkingId))
+        assertEquals(t4, accountDao.getLastTransactionDatetimeForAccount(checkingId))
+        val checkingBalances = runningBalanceDao.getForAccountOrderedUpTo(
+            checkingId,
+            Instant.fromEpochMilliseconds(Long.MAX_VALUE),
+        )
+        assertEquals(listOf(10_000L, 9_000L), checkingBalances.map { it.balance })
+
+        // Savings remaining: none -> total 0, lastDatetime = null
+        assertEquals(0L, accountDao.getTotalAmountForAccount(savingsId))
+        assertNull(accountDao.getLastTransactionDatetimeForAccount(savingsId))
+        assertTrue(
+            runningBalanceDao.getForAccountOrderedUpTo(
+                savingsId,
+                Instant.fromEpochMilliseconds(Long.MAX_VALUE),
+            ).isEmpty(),
+        )
+
+        // Untouched Cash account remains completely intact
+        assertEquals(5_000L, accountDao.getTotalAmountForAccount(untouchedAccId))
+        assertEquals(t1, accountDao.getLastTransactionDatetimeForAccount(untouchedAccId))
+    }
+
+    @Test
+    fun getFilteredBlotterTransactionIdsMatchesFilterAndExpandsSplits() = runBlocking {
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val accountId = AccountId(
+            accountDao.insert(Account(title = "Wallet", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val catFood = CategoryId(categoryDao.insert(Category(title = "Food")))
+        val catOther = CategoryId(categoryDao.insert(Category(title = "Other")))
+
+        val tx1 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = catFood,
+                fromAmount = -500L,
+                datetime = t1,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+        )
+        val tx2 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = catOther,
+                fromAmount = -800L,
+                datetime = t2,
+                status = TransactionStatus.CLEARED,
+            ),
+        )
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = -1500L,
+                datetime = t3,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+            splits = listOf(
+                Transaction(fromAccountId = accountId, categoryId = catFood, fromAmount = -1000L, datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catOther, fromAmount = -500L, datetime = t3),
+            ),
+        )
+        val foodSplitChild = transactionDao.getSplitsForTransaction(splitParent.id)
+            .first { it.categoryId == catFood }
+
+        val today = LocalDate(2023, 11, 14)
+
+        // Unfiltered: returns parent IDs ordered desc
+        val allIds = blotterRepository.getFilteredBlotterTransactionIds(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = today,
+        )
+        assertEquals(listOf(splitParent.id, tx2.id, tx1.id), allIds)
+
+        // Category filter expands splits and returns matching child + regular tx
+        val foodIds = blotterRepository.getFilteredBlotterTransactionIds(
+            criteria = BlotterFilterCriteria(categoryIds = setOf(catFood)),
+            expandedCategoryIds = setOf(catFood),
+            today = today,
+        )
+        assertEquals(listOf(foodSplitChild.id, tx1.id), foodIds)
+    }
+}

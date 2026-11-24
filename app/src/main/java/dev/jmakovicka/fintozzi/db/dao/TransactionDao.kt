@@ -6,11 +6,17 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Upsert
+import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlin.time.Instant
+
+data class TransactionAccountPair(
+    val fromAccountId: AccountId,
+    val toAccountId: AccountId?,
+)
 
 
 @Dao
@@ -165,4 +171,52 @@ abstract class TransactionDao : TransactionSummaryDao() {
         status: TransactionStatus,
         updateDatetime: Instant,
     ): Int
+
+    @Query("SELECT DISTINCT COALESCE(parentId, id) FROM `Transaction` WHERE id IN (:transactionIds)")
+    abstract suspend fun resolveParentIds(
+        transactionIds: List<TransactionId>,
+    ): List<TransactionId>
+
+    @Query(
+        """
+        UPDATE `Transaction`
+        SET
+            status = :status,
+            updateDatetime = :updateDatetime
+        WHERE id IN (:parentIds) OR parentId IN (:parentIds)
+        """
+    )
+    abstract suspend fun updateStatusWithSplitsBatch(
+        parentIds: List<TransactionId>,
+        status: TransactionStatus,
+        updateDatetime: Instant,
+    ): Int
+
+    @Query(
+        """
+        SELECT fromAccountId, toAccountId
+        FROM `Transaction`
+        WHERE id IN (:parentIds) OR parentId IN (:parentIds)
+        """
+    )
+    abstract suspend fun getAffectedAccountPairsForParents(
+        parentIds: List<TransactionId>,
+    ): List<TransactionAccountPair>
+
+    @Query("DELETE FROM `Transaction` WHERE parentId IN (:parentIds)")
+    abstract suspend fun deleteSplitsByParentIds(parentIds: List<TransactionId>): Int
+
+    @Query("DELETE FROM `Transaction` WHERE id IN (:parentIds)")
+    abstract suspend fun deleteByIds(parentIds: List<TransactionId>): Int
+
+    @Query(
+        """
+        SELECT * FROM `Transaction`
+        WHERE type = :type AND (fromAccountId IN (:accountIds) OR toAccountId IN (:accountIds))
+        """
+    )
+    abstract suspend fun getRegularTransactionsForAccounts(
+        accountIds: List<AccountId>,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<Transaction>
 }

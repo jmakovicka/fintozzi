@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,15 +35,20 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Deselect
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -49,6 +56,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
@@ -78,7 +86,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -93,6 +103,8 @@ import androidx.paging.compose.itemKey
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
+import dev.jmakovicka.fintozzi.data.blotter.BlotterMassOperation
+import dev.jmakovicka.fintozzi.data.blotter.BlotterMassSelectionState
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -126,6 +138,7 @@ internal fun BlotterScreen(
     modifier: Modifier = Modifier,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = viewModel.isFilterEditable,
+    isMassOperationsMode: Boolean = viewModel.isMassOperationsMode,
     onNavigateBack: (() -> Unit)? = null,
 ) {
     val pagingItems = viewModel.items.collectAsLazyPagingItems()
@@ -133,6 +146,8 @@ internal fun BlotterScreen(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsStateWithLifecycle()
     val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsStateWithLifecycle()
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val isExecutingMassOp by viewModel.isExecutingMassOp.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val filterOptions = if (isFilterEnabled) {
         viewModel.filterOptions.collectAsStateWithLifecycle().value
@@ -146,6 +161,7 @@ internal fun BlotterScreen(
     var showTemplatePicker by remember { mutableStateOf(false) }
     var pendingSaveAsTemplate by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
     var pendingDeleteTransaction by remember { mutableStateOf<BlotterTransactionInfoUiModel?>(null) }
+    var pendingMassOperation by remember { mutableStateOf<BlotterMassOperation?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
@@ -183,6 +199,36 @@ internal fun BlotterScreen(
                         }
                     }
                 }
+                is BlotterUiEvent.MassOperationCompleted -> {
+                    snackbarJob?.cancel()
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val pluralRes = when (event.operation) {
+                        BlotterMassOperation.CLEAR -> R.plurals.mass_op_clear_success
+                        BlotterMassOperation.RECONCILE -> R.plurals.mass_op_reconcile_success
+                        BlotterMassOperation.DELETE -> R.plurals.mass_op_delete_success
+                    }
+                    val message = resources.getQuantityString(
+                        pluralRes,
+                        event.affectedCount,
+                        event.affectedCount,
+                    )
+                    snackbarJob = this@LaunchedEffect.launch {
+                        snackbarHostState.showSnackbar(
+                            message = message,
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+                BlotterUiEvent.MassOperationFailed -> {
+                    snackbarJob?.cancel()
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarJob = this@LaunchedEffect.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.mass_op_error),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
             }
         }
     }
@@ -198,9 +244,20 @@ internal fun BlotterScreen(
         now = now,
         accountTitle = selectedAccountTitle ?: initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
+        isMassOperationsMode = isMassOperationsMode,
+        selection = selection,
+        isExecutingMassOp = isExecutingMassOp,
         onNavigateBack = onNavigateBack,
         snackbarHostState = snackbarHostState,
         onTransactionClick = viewModel::selectTransaction,
+        onToggleSelection = viewModel::toggleSelection,
+        onSelectAll = viewModel::selectAll,
+        onClearSelection = viewModel::clearSelection,
+        onMassOperationClick = { op ->
+            if (selection.selectedCount(pagingItems.itemCount) > 0) {
+                pendingMassOperation = op
+            }
+        },
         onSearchClick = {},
         onFilterClick = {
             if (isFilterEnabled) {
@@ -346,6 +403,101 @@ internal fun BlotterScreen(
             )
         }
     }
+
+    if (isMassOperationsMode) {
+        pendingMassOperation?.let { operation ->
+            val selectedCount = selection.selectedCount(pagingItems.itemCount)
+            if (selectedCount <= 0) {
+                pendingMassOperation = null
+            } else {
+                MassOperationConfirmDialog(
+                    operation = operation,
+                    selectedCount = selectedCount,
+                    onConfirm = {
+                        pendingMassOperation = null
+                        viewModel.executeMassOperation(operation)
+                    },
+                    onDismiss = { pendingMassOperation = null },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MassOperationConfirmDialog(
+    operation: BlotterMassOperation,
+    selectedCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isDestructive = operation == BlotterMassOperation.DELETE
+    val icon = when (operation) {
+        BlotterMassOperation.CLEAR -> Icons.Default.Check
+        BlotterMassOperation.RECONCILE -> Icons.Default.DoneAll
+        BlotterMassOperation.DELETE -> Icons.Default.Delete
+    }
+    val titleRes = when (operation) {
+        BlotterMassOperation.CLEAR -> R.string.mass_op_confirm_clear_title
+        BlotterMassOperation.RECONCILE -> R.string.mass_op_confirm_reconcile_title
+        BlotterMassOperation.DELETE -> R.string.mass_op_confirm_delete_title
+    }
+    val messageRes = when (operation) {
+        BlotterMassOperation.CLEAR -> R.plurals.mass_op_confirm_clear_message
+        BlotterMassOperation.RECONCILE -> R.plurals.mass_op_confirm_reconcile_message
+        BlotterMassOperation.DELETE -> R.plurals.mass_op_confirm_delete_message
+    }
+    val confirmRes = when (operation) {
+        BlotterMassOperation.CLEAR -> R.string.mass_op_clear
+        BlotterMassOperation.RECONCILE -> R.string.mass_op_reconcile
+        BlotterMassOperation.DELETE -> R.string.mass_op_delete
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isDestructive) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            )
+        },
+        title = {
+            Text(text = stringResource(titleRes))
+        },
+        text = {
+            Text(
+                text = pluralStringResource(
+                    messageRes,
+                    selectedCount,
+                    selectedCount,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = if (isDestructive) {
+                    ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    ButtonDefaults.textButtonColors()
+                },
+            ) {
+                Text(text = stringResource(confirmRes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 internal fun suggestTemplateName(
@@ -461,6 +613,13 @@ internal fun BlotterScreenContent(
     modifier: Modifier = Modifier,
     accountTitle: String? = null,
     isFilterEnabled: Boolean = true,
+    isMassOperationsMode: Boolean = false,
+    selection: BlotterMassSelectionState = BlotterMassSelectionState.EMPTY,
+    isExecutingMassOp: Boolean = false,
+    onToggleSelection: (TransactionId) -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onMassOperationClick: (BlotterMassOperation) -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -481,18 +640,34 @@ internal fun BlotterScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
 
+    val selectedCount = if (isMassOperationsMode) selection.selectedCount(itemCount) else 0
+    val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(itemCount)
+
     val selectedAccountTitle = remember(accountTitle, filter.accountId, filterOptions.accounts) {
         accountTitle ?: filter.accountId?.let { id ->
             filterOptions.accounts.firstOrNull { it.id == id }?.title
         }
     }
-    val headingTitle = selectedAccountTitle ?: stringResource(R.string.nav_blotter)
+    val headingTitle = when {
+        isMassOperationsMode && selectedCount > 0 -> stringResource(
+            R.string.mass_op_selected_count,
+            selectedCount,
+        )
+        isMassOperationsMode -> stringResource(R.string.mass_op_title)
+        else -> selectedAccountTitle ?: stringResource(R.string.nav_blotter)
+    }
     val showActiveFilterChips = isFilterEnabled && filter.isActive
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(scrollVisibility.nestedScrollConnection),
+            .then(
+                if (isMassOperationsMode) {
+                    Modifier
+                } else {
+                    Modifier.nestedScroll(scrollVisibility.nestedScrollConnection)
+                },
+            ),
     ) {
         TopAppBar(
             navigationIcon = {
@@ -513,14 +688,47 @@ internal fun BlotterScreenContent(
                 )
             },
             actions = {
-                IconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = stringResource(R.string.blotter_search),
-                    )
+                if (isMassOperationsMode) {
+                    if (itemCount > 0) {
+                        IconButton(
+                            onClick = {
+                                if (allEffectivelySelected) {
+                                    onClearSelection()
+                                } else {
+                                    onSelectAll()
+                                }
+                            },
+                            enabled = !isExecutingMassOp,
+                        ) {
+                            Icon(
+                                imageVector = if (allEffectivelySelected) {
+                                    Icons.Default.Deselect
+                                } else {
+                                    Icons.Default.SelectAll
+                                },
+                                contentDescription = stringResource(
+                                    if (allEffectivelySelected) {
+                                        R.string.mass_op_deselect_all
+                                    } else {
+                                        R.string.mass_op_select_all
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = stringResource(R.string.blotter_search),
+                        )
+                    }
                 }
                 if (isFilterEnabled) {
-                    IconButton(onClick = onFilterClick) {
+                    IconButton(
+                        onClick = onFilterClick,
+                        enabled = !isExecutingMassOp,
+                    ) {
                         if (filter.isActive) {
                             BadgedBox(
                                 badge = {
@@ -543,7 +751,7 @@ internal fun BlotterScreenContent(
                         }
                     }
                 }
-                if (total != null) {
+                if (!isMassOperationsMode && total != null) {
                     val (valueText, valueColor) = when (total) {
                         is BlotterTotalUiModel.Value -> total.formattedAmount to blotterAmountColor(total.tone)
                         BlotterTotalUiModel.MissingRate -> {
@@ -592,13 +800,13 @@ internal fun BlotterScreenContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 32.dp)
-                        .padding(bottom = 88.dp),
+                        .padding(bottom = if (isMassOperationsMode) 24.dp else 88.dp),
                 )
             } else {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 96.dp),
+                    contentPadding = PaddingValues(bottom = if (isMassOperationsMode) 16.dp else 96.dp),
                 ) {
                     items(
                         count = itemCount,
@@ -606,18 +814,30 @@ internal fun BlotterScreenContent(
                     ) { index ->
                         val item = itemAt(index)
                         if (item != null) {
+                            val isSelected = isMassOperationsMode && selection.isSelected(item.id)
                             BlotterListRow(
                                 item = item,
                                 formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
                                 isFuture = item.datetime > now,
-                                onClick = { onTransactionClick(item) },
+                                onClick = {
+                                    if (isMassOperationsMode) {
+                                        onToggleSelection(item.id)
+                                    } else {
+                                        onTransactionClick(item)
+                                    }
+                                },
+                                showSelectionCheckbox = isMassOperationsMode,
+                                isSelected = isSelected,
                             )
                         } else {
-                            BlotterPlaceholderRow()
+                            BlotterPlaceholderRow(showSelectionCheckbox = isMassOperationsMode)
                         }
                         if (index < itemCount - 1) {
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 26.dp, end = 16.dp),
+                                modifier = Modifier.padding(
+                                    start = if (isMassOperationsMode) 60.dp else 26.dp,
+                                    end = 16.dp,
+                                ),
                                 thickness = Dp.Hairline,
                                 color = MaterialTheme.colorScheme.outlineVariant,
                             )
@@ -628,27 +848,129 @@ internal fun BlotterScreenContent(
                 LazyColumnFastScrollbar(
                     listState = listState,
                     onDraggingChanged = { dragging ->
-                        if (dragging) scrollVisibility.hide()
+                        if (dragging && !isMassOperationsMode) scrollVisibility.hide()
                     },
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-            ) {
-                SnackbarHost(hostState = snackbarHostState)
-                FloatingBottomBar(
-                    visible = scrollVisibility.isVisible,
-                    trailingContent = {
-                        BlotterFloatingActions(
-                            onNewTransactionClick = onNewTransactionClick,
-                            onNewTransferClick = onNewTransferClick,
-                            onNewFromTemplateClick = onNewFromTemplateClick,
-                        )
-                    },
+            if (isMassOperationsMode) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
+                    SnackbarHost(hostState = snackbarHostState)
+                    FloatingBottomBar(
+                        visible = scrollVisibility.isVisible,
+                        trailingContent = {
+                            BlotterFloatingActions(
+                                onNewTransactionClick = onNewTransactionClick,
+                                onNewTransferClick = onNewTransferClick,
+                                onNewFromTemplateClick = onNewFromTemplateClick,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        if (isMassOperationsMode) {
+            MassOperationsBottomBar(
+                enabled = selectedCount > 0 && !isExecutingMassOp,
+                isExecuting = isExecutingMassOp,
+                onOperationClick = onMassOperationClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MassOperationsBottomBar(
+    enabled: Boolean,
+    isExecuting: Boolean,
+    onOperationClick: (BlotterMassOperation) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        tonalElevation = 3.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        ) {
+            if (isExecuting) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                HorizontalDivider(
+                    thickness = Dp.Hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = { onOperationClick(BlotterMassOperation.CLEAR) },
+                    enabled = enabled,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.mass_op_clear),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = { onOperationClick(BlotterMassOperation.RECONCILE) },
+                    enabled = enabled,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DoneAll,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.mass_op_reconcile),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = { onOperationClick(BlotterMassOperation.DELETE) },
+                    enabled = enabled,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.mass_op_delete),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -857,6 +1179,8 @@ private fun BlotterListRow(
     isFuture: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showSelectionCheckbox: Boolean = false,
+    isSelected: Boolean = false,
 ) {
     val overline = item.accountTitle ?: stringResource(R.string.blotter_transfer)
     val hasExplicitTitle = item.title.isNotEmpty()
@@ -875,13 +1199,33 @@ private fun BlotterListRow(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val rowBackground = if (showSelectionCheckbox && isSelected) {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.28f)
+    } else {
+        Color.Transparent
+    }
+    val interactionModifier = if (showSelectionCheckbox) {
+        Modifier.toggleable(
+            value = isSelected,
+            role = Role.Checkbox,
+            onValueChange = { onClick() },
+        )
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
+            .background(rowBackground)
+            .then(interactionModifier)
+            .padding(
+                start = 12.dp,
+                end = 16.dp,
+                top = 3.dp,
+                bottom = 3.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -892,6 +1236,13 @@ private fun BlotterListRow(
                 .clip(CircleShape)
                 .background(item.status.indicatorColor()),
         )
+        if (showSelectionCheckbox) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = null,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -970,6 +1321,7 @@ private fun BlotterListRow(
 @Composable
 private fun BlotterPlaceholderRow(
     modifier: Modifier = Modifier,
+    showSelectionCheckbox: Boolean = false,
 ) {
     val placeholderColor = MaterialTheme.colorScheme.surfaceContainerHighest
     Row(
@@ -986,6 +1338,15 @@ private fun BlotterPlaceholderRow(
                 .clip(CircleShape)
                 .background(placeholderColor),
         )
+        if (showSelectionCheckbox) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -1369,6 +1730,47 @@ private fun AccountBlotterScreenEmptyPreview() {
                 now = previewNow,
                 accountTitle = "Main Checking",
                 isFilterEnabled = false,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onEditFilterPage = {},
+                onUpdateFilter = {},
+                onClearFilters = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Mass Operations", showBackground = true)
+@Composable
+private fun BlotterMassOperationsPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = previewBlotterItems.size,
+                itemKey = { previewBlotterItems[it].id.value },
+                itemAt = { previewBlotterItems[it] },
+                isInitialLoading = false,
+                total = null,
+                filter = BlotterFilterCriteria(
+                    period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
+                ),
+                filterOptions = BlotterFilterOptions(),
+                now = previewNow,
+                isFilterEnabled = true,
+                isMassOperationsMode = true,
+                selection = BlotterMassSelectionState(
+                    allSelected = false,
+                    toggledIds = setOf(
+                        previewBlotterItems[0].id,
+                        previewBlotterItems[2].id,
+                    ),
+                ),
+                onNavigateBack = {},
                 onTransactionClick = {},
                 onSearchClick = {},
                 onFilterClick = {},

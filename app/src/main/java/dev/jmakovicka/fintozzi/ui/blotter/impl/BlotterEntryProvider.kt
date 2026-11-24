@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.MassOperationsNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
@@ -46,6 +47,15 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
             initialFilter = key.toFilterCriteria(),
             initialAccountTitle = key.title,
             isFilterEnabled = true,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<MassOperationsNavKey> { key ->
+        BlotterDestination(
+            navigator = navigator,
+            initialFilter = key.toFilterCriteria(),
+            isFilterEnabled = true,
+            isMassOperationsMode = true,
             onNavigateBack = navigator::navigateBack,
         )
     }
@@ -109,6 +119,7 @@ private fun BlotterDestination(
     initialFilter: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = true,
+    isMassOperationsMode: Boolean = false,
     onNavigateBack: (() -> Unit)? = null,
 ) {
     val viewModel = hiltViewModel<BlotterViewModel, BlotterViewModel.Factory>(
@@ -116,6 +127,7 @@ private fun BlotterDestination(
             factory.create(
                 fixedAccountId = fixedAccountId,
                 initialFilter = initialFilter,
+                isMassOperationsMode = isMassOperationsMode,
             )
         },
     )
@@ -123,6 +135,7 @@ private fun BlotterDestination(
         viewModel = viewModel,
         initialAccountTitle = initialAccountTitle,
         isFilterEnabled = isFilterEnabled,
+        isMassOperationsMode = isMassOperationsMode,
         onNavigateBack = onNavigateBack,
         onEditTransactionClick = { txId ->
             navigator.navigate(TransactionEditNavKey(transactionId = txId.value))

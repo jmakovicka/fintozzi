@@ -2,8 +2,11 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
 import dev.jmakovicka.fintozzi.db.MainDatabase
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -80,6 +83,8 @@ class TransactionRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val transactionAttributeDao: TransactionAttributeDao,
     private val exchangeRateDao: CurrencyExchangeRateDao,
+    private val accountDao: AccountDao,
+    private val runningBalanceDao: RunningBalanceDao,
 ) {
     private suspend fun resolveParentTransaction(transactionId: TransactionId): Transaction? {
         val raw = transactionDao.getTransaction(transactionId) ?: return null
@@ -406,6 +411,123 @@ class TransactionRepository @Inject constructor(
                 updateDatetime = now,
             ) > 0
         }
+    }
+
+    /**
+     * Resolves [transactionIds] (redirecting split children to their parent transactions) and
+     * updates the status of every distinct parent transaction and its splits atomically.
+     *
+     * @return the number of distinct parent transactions updated.
+     */
+    suspend fun massUpdateTransactionStatus(
+        transactionIds: Collection<TransactionId>,
+        status: TransactionStatus,
+        now: Instant = Clock.System.now(),
+    ): Int {
+        if (transactionIds.isEmpty()) return 0
+        val distinctInput = transactionIds.distinct()
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val parentIds = resolveDistinctParentIds(distinctInput)
+                if (parentIds.isEmpty()) return@immediateTransaction 0
+                parentIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    transactionDao.updateStatusWithSplitsBatch(
+                        parentIds = chunk,
+                        status = status,
+                        updateDatetime = now,
+                    )
+                }
+                parentIds.size
+            }
+        }
+    }
+
+    /**
+     * Resolves [transactionIds] (redirecting split children to their parent transactions),
+     * deletes every distinct parent transaction together with its splits and attributes, and
+     * rebuilds [dev.jmakovicka.fintozzi.db.entities.RunningBalance] rows and account totals for
+     * all affected accounts atomically in O(N log N) time.
+     *
+     * @return the number of distinct parent transactions deleted.
+     */
+    suspend fun massDeleteTransactions(
+        transactionIds: Collection<TransactionId>,
+    ): Int {
+        if (transactionIds.isEmpty()) return 0
+        val distinctInput = transactionIds.distinct()
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val parentIds = resolveDistinctParentIds(distinctInput)
+                if (parentIds.isEmpty()) return@immediateTransaction 0
+
+                val affectedAccountIds = LinkedHashSet<AccountId>()
+                parentIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    transactionDao.getAffectedAccountPairsForParents(chunk).forEach { pair ->
+                        affectedAccountIds.add(pair.fromAccountId)
+                        pair.toAccountId?.let(affectedAccountIds::add)
+                    }
+                }
+
+                val affectedAccountList = affectedAccountIds.toList()
+                // Clear RunningBalance for affected accounts first to satisfy RunningBalance.transactionId RESTRICT FK.
+                affectedAccountList.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    runningBalanceDao.deleteForAccounts(chunk)
+                }
+
+                // Delete split children before parent transactions to satisfy Transaction.parentId RESTRICT FK.
+                // TransactionAttribute rows cascade automatically via ON DELETE CASCADE.
+                parentIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    transactionDao.deleteSplitsByParentIds(chunk)
+                }
+                var deletedCount = 0
+                parentIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    deletedCount += transactionDao.deleteByIds(chunk)
+                }
+
+                if (affectedAccountList.isNotEmpty()) {
+                    val affectedAccounts = affectedAccountList
+                        .chunked(SQLITE_BIND_CHUNK_SIZE)
+                        .flatMap { chunk -> accountDao.getByIds(chunk) }
+                    val remainingTransactions = LinkedHashMap<TransactionId, Transaction>()
+                    affectedAccountList.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                        transactionDao.getRegularTransactionsForAccounts(chunk).forEach { tx ->
+                            remainingTransactions[tx.id] = tx
+                        }
+                    }
+
+                    val rebuilt = AccountBalanceRebuilder.rebuild(
+                        accounts = affectedAccounts,
+                        transactions = remainingTransactions.values.toList(),
+                    )
+                    rebuilt.runningBalances.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                        runningBalanceDao.insertList(chunk)
+                    }
+                    rebuilt.accounts.forEach { account ->
+                        accountDao.updateBalanceSummary(
+                            accountId = account.id,
+                            totalAmount = account.totalAmount,
+                            lastTransactionDatetime = account.lastTransactionDatetime,
+                        )
+                    }
+                }
+
+                deletedCount
+            }
+        }
+    }
+
+    private suspend fun resolveDistinctParentIds(
+        inputIds: List<TransactionId>,
+    ): List<TransactionId> {
+        val resolved = LinkedHashSet<TransactionId>(inputIds.size)
+        inputIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+            resolved.addAll(transactionDao.resolveParentIds(chunk))
+        }
+        return resolved.toList()
+    }
+
+    private companion object {
+        const val SQLITE_BIND_CHUNK_SIZE = 500
     }
 }
 

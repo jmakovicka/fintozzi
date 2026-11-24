@@ -101,6 +101,7 @@ internal enum class MenuItem(
 internal fun MenuScreen(
     onOpenPreferences: () -> Unit,
     onOpenEntities: () -> Unit,
+    onOpenMassOperations: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MenuViewModel = hiltViewModel(),
 ) {
@@ -128,6 +129,7 @@ internal fun MenuScreen(
             when (item) {
                 MenuItem.PREFERENCES -> onOpenPreferences()
                 MenuItem.ENTITIES -> onOpenEntities()
+                MenuItem.MASS_OPERATIONS -> onOpenMassOperations()
                 MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
                 MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
                 else -> {
