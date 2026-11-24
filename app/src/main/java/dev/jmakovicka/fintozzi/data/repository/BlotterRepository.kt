@@ -114,20 +114,6 @@ class BlotterRepository @Inject constructor(
         )
     }
 
-    suspend fun getTransactionsForAccountFiltered(
-        blotterFilter: BlotterFilter = BlotterFilter()
-    ): List<BlotterEntry> {
-        val (periodStartInstant, periodEndInstant) = dateRangeToInstants(blotterFilter.period)
-
-        return blotterDao.getTransactionsForAccountFiltered(
-            periodStart = periodStartInstant,
-            periodEnd = periodEndInstant,
-            accountId = blotterFilter.accountId,
-            currencyId = blotterFilter.currencyId,
-            categoryIds = blotterFilter.categoryIds
-        )
-    }
-
     suspend fun getTransactionsSumByCurrency(
         blotterFilter: BlotterFilter = BlotterFilter()
     ): List<TotalByCurrency> {

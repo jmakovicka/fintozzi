@@ -321,22 +321,6 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
-        WHERE
-            $V_BLOTTER_FILTER
-        ORDER BY `Transaction`.datetime DESC
-        """
-    )
-    suspend fun getTransactionsForAccountFiltered(
-        periodStart: Instant?,
-        periodEnd: Instant?,
-        accountId: AccountId?,
-        currencyId: CurrencyId?,
-        categoryIds: Set<CategoryId>?
-    ): List<BlotterEntry>
-
-    @Query(
-        """
-        $V_BLOTTER
         ORDER BY `Transaction`.datetime DESC
         """
     )
