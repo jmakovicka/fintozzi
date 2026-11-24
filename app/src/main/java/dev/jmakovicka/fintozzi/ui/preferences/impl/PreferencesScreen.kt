@@ -52,14 +52,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.displayNameRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.coroutines.launch
-
-@StringRes
-private fun ExchangeRateProvider.nameRes(): Int = when (this) {
-    ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_name
-    ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_name
-}
 
 @StringRes
 private fun ExchangeRateProvider.descriptionRes(): Int = when (this) {
@@ -215,7 +210,7 @@ internal fun PreferencesScreenContent(
                     val provider = uiState.exchangeRateProvider
                     val providerSummary = stringResource(
                         R.string.preferences_exchange_rate_provider_summary,
-                        stringResource(provider.nameRes()),
+                        stringResource(provider.displayNameRes()),
                         stringResource(provider.descriptionRes()),
                     )
                     PreferenceActionRow(
@@ -375,7 +370,7 @@ private fun ExchangeRateProviderPickerBottomSheet(
                     },
                 ) {
                     Text(
-                        text = stringResource(provider.nameRes()),
+                        text = stringResource(provider.displayNameRes()),
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }

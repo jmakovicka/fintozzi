@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,15 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
-import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.rates.RatesDownloadSummary
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
-
-@StringRes
-private fun ExchangeRateProvider.displayNameRes(): Int = when (this) {
-    ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_name
-    ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_name
-}
+import dev.jmakovicka.fintozzi.ui.common.displayNameRes
 
 @Composable
 internal fun ExchangeRateDownloadResultDialog(

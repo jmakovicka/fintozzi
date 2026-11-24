@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -80,4 +81,10 @@ fun formatPeriodLabel(
         val end = formatLocalDate(period.endDate, dateFormatter)
         if (start == end) start else "$start – $end"
     }
+}
+
+@StringRes
+fun ExchangeRateProvider.displayNameRes(): Int = when (this) {
+    ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_name
+    ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_name
 }
