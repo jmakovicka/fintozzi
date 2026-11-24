@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.planner.PlannerCalculator
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownUiState
 import dev.jmakovicka.fintozzi.ui.common.toUiState
 import dev.jmakovicka.fintozzi.ui.planner.api.PlannerTotalsNavKey
@@ -26,6 +27,7 @@ internal class PlannerTotalsViewModel @AssistedInject constructor(
     @Assisted navKey: PlannerTotalsNavKey,
     private val blotterRepository: BlotterRepository,
     currencyDao: CurrencyDao,
+    currencyExchangeRateDao: CurrencyExchangeRateDao,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -48,7 +50,8 @@ internal class PlannerTotalsViewModel @AssistedInject constructor(
         ),
         blotterRepository.observeScheduledTransactions(),
         currencyDao.observeAll(),
-    ) { regularEntries, scheduledEntries, currencies ->
+        currencyExchangeRateDao.observeAll(),
+    ) { regularEntries, scheduledEntries, currencies, _ ->
         val currenciesById = currencies.associateBy { it.id }
         val planned = PlannerCalculator.buildPlannedTransactions(
             regularTransactions = regularEntries,

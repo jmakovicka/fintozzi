@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -66,7 +67,7 @@ internal sealed interface PlannerTotalUiModel {
 internal data class PlannerUiState(
     val isLoading: Boolean = true,
     val period: PlannerPeriod = PlannerPeriod.DEFAULT,
-    val dateRange: LocalDateRange = PlannerPeriod.DEFAULT.toDateRange(
+    val dateRange: LocalDateRange = period.toDateRange(
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
     ),
     val items: List<PlannerItemUiModel> = emptyList(),
@@ -79,6 +80,7 @@ internal class PlannerViewModel @Inject constructor(
     private val blotterRepository: BlotterRepository,
     private val plannerFilterStore: PlannerFilterStore,
     currencyDao: CurrencyDao,
+    currencyExchangeRateDao: CurrencyExchangeRateDao,
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(plannerFilterStore.peek() ?: PlannerPeriod.DEFAULT)
@@ -107,7 +109,8 @@ internal class PlannerViewModel @Inject constructor(
                 ),
                 blotterRepository.observeScheduledTransactions(),
                 currencyDao.observeAll(),
-            ) { regularEntries, scheduledEntries, currencies ->
+                currencyExchangeRateDao.observeAll(),
+            ) { regularEntries, scheduledEntries, currencies, _ ->
                 val currenciesById = currencies.associateBy { it.id }
                 val planned = PlannerCalculator.buildPlannedTransactions(
                     regularTransactions = regularEntries,
