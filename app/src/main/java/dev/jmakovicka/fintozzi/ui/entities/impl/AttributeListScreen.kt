@@ -355,9 +355,14 @@ private fun AttributeListRow(
         },
         trailingContent = if (defaultValueText != null) {
             {
+                val valueStyle = if (attribute.type == AttributeType.NUMBER) {
+                    MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                }
                 Text(
                     text = defaultValueText,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = valueStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
