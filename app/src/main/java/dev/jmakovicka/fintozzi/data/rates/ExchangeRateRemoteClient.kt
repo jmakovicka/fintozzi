@@ -223,6 +223,11 @@ class FrankfurterRemoteClient @Inject constructor(
                 continue
             }
 
+            if (targets.size == 1) {
+                results += fetchRate(from, targets.first(), today, today)
+                continue
+            }
+
             val validTargets = targets.map { it to normalizeCode(it.name) }
             val querySymbols = validTargets
                 .map { it.second }
@@ -237,6 +242,9 @@ class FrankfurterRemoteClient @Inject constructor(
                 continue
             }
 
+            // Try a single batched call (symbols=CZK,USD); if any target is unsupported and the
+            // API returns an HTTP error (e.g. 404), fall back to per-pair calls so valid pairs
+            // still succeed.
             try {
                 val response = api.getLatestRates(base = fromCode, symbols = querySymbols)
                 val effectiveDate = parseResponseDate(response.date, fallback = today)
@@ -249,6 +257,10 @@ class FrankfurterRemoteClient @Inject constructor(
                 }
             } catch (ce: CancellationException) {
                 throw ce
+            } catch (_: HttpException) {
+                targets.forEach { target ->
+                    results += fetchRate(from, target, today, today)
+                }
             } catch (e: Exception) {
                 val message = formatError(e, fromCode)
                 targets.forEach { target ->

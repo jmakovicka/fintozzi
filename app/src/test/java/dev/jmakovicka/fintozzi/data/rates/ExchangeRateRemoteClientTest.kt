@@ -383,6 +383,50 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
+    fun frankfurterFetchAllRatesFallsBackPerTargetOnBatchHttp404() = runBlocking {
+        val calls = mutableListOf<Pair<String, String>>()
+        val api = object : FrankfurterApi {
+            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
+                calls += base to symbols
+                if ("XXX" in symbols.split(",")) {
+                    throw httpException(404, """{"message":"not found"}""")
+                }
+                return FrankfurterRatesResponse(
+                    amount = 1.0,
+                    base = base,
+                    date = "2026-11-24",
+                    rates = mapOf("CZK" to 24.428),
+                )
+            }
+
+            override suspend fun getHistoricalRates(
+                dateIso: String,
+                base: String,
+                symbols: String,
+            ): FrankfurterRatesResponse = error("Not expected")
+        }
+
+        val results = FrankfurterRemoteClient(api).fetchAllRates(listOf(eur, czk, unknown), today)
+        assertEquals(3, results.size)
+
+        assertTrue(results[0].isSuccess)
+        assertEquals(24.428, results[0].rate!!, 1e-9)
+
+        assertFalse(results[1].isSuccess)
+        assertFalse(results[2].isSuccess)
+
+        assertEquals(
+            listOf(
+                "EUR" to "CZK,XXX",
+                "EUR" to "CZK",
+                "EUR" to "XXX",
+                "CZK" to "XXX",
+            ),
+            calls,
+        )
+    }
+
+    @Test
     fun frankfurterResponseDeserializesLiveApiPayload() {
         val json = Json {
             ignoreUnknownKeys = true
