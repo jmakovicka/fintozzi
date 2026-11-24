@@ -63,7 +63,34 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
     -   Run multi-DAO write transactions with `database.useWriterConnection { it.immediateTransaction { ... } }` (Room 3 replaces Room 2's `withTransaction`), and batch multi-row inserts/upserts (such as downloaded exchange rates) in a single list `@Upsert` or transaction rather than looping per-item writes.
     -   For entity editors, prefer explicit column-targeted `UPDATE` queries (like `AccountDao.updateEditableFields`) over `@Update` on full entities so calculated/metadata columns (`totalAmount`, `lastTransactionDatetime`, `isActive`, legacy columns) are never overwritten.
     -   Never pass an empty collection to SQL `IN (:ids)` in a `@Query`; guard it with a boolean parameter (`:hasFilter = 0 OR col IN (:ids)`) and a non-empty sentinel list, and chunk large `IN (:ids)` lists (e.g. `SQLITE_BIND_CHUNK_SIZE = 500`).
+    -   Follow the [Database Schema Changes & Migrations](#database-schema-changes--migrations) workflow whenever modifying Room entities, indexes, or foreign keys.
 -   **Formatting & verification**: Run the Android Studio formatter (`Code -> Reformat Code`) and verify with Gradle before committing. Note: run compilation tasks (`./gradlew :app:assembleDebug :app:compileDebugAndroidTestKotlin`) and test/lint tasks (`./gradlew :app:testDebugUnitTest :app:lintDebug`) in separate invocations to avoid intermittent KSP/Lint races in `lintAnalyzeDebugAndroidTest`.
+
+
+## Database Schema Changes & Migrations
+
+Fintozzi uses **Room 3** with schema export enabled (`ksp { arg("room.schemaLocation", "$projectDir/schemas") }` in `app/build.gradle.kts`). Exported schema snapshots live in `app/schemas/dev.jmakovicka.fintozzi.db.MainDatabase/<version>.json`.
+
+Because this app stores personal financial history, **never enable destructive migrations** (`fallbackToDestructiveMigration*`) in `MainDatabase.build(...)`. Whenever you change an entity, column, index, or foreign key:
+
+1. **Bump `MainDatabase.SCHEMA_VERSION` and keep prior schema JSONs immutable**:
+   - Treat every committed `<version>.json` for a shipped schema version as immutable — never hand-edit older schema files.
+   - Increment `MainDatabase.SCHEMA_VERSION`, run `./gradlew :app:assembleDebug` so KSP generates the new `<version>.json`, and commit the generated schema file together with the migration.
+2. **Choose between `AutoMigration` and manual `Migration`**:
+   - **Auto-migration (`androidx.room3.AutoMigration`)** — preferred for straightforward structural changes (adding a table, adding a nullable column or a column with `@ColumnInfo(defaultValue = ...)`, or renaming/deleting tables and columns):
+     - Declare `autoMigrations = [AutoMigration(from = N, to = N + 1)]` on `@Database` in `MainDatabase.kt`.
+     - For ambiguous renames or deletions, attach an `AutoMigrationSpec` (`spec = ...`) annotated with `@RenameColumn`, `@RenameTable`, `@DeleteColumn`, or `@DeleteTable`.
+     - Both `<from>.json` and `<to>.json` must exist in `app/schemas/dev.jmakovicka.fintozzi.db.MainDatabase/`.
+   - **Manual migration (`androidx.room3.migration.Migration`)** — required for data backfills, type/value conversions, foreign-key changes, or table rebuilds (create new table -> copy/transform rows -> drop old table -> rename -> recreate indexes):
+     - Room 3 migrations operate on `SQLiteConnection` inside a `suspend` function (not Room 2's `SupportSQLiteDatabase`). Define them using `Migration(startVersion, endVersion) { connection -> connection.execSQL(...) }` (importing `androidx.room3.migration.Migration` and `androidx.sqlite.execSQL`).
+     - Place migrations in `db/migrations/` (or `db/DatabaseMigrations.kt`) and register them in `MainDatabase.build(...)` via `.addMigrations(...)`.
+     - Room runs `migrate(...)` inside a transaction; do not invoke generated DAOs from inside a migration.
+     - If a manual migration recreates tables referenced by foreign keys, make sure all rows remain referentially valid (verify with `PRAGMA foreign_key_check`) and match Room's exact generated DDL/index definitions from the exported `<to>.json`.
+3. **Update backup and restore compatibility (`data/backup/`)**:
+   - Update `BackupFormat.kt`, `BackupSerializer.kt`, `BackupParser.kt`, `BackupDao.kt`, and `BackupCodecAndParserTest.kt` for any added, renamed, or removed tables/columns.
+   - Preserve backward compatibility when restoring older Fintozzi or legacy Financisto `.backup` files: supply defaults for new columns and ignore dropped tables/columns gracefully.
+4. **Add a migration test**:
+   - Add an instrumented migration test in `app/src/androidTest/java/dev/jmakovicka/fintozzi/db/` (adding `androidx.room3:room3-testing` / `MigrationTestHelper` to `libs.versions.toml` and `app/build.gradle.kts` if not yet present) that creates the database at version `N` from its exported schema JSON, inserts representative rows, runs the migration to `N + 1`, and verifies both schema integrity and migrated data.
 
 
 ## Libraries and tools used
