@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -79,7 +80,6 @@ import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceShort
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors

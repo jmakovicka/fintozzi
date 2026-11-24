@@ -34,7 +34,7 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
     -   Reuse `TotalsCalculatorUtils` (`resolveHomeCurrency`, `resolveLatestRate`, `selectValidRate`, `convertAmount`, `resolveDisplayCurrency`), `HistoricalRateTable` (date-ordered historical exchange-rate lookup across multi-day ranges), and `CurrencyTotalsBreakdown.fromEntries(...)` in `data/totals/` for multi-currency totals and exchange-rate conversions instead of duplicating currency/rate lookup logic.
     -   Reuse `CategoryTreeHelper` in `data/category/` for category tree building, descendant subtree collection (`collectSubtreeIds`), and ancestor/inherited-attribute traversal.
     -   Reuse `AttributeValueCodec` in `data/attribute/` for parsing/formatting attribute list options, checkbox labels, and default/display values.
-    -   Reuse `SerializedBlotterFilter` in `data/blotter/` for `@Serializable` blotter filter state shared across Navigation 3 keys and DataStore persistence (`ReportFilterStore`).
+    -   Reuse `SerializedBlotterFilter` in `data/blotter/` for `@Serializable` blotter filter state shared across Navigation 3 keys and `SharedPreferences` persistence (`ReportFilterStore`, and follow the same pattern as `PlannerFilterStore` for persisted filter preferences).
     -   Reuse `EntityFilterUtils` (`filterVisibleAccounts`, `filterVisibleCategories`, `filterVisibleProjects`) in `data/common/` when filtering active entities plus any currently selected inactive entity in editors.
 -   **Compose & Material 3 (1.5.0) conventions**:
     -   Use the non-deprecated `ListItem(onClick = ..., leadingContent = ...) { Text(...) }` overload instead of `headlineContent` + `Modifier.clickable`.
@@ -46,7 +46,8 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
         -   `NavigationMenuRow` for hub navigation lists (leading primary-tinted icon, title, description, trailing chevron, and hairline divider),
         -   `EmptyStatePlaceholder` for centered empty states (icon, title, subtitle, and optional action button),
         -   `LocalDatePickerDialog` (`FintozziDatePickerDialog.kt`) for calendar date selection,
-        -   `FinancialUiHelpers` (`AmountSign`, `amountColor`, `TransactionStatus.indicatorColor()`, `PeriodPreset.labelRes()`, `ExchangeRateProvider.displayNameRes()`, `formatLocalDate`, `formatPeriodLabel`) for consistent amount signs/colors, status indicators, provider/period labels, and localized dates.
+        -   `FinancialUiHelpers` (`AmountSign`, `amountColor`, `TransactionStatus.indicatorColor()`, `TransactionStatus.statusLabelRes()`, `PeriodPreset.labelRes()`, `ExchangeRateProvider.displayNameRes()`, `formatLocalDate`, `formatPeriodLabel`) for consistent amount signs/colors, status indicators/labels, provider/period labels, and localized dates,
+        -   `TransactionUiComponents` (`TransactionEntryKind`, `TransactionKindIconBadge`, `TransactionInfoDetailRow`) for consistent transaction kind icons/colors and action-sheet detail rows.
     -   Pass `windowInsets = WindowInsets(0)` on screen-level `TopAppBar` composables because `MainActivity`'s outer `Scaffold` already applies system bar padding to `NavDisplay`.
     -   Use `LocalResources.current.getString(...)` instead of `LocalContext.current.getString(...)` (which fails Compose lint's `LocalContextGetResourceValueCall`).
     -   Use `fontFeatureSettings = "tnum"` for monetary amounts, balances, deltas, exchange rates, and numeric values, and keep list rows compact.
