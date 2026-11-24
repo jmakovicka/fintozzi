@@ -21,6 +21,8 @@ import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.ProjectEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.ProjectListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -37,9 +39,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                     EntityMenuItem.CATEGORIES -> navigator.navigate(CategoryListNavKey)
                     EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
                     EntityMenuItem.PAYEES -> navigator.navigate(PayeeListNavKey)
-                    EntityMenuItem.PROJECTS -> {
-                        // Projects editor will be wired next
-                    }
+                    EntityMenuItem.PROJECTS -> navigator.navigate(ProjectListNavKey)
                 }
             },
         )
@@ -182,6 +182,34 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             creationCallback = { factory -> factory.create(payeeId = key.payeeId) },
         )
         PayeeEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<ProjectListNavKey> {
+        ProjectListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onAddProject = {
+                navigator.navigate(ProjectEditNavKey(projectId = null))
+            },
+            onEditProject = { projectId ->
+                navigator.navigate(ProjectEditNavKey(projectId = projectId.value))
+            },
+            onViewTransactions = { projectId, title ->
+                navigator.navigate(
+                    FilteredBlotterNavKey.from(
+                        criteria = BlotterFilterCriteria(projectIds = setOf(projectId)),
+                        title = title,
+                    ),
+                )
+            },
+        )
+    }
+    entry<ProjectEditNavKey> { key ->
+        val viewModel = hiltViewModel<ProjectEditViewModel, ProjectEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(projectId = key.projectId) },
+        )
+        ProjectEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

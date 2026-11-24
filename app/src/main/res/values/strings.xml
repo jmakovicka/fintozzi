@@ -747,4 +747,41 @@
     <string name="payee_edit_name_error">Enter a payee title</string>
     <string name="payee_edit_active_label">Active</string>
     <string name="payee_edit_active_summary">Show this payee in transaction pickers</string>
+
+    <!-- Projects -->
+    <string name="projects_title">Projects</string>
+    <string name="project_add">Add project</string>
+    <string name="project_search_placeholder">Search projects…</string>
+    <string name="project_search_no_matches">No matching projects</string>
+    <string name="project_show_inactive">Show inactive (%1$d)</string>
+    <string name="project_show_inactive_action">Show inactive</string>
+    <string name="project_inactive_badge">Inactive</string>
+    <string name="project_empty_title">No projects</string>
+    <string name="project_empty_subtitle">Tap + to group transactions and budgets by project or goal.</string>
+    <string name="project_empty_active_title">No active projects</string>
+    <string name="project_empty_active_subtitle">All projects are currently inactive.</string>
+    <plurals name="project_usage_transactions">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="project_usage_budgets">
+        <item quantity="one">%d budget</item>
+        <item quantity="other">%d budgets</item>
+    </plurals>
+    <string name="project_usage_none">Unused</string>
+    <string name="project_action_view_transactions">View transactions</string>
+    <string name="project_action_edit">Edit</string>
+    <string name="project_action_deactivate">Deactivate</string>
+    <string name="project_action_activate">Activate</string>
+    <string name="project_action_delete">Delete</string>
+    <string name="project_delete_confirm_title">Delete project?</string>
+    <string name="project_delete_confirm_message">Delete \"%1$s\"?</string>
+    <string name="project_delete_confirm_message_used">Delete \"%1$s\"? It will be unlinked from %2$s.</string>
+    <string name="project_edit_new_title">New project</string>
+    <string name="project_edit_title">Edit project</string>
+    <string name="project_edit_save">Save</string>
+    <string name="project_edit_name_label">Title</string>
+    <string name="project_edit_name_error">Enter a project title</string>
+    <string name="project_edit_active_label">Active</string>
+    <string name="project_edit_active_summary">Show this project in transaction and budget pickers</string>
 </resources>

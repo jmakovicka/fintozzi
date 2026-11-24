@@ -48,3 +48,11 @@ data object PayeeListNavKey : NavKey
 data class PayeeEditNavKey(
     val payeeId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object ProjectListNavKey : NavKey
+
+@Serializable
+data class ProjectEditNavKey(
+    val projectId: Long? = null,
+) : NavKey
