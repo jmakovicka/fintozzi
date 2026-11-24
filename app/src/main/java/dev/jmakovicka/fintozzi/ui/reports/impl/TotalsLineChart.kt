@@ -48,7 +48,7 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.reports.BalancePoint
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import kotlinx.datetime.LocalDate
+import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -89,10 +89,10 @@ internal fun TotalsLineChart(
         if (points.size == 1) listOf(points[0], points[0]) else points
     }
     val axisDateLabels = remember(effectivePoints, axisDateFormatter) {
-        effectivePoints.map { formatChartDate(it.date, axisDateFormatter) }
+        effectivePoints.map { formatLocalDate(it.date, axisDateFormatter) }
     }
     val tooltipDates = remember(effectivePoints, tooltipDateFormatter) {
-        effectivePoints.map { formatChartDate(it.date, tooltipDateFormatter) }
+        effectivePoints.map { formatLocalDate(it.date, tooltipDateFormatter) }
     }
     val tooltipAmounts = remember(effectivePoints, currency, locale) {
         effectivePoints.map { MoneyFormatter.formatAmount(it.amount, currency, locale = locale) }
@@ -335,6 +335,3 @@ private fun formatCompactDecimal(value: Double): String {
 
 private fun Long.toMajorUnits(): Double =
     toDouble() / Currency.MINOR_UNIT_MULTIPLIER.toDouble()
-
-private fun formatChartDate(date: LocalDate, formatter: DateTimeFormatter): String =
-    formatter.format(java.time.LocalDate.of(date.year, date.month.ordinal + 1, date.day))

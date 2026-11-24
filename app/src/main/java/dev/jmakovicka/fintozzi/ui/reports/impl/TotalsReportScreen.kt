@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -105,7 +104,6 @@ internal fun TotalsReportScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TotalsReportScreenContent(
     uiState: TotalsReportUiState,
@@ -115,6 +113,7 @@ internal fun TotalsReportScreenContent(
     onSelectAccount: (AccountId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalLocale.current.platformLocale
     val selectedAccountOption = (uiState.selection as? TotalsSeriesSelection.SingleAccount)?.let { sel ->
         uiState.accounts.firstOrNull { it.account.id == sel.accountId }
     }
@@ -209,8 +208,14 @@ internal fun TotalsReportScreenContent(
                             Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
-                                text = MoneyFormatter.formatAmount(chartData.currentAmount, chartData.currency),
-                                style = MaterialTheme.typography.headlineSmall,
+                                text = MoneyFormatter.formatAmount(
+                                    amountMinorUnits = chartData.currentAmount,
+                                    currency = chartData.currency,
+                                    locale = locale,
+                                ),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
                                 fontWeight = FontWeight.SemiBold,
                                 color = amountColor(AmountSign.of(chartData.currentAmount)),
                                 maxLines = 1,
@@ -273,7 +278,11 @@ internal fun TotalsReportScreenContent(
                             uiState.includedActiveAccountCount,
                         ),
                         formattedBalance = uiState.netWorthAmount?.let { amount ->
-                            MoneyFormatter.formatAmount(amount, uiState.netWorthCurrency)
+                            MoneyFormatter.formatAmount(
+                                amountMinorUnits = amount,
+                                currency = uiState.netWorthCurrency,
+                                locale = locale,
+                            )
                         } ?: stringResource(R.string.account_total_not_available),
                         balanceColor = uiState.netWorthAmount?.let { amount ->
                             amountColor(AmountSign.of(amount))
@@ -306,8 +315,9 @@ internal fun TotalsReportScreenContent(
                             title = option.account.title,
                             subtitle = buildAccountSubtitle(option),
                             formattedBalance = MoneyFormatter.formatAmount(
-                                option.account.totalAmount,
-                                option.currency,
+                                amountMinorUnits = option.account.totalAmount,
+                                currency = option.currency,
+                                locale = locale,
                             ),
                             balanceColor = amountColor(
                                 sign = AmountSign.of(option.account.totalAmount),
@@ -368,7 +378,9 @@ private fun PeriodDeltaRow(
     ) {
         Text(
             text = "$formattedDelta$percentText",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFeatureSettings = "tnum",
+            ),
             fontWeight = FontWeight.Medium,
             color = deltaColor,
             maxLines = 1,
@@ -480,7 +492,9 @@ private fun SeriesSelectorRow(
 
         Text(
             text = formattedBalance,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFeatureSettings = "tnum",
+            ),
             fontWeight = FontWeight.Medium,
             color = balanceColor,
             maxLines = 1,
@@ -551,6 +565,8 @@ private fun TotalsMissingRatesBanner(
     }
 }
 
+private val PREVIEW_EPOCH_INSTANT: Instant = Instant.fromEpochMilliseconds(0)
+
 @Preview(showBackground = true)
 @Composable
 private fun TotalsReportScreenPreview() {
@@ -564,7 +580,7 @@ private fun TotalsReportScreenPreview() {
     val bank = Account(
         id = AccountId(1L),
         title = "Checking",
-        creationDatetime = Instant.fromEpochMilliseconds(0),
+        creationDatetime = PREVIEW_EPOCH_INSTANT,
         currencyId = CurrencyId(1L),
         totalAmount = 1_250_000L,
         type = AccountType.BANK,
@@ -572,7 +588,7 @@ private fun TotalsReportScreenPreview() {
     val savings = Account(
         id = AccountId(2L),
         title = "Investments",
-        creationDatetime = Instant.fromEpochMilliseconds(0),
+        creationDatetime = PREVIEW_EPOCH_INSTANT,
         currencyId = CurrencyId(1L),
         totalAmount = 3_400_000L,
         type = AccountType.ASSET,
