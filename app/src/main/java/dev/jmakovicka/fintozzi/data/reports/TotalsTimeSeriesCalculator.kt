@@ -325,18 +325,13 @@ object TotalsTimeSeriesCalculator {
         val earliestInverseDate = inverseMap?.keys?.firstOrNull()
         val earliestInverseRate = earliestInverseDate?.let { inverseMap[it] }
 
-        return when {
-            earliestDirectRate != null && earliestInverseRate != null -> {
-                if (earliestDirectDate <= earliestInverseDate) {
-                    earliestDirectRate
-                } else {
-                    1.0 / earliestInverseRate
-                }
-            }
-            earliestDirectRate != null -> earliestDirectRate
-            earliestInverseRate != null -> 1.0 / earliestInverseRate
-            else -> null
-        }
+        return TotalsCalculatorUtils.selectValidRate(
+            directRate = earliestDirectRate,
+            directDate = earliestDirectDate,
+            inverseRate = earliestInverseRate,
+            inverseDate = earliestInverseDate,
+            preferEarlier = true,
+        )
     }
 
     private fun firstDayOfNextMonth(date: LocalDate, months: Int): LocalDate {

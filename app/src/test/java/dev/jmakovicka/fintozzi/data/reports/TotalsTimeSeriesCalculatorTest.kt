@@ -232,4 +232,33 @@ class TotalsTimeSeriesCalculatorTest {
         assertEquals("-3.7M", formatCompactBalanceAxis(-3_700_000.0))
         assertEquals("828.5K", formatCompactBalanceAxis(828_500.0))
     }
+
+    @Test
+    fun `earliest-rate fallback rejects non-finite reciprocal rates`() {
+        val today = LocalDate(2026, 4, 15)
+        val eurAccount = account(id = 3L, title = "EUR", currencyId = eur.id, totalAmount = 100_00L)
+        val balances = listOf(rb(3L, 1L, LocalDate(2026, 1, 1), 100_00L))
+        // Subnormal positive inverse rate whose reciprocal overflows to Infinity
+        val badRates = listOf(
+            CurrencyExchangeRate(
+                fromCurrencyId = czk.id,
+                toCurrencyId = eur.id,
+                rateDate = LocalDate(2026, 4, 10),
+                rate = Double.MIN_VALUE,
+            ),
+        )
+
+        val chart = TotalsTimeSeriesCalculator.buildTotalNetWorthChart(
+            accounts = listOf(eurAccount),
+            runningBalances = balances,
+            currencies = mapOf(czk.id to czk, eur.id to eur),
+            exchangeRates = badRates,
+            range = TotalsTimeRange.ONE_MONTH,
+            today = today,
+            timeZone = utc,
+        )
+
+        assertTrue(chart.hasMissingExchangeRates)
+        assertTrue(chart.points.all { it.amount == 0L })
+    }
 }

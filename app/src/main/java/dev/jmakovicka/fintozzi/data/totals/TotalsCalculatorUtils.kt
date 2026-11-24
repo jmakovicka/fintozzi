@@ -67,17 +67,25 @@ object TotalsCalculatorUtils {
         directDate: LocalDate?,
         inverseRate: Double?,
         inverseDate: LocalDate?,
+        preferEarlier: Boolean = false,
     ): Double? {
         val validDirect = directRate?.takeIf { it.isFinite() && it > 0.0 }
-        val validInverse = inverseRate?.takeIf { it.isFinite() && it > 0.0 }
+        val validReciprocal = inverseRate
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let { 1.0 / it }
+            ?.takeIf { it.isFinite() && it > 0.0 }
 
         return when {
-            validDirect != null && validInverse != null -> {
-                val useDirect = directDate == null || inverseDate == null || directDate >= inverseDate
-                if (useDirect) validDirect else 1.0 / validInverse
+            validDirect != null && validReciprocal != null -> {
+                val useDirect = when {
+                    directDate == null || inverseDate == null -> true
+                    preferEarlier -> directDate <= inverseDate
+                    else -> directDate >= inverseDate
+                }
+                if (useDirect) validDirect else validReciprocal
             }
             validDirect != null -> validDirect
-            validInverse != null -> 1.0 / validInverse
+            validReciprocal != null -> validReciprocal
             else -> null
         }
     }
