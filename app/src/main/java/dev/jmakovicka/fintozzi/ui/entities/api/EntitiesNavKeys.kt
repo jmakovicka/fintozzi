@@ -23,3 +23,11 @@ data class ExchangeRateEditNavKey(
     val toCurrencyId: Long,
     val rateDateIso: String? = null,
 ) : NavKey
+
+@Serializable
+data object AttributeListNavKey : NavKey
+
+@Serializable
+data class AttributeEditNavKey(
+    val attributeId: Long? = null,
+) : NavKey

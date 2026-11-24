@@ -8,6 +8,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.ui.entities.api.AttributeEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.AttributeListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
@@ -26,6 +28,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                 when (item) {
                     EntityMenuItem.CURRENCIES -> navigator.navigate(CurrencyListNavKey)
                     EntityMenuItem.EXCHANGE_RATES -> navigator.navigate(ExchangeRateListNavKey)
+                    EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
                     else -> {
                         // Remaining entity editors will be wired here as they are implemented
                     }
@@ -88,6 +91,26 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             },
         )
         ExchangeRateEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<AttributeListNavKey> {
+        AttributeListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onAddAttribute = {
+                navigator.navigate(AttributeEditNavKey(attributeId = null))
+            },
+            onEditAttribute = { attributeId ->
+                navigator.navigate(AttributeEditNavKey(attributeId = attributeId.value))
+            },
+        )
+    }
+    entry<AttributeEditNavKey> { key ->
+        val viewModel = hiltViewModel<AttributeEditViewModel, AttributeEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(attributeId = key.attributeId) },
+        )
+        AttributeEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

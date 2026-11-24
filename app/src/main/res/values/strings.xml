@@ -623,4 +623,53 @@
     <string name="preferences_provider_free_currency_description">freecurrencyrates.com</string>
     <string name="preferences_provider_frankfurter_name">Frankfurter</string>
     <string name="preferences_provider_frankfurter_description">ECB rates · api.frankfurter.dev</string>
+
+    <!-- Attributes list & editor -->
+    <string name="attributes_title">Attributes</string>
+    <string name="attribute_add">Add attribute</string>
+    <string name="attribute_empty_title">No attributes</string>
+    <string name="attribute_empty_subtitle">Tap + to create custom fields you can attach to categories.</string>
+    <string name="attribute_type_text">Text</string>
+    <string name="attribute_type_number">Number</string>
+    <string name="attribute_type_list">List</string>
+    <string name="attribute_type_checkbox">Checkbox</string>
+    <plurals name="attribute_list_values_count">
+        <item quantity="one">%d value</item>
+        <item quantity="other">%d values</item>
+    </plurals>
+    <plurals name="attribute_usage_categories">
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
+    </plurals>
+    <plurals name="attribute_usage_transactions">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
+    <string name="attribute_default_prefix">Default: %1$s</string>
+    <string name="attribute_values_summary_label">Values</string>
+    <string name="attribute_usage_label">Used in</string>
+    <string name="attribute_action_edit">Edit</string>
+    <string name="attribute_action_delete">Delete</string>
+    <string name="attribute_delete_confirm_title">Delete attribute?</string>
+    <string name="attribute_delete_confirm_message">Delete \"%1$s\"? This will also remove it from categories and transactions.</string>
+    <string name="attribute_delete_confirm_message_used">Delete \"%1$s\"? It will also be removed from %2$s.</string>
+    <string name="attribute_edit_new_title">New attribute</string>
+    <string name="attribute_edit_title">Edit attribute</string>
+    <string name="attribute_edit_save">Save</string>
+    <string name="attribute_edit_name_label">Name</string>
+    <string name="attribute_edit_name_error">Enter an attribute name</string>
+    <string name="attribute_edit_type_label">Type</string>
+    <string name="attribute_edit_values_label">List values</string>
+    <string name="attribute_edit_values_placeholder">e.g. Cash; Card; Bank</string>
+    <string name="attribute_edit_values_supporting">Separate values with semicolons (;)</string>
+    <string name="attribute_edit_checkbox_labels_header">Custom labels (optional)</string>
+    <string name="attribute_edit_checkbox_checked_label">Checked label</string>
+    <string name="attribute_edit_checkbox_unchecked_label">Unchecked label</string>
+    <string name="attribute_edit_checkbox_labels_supporting">Leave both empty for Yes / No, or fill both</string>
+    <string name="attribute_edit_checkbox_labels_error">Enter both checked and unchecked labels, or leave both empty</string>
+    <string name="attribute_edit_default_value_label">Default value</string>
+    <string name="attribute_edit_default_none">None</string>
+    <string name="attribute_edit_default_list_empty">Add list values above to pick a default.</string>
+    <string name="attribute_edit_default_checkbox_checked">Checked by default (%1$s)</string>
+    <string name="attribute_edit_default_checkbox_unchecked">Unchecked by default (%1$s)</string>
 </resources>
