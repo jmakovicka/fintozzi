@@ -21,7 +21,7 @@ import javax.inject.Singleton
 object NetworkModule {
 
     private const val TIMEOUT_SECONDS = 15L
-    private const val JSON_MEDIA_TYPE = "application/json; charset=UTF8"
+    private const val JSON_MEDIA_TYPE = "application/json; charset=UTF-8"
 
     @Provides
     @Singleton
