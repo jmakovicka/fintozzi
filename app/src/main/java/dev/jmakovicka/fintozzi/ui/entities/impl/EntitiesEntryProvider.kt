@@ -11,6 +11,8 @@ import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -23,6 +25,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             onEntityClick = { item ->
                 when (item) {
                     EntityMenuItem.CURRENCIES -> navigator.navigate(CurrencyListNavKey)
+                    EntityMenuItem.EXCHANGE_RATES -> navigator.navigate(ExchangeRateListNavKey)
                     else -> {
                         // Remaining entity editors will be wired here as they are implemented
                     }
@@ -46,6 +49,45 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             creationCallback = { factory -> factory.create(currencyId = key.currencyId) },
         )
         CurrencyEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<ExchangeRateListNavKey> {
+        ExchangeRateListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onManageCurrencies = { navigator.navigate(CurrencyListNavKey) },
+            onAddRate = { fromId, toId ->
+                navigator.navigate(
+                    ExchangeRateEditNavKey(
+                        fromCurrencyId = fromId.value,
+                        toCurrencyId = toId.value,
+                        rateDateIso = null,
+                    ),
+                )
+            },
+            onEditRate = { fromId, toId, rateDate ->
+                navigator.navigate(
+                    ExchangeRateEditNavKey(
+                        fromCurrencyId = fromId.value,
+                        toCurrencyId = toId.value,
+                        rateDateIso = rateDate.toString(),
+                    ),
+                )
+            },
+        )
+    }
+    entry<ExchangeRateEditNavKey> { key ->
+        val viewModel = hiltViewModel<ExchangeRateEditViewModel, ExchangeRateEditViewModel.Factory>(
+            creationCallback = { factory ->
+                factory.create(
+                    fromCurrencyId = key.fromCurrencyId,
+                    toCurrencyId = key.toCurrencyId,
+                    rateDateIso = key.rateDateIso,
+                )
+            },
+        )
+        ExchangeRateEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

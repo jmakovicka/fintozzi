@@ -558,4 +558,37 @@
     <string name="currency_separator_none">None</string>
     <string name="currency_edit_is_default_title">Home currency</string>
     <string name="currency_edit_is_default_subtitle">Used as the default currency for totals and reports</string>
+
+    <!-- Exchange rates list & editor -->
+    <string name="exchange_rates_title">Exchange rates</string>
+    <string name="exchange_rate_add">Add exchange rate</string>
+    <string name="exchange_rate_download_all">Download exchange rates</string>
+    <string name="exchange_rate_download_single">Download rate</string>
+    <string name="exchange_rate_download_placeholder">Exchange rate download is not implemented yet.</string>
+    <string name="exchange_rate_from_label">From</string>
+    <string name="exchange_rate_to_label">To</string>
+    <string name="exchange_rate_flip">Swap currencies</string>
+    <string name="exchange_rate_picker_from_title">From currency</string>
+    <string name="exchange_rate_picker_to_title">To currency</string>
+    <string name="exchange_rate_picker_search_placeholder">Search currencies</string>
+    <string name="exchange_rate_picker_no_matches">No matching currencies</string>
+    <string name="exchange_rate_need_currencies_title">At least two currencies needed</string>
+    <string name="exchange_rate_need_currencies_subtitle">Add another currency before managing exchange rates.</string>
+    <string name="exchange_rate_manage_currencies">Manage currencies</string>
+    <string name="exchange_rate_empty_title">No exchange rates</string>
+    <string name="exchange_rate_empty_subtitle">No rates recorded for %1$s → %2$s yet.</string>
+    <string name="exchange_rate_equivalence">1 %1$s = %2$s %3$s</string>
+    <string name="exchange_rate_action_edit">Edit</string>
+    <string name="exchange_rate_action_delete">Delete</string>
+    <string name="exchange_rate_delete_confirm_title">Delete exchange rate?</string>
+    <string name="exchange_rate_delete_confirm_message">Delete the %1$s → %2$s rate for %3$s?</string>
+    <string name="exchange_rate_edit_new_title">New exchange rate</string>
+    <string name="exchange_rate_edit_title">Edit exchange rate</string>
+    <string name="exchange_rate_edit_save">Save</string>
+    <string name="exchange_rate_edit_date_label">Date</string>
+    <string name="exchange_rate_edit_rate_label">Rate</string>
+    <string name="exchange_rate_edit_rate_error">Enter a positive exchange rate</string>
+    <string name="exchange_rate_edit_overwrite_hint">An existing rate on this date will be replaced.</string>
+    <string name="exchange_rate_edit_preview_label">Conversion preview</string>
+    <string name="exchange_rate_edit_calculator">Calculator</string>
 </resources>

@@ -13,3 +13,13 @@ data object CurrencyListNavKey : NavKey
 data class CurrencyEditNavKey(
     val currencyId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object ExchangeRateListNavKey : NavKey
+
+@Serializable
+data class ExchangeRateEditNavKey(
+    val fromCurrencyId: Long,
+    val toCurrencyId: Long,
+    val rateDateIso: String? = null,
+) : NavKey
