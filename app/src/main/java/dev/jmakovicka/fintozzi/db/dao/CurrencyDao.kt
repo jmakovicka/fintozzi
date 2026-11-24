@@ -40,6 +40,12 @@ interface CurrencyDao {
     @Query("SELECT COUNT(*) FROM Currency")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM Currency WHERE isDefault != 0")
+    suspend fun countDefault(): Int
+
+    @Query("SELECT id FROM Currency ORDER BY isDefault DESC, name COLLATE NOCASE ASC, id ASC LIMIT 1")
+    suspend fun getFirstOrderedId(): CurrencyId?
+
     @Query("UPDATE Currency SET isDefault = 0 WHERE isDefault != 0")
     suspend fun clearDefault()
 

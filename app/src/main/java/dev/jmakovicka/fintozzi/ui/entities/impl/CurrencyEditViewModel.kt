@@ -33,6 +33,7 @@ internal data class CurrencyEditUiState(
     val groupSeparator: CurrencySeparator = CurrencySeparator.defaultGroup(),
     val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
     val isDefault: Boolean = false,
+    val isDefaultLocked: Boolean = false,
     val showTitleError: Boolean = false,
     val showCodeError: Boolean = false,
     val showSymbolError: Boolean = false,
@@ -85,6 +86,7 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
                             groupSeparator = resolvedGrp,
                             symbolFormat = existing.symbolFormat,
                             isDefault = existing.isDefault,
+                            isDefaultLocked = existing.isDefault,
                         )
                     }
                 } else {
@@ -97,6 +99,7 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
                         isLoading = false,
                         isEditing = false,
                         isDefault = firstCurrency,
+                        isDefaultLocked = firstCurrency,
                     )
                 }
             }
@@ -139,6 +142,7 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
     }
 
     fun onIsDefaultChanged(isDefault: Boolean) {
+        if (_uiState.value.isDefaultLocked) return
         _uiState.update { it.copy(isDefault = isDefault) }
     }
 

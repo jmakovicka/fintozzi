@@ -86,7 +86,10 @@ class CurrencyRepository @Inject constructor(
         val normalized = fields.normalized()
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                if (normalized.isDefault) {
+                val existing = currencyDao.getById(currencyId) ?: return@immediateTransaction
+                val effectiveIsDefault =
+                    normalized.isDefault || existing.isDefault || currencyDao.countDefault() == 0
+                if (effectiveIsDefault) {
                     currencyDao.clearDefault()
                 }
                 currencyDao.updateEditableFields(
@@ -98,7 +101,7 @@ class CurrencyRepository @Inject constructor(
                     decimalSeparator = normalized.decimalSeparator.storedValue,
                     groupSeparator = normalized.groupSeparator.storedValue,
                     symbolFormat = normalized.symbolFormat,
-                    isDefault = normalized.isDefault,
+                    isDefault = effectiveIsDefault,
                     updateDatetime = now,
                 )
             }
@@ -117,11 +120,19 @@ class CurrencyRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteCurrency(currencyId: CurrencyId): CurrencyDeleteResult =
+    suspend fun deleteCurrency(
+        currencyId: CurrencyId,
+        now: Instant = Clock.System.now(),
+    ): CurrencyDeleteResult =
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 val deleted = currencyDao.deleteIfUnused(currencyId)
                 if (deleted > 0) {
+                    if (currencyDao.countDefault() == 0) {
+                        currencyDao.getFirstOrderedId()?.let { fallbackId ->
+                            currencyDao.setDefault(currencyId = fallbackId, updateDatetime = now)
+                        }
+                    }
                     CurrencyDeleteResult.DELETED
                 } else if (currencyDao.getById(currencyId) == null) {
                     CurrencyDeleteResult.NOT_FOUND

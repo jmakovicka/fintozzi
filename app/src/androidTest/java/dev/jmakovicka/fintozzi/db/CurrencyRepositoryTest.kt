@@ -294,4 +294,56 @@ class CurrencyRepositoryTest {
         assertEquals(CurrencyDeleteResult.IN_USE, currencyRepository.deleteCurrency(gbpId))
         assertNotNull(currencyRepository.getCurrency(gbpId))
     }
+
+    @Test
+    fun updatingOrDeletingDefaultCurrencyPreservesDefaultInvariant() = runBlocking {
+        val czkId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Czech Koruna",
+                code = "CZK",
+                symbol = "Kč",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = true,
+            ),
+            now = t0,
+        )
+        val eurId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Euro",
+                code = "EUR",
+                symbol = "€",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+
+        // Trying to unset isDefault on the current default keeps it default.
+        currencyRepository.updateCurrency(
+            currencyId = czkId,
+            fields = CurrencyEditableFields(
+                title = "Czech koruna",
+                code = "CZK",
+                symbol = "Kč",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.COMMA,
+                groupSeparator = CurrencySeparator.SPACE,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = false,
+            ),
+            now = t0,
+        )
+        assertTrue(currencyRepository.getCurrency(czkId)!!.isDefault)
+
+        // Deleting an unused default currency promotes another remaining currency to default.
+        assertEquals(CurrencyDeleteResult.DELETED, currencyRepository.deleteCurrency(czkId, now = t0))
+        assertNull(currencyRepository.getCurrency(czkId))
+        assertTrue(currencyRepository.getCurrency(eurId)!!.isDefault)
+    }
 }

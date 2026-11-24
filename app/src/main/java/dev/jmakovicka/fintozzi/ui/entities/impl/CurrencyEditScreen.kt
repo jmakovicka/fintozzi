@@ -401,6 +401,7 @@ internal fun CurrencyEditScreenContent(
                     summary = stringResource(R.string.currency_edit_is_default_subtitle),
                     checked = uiState.isDefault,
                     onCheckedChange = onIsDefaultChanged,
+                    enabled = !uiState.isDefaultLocked,
                 )
             }
         }
