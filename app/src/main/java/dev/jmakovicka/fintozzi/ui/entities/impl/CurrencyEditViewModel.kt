@@ -178,7 +178,7 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                if (currencyId != null) {
+                if (currencyId != null && current.isEditing) {
                     currencyRepository.updateCurrency(CurrencyId(currencyId), fields)
                 } else {
                     currencyRepository.createCurrency(fields)

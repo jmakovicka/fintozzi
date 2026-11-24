@@ -190,7 +190,7 @@ internal class AttributeEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                if (attributeId != null) {
+                if (attributeId != null && current.isEditing) {
                     attributeRepository.updateAttribute(AttributeId(attributeId), fields)
                 } else {
                     attributeRepository.createAttribute(fields)
