@@ -710,6 +710,7 @@
     <string name="category_edit_parent_label">Parent category</string>
     <string name="category_edit_parent_none">None (Top-level)</string>
     <string name="category_edit_parent_picker_title">Parent category</string>
+    <string name="category_edit_parent_picker_no_matches">No matching categories</string>
     <string name="category_edit_type_label">Type</string>
     <string name="category_edit_type_inherited_hint">Inherited from parent category</string>
     <string name="category_edit_type_propagates_hint">Changing type also updates all subcategories</string>
@@ -719,5 +720,6 @@
     <string name="category_edit_attributes_empty">No attributes assigned</string>
     <string name="category_edit_attributes_none_available">No attributes defined yet</string>
     <string name="category_edit_attributes_picker_title">Add attribute</string>
+    <string name="category_edit_attributes_picker_no_matches">No matching attributes</string>
     <string name="category_edit_parent_attributes_label">Inherited from parent</string>
 </resources>

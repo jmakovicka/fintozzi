@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -453,17 +454,82 @@ private fun ParentCategoryPickerSheet(
             )
             HorizontalDivider(thickness = Dp.Hairline)
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "parent_none") {
-                        val isNoneSelected = selectedParentId == null
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.category_edit_parent_picker_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                ) {
+                    if (query.isBlank()) {
+                        item(key = "parent_none") {
+                            val isNoneSelected = selectedParentId == null
+                            ListItem(
+                                onClick = { onSelect(null) },
+                                trailingContent = if (isNoneSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.category_edit_parent_none),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isNoneSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
+
+                    items(filtered, key = { it.category.id.value }) { node ->
+                        val isSelected = node.category.id == selectedParentId
+                        val indent = (minOf(node.depth, 5) * 16).dp
+                        val typeColor = categoryTypeColor(node.category.type)
                         ListItem(
-                            onClick = { onSelect(null) },
-                            trailingContent = if (isNoneSelected) {
+                            onClick = { onSelect(node.category.id) },
+                            leadingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (query.isBlank() && node.depth > 0) {
+                                        Spacer(modifier = Modifier.size(width = indent, height = 1.dp))
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(typeColor),
+                                    )
+                                }
+                            },
+                            supportingContent = if (node.depth == 0) {
+                                {
+                                    Text(
+                                        text = categoryTypeLabel(node.category.type),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            trailingContent = if (isSelected) {
                                 {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -477,62 +543,12 @@ private fun ParentCategoryPickerSheet(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         ) {
                             Text(
-                                text = stringResource(R.string.category_edit_parent_none),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (isNoneSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                text = node.category.title,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                }
-
-                items(filtered, key = { it.category.id.value }) { node ->
-                    val isSelected = node.category.id == selectedParentId
-                    val indent = (minOf(node.depth, 5) * 16).dp
-                    val typeColor = categoryTypeColor(node.category.type)
-                    ListItem(
-                        onClick = { onSelect(node.category.id) },
-                        leadingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (query.isBlank() && node.depth > 0) {
-                                    Spacer(modifier = Modifier.size(width = indent, height = 1.dp))
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(typeColor),
-                                )
-                            }
-                        },
-                        supportingContent = if (node.depth == 0) {
-                            {
-                                Text(
-                                    text = categoryTypeLabel(node.category.type),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        trailingContent = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = node.category.title,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
@@ -576,32 +592,47 @@ private fun CategoryAttributePickerSheet(
             }
             HorizontalDivider(thickness = Dp.Hairline)
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp),
-            ) {
-                items(filtered, key = { it.id.value }) { attribute ->
-                    val title = attribute.displayTitle()
-                    ListItem(
-                        onClick = { onSelect(attribute.id) },
-                        leadingContent = {
-                            Icon(
-                                imageVector = attribute.type.icon(),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.category_edit_attributes_picker_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                ) {
+                    items(filtered, key = { it.id.value }) { attribute ->
+                        val title = attribute.displayTitle()
+                        ListItem(
+                            onClick = { onSelect(attribute.id) },
+                            leadingContent = {
+                                Icon(
+                                    imageVector = attribute.type.icon(),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            supportingContent = {
+                                Text(text = stringResource(attribute.type.labelRes()))
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(attribute.type.labelRes()))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        }
                     }
                 }
             }
