@@ -32,26 +32,22 @@ internal data class ExchangeRateListUiState(
     val rates: List<ExchangeRateEntry> = emptyList(),
     val isDownloadingRates: Boolean = false,
     val downloadSummary: RatesDownloadSummary? = null,
+    val downloadError: String? = null,
 ) {
     val hasEnoughCurrencies: Boolean
         get() = currencies.size >= 2 && fromCurrency != null && toCurrency != null
 }
-
-private data class RatesDownloadUiState(
-    val isDownloading: Boolean = false,
-    val summary: RatesDownloadSummary? = null,
-)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class ExchangeRateListViewModel @Inject constructor(
     currencyRepository: CurrencyRepository,
     private val exchangeRateRepository: ExchangeRateRepository,
-    private val exchangeRateDownloadService: ExchangeRateDownloadService,
+    exchangeRateDownloadService: ExchangeRateDownloadService,
 ) : ViewModel() {
 
     private val _selectedPair = MutableStateFlow<Pair<CurrencyId, CurrencyId>?>(null)
-    private val _downloadState = MutableStateFlow(RatesDownloadUiState())
+    private val ratesDownload = RatesDownloadDelegate(viewModelScope, exchangeRateDownloadService)
 
     private val currenciesFlow = currencyRepository.observeAllOrdered()
 
@@ -93,11 +89,12 @@ internal class ExchangeRateListViewModel @Inject constructor(
 
     val uiState: StateFlow<ExchangeRateListUiState> = combine(
         baseStateFlow,
-        _downloadState,
+        ratesDownload.state,
     ) { base, download ->
         base.copy(
             isDownloadingRates = download.isDownloading,
             downloadSummary = download.summary,
+            downloadError = download.errorMessage,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -155,25 +152,14 @@ internal class ExchangeRateListViewModel @Inject constructor(
     }
 
     fun downloadAllRates() {
-        if (_downloadState.value.isDownloading) return
-        viewModelScope.launch {
-            _downloadState.value = RatesDownloadUiState(isDownloading = true, summary = null)
-            try {
-                val summary = exchangeRateDownloadService.downloadAllRates()
-                _downloadState.value = RatesDownloadUiState(
-                    isDownloading = false,
-                    summary = summary.takeIf { it.results.isNotEmpty() },
-                )
-            } catch (ce: CancellationException) {
-                _downloadState.value = RatesDownloadUiState(isDownloading = false, summary = null)
-                throw ce
-            } catch (_: Exception) {
-                _downloadState.value = RatesDownloadUiState(isDownloading = false, summary = null)
-            }
-        }
+        ratesDownload.downloadAllRates()
     }
 
     fun dismissDownloadSummary() {
-        _downloadState.value = _downloadState.value.copy(summary = null)
+        ratesDownload.dismissSummary()
+    }
+
+    fun dismissDownloadError() {
+        ratesDownload.dismissError()
     }
 }

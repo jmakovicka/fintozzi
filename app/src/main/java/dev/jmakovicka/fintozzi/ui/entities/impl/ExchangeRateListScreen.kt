@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +108,17 @@ internal fun ExchangeRateListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(uiState.downloadError) {
+        val error = uiState.downloadError ?: return@LaunchedEffect
+        val detail = error.ifBlank { resources.getString(R.string.exchange_rate_download_unknown_error) }
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = resources.getString(R.string.exchange_rate_download_error, detail),
+        )
+        viewModel.dismissDownloadError()
+    }
 
     ExchangeRateListScreenContent(
         uiState = uiState,

@@ -572,6 +572,7 @@
     <string name="exchange_rate_download_result_pair_ok">%1$s → %2$s = %3$s</string>
     <string name="exchange_rate_download_result_pair_error">%1$s → %2$s — %3$s</string>
     <string name="exchange_rate_download_single_error">Unable to download rate: %1$s</string>
+    <string name="exchange_rate_download_error">Unable to download exchange rates: %1$s</string>
     <string name="exchange_rate_download_unknown_error">Unknown error</string>
     <string name="exchange_rate_from_label">From</string>
     <string name="exchange_rate_to_label">To</string>

@@ -29,32 +29,28 @@ internal data class CurrencyListUiState(
     val deleteInUseCurrencyTitle: String? = null,
     val isDownloadingRates: Boolean = false,
     val downloadSummary: RatesDownloadSummary? = null,
-)
-
-private data class DownloadOverlayState(
-    val isDownloading: Boolean = false,
-    val summary: RatesDownloadSummary? = null,
+    val downloadError: String? = null,
 )
 
 @HiltViewModel
 internal class CurrencyListViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val presetLoader: CurrencyPresetAssetLoader,
-    private val exchangeRateDownloadService: ExchangeRateDownloadService,
+    exchangeRateDownloadService: ExchangeRateDownloadService,
 ) : ViewModel() {
 
     private val presetsFlow = MutableStateFlow<List<CurrencyPreset>>(emptyList())
     private val presetPickerVisibleFlow = MutableStateFlow(false)
     private val presetsLoadingFlow = MutableStateFlow(false)
     private val deleteInUseTitleFlow = MutableStateFlow<String?>(null)
-    private val downloadStateFlow = MutableStateFlow(DownloadOverlayState())
+    private val ratesDownload = RatesDownloadDelegate(viewModelScope, exchangeRateDownloadService)
 
     val uiState: StateFlow<CurrencyListUiState> = combine(
         currencyRepository.observeAllOrdered(),
         presetsFlow,
         combine(presetPickerVisibleFlow, presetsLoadingFlow, ::Pair),
         deleteInUseTitleFlow,
-        downloadStateFlow,
+        ratesDownload.state,
     ) { currencies, presets, (pickerVisible, presetsLoading), deleteInUseTitle, downloadState ->
         CurrencyListUiState(
             isLoading = false,
@@ -65,6 +61,7 @@ internal class CurrencyListViewModel @Inject constructor(
             deleteInUseCurrencyTitle = deleteInUseTitle,
             isDownloadingRates = downloadState.isDownloading,
             downloadSummary = downloadState.summary,
+            downloadError = downloadState.errorMessage,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -120,25 +117,14 @@ internal class CurrencyListViewModel @Inject constructor(
     }
 
     fun downloadAllRates() {
-        if (downloadStateFlow.value.isDownloading) return
-        viewModelScope.launch {
-            downloadStateFlow.value = DownloadOverlayState(isDownloading = true, summary = null)
-            try {
-                val summary = exchangeRateDownloadService.downloadAllRates()
-                downloadStateFlow.value = DownloadOverlayState(
-                    isDownloading = false,
-                    summary = summary.takeIf { it.results.isNotEmpty() },
-                )
-            } catch (ce: CancellationException) {
-                downloadStateFlow.value = DownloadOverlayState(isDownloading = false, summary = null)
-                throw ce
-            } catch (_: Exception) {
-                downloadStateFlow.value = DownloadOverlayState(isDownloading = false, summary = null)
-            }
-        }
+        ratesDownload.downloadAllRates()
     }
 
     fun dismissDownloadSummary() {
-        downloadStateFlow.value = downloadStateFlow.value.copy(summary = null)
+        ratesDownload.dismissSummary()
+    }
+
+    fun dismissDownloadError() {
+        ratesDownload.dismissError()
     }
 }
