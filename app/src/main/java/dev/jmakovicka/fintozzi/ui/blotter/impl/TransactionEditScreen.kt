@@ -1320,22 +1320,31 @@ private fun SplitsSection(
             }
 
             if (unsplitAmount != 0L && uiState.splits.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AssistChip(
-                        onClick = onAdjustParentAmountToSplits,
-                        label = { Text(stringResource(R.string.transaction_edit_adjust_amount)) },
+                    Text(
+                        text = stringResource(R.string.transaction_edit_adjust_header),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    AssistChip(
-                        onClick = onAdjustSplitsEvenly,
-                        label = { Text(stringResource(R.string.transaction_edit_adjust_evenly)) },
-                    )
-                    AssistChip(
-                        onClick = onAdjustLastSplit,
-                        label = { Text(stringResource(R.string.transaction_edit_adjust_last)) },
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        AssistChip(
+                            onClick = onAdjustParentAmountToSplits,
+                            label = { Text(stringResource(R.string.transaction_edit_adjust_amount)) },
+                        )
+                        AssistChip(
+                            onClick = onAdjustSplitsEvenly,
+                            label = { Text(stringResource(R.string.transaction_edit_adjust_evenly)) },
+                        )
+                        AssistChip(
+                            onClick = onAdjustLastSplit,
+                            label = { Text(stringResource(R.string.transaction_edit_adjust_last)) },
+                        )
+                    }
                 }
             }
 

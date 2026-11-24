@@ -175,9 +175,10 @@
     <string name="transaction_edit_splits_empty_error">Add at least one split</string>
     <string name="transaction_edit_unsplit_amount_label">Unsplit</string>
     <string name="transaction_edit_unsplit_amount_error">Split amounts must equal the transaction total</string>
-    <string name="transaction_edit_adjust_amount">Adjust amount</string>
-    <string name="transaction_edit_adjust_evenly">Adjust evenly</string>
-    <string name="transaction_edit_adjust_last">Adjust last</string>
+    <string name="transaction_edit_adjust_header">Adjust</string>
+    <string name="transaction_edit_adjust_amount">Amount</string>
+    <string name="transaction_edit_adjust_evenly">Evenly</string>
+    <string name="transaction_edit_adjust_last">Last</string>
     <string name="transaction_edit_add_split">Add split</string>
     <string name="transaction_edit_add_split_transfer">Add transfer</string>
     <string name="transaction_edit_split_transfer_multi_currency_hint">Split transfers require the account currency</string>
