@@ -238,6 +238,44 @@ class BlotterRepository @Inject constructor(
     fun observeScheduledTransactions(): Flow<List<BlotterEntry>> =
         blotterDao.observeTemplates(type = TransactionType.SCHEDULED)
 
+    fun observeRegularTransactionsInRange(
+        startInclusive: Instant,
+        endInclusive: Instant,
+    ): Flow<List<BlotterEntry>> = blotterDao.observeRegularTransactionsInRange(
+        startInclusive = startInclusive,
+        endInclusive = endInclusive,
+    )
+
+    suspend fun calculateEntriesTotalsBreakdown(
+        entries: List<BlotterEntry>,
+        currencies: Map<CurrencyId, Currency>,
+    ): CurrencyTotalsBreakdown {
+        val homeCurrency = resolveHomeCurrency(currencies = currencies)
+            ?: return CurrencyTotalsBreakdown.EMPTY
+        if (entries.isEmpty()) {
+            return CurrencyTotalsBreakdown(
+                entries = emptyList(),
+                homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+            )
+        }
+
+        val transactionsNeedingConversion = groupTransactionsNeedingConversion(
+            targetCurrencyId = homeCurrency.id,
+            transactions = entries,
+            accountId = null,
+        )
+        val rateTable = loadRateTable(transactionsNeedingConversion)
+
+        return calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = currencies,
+            homeCurrency = homeCurrency,
+            accountId = null,
+        ) { from, to, date ->
+            rateTable.findRate(from, to, date)
+        }
+    }
+
     suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
         val rawEntry = blotterDao.getBlotterEntryById(transactionId) ?: return null
         val entry = rawEntry.transaction.parentId?.let { parentId ->

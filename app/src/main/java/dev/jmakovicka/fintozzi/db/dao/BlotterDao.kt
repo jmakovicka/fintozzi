@@ -336,6 +336,23 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
+        WHERE
+            `Transaction`.type = :type AND
+            `Transaction`.parentId IS NULL AND
+            `Transaction`.datetime >= :startInclusive AND
+            `Transaction`.datetime <= :endInclusive
+        ORDER BY `Transaction`.datetime ASC, `Transaction`.id ASC
+        """
+    )
+    fun observeRegularTransactionsInRange(
+        startInclusive: Instant,
+        endInclusive: Instant,
+        type: TransactionType = TransactionType.REGULAR,
+    ): Flow<List<BlotterEntry>>
+
+    @Query(
+        """
+        $V_BLOTTER
         ORDER BY `Transaction`.datetime DESC
         """
     )

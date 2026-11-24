@@ -201,7 +201,8 @@ data class ScheduledRecurrence(
     }
 
     /**
-     * Generates up to [maxCount] scheduled occurrences at or after [afterInclusive].
+     * Generates up to [maxCount] scheduled occurrences at or after [afterInclusive] (and optionally
+     * at or before [beforeInclusive]).
      *
      * Respects [startDateTime], [until] (`EXACTLY_TIMES` counts from [startDateTime]), and
      * `STOPS_ON_DATE` (inclusive through [stopsOnDate] at [startTime]).
@@ -210,8 +211,10 @@ data class ScheduledRecurrence(
         afterInclusive: Instant,
         maxCount: Int = 5,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        beforeInclusive: Instant? = null,
     ): List<Instant> {
         if (maxCount <= 0 || !isRecurring) return emptyList()
+        if (beforeInclusive != null && beforeInclusive < afterInclusive) return emptyList()
 
         val startDt = startDateTime
         val startInst = startDt.toInstant(timeZone)
@@ -224,15 +227,17 @@ data class ScheduledRecurrence(
                 afterInclusive = afterInclusive,
                 maxCount = maxCount,
                 timeZone = timeZone,
+                beforeInclusive = beforeInclusive,
             )
         }
 
         val countLimit = if (until == ScheduledUntil.EXACTLY_TIMES) exactCount.coerceAtLeast(1) else null
-        val untilInstant = if (until == ScheduledUntil.STOPS_ON_DATE) {
+        val ruleUntilInstant = if (until == ScheduledUntil.STOPS_ON_DATE) {
             LocalDateTime(stopsOnDate, normalizedTime).toInstant(timeZone)
         } else {
             null
         }
+        val untilInstant = minInstant(ruleUntilInstant, beforeInclusive)
         if (untilInstant != null && untilInstant < startInst) return emptyList()
 
         val results = ArrayList<Instant>(maxCount.coerceAtMost(32))
@@ -321,6 +326,21 @@ data class ScheduledRecurrence(
         return results
     }
 
+    fun generateOccurrencesInRange(
+        startInclusive: Instant,
+        endInclusive: Instant,
+        maxCount: Int = DEFAULT_RANGE_MAX_OCCURRENCES,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): List<Instant> {
+        if (endInclusive < startInclusive || maxCount <= 0) return emptyList()
+        return generateOccurrences(
+            afterInclusive = startInclusive,
+            maxCount = maxCount,
+            timeZone = timeZone,
+            beforeInclusive = endInclusive,
+        )
+    }
+
     fun nextOccurrence(
         afterInclusive: Instant,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
@@ -341,6 +361,7 @@ data class ScheduledRecurrence(
 
     companion object {
         const val DEFAULT_EXACT_COUNT = 10
+        const val DEFAULT_RANGE_MAX_OCCURRENCES = 2_000
         const val DEFAULT_GEEKY_RRULE = "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"
 
         private const val MAX_SEARCH_STEPS = 50_000
@@ -690,18 +711,28 @@ data class ScheduledRecurrence(
             )
         }
 
+        private fun minInstant(a: Instant?, b: Instant?): Instant? = when {
+            a == null -> b
+            b == null -> a
+            a <= b -> a
+            else -> b
+        }
+
         private fun generateGeekyOccurrences(
             rawRule: String,
             startDt: LocalDateTime,
             afterInclusive: Instant,
             maxCount: Int,
             timeZone: TimeZone,
+            beforeInclusive: Instant? = null,
         ): List<Instant> {
             val rule = parseGeekyRRule(rawRule) ?: return emptyList()
             val startDate = startDt.date
             val time = LocalTime(startDt.hour, startDt.minute, 0)
             val startInst = LocalDateTime(startDate, time).toInstant(timeZone)
-            val untilInst = rule.untilDate?.let { LocalDateTime(it, LocalTime(23, 59, 59)).toInstant(timeZone) }
+            val ruleUntilInst = rule.untilDate?.let { LocalDateTime(it, LocalTime(23, 59, 59)).toInstant(timeZone) }
+            val untilInst = minInstant(ruleUntilInst, beforeInclusive)
+            if (untilInst != null && untilInst < startInst) return emptyList()
 
             val results = ArrayList<Instant>(maxCount.coerceAtMost(32))
             var emitted = 0

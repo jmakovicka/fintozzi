@@ -103,6 +103,7 @@ internal fun MenuScreen(
     onOpenEntities: () -> Unit,
     onOpenMassOperations: () -> Unit,
     onOpenScheduled: () -> Unit,
+    onOpenPlanner: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MenuViewModel = hiltViewModel(),
 ) {
@@ -132,6 +133,7 @@ internal fun MenuScreen(
                 MenuItem.ENTITIES -> onOpenEntities()
                 MenuItem.MASS_OPERATIONS -> onOpenMassOperations()
                 MenuItem.SCHEDULED -> onOpenScheduled()
+                MenuItem.PLANNER -> onOpenPlanner()
                 MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
                 MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
                 else -> {

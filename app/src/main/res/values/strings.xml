@@ -255,7 +255,7 @@
     <string name="menu_scheduled_title">Scheduled</string>
     <string name="menu_scheduled_description">Manage scheduled transactions</string>
     <string name="menu_planner_title">Planner</string>
-    <string name="menu_planner_description">Plan your future finances</string>
+    <string name="menu_planner_description">Forecast upcoming scheduled and future transactions</string>
     <string name="menu_about_title">About</string>
     <string name="menu_about_description">Application version and license</string>
 
@@ -936,4 +936,28 @@
         <item quantity="other">%d times</item>
     </plurals>
     <string name="scheduled_summary_until_date">Until %1$s</string>
+
+    <!-- Planner -->
+    <string name="planner_title">Planner</string>
+    <string name="planner_filter_period">Change forecast period</string>
+    <string name="planner_total_content_description">Projected total</string>
+    <string name="planner_period_sheet_title">Forecast period</string>
+    <string name="planner_period_tomorrow">Tomorrow</string>
+    <string name="planner_period_next_week">Next week</string>
+    <string name="planner_period_next_month">Next month</string>
+    <string name="planner_period_this_and_next_month">This and next month</string>
+    <string name="planner_period_next_3_months">Next 3 months</string>
+    <string name="planner_period_range_format">%1$s – %2$s</string>
+    <string name="planner_period_chip_format">%1$s · %2$s</string>
+    <string name="planner_period_invalid_range">End date must be on or after start date</string>
+    <string name="planner_badge_scheduled">Scheduled</string>
+    <string name="planner_empty_title">No planned transactions</string>
+    <string name="planner_empty_subtitle">No future or scheduled transactions fall within the selected period.</string>
+    <string name="planner_empty_change_period">Change period</string>
+    <string name="planner_totals_title">Planned totals</string>
+    <string name="planner_totals_empty_subtitle">No planned transactions in this forecast period.</string>
+    <plurals name="planner_item_count">
+        <item quantity="one">%d planned transaction</item>
+        <item quantity="other">%d planned transactions</item>
+    </plurals>
 </resources>
