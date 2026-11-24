@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -396,13 +397,20 @@ internal fun CurrencyEditScreenContent(
                 )
 
                 // Home / default currency toggle
-                LabeledSwitchRow(
-                    title = stringResource(R.string.currency_edit_is_default_title),
-                    summary = stringResource(R.string.currency_edit_is_default_subtitle),
-                    checked = uiState.isDefault,
-                    onCheckedChange = onIsDefaultChanged,
-                    enabled = !uiState.isDefaultLocked,
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    LabeledSwitchRow(
+                        title = stringResource(R.string.currency_edit_is_default_title),
+                        summary = stringResource(R.string.currency_edit_is_default_subtitle),
+                        checked = uiState.isDefault,
+                        onCheckedChange = onIsDefaultChanged,
+                        enabled = !uiState.isDefaultLocked,
+                    )
+                }
             }
         }
     }

@@ -497,12 +497,19 @@ internal fun TransactionEditScreenContent(
                                     null
                                 },
                             )
-                            LabeledSwitchRow(
-                                title = stringResource(R.string.scheduled_notify_label),
-                                summary = stringResource(R.string.scheduled_notify_subtitle),
-                                checked = uiState.notifyOnExecution,
-                                onCheckedChange = onNotifyOnExecutionChanged,
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                LabeledSwitchRow(
+                                    title = stringResource(R.string.scheduled_notify_label),
+                                    summary = stringResource(R.string.scheduled_notify_subtitle),
+                                    checked = uiState.notifyOnExecution,
+                                    onCheckedChange = onNotifyOnExecutionChanged,
+                                )
+                            }
                             HorizontalDivider(
                                 thickness = Dp.Hairline,
                                 color = MaterialTheme.colorScheme.outlineVariant,
