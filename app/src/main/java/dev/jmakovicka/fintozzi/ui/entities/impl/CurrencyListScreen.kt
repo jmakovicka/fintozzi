@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -617,6 +619,7 @@ private fun CurrencyPresetPickerBottomSheet(
                 supportingContent = {
                     Text(text = stringResource(R.string.currency_preset_custom_subtitle))
                 },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             ) {
                 Text(
                     text = stringResource(R.string.currency_preset_custom_title),
@@ -714,6 +717,7 @@ private fun CurrencyPresetPickerBottomSheet(
                                         }
                                     }
                                 },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             ) {
                                 Text(
                                     text = preset.title,

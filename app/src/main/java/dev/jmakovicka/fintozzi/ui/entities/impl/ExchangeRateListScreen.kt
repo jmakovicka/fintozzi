@@ -39,6 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -773,6 +774,7 @@ private fun CurrencyPairPickerBottomSheet(
                             } else {
                                 null
                             },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         ) {
                             Text(
                                 text = currency.name,
