@@ -180,7 +180,6 @@ internal fun ScheduledListScreenContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
@@ -294,33 +293,39 @@ internal fun ScheduledListScreenContent(
                 }
             }
 
-            FloatingBottomBar(
-                visible = scrollVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SmallFloatingActionButton(
-                            onClick = onNewScheduledTransfer,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                SnackbarHost(hostState = snackbarHostState)
+                FloatingBottomBar(
+                    visible = scrollVisibility.isVisible,
+                    trailingContent = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.SwapHoriz,
-                                contentDescription = stringResource(R.string.scheduled_new_transfer),
-                            )
+                            SmallFloatingActionButton(
+                                onClick = onNewScheduledTransfer,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = stringResource(R.string.scheduled_new_transfer),
+                                )
+                            }
+                            FloatingActionButton(onClick = onNewScheduledTransaction) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.scheduled_new_transaction),
+                                )
+                            }
                         }
-                        FloatingActionButton(onClick = onNewScheduledTransaction) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.scheduled_new_transaction),
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 
