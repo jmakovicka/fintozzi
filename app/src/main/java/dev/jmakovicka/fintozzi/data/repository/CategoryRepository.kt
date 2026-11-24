@@ -107,11 +107,13 @@ class CategoryRepository @Inject constructor(
 
                 val descendantIds = subtreeIds.filter { it != categoryId }
                 if (descendantIds.isNotEmpty() && effectiveType != existing.type) {
-                    categoryDao.updateTypeForIds(
-                        categoryIds = descendantIds,
-                        type = effectiveType,
-                        updateDatetime = now,
-                    )
+                    descendantIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                        categoryDao.updateTypeForIds(
+                            categoryIds = chunk,
+                            type = effectiveType,
+                            updateDatetime = now,
+                        )
+                    }
                 }
 
                 categoryAttributeDao.deleteForCategory(categoryId)
@@ -138,7 +140,9 @@ class CategoryRepository @Inject constructor(
                 val all = categoryDao.getAll()
                 if (all.none { it.id == categoryId }) return@immediateTransaction 0
                 val idsToDelete = CategoryTreeHelper.collectSubtreeIds(categoryId, all)
-                categoryDao.deleteByIds(idsToDelete)
+                idsToDelete.chunked(SQLITE_BIND_CHUNK_SIZE).sumOf { chunk ->
+                    categoryDao.deleteByIds(chunk)
+                }
             }
         }
 
@@ -196,5 +200,9 @@ class CategoryRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SQLITE_BIND_CHUNK_SIZE = 500
     }
 }
