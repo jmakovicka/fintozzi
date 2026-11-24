@@ -1,0 +1,81 @@
+package dev.jmakovicka.fintozzi.data.blotter
+
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.LocationId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/**
+ * Flat, `kotlinx.serialization`-friendly representation of [BlotterFilterCriteria] shared across
+ * Navigation 3 keys and persisted report filter preferences.
+ */
+@Serializable
+data class SerializedBlotterFilter(
+    val periodPreset: PeriodPreset? = null,
+    val customStartDateIso: String? = null,
+    val customEndDateIso: String? = null,
+    val accountId: Long? = null,
+    val currencyId: Long? = null,
+    val categoryIds: List<Long> = emptyList(),
+    val payeeIds: List<Long> = emptyList(),
+    val projectIds: List<Long> = emptyList(),
+    val locationIds: List<Long> = emptyList(),
+    val noteQuery: String? = null,
+    val status: TransactionStatus? = null,
+) {
+    fun toFilterCriteria(): BlotterFilterCriteria {
+        val period = when {
+            periodPreset != null && periodPreset != PeriodPreset.CUSTOM -> {
+                BlotterPeriod.Preset(periodPreset)
+            }
+            customStartDateIso != null && customEndDateIso != null -> {
+                try {
+                    BlotterPeriod.Custom(
+                        startDate = LocalDate.parse(customStartDateIso),
+                        endDate = LocalDate.parse(customEndDateIso),
+                    )
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }
+            else -> null
+        }
+
+        return BlotterFilterCriteria(
+            period = period,
+            accountId = accountId?.let(::AccountId),
+            currencyId = currencyId?.let(::CurrencyId),
+            categoryIds = categoryIds.map(::CategoryId).toSet(),
+            payeeIds = payeeIds.map(::PayeeId).toSet(),
+            projectIds = projectIds.map(::ProjectId).toSet(),
+            locationIds = locationIds.map(::LocationId).toSet(),
+            noteQuery = noteQuery,
+            status = status,
+        )
+    }
+
+    companion object {
+        fun from(criteria: BlotterFilterCriteria): SerializedBlotterFilter {
+            val preset = (criteria.period as? BlotterPeriod.Preset)?.preset
+            val custom = criteria.period as? BlotterPeriod.Custom
+            return SerializedBlotterFilter(
+                periodPreset = preset,
+                customStartDateIso = custom?.startDate?.toString(),
+                customEndDateIso = custom?.endDate?.toString(),
+                accountId = criteria.accountId?.value,
+                currencyId = criteria.currencyId?.value,
+                categoryIds = criteria.categoryIds.map { it.value }.sorted(),
+                payeeIds = criteria.payeeIds.map { it.value }.sorted(),
+                projectIds = criteria.projectIds.map { it.value }.sorted(),
+                locationIds = criteria.locationIds.map { it.value }.sorted(),
+                noteQuery = criteria.normalizedNoteQuery,
+                status = criteria.status,
+            )
+        }
+    }
+}

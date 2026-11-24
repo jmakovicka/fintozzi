@@ -5,18 +5,9 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
-import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
-import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
-import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
-import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
-import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.data.blotter.SerializedBlotterFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -38,81 +29,33 @@ internal object ReportFilterCodec {
     @Serializable
     private data class Payload(
         val mode: ReportIncomeExpenseMode = ReportIncomeExpenseMode.BOTH,
-        val periodPreset: PeriodPreset? = null,
-        val customStartDateIso: String? = null,
-        val customEndDateIso: String? = null,
-        val accountId: Long? = null,
-        val currencyId: Long? = null,
-        val categoryIds: List<Long> = emptyList(),
-        val payeeIds: List<Long> = emptyList(),
-        val projectIds: List<Long> = emptyList(),
-        val locationIds: List<Long> = emptyList(),
-        val noteQuery: String? = null,
-        val status: TransactionStatus? = null,
+        val filter: SerializedBlotterFilter? = null,
     )
 
     fun encode(state: SavedReportFilterState): String {
-        val criteria = state.filter
-        val preset = (criteria.period as? BlotterPeriod.Preset)?.preset
-        val custom = criteria.period as? BlotterPeriod.Custom
         val payload = Payload(
             mode = state.mode,
-            periodPreset = preset,
-            customStartDateIso = custom?.startDate?.toString(),
-            customEndDateIso = custom?.endDate?.toString(),
-            accountId = criteria.accountId?.value,
-            currencyId = criteria.currencyId?.value,
-            categoryIds = criteria.categoryIds.map { it.value }.sorted(),
-            payeeIds = criteria.payeeIds.map { it.value }.sorted(),
-            projectIds = criteria.projectIds.map { it.value }.sorted(),
-            locationIds = criteria.locationIds.map { it.value }.sorted(),
-            noteQuery = criteria.normalizedNoteQuery,
-            status = criteria.status,
+            filter = SerializedBlotterFilter.from(state.filter),
         )
         return json.encodeToString(Payload.serializer(), payload)
     }
 
     fun decode(raw: String?): SavedReportFilterState {
         if (raw.isNullOrBlank()) return SavedReportFilterState()
-        val payload = try {
-            json.decodeFromString(Payload.serializer(), raw)
+        return try {
+            val payload = json.decodeFromString(Payload.serializer(), raw)
+            // Fall back to decoding a legacy flat payload if `filter` was not nested.
+            val serializedFilter = payload.filter
+                ?: json.decodeFromString(SerializedBlotterFilter.serializer(), raw)
+            SavedReportFilterState(
+                filter = serializedFilter.toFilterCriteria(),
+                mode = payload.mode,
+            )
         } catch (_: SerializationException) {
-            return SavedReportFilterState()
+            SavedReportFilterState()
         } catch (_: IllegalArgumentException) {
-            return SavedReportFilterState()
+            SavedReportFilterState()
         }
-
-        val period = when {
-            payload.periodPreset != null && payload.periodPreset != PeriodPreset.CUSTOM -> {
-                BlotterPeriod.Preset(payload.periodPreset)
-            }
-            payload.customStartDateIso != null && payload.customEndDateIso != null -> {
-                try {
-                    BlotterPeriod.Custom(
-                        startDate = LocalDate.parse(payload.customStartDateIso),
-                        endDate = LocalDate.parse(payload.customEndDateIso),
-                    )
-                } catch (_: IllegalArgumentException) {
-                    null
-                }
-            }
-            else -> null
-        }
-
-        return SavedReportFilterState(
-            filter = BlotterFilterCriteria(
-                period = period,
-                accountId = payload.accountId?.let(::AccountId),
-                currencyId = payload.currencyId?.let(::CurrencyId),
-                categoryIds = payload.categoryIds.map(::CategoryId).toSet(),
-                payeeIds = payload.payeeIds.map(::PayeeId).toSet(),
-                projectIds = payload.projectIds.map(::ProjectId).toSet(),
-                locationIds = payload.locationIds.map(::LocationId).toSet(),
-                noteQuery = payload.noteQuery,
-                status = payload.status,
-            ),
-            mode = payload.mode,
-        )
     }
 }
 
