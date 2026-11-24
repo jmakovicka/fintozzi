@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.planner.impl
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -139,43 +141,53 @@ internal fun PlannerPeriodSheetContent(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 6.dp),
         ) {
-            PlannerPeriodPreset.entries.forEach { preset ->
-                val isSelected = selectedPreset == preset
-                val rangePreview = if (preset == PlannerPeriodPreset.CUSTOM) {
-                    null
-                } else {
-                    formatPlannerDateRange(preset.resolveDateRange(today), dateFormatter, resources)
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+            ) {
+                PlannerPeriodPreset.entries.forEach { preset ->
+                    val isSelected = selectedPreset == preset
+                    val rangePreview = if (preset == PlannerPeriodPreset.CUSTOM) {
+                        null
+                    } else {
+                        formatPlannerDateRange(preset.resolveDateRange(today), dateFormatter, resources)
+                    }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            selectedPreset = preset
-                            if (preset != PlannerPeriodPreset.CUSTOM) {
-                                onApply(PlannerPeriod.Preset(preset))
-                            }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RadioButton(
-                        selected = isSelected,
-                        onClick = null,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(preset.labelRes()),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (rangePreview != null) {
-                            Text(
-                                text = rangePreview,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    selectedPreset = preset
+                                    if (preset != PlannerPeriodPreset.CUSTOM) {
+                                        onApply(PlannerPeriod.Preset(preset))
+                                    }
+                                },
                             )
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(preset.labelRes()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (rangePreview != null) {
+                                Text(
+                                    text = rangePreview,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
