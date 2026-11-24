@@ -65,7 +65,6 @@ import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
