@@ -10,15 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,9 +23,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
+import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 private sealed interface ReportHubDestination {
@@ -124,39 +119,18 @@ internal fun ReportsScreen(
                 items = REPORT_HUB_ENTRIES,
                 key = { _, entry -> entry.key },
             ) { index, entry ->
-                ListItem(
+                NavigationMenuRow(
+                    title = stringResource(entry.titleRes),
+                    description = stringResource(entry.descriptionRes),
+                    icon = entry.icon,
                     onClick = {
                         when (val dest = entry.destination) {
                             ReportHubDestination.Totals -> onOpenTotalsReport()
                             is ReportHubDestination.BarReport -> onOpenReport(dest.kind)
                         }
                     },
-                    leadingContent = {
-                        Icon(
-                            imageVector = entry.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(entry.descriptionRes))
-                    },
-                    trailingContent = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(entry.titleRes))
-                }
-                if (index < REPORT_HUB_ENTRIES.lastIndex) {
-                    HorizontalDivider(
-                        thickness = Dp.Hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
+                    showDivider = index < REPORT_HUB_ENTRIES.lastIndex,
+                )
             }
         }
     }

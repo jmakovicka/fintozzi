@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocationOn
@@ -20,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 internal enum class EntityMenuItem(
@@ -115,34 +114,13 @@ internal fun EntitiesScreen(
                 items = entries,
                 key = { _, item -> item.name },
             ) { index, item ->
-                ListItem(
+                NavigationMenuRow(
+                    title = stringResource(item.titleRes),
+                    description = stringResource(item.descriptionRes),
+                    icon = item.icon,
                     onClick = { onEntityClick(item) },
-                    leadingContent = {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(item.descriptionRes))
-                    },
-                    trailingContent = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(item.titleRes))
-                }
-                if (index < entries.lastIndex) {
-                    HorizontalDivider(
-                        thickness = Dp.Hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
+                    showDivider = index < entries.lastIndex,
+                )
             }
         }
     }
