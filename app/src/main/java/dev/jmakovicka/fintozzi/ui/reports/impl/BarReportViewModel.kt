@@ -7,8 +7,6 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
-import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
-import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportFilterStore
@@ -30,13 +28,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.ui.blotter.impl.AccountFilterOption
 import dev.jmakovicka.fintozzi.ui.blotter.impl.BlotterFilterOptions
-import dev.jmakovicka.fintozzi.ui.blotter.impl.CategoryFilterOption
-import dev.jmakovicka.fintozzi.ui.blotter.impl.CurrencyFilterOption
-import dev.jmakovicka.fintozzi.ui.blotter.impl.LocationFilterOption
-import dev.jmakovicka.fintozzi.ui.blotter.impl.PayeeFilterOption
-import dev.jmakovicka.fintozzi.ui.blotter.impl.ProjectFilterOption
+import dev.jmakovicka.fintozzi.ui.blotter.impl.buildBlotterFilterOptions
 import dev.jmakovicka.fintozzi.ui.reports.api.BarReportNavKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -155,81 +148,13 @@ internal class BarReportViewModel @AssistedInject constructor(
     val filterOptions: StateFlow<BlotterFilterOptions> = referenceEntities
         .mapLatest { refs ->
             withContext(Dispatchers.Default) {
-                val currencyById = refs.currencies.associateBy { it.id }
-
-                val accountOptions = refs.accounts
-                    .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
-                    .map { account ->
-                        AccountFilterOption(
-                            id = account.id,
-                            title = account.title,
-                            currencySymbol = currencyById[account.currencyId]?.symbol.orEmpty(),
-                            isActive = account.isActive,
-                        )
-                    }
-
-                val currencyOptions = refs.currencies
-                    .sortedWith(
-                        compareByDescending<Currency> { it.isDefault }
-                            .thenBy { it.name.lowercase() },
-                    )
-                    .map { currency ->
-                        CurrencyFilterOption(
-                            id = currency.id,
-                            name = currency.name,
-                            title = currency.title,
-                            symbol = currency.symbol,
-                        )
-                    }
-
-                val categoryOptions = BlotterFilterUtils.flattenCategoryTree(refs.categories)
-                    .map { node ->
-                        CategoryFilterOption(
-                            id = node.category.id,
-                            title = node.category.title,
-                            depth = node.depth,
-                            type = node.category.type,
-                            isActive = node.category.isActive,
-                        )
-                    }
-
-                val payeeOptions = refs.payees
-                    .mapNotNull { payee ->
-                        val title = payee.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-                        PayeeFilterOption(id = payee.id, title = title, isActive = payee.isActive)
-                    }
-                    .sortedWith(
-                        compareByDescending<PayeeFilterOption> { it.isActive }
-                            .thenBy { it.title.lowercase() },
-                    )
-
-                val projectOptions = refs.projects
-                    .mapNotNull { project ->
-                        val title = project.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-                        ProjectFilterOption(id = project.id, title = title, isActive = project.isActive)
-                    }
-                    .sortedWith(
-                        compareByDescending<ProjectFilterOption> { it.isActive }
-                            .thenBy { it.title.lowercase() },
-                    )
-
-                val locationOptions = refs.locations
-                    .mapNotNull { location ->
-                        val name = location.name.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
-                        LocationFilterOption(id = location.id, name = name, isActive = location.isActive)
-                    }
-                    .sortedWith(
-                        compareByDescending<LocationFilterOption> { it.isActive }
-                            .thenBy { it.name.lowercase() },
-                    )
-
-                BlotterFilterOptions(
-                    accounts = accountOptions,
-                    currencies = currencyOptions,
-                    categories = categoryOptions,
-                    payees = payeeOptions,
-                    projects = projectOptions,
-                    locations = locationOptions,
+                buildBlotterFilterOptions(
+                    accounts = refs.accounts,
+                    currencies = refs.currencies,
+                    categories = refs.categories,
+                    payees = refs.payees,
+                    projects = refs.projects,
+                    locations = refs.locations,
                 )
             }
         }
