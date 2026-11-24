@@ -165,7 +165,6 @@ class BlotterPagingSourceTest {
             toAccount = null,
             category = BlotterEntry.Companion.Category("Food", null, CategoryType.EXPENSE),
             projectTitle = null,
-            locationName = null,
             payeeTitle = "Bistro",
             fromAccountBalance = 15_750,
             toAccountBalance = null,
@@ -206,7 +205,6 @@ class BlotterPagingSourceTest {
             toAccount = BlotterEntry.Companion.Account("Savings", eur.id, true),
             category = null,
             projectTitle = null,
-            locationName = null,
             payeeTitle = null,
             fromAccountBalance = 80_000,
             toAccountBalance = 120_000,
@@ -246,7 +244,7 @@ class BlotterPagingSourceTest {
         val currencies = mapOf(eur.id to eur, usd.id to usd)
         val timestamp = Instant.fromEpochMilliseconds(1_763_683_200_000L)
 
-        // Regular multi-currency expense with attributes and location address
+        // Regular multi-currency expense with attributes
         val expenseEntry = BlotterEntry(
             transaction = Transaction(
                 id = TransactionId(20),
@@ -262,7 +260,6 @@ class BlotterPagingSourceTest {
             toAccount = null,
             category = BlotterEntry.Companion.Category("Dining", null, CategoryType.EXPENSE),
             projectTitle = "Autumn Trip",
-            locationName = "Terminal 2",
             payeeTitle = "Airport Cafe",
             fromAccountBalance = -70_000,
             toAccountBalance = null,
@@ -276,7 +273,6 @@ class BlotterPagingSourceTest {
                 TransactionAttributeDetail("Seat", AttributeType.TEXT, null, "14A"),
                 TransactionAttributeDetail("Empty", AttributeType.TEXT, null, "   "),
             ),
-            locationResolvedAddress = "Prague Airport",
         ).toTransactionInfoUiModel(currencies, Locale.US)
 
         assertEquals("Dining", expenseInfo.headerTitle)
@@ -285,7 +281,6 @@ class BlotterPagingSourceTest {
         assertEquals("Travel Card", expenseInfo.fromAccountTitle)
         assertEquals("Airport Cafe", expenseInfo.payeeTitle)
         assertEquals("Autumn Trip", expenseInfo.projectTitle)
-        assertEquals("Terminal 2 (Prague Airport)", expenseInfo.locationDisplay)
         assertEquals("Coffee before flight", expenseInfo.note)
         assertEquals(
             listOf(
@@ -311,7 +306,6 @@ class BlotterPagingSourceTest {
             toAccount = BlotterEntry.Companion.Account("USD Card", usd.id, true),
             category = null,
             projectTitle = null,
-            locationName = null,
             payeeTitle = null,
             fromAccountBalance = 90_000,
             toAccountBalance = 10_850,
@@ -320,7 +314,6 @@ class BlotterPagingSourceTest {
             entry = transferEntry,
             splits = emptyList(),
             attributes = emptyList(),
-            locationResolvedAddress = null,
         ).toTransactionInfoUiModel(currencies, Locale.US)
 
         assertEquals(BlotterEntryKind.TRANSFER, transferInfo.kind)
@@ -344,7 +337,6 @@ class BlotterPagingSourceTest {
             category = null,
             payeeTitle = "Superstore",
             projectTitle = null,
-            locationName = null,
         )
         val regularSplit = BlotterEntry(
             transaction = Transaction(
@@ -359,7 +351,6 @@ class BlotterPagingSourceTest {
             toAccount = null,
             category = BlotterEntry.Companion.Category("Groceries", null, CategoryType.EXPENSE),
             projectTitle = null,
-            locationName = null,
             payeeTitle = null,
             fromAccountBalance = null,
             toAccountBalance = null,
@@ -378,7 +369,6 @@ class BlotterPagingSourceTest {
             toAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
             category = null,
             projectTitle = null,
-            locationName = null,
             payeeTitle = null,
             fromAccountBalance = null,
             toAccountBalance = null,
@@ -387,7 +377,6 @@ class BlotterPagingSourceTest {
             entry = splitParent,
             splits = listOf(regularSplit, transferSplit),
             attributes = emptyList(),
-            locationResolvedAddress = null,
         ).toTransactionInfoUiModel(currencies, Locale.US)
 
         assertEquals(BlotterEntryKind.SPLIT, splitInfo.kind)

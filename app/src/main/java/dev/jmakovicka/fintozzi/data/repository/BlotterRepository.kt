@@ -15,7 +15,6 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -54,7 +53,6 @@ data class BlotterTransactionDetails(
     val entry: BlotterEntry,
     val splits: List<BlotterEntry>,
     val attributes: List<TransactionAttributeDetail>,
-    val locationResolvedAddress: String?,
 )
 
 @Singleton
@@ -72,8 +70,6 @@ class BlotterRepository @Inject constructor(
         val payeeIds: List<PayeeId>,
         val hasProjectFilter: Boolean,
         val projectIds: List<ProjectId>,
-        val hasLocationFilter: Boolean,
-        val locationIds: List<LocationId>,
         val notePattern: String?,
         val status: TransactionStatus?,
     )
@@ -94,7 +90,6 @@ class BlotterRepository @Inject constructor(
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasProjectFilter = criteria.projectIds.isNotEmpty()
-        val hasLocationFilter = criteria.locationIds.isNotEmpty()
 
         return PreparedBlotterFilter(
             periodStart = periodStart,
@@ -107,8 +102,6 @@ class BlotterRepository @Inject constructor(
             payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else SENTINEL_PAYEE_IDS,
             hasProjectFilter = hasProjectFilter,
             projectIds = if (hasProjectFilter) criteria.projectIds.toList() else SENTINEL_PROJECT_IDS,
-            hasLocationFilter = hasLocationFilter,
-            locationIds = if (hasLocationFilter) criteria.locationIds.toList() else SENTINEL_LOCATION_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
         )
@@ -181,8 +174,6 @@ class BlotterRepository @Inject constructor(
             payeeIds = filter.payeeIds,
             hasProjectFilter = filter.hasProjectFilter,
             projectIds = filter.projectIds,
-            hasLocationFilter = filter.hasLocationFilter,
-            locationIds = filter.locationIds,
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
@@ -209,8 +200,6 @@ class BlotterRepository @Inject constructor(
             payeeIds = filter.payeeIds,
             hasProjectFilter = filter.hasProjectFilter,
             projectIds = filter.projectIds,
-            hasLocationFilter = filter.hasLocationFilter,
-            locationIds = filter.locationIds,
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
@@ -233,15 +222,11 @@ class BlotterRepository @Inject constructor(
             emptyList()
         }
         val attributes = blotterDao.getAttributesForTransaction(entry.transaction.id)
-        val locationResolvedAddress = entry.transaction.locationId?.let { locationId ->
-            blotterDao.getLocationResolvedAddress(locationId)
-        }
 
         return BlotterTransactionDetails(
             entry = entry,
             splits = splits,
             attributes = attributes,
-            locationResolvedAddress = locationResolvedAddress,
         )
     }
 
@@ -352,8 +337,6 @@ class BlotterRepository @Inject constructor(
             payeeIds = filter.payeeIds,
             hasProjectFilter = filter.hasProjectFilter,
             projectIds = filter.projectIds,
-            hasLocationFilter = filter.hasLocationFilter,
-            locationIds = filter.locationIds,
             notePattern = filter.notePattern,
             status = filter.status,
         )
@@ -436,7 +419,6 @@ class BlotterRepository @Inject constructor(
         val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
         val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
         val SENTINEL_PROJECT_IDS = listOf(ProjectId(-1))
-        val SENTINEL_LOCATION_IDS = listOf(LocationId(-1))
 
         private fun resolveIncludedSide(
             entry: BlotterEntry,

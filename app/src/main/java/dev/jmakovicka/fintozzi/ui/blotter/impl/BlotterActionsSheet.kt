@@ -107,7 +107,6 @@ internal fun BlotterActionsSheetContent(
         transaction.payeeTitle != null ||
         transaction.categoryTitle != null ||
         transaction.projectTitle != null ||
-        transaction.locationDisplay != null ||
         transaction.attributes.isNotEmpty() ||
         transaction.splits.isNotEmpty()
 
@@ -261,13 +260,6 @@ internal fun BlotterActionsSheetContent(
                             TransactionInfoDetailRow(
                                 label = stringResource(R.string.blotter_info_project),
                                 value = project,
-                            )
-                        }
-
-                        transaction.locationDisplay?.let { location ->
-                            TransactionInfoDetailRow(
-                                label = stringResource(R.string.blotter_info_location),
-                                value = location,
                             )
                         }
 
@@ -499,7 +491,6 @@ private fun BlotterActionsSheetExpensePreview() {
                     fromAccountTitle = "Travel Credit Card",
                     payeeTitle = "Airport Cafe",
                     projectTitle = "Autumn Trip",
-                    locationDisplay = "Terminal 2 (Prague Airport)",
                     note = "Coffee and sandwich before boarding",
                     attributes = listOf(
                         BlotterTransactionAttributeUiModel(

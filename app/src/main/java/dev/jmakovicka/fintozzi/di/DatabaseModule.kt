@@ -57,10 +57,6 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideLocationDao(db: MainDatabase) = db.locationDao()
-
-    @Provides
-    @Singleton
     fun providePayeeDao(db: MainDatabase) = db.payeeDao()
 
     @Provides

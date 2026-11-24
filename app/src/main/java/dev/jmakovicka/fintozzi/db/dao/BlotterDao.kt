@@ -7,7 +7,6 @@ import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -47,7 +46,6 @@ data class ReportTransactionRow(
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
     val projectId: ProjectId?,
-    val locationId: LocationId?,
 )
 
 @Dao
@@ -84,7 +82,6 @@ interface BlotterDao {
             (:hasCategoryFilter = 0 OR `Transaction`.categoryId IN (:categoryIds)) AND
             (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
             (:hasProjectFilter = 0 OR `Transaction`.projectId IN (:projectIds)) AND
-            (:hasLocationFilter = 0 OR COALESCE(`Transaction`.locationId, parent_tx.locationId) IN (:locationIds)) AND
             (:notePattern IS NULL OR
                 LOWER(COALESCE(`Transaction`.note, '')) LIKE :notePattern ESCAPE '\' OR
                 LOWER(COALESCE(parent_tx.note, '')) LIKE :notePattern ESCAPE '\'
@@ -173,8 +170,6 @@ interface BlotterDao {
         payeeIds: List<PayeeId>,
         hasProjectFilter: Boolean,
         projectIds: List<ProjectId>,
-        hasLocationFilter: Boolean,
-        locationIds: List<LocationId>,
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
@@ -204,8 +199,6 @@ interface BlotterDao {
         payeeIds: List<PayeeId>,
         hasProjectFilter: Boolean,
         projectIds: List<ProjectId>,
-        hasLocationFilter: Boolean,
-        locationIds: List<LocationId>,
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
@@ -237,8 +230,6 @@ interface BlotterDao {
         payeeIds: List<PayeeId>,
         hasProjectFilter: Boolean,
         projectIds: List<ProjectId>,
-        hasLocationFilter: Boolean,
-        locationIds: List<LocationId>,
         notePattern: String?,
         status: TransactionStatus?,
         type: TransactionType = TransactionType.REGULAR,
@@ -257,8 +248,7 @@ interface BlotterDao {
             `Transaction`.originalFromAmount,
             `Transaction`.categoryId,
             COALESCE(`Transaction`.payeeId, parent_tx.payeeId) AS payeeId,
-            `Transaction`.projectId,
-            COALESCE(`Transaction`.locationId, parent_tx.locationId) AS locationId
+            `Transaction`.projectId
         FROM `Transaction`
         INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
@@ -281,8 +271,6 @@ interface BlotterDao {
         payeeIds: List<PayeeId>,
         hasProjectFilter: Boolean,
         projectIds: List<ProjectId>,
-        hasLocationFilter: Boolean,
-        locationIds: List<LocationId>,
         notePattern: String?,
         status: TransactionStatus?,
         includeTransfers: Boolean = false,
@@ -296,7 +284,6 @@ interface BlotterDao {
             + CASE WHEN EXISTS(SELECT 1 FROM Account) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM Category) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM RunningBalance) THEN 0 ELSE 0 END
-            + CASE WHEN EXISTS(SELECT 1 FROM Location) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM Project) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM Payee) THEN 0 ELSE 0 END
         """
@@ -414,7 +401,4 @@ interface BlotterDao {
         """
     )
     suspend fun getAttributesForTransaction(transactionId: TransactionId): List<TransactionAttributeDetail>
-
-    @Query("SELECT resolvedAddress FROM Location WHERE id = :locationId LIMIT 1")
-    suspend fun getLocationResolvedAddress(locationId: LocationId): String?
 }

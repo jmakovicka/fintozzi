@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "350a1aa7cd4d6f09525117efc4180858",
+    "identityHash": "6b4c9a30858a906a40638bddaf4c8eb5",
     "entities": [
       {
         "tableName": "Account",
@@ -621,7 +621,7 @@
       },
       {
         "tableName": "Category",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastLocationId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastLocationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -638,11 +638,6 @@
           {
             "fieldPath": "parentId",
             "columnName": "parentId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "lastLocationId",
-            "columnName": "lastLocationId",
             "affinity": "INTEGER"
           },
           {
@@ -691,15 +686,6 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_parentId` ON `${TABLE_NAME}` (`parentId`)"
           },
           {
-            "name": "index_Category_lastLocationId",
-            "unique": false,
-            "columnNames": [
-              "lastLocationId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_lastLocationId` ON `${TABLE_NAME}` (`lastLocationId`)"
-          },
-          {
             "name": "index_Category_lastProjectId",
             "unique": false,
             "columnNames": [
@@ -716,17 +702,6 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "parentId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "Location",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "lastLocationId"
             ],
             "referencedColumns": [
               "id"
@@ -912,88 +887,6 @@
             ]
           }
         ]
-      },
-      {
-        "tableName": "Location",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `datetime` INTEGER, `provider` TEXT, `accuracy` REAL, `latitude` REAL, `longitude` REAL, `isPayee` INTEGER NOT NULL, `resolvedAddress` TEXT, `updateDatetime` INTEGER, `title` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "datetime",
-            "columnName": "datetime",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "provider",
-            "columnName": "provider",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "accuracy",
-            "columnName": "accuracy",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "latitude",
-            "columnName": "latitude",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "longitude",
-            "columnName": "longitude",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "isPayee",
-            "columnName": "isPayee",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "resolvedAddress",
-            "columnName": "resolvedAddress",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "updateDatetime",
-            "columnName": "updateDatetime",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "sortOrder",
-            "columnName": "sortOrder",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "isActive",
-            "columnName": "isActive",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        }
       },
       {
         "tableName": "Payee",
@@ -1263,7 +1156,7 @@
       },
       {
         "tableName": "Transaction",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `locationId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`locationId`) REFERENCES `Location`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`originalCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`originalCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1290,11 +1183,6 @@
           {
             "fieldPath": "projectId",
             "columnName": "projectId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "locationId",
-            "columnName": "locationId",
             "affinity": "INTEGER"
           },
           {
@@ -1440,15 +1328,6 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_projectId` ON `${TABLE_NAME}` (`projectId`)"
           },
           {
-            "name": "index_Transaction_locationId",
-            "unique": false,
-            "columnNames": [
-              "locationId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_locationId` ON `${TABLE_NAME}` (`locationId`)"
-          },
-          {
             "name": "index_Transaction_payeeId",
             "unique": false,
             "columnNames": [
@@ -1522,17 +1401,6 @@
             ]
           },
           {
-            "table": "Location",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "locationId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
             "table": "Payee",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
@@ -1570,7 +1438,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '350a1aa7cd4d6f09525117efc4180858')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6b4c9a30858a906a40638bddaf4c8eb5')"
     ]
   }
 }

@@ -10,7 +10,6 @@ import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
-import dev.jmakovicka.fintozzi.db.dao.LocationDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
@@ -18,8 +17,6 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -74,9 +71,6 @@ class TransactionDaoTest {
 
     @Inject
     lateinit var projectDao: ProjectDao
-
-    @Inject
-    lateinit var locationDao: LocationDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
@@ -223,7 +217,6 @@ class TransactionDaoTest {
         val categoryIds = createDefaultCategories(categoryDao)
         val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Supermarket")).single())
         val projectId = ProjectId(projectDao.insertAll(Project(title = "Trip")).single())
-        val locationId = LocationId(locationDao.insertAll(Location(name = "Downtown")).single())
         val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Receipt")).single())
 
         // 1. Regular foreign-currency expense with attributes and RECONCILED status
@@ -233,7 +226,6 @@ class TransactionDaoTest {
                 categoryId = categoryIds["A"],
                 payeeId = payeeId,
                 projectId = projectId,
-                locationId = locationId,
                 note = "Groceries",
                 fromAmount = -920L,
                 originalCurrencyId = usdId,
@@ -257,7 +249,6 @@ class TransactionDaoTest {
         assertEquals(categoryIds["A"]!!.value, dupRegular.categoryId!!.value)
         assertEquals(payeeId.value, dupRegular.payeeId!!.value)
         assertEquals(projectId.value, dupRegular.projectId!!.value)
-        assertEquals(locationId.value, dupRegular.locationId!!.value)
         assertEquals("Groceries", dupRegular.note)
         assertEquals(-920L, dupRegular.fromAmount)
         assertEquals(usdId.value, dupRegular.originalCurrencyId!!.value)
@@ -307,7 +298,6 @@ class TransactionDaoTest {
             transaction = Transaction(
                 fromAccountId = cash,
                 payeeId = payeeId,
-                locationId = locationId,
                 note = "Mixed split",
                 fromAmount = -1_000L,
                 datetime = Instant.fromEpochMilliseconds(3_000L),
@@ -409,7 +399,6 @@ class TransactionDaoTest {
         val categoryIds = createDefaultCategories(categoryDao)
         val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Landlord")).single())
         val projectId = ProjectId(projectDao.insertAll(Project(title = "Home")).single())
-        val locationId = LocationId(locationDao.insertAll(Location(name = "HQ")).single())
         val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Ref")).single())
 
         // 1. Regular foreign-currency transaction with attributes
@@ -419,7 +408,6 @@ class TransactionDaoTest {
                 categoryId = categoryIds["A"],
                 payeeId = payeeId,
                 projectId = projectId,
-                locationId = locationId,
                 note = "Monthly rent",
                 fromAmount = -100_00L,
                 originalCurrencyId = usdId,
@@ -454,7 +442,6 @@ class TransactionDaoTest {
         assertEquals(-110_00L, regularTemplate.originalFromAmount)
         assertEquals(payeeId.value, regularTemplate.payeeId!!.value)
         assertEquals(projectId.value, regularTemplate.projectId!!.value)
-        assertEquals(locationId.value, regularTemplate.locationId!!.value)
         assertEquals("Monthly rent", regularTemplate.note)
 
         val regularTemplateAttrs = transactionAttributeDao.getForTransactions(listOf(regularTemplateId))

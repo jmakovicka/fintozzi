@@ -9,7 +9,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
-import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -38,7 +37,6 @@ data class BackupHeader(
 
 data class BackupSnapshot(
     val currencies: List<Currency> = emptyList(),
-    val locations: List<Location> = emptyList(),
     val projects: List<Project> = emptyList(),
     val categories: List<Category> = emptyList(),
     val payees: List<Payee> = emptyList(),
@@ -77,7 +75,6 @@ internal object BackupProtocol {
 
     // Native Fintozzi entity names (snake_case)
     const val ENTITY_CURRENCY = "currency"
-    const val ENTITY_LOCATION = "location"
     const val ENTITY_PROJECT = "project"
     const val ENTITY_CATEGORY = "category"
     const val ENTITY_PAYEE = "payee"
@@ -92,11 +89,12 @@ internal object BackupProtocol {
     const val ENTITY_BUDGET_PROJECT = "budget_project"
 
     // Legacy Financisto plural table names
-    const val LEGACY_LOCATIONS = "locations"
     const val LEGACY_ATTRIBUTES = "attributes"
     const val LEGACY_TRANSACTIONS = "transactions"
 
     val IGNORED_ENTITIES = setOf(
+        "location",
+        "locations",
         "sms_template",
         "split",
         "ccard_closing_date",

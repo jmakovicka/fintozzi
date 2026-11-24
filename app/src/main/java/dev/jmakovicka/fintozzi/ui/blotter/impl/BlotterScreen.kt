@@ -747,19 +747,6 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
-        if (filter.locationIds.isNotEmpty()) {
-            val label = formatMultiSelectSummary(
-                options.locations.filter { it.id in filter.locationIds }.map { it.name },
-            ) ?: stringResource(R.string.blotter_filter_locations)
-            add(
-                ActiveFilterChipModel(
-                    key = "locations",
-                    label = label,
-                    page = BlotterFilterPage.LOCATIONS,
-                    onRemove = { onUpdateFilter(filter.copy(locationIds = emptySet())) },
-                ),
-            )
-        }
         filter.normalizedNoteQuery?.let { note ->
             add(
                 ActiveFilterChipModel(

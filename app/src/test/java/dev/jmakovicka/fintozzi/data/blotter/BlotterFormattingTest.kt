@@ -35,13 +35,12 @@ class BlotterFormattingTest {
     )
 
     @Test
-    fun `formatRegularTitle combines category with payee, location, and note`() {
+    fun `formatRegularTitle combines category with payee and note`() {
         assertEquals(
-            "Groceries (Fresh Market: Downtown: Weekly shopping)",
+            "Groceries (Fresh Market: Weekly shopping)",
             BlotterFormatting.formatRegularTitle(
                 categoryTitle = "Groceries",
                 payeeTitle = "Fresh Market",
-                locationName = "Downtown",
                 note = "Weekly shopping",
             ),
         )
@@ -54,7 +53,6 @@ class BlotterFormattingTest {
             BlotterFormatting.formatRegularTitle(
                 categoryTitle = "Salary",
                 payeeTitle = null,
-                locationName = "   ",
                 note = "",
             ),
         )
@@ -63,7 +61,6 @@ class BlotterFormattingTest {
             BlotterFormatting.formatRegularTitle(
                 categoryTitle = null,
                 payeeTitle = "Coffee Roasters",
-                locationName = null,
                 note = "Morning espresso",
             ),
         )
@@ -72,7 +69,6 @@ class BlotterFormattingTest {
             BlotterFormatting.formatRegularTitle(
                 categoryTitle = null,
                 payeeTitle = null,
-                locationName = null,
                 note = null,
             ),
         )
@@ -81,10 +77,9 @@ class BlotterFormattingTest {
     @Test
     fun `formatSplitTitle mirrors Financisto split brackets`() {
         assertEquals(
-            "[Corner Store...] Main St: Supplies",
+            "[Corner Store...] Supplies",
             BlotterFormatting.formatSplitTitle(
                 payeeTitle = "Corner Store",
-                locationName = "Main St",
                 note = "Supplies",
             ),
         )
@@ -92,7 +87,6 @@ class BlotterFormattingTest {
             "[Corner Store...]",
             BlotterFormatting.formatSplitTitle(
                 payeeTitle = "Corner Store",
-                locationName = null,
                 note = null,
             ),
         )
@@ -100,7 +94,6 @@ class BlotterFormattingTest {
             "[...] Shared dinner",
             BlotterFormatting.formatSplitTitle(
                 payeeTitle = null,
-                locationName = null,
                 note = "Shared dinner",
             ),
         )
@@ -108,7 +101,6 @@ class BlotterFormattingTest {
             "Split transaction",
             BlotterFormatting.formatSplitTitle(
                 payeeTitle = null,
-                locationName = null,
                 note = null,
                 fallbackLabel = "Split transaction",
             ),

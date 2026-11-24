@@ -8,7 +8,6 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -255,7 +254,6 @@ class TotalsBreakdownTest {
             categoryIds = setOf(CategoryId(10), CategoryId(3)),
             payeeIds = setOf(PayeeId(7)),
             projectIds = setOf(ProjectId(4)),
-            locationIds = setOf(LocationId(8)),
             noteQuery = "  coffee shop  ",
             status = TransactionStatus.CLEARED,
         )
@@ -381,7 +379,6 @@ class TotalsBreakdownTest {
         },
         category = null,
         projectTitle = null,
-        locationName = null,
         payeeTitle = null,
         fromAccountBalance = null,
         toAccountBalance = null,

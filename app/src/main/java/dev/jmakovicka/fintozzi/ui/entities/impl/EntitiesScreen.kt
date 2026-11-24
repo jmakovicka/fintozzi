@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tune
@@ -68,11 +67,6 @@ internal enum class EntityMenuItem(
         titleRes = R.string.entity_projects_title,
         descriptionRes = R.string.entity_projects_description,
         icon = Icons.Default.Folder,
-    ),
-    LOCATIONS(
-        titleRes = R.string.entity_locations_title,
-        descriptionRes = R.string.entity_locations_description,
-        icon = Icons.Default.LocationOn,
     ),
 }
 

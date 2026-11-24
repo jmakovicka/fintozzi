@@ -17,8 +17,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -72,12 +70,7 @@ class BackupParser(
             .distinctBy { it.id }
         val currencyIds = currencies.mapTo(HashSet()) { it.id }
 
-        // 2. Locations & Projects
-        val locations = grouped[BackupProtocol.ENTITY_LOCATION].orEmpty()
-            .mapNotNull { parseLocation(it, isLegacy) }
-            .distinctBy { it.id }
-        val locationIds = locations.mapTo(HashSet()) { it.id }
-
+        // 2. Projects
         val projects = grouped[BackupProtocol.ENTITY_PROJECT].orEmpty()
             .mapNotNull { parseProject(it, isLegacy) }
             .distinctBy { it.id }
@@ -86,7 +79,6 @@ class BackupParser(
         // 3. Categories (nested set -> adjacency list for legacy; topological sort for native)
         val categories = parseCategories(
             rows = grouped[BackupProtocol.ENTITY_CATEGORY].orEmpty(),
-            locationIds = locationIds,
             projectIds = projectIds,
             isLegacy = isLegacy,
         )
@@ -127,7 +119,6 @@ class BackupParser(
             accountIds = accountIds,
             categoryIds = categoryIds,
             projectIds = projectIds,
-            locationIds = locationIds,
             payeeIds = payeeIds,
             currencyIds = currencyIds,
             isLegacy = isLegacy,
@@ -208,7 +199,6 @@ class BackupParser(
 
         return BackupSnapshot(
             currencies = currencies,
-            locations = locations,
             projects = projects,
             categories = categories,
             payees = payees,
@@ -228,7 +218,6 @@ class BackupParser(
         val lower = entity.lowercase()
         if (lower in BackupProtocol.IGNORED_ENTITIES) return null
         return when (lower) {
-            BackupProtocol.LEGACY_LOCATIONS -> BackupProtocol.ENTITY_LOCATION
             BackupProtocol.LEGACY_ATTRIBUTES -> BackupProtocol.ENTITY_ATTRIBUTE
             BackupProtocol.LEGACY_TRANSACTIONS -> BackupProtocol.ENTITY_TRANSACTION
             else -> lower
@@ -258,32 +247,6 @@ class BackupParser(
         )
     }
 
-    private fun parseLocation(row: Map<String, String>, isLegacy: Boolean): Location? {
-        val id = row.entityId() ?: return null
-        val rawName = row["name"]
-        val rawTitle = row["title"]
-        val title = rawTitle?.takeIf { it.isNotEmpty() } ?: rawName
-        val name = rawName ?: title.orEmpty()
-        return Location(
-            id = LocationId(id),
-            name = name,
-            datetime = row.optionalInstant(listOf("datetime"), treatZeroAsNull = isLegacy),
-            provider = row["provider"],
-            accuracy = row["accuracy"]?.toDoubleOrNull(),
-            latitude = row["latitude"]?.toDoubleOrNull(),
-            longitude = row["longitude"]?.toDoubleOrNull(),
-            isPayee = row.booleanValue("is_payee", false),
-            resolvedAddress = row["resolved_address"],
-            updateDatetime = row.optionalInstant(
-                keys = listOf("update_datetime", "updated_on"),
-                treatZeroAsNull = isLegacy,
-            ),
-            title = title,
-            sortOrder = row.intValue("sort_order", 0),
-            isActive = row.booleanValue("is_active", true),
-        )
-    }
-
     private fun parseProject(row: Map<String, String>, isLegacy: Boolean): Project? {
         val id = row.entityId() ?: return null
         return Project(
@@ -300,7 +263,6 @@ class BackupParser(
 
     private fun parseCategories(
         rows: List<Map<String, String>>,
-        locationIds: Set<LocationId>,
         projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
@@ -316,15 +278,14 @@ class BackupParser(
         }
 
         return if (hasNestedSet) {
-            parseLegacyNestedSetCategories(validRows, locationIds, projectIds, isLegacy)
+            parseLegacyNestedSetCategories(validRows, projectIds, isLegacy)
         } else {
-            parseAdjacencyListCategories(validRows, locationIds, projectIds, isLegacy)
+            parseAdjacencyListCategories(validRows, projectIds, isLegacy)
         }
     }
 
     private fun parseLegacyNestedSetCategories(
         rows: List<Pair<Long, Map<String, String>>>,
-        locationIds: Set<LocationId>,
         projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
@@ -364,8 +325,6 @@ class BackupParser(
                     id = item.id,
                     title = row["title"].orEmpty(),
                     parentId = parentId,
-                    lastLocationId = row.positiveLong("last_location_id")
-                        ?.let(::LocationId)?.takeIf { it in locationIds },
                     lastProjectId = row.positiveLong("last_project_id")
                         ?.let(::ProjectId)?.takeIf { it in projectIds },
                     sortOrder = row["sort_order"]?.toIntOrNull() ?: siblingOrder,
@@ -385,7 +344,6 @@ class BackupParser(
 
     private fun parseAdjacencyListCategories(
         rows: List<Pair<Long, Map<String, String>>>,
-        locationIds: Set<LocationId>,
         projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
@@ -399,8 +357,6 @@ class BackupParser(
                 id = categoryId,
                 title = row["title"].orEmpty(),
                 parentId = parentId,
-                lastLocationId = row.positiveLong("last_location_id")
-                    ?.let(::LocationId)?.takeIf { it in locationIds },
                 lastProjectId = row.positiveLong("last_project_id")
                     ?.let(::ProjectId)?.takeIf { it in projectIds },
                 sortOrder = row.intValue("sort_order", 0),
@@ -508,7 +464,6 @@ class BackupParser(
         accountIds: Set<AccountId>,
         categoryIds: Set<CategoryId>,
         projectIds: Set<ProjectId>,
-        locationIds: Set<LocationId>,
         payeeIds: Set<PayeeId>,
         currencyIds: Set<CurrencyId>,
         isLegacy: Boolean,
@@ -543,8 +498,6 @@ class BackupParser(
                 categoryId = categoryId,
                 projectId = row.positiveLong("project_id")?.let(::ProjectId)
                     ?.takeIf { it in projectIds },
-                locationId = row.positiveLong("location_id")?.let(::LocationId)
-                    ?.takeIf { it in locationIds },
                 note = row["note"],
                 fromAmount = row.longValue("from_amount", 0L),
                 toAmount = row.longValue("to_amount", 0L),

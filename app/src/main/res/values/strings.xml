@@ -94,7 +94,6 @@
     <string name="blotter_info_original_amount">Original amount</string>
     <string name="blotter_info_splits">Splits</string>
     <string name="blotter_info_project">Project</string>
-    <string name="blotter_info_location">Location</string>
     <string name="blotter_info_note">Note</string>
     <string name="blotter_action_edit">Edit</string>
     <string name="blotter_action_duplicate">Duplicate</string>
@@ -190,8 +189,6 @@
     <string name="transaction_edit_attributes_header">Attributes</string>
     <string name="transaction_edit_attribute_select">Select value</string>
     <string name="transaction_edit_attribute_clear">None</string>
-    <string name="transaction_edit_location_label">Location</string>
-    <string name="transaction_edit_no_location">No location</string>
     <string name="transaction_edit_note_label">Note</string>
     <string name="transaction_edit_project_label">Project</string>
     <string name="transaction_edit_no_project">No project</string>
@@ -219,7 +216,6 @@
     <string name="blotter_filter_categories_hint">Selecting a parent category also includes its subcategories.</string>
     <string name="blotter_filter_payees">Payees</string>
     <string name="blotter_filter_projects">Projects</string>
-    <string name="blotter_filter_locations">Locations</string>
     <string name="blotter_filter_note">Note</string>
     <string name="blotter_filter_note_placeholder">Text contained in note</string>
     <string name="blotter_filter_note_hint">Matches transactions whose note contains all entered words.</string>
@@ -473,8 +469,6 @@
     <string name="report_by_category_description">Breakdown by top-level categories with subcategory drill-down</string>
     <string name="report_by_payee_title">By payee</string>
     <string name="report_by_payee_description">Spending and income grouped by payee</string>
-    <string name="report_by_location_title">By location</string>
-    <string name="report_by_location_description">Spending and income grouped by location</string>
     <string name="report_by_project_title">By project</string>
     <string name="report_by_project_description">Spending and income grouped by project</string>
     <string name="report_mode_both">Both</string>
@@ -512,8 +506,6 @@
     <string name="entity_payees_description">People and merchants you transact with</string>
     <string name="entity_projects_title">Projects</string>
     <string name="entity_projects_description">Group transactions by project or goal</string>
-    <string name="entity_locations_title">Locations</string>
-    <string name="entity_locations_description">Places where transactions occur</string>
 
     <!-- Currencies list & editor -->
     <string name="currencies_title">Currencies</string>

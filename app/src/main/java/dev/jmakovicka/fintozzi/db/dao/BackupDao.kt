@@ -15,7 +15,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
-import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
@@ -27,9 +26,6 @@ abstract class BackupDao {
 
     @Query("SELECT * FROM Currency ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllCurrencies(): List<Currency>
-
-    @Query("SELECT * FROM Location ORDER BY sortOrder ASC, id ASC")
-    protected abstract suspend fun getAllLocations(): List<Location>
 
     @Query("SELECT * FROM Project ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllProjects(): List<Project>
@@ -125,17 +121,11 @@ abstract class BackupDao {
     @Query("DELETE FROM Project")
     protected abstract suspend fun deleteAllProjects()
 
-    @Query("DELETE FROM Location")
-    protected abstract suspend fun deleteAllLocations()
-
     @Query("DELETE FROM Currency")
     protected abstract suspend fun deleteAllCurrencies()
 
     @Insert
     protected abstract suspend fun insertCurrencies(items: List<Currency>)
-
-    @Insert
-    protected abstract suspend fun insertLocations(items: List<Location>)
 
     @Insert
     protected abstract suspend fun insertProjects(items: List<Project>)
@@ -180,7 +170,6 @@ abstract class BackupDao {
     open suspend fun readAllData(): BackupSnapshot {
         return BackupSnapshot(
             currencies = getAllCurrencies(),
-            locations = getAllLocations(),
             projects = getAllProjects(),
             categories = getAllCategories(),
             payees = getAllPayees(),
@@ -206,7 +195,6 @@ abstract class BackupDao {
         clearAllTables()
 
         if (snapshot.currencies.isNotEmpty()) insertCurrencies(snapshot.currencies)
-        if (snapshot.locations.isNotEmpty()) insertLocations(snapshot.locations)
         if (snapshot.projects.isNotEmpty()) insertProjects(snapshot.projects)
         if (snapshot.categories.isNotEmpty()) insertCategories(snapshot.categories)
         if (snapshot.payees.isNotEmpty()) insertPayees(snapshot.payees)
@@ -239,7 +227,6 @@ abstract class BackupDao {
         clearCategoryParents()
         deleteAllCategories()
         deleteAllProjects()
-        deleteAllLocations()
         deleteAllCurrencies()
     }
 }

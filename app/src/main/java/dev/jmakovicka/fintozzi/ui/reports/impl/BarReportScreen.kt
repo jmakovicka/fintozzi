@@ -71,7 +71,6 @@ import dev.jmakovicka.fintozzi.data.reports.ReportIncomeExpenseMode
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.ui.blotter.impl.ActiveFilterChipRow
@@ -164,10 +163,6 @@ internal fun buildDrillDownFilter(
     BarReportKind.BY_PAYEE -> {
         val id = item.entityId
         if (id != null) baseFilter.copy(payeeIds = setOf(PayeeId(id))) else baseFilter
-    }
-    BarReportKind.BY_LOCATION -> {
-        val id = item.entityId
-        if (id != null) baseFilter.copy(locationIds = setOf(LocationId(id))) else baseFilter
     }
     BarReportKind.BY_PROJECT -> {
         val id = item.entityId

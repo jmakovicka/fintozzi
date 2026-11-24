@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -94,8 +93,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -159,7 +156,6 @@ internal fun TransactionEditScreen(
         onExpenseSignChanged = viewModel::onExpenseSignChanged,
         onSecondaryAmountChanged = viewModel::onSecondaryAmountChanged,
         onRateChanged = viewModel::onRateChanged,
-        onLocationSelected = viewModel::onLocationSelected,
         onNoteChanged = viewModel::onNoteChanged,
         onProjectSelected = viewModel::onProjectSelected,
         onAttributeValueChanged = viewModel::onAttributeValueChanged,
@@ -207,7 +203,6 @@ internal fun TransactionEditScreenContent(
     onExpenseSignChanged: (Boolean) -> Unit,
     onSecondaryAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
-    onLocationSelected: (LocationId?) -> Unit,
     onNoteChanged: (String) -> Unit,
     onProjectSelected: (ProjectId?) -> Unit,
     onAttributeValueChanged: (AttributeId, String?) -> Unit,
@@ -238,7 +233,6 @@ internal fun TransactionEditScreenContent(
     var showPayeePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showOriginalCurrencyPicker by remember { mutableStateOf(false) }
-    var showLocationPicker by remember { mutableStateOf(false) }
     var showProjectPicker by remember { mutableStateOf(false) }
     var showDeleteTemplateConfirm by remember { mutableStateOf(false) }
 
@@ -498,25 +492,7 @@ internal fun TransactionEditScreenContent(
                             onValueChanged = onAttributeValueChanged,
                         )
 
-                        // Common nodes in Financisto default order: Location, Note, Project
-                        if (uiState.showLocationField) {
-                            val selectedLocation = uiState.locationId?.let { id ->
-                                uiState.locations.firstOrNull { it.id == id }
-                            }
-                            EntitySelectorField(
-                                label = stringResource(R.string.transaction_edit_location_label),
-                                value = selectedLocation?.name ?: stringResource(R.string.transaction_edit_no_location),
-                                leadingIcon = Icons.Default.LocationOn,
-                                isPlaceholder = selectedLocation == null,
-                                onClick = { showLocationPicker = true },
-                                onClear = if (selectedLocation != null) {
-                                    { onLocationSelected(null) }
-                                } else {
-                                    null
-                                },
-                            )
-                        }
-
+                        // Common nodes in Financisto default order: Note, Project
                         OutlinedTextField(
                             value = uiState.note,
                             onValueChange = onNoteChanged,
@@ -663,29 +639,6 @@ internal fun TransactionEditScreenContent(
                 showOriginalCurrencyPicker = false
             },
             onDismiss = { showOriginalCurrencyPicker = false },
-        )
-    }
-
-    if (showLocationPicker && uiState.showLocationField) {
-        val locationOptions = remember(uiState.locations) {
-            uiState.locations.map {
-                SimplePickerOption(
-                    id = it.id,
-                    title = it.name,
-                    subtitle = it.resolvedAddress,
-                )
-            }
-        }
-        SimpleEntityPickerSheet(
-            title = stringResource(R.string.transaction_edit_location_label),
-            noneLabel = stringResource(R.string.transaction_edit_no_location),
-            options = locationOptions,
-            selectedId = uiState.locationId,
-            onSelect = { id ->
-                onLocationSelected(id)
-                showLocationPicker = false
-            },
-            onDismiss = { showLocationPicker = false },
         )
     }
 
@@ -1575,7 +1528,6 @@ private fun TransactionEditRegularPreview() {
                     categoryId = previewGroceries.id,
                     primaryAmountText = "42.50",
                     isExpense = true,
-                    locationId = LocationId(1),
                     note = "Weekly groceries",
                     projectId = ProjectId(1),
                     attributeValues = mapOf(previewReceiptAttr.id to "true"),
@@ -1585,7 +1537,6 @@ private fun TransactionEditRegularPreview() {
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(categories),
                     payees = listOf(Payee(id = PayeeId(1), title = "Trader Joe's")),
                     projects = listOf(Project(id = ProjectId(1), title = "Household")),
-                    locations = listOf(Location(id = LocationId(1), name = "Downtown")),
                     attributes = listOf(previewReceiptAttr),
                     categoryAttributes = listOf(
                         CategoryAttribute(previewGroceries.id, previewReceiptAttr.id),
@@ -1609,7 +1560,6 @@ private fun TransactionEditRegularPreview() {
                 onExpenseSignChanged = {},
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
-                onLocationSelected = {},
                 onNoteChanged = {},
                 onProjectSelected = {},
                 onAttributeValueChanged = { _, _ -> },
@@ -1676,7 +1626,6 @@ private fun TransactionEditMultiCurrencyTransferPreview() {
                 onExpenseSignChanged = {},
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
-                onLocationSelected = {},
                 onNoteChanged = {},
                 onProjectSelected = {},
                 onAttributeValueChanged = { _, _ -> },
@@ -1755,7 +1704,6 @@ private fun TransactionEditSplitPreview() {
                 onExpenseSignChanged = {},
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
-                onLocationSelected = {},
                 onNoteChanged = {},
                 onProjectSelected = {},
                 onAttributeValueChanged = { _, _ -> },
@@ -1823,7 +1771,6 @@ private fun TransactionEditTemplatePreview() {
                 onExpenseSignChanged = {},
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
-                onLocationSelected = {},
                 onNoteChanged = {},
                 onProjectSelected = {},
                 onAttributeValueChanged = { _, _ -> },
@@ -1891,7 +1838,6 @@ private fun TransactionEditUpdateBalancePreview() {
                 onExpenseSignChanged = {},
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
-                onLocationSelected = {},
                 onNoteChanged = {},
                 onProjectSelected = {},
                 onAttributeValueChanged = { _, _ -> },

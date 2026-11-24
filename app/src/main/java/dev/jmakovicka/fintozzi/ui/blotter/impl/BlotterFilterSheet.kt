@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -72,7 +71,6 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -102,7 +100,6 @@ internal enum class BlotterFilterPage {
     CATEGORIES,
     PAYEES,
     PROJECTS,
-    LOCATIONS,
     NOTE,
     STATUS,
 }
@@ -277,21 +274,6 @@ internal fun BlotterFilterSheetContent(
                 onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
 
-            BlotterFilterPage.LOCATIONS -> MultiChoiceSearchPickerPage(
-                title = stringResource(R.string.blotter_filter_locations),
-                items = options.locations,
-                selectedKeys = draft.locationIds,
-                keyOf = { it.id },
-                labelOf = { it.name },
-                isActiveOf = { it.isActive },
-                onToggle = { id ->
-                    val next = if (id in draft.locationIds) draft.locationIds - id else draft.locationIds + id
-                    draft = draft.copy(locationIds = next)
-                },
-                onClear = { draft = draft.copy(locationIds = emptySet()) },
-                onDone = { currentPage = BlotterFilterPage.OVERVIEW },
-            )
-
             BlotterFilterPage.NOTE -> NotePickerPage(
                 initialNote = draft.noteQuery.orEmpty(),
                 onApplyNote = { text ->
@@ -350,9 +332,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     )
     val projectsSummary = formatMultiSelectSummary(
         options.projects.filter { it.id in draft.projectIds }.map { it.title },
-    )
-    val locationsSummary = formatMultiSelectSummary(
-        options.locations.filter { it.id in draft.locationIds }.map { it.name },
     )
     val noteSummary = draft.normalizedNoteQuery?.let {
         stringResource(R.string.blotter_filter_note_summary, it)
@@ -439,14 +418,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             isActive = projectsSummary != null,
             onClick = { onOpenPage(BlotterFilterPage.PROJECTS) },
             onClear = { onUpdateDraft(draft.copy(projectIds = emptySet())) },
-        )
-        FilterOverviewRow(
-            icon = Icons.Default.LocationOn,
-            label = stringResource(R.string.blotter_filter_locations),
-            value = locationsSummary ?: noFilterLabel,
-            isActive = locationsSummary != null,
-            onClick = { onOpenPage(BlotterFilterPage.LOCATIONS) },
-            onClear = { onUpdateDraft(draft.copy(locationIds = emptySet())) },
         )
         FilterOverviewRow(
             icon = Icons.AutoMirrored.Filled.Notes,
@@ -1227,9 +1198,6 @@ private val previewFilterOptions = BlotterFilterOptions(
     ),
     projects = listOf(
         ProjectFilterOption(ProjectId(1), "Home Renovation", true),
-    ),
-    locations = listOf(
-        LocationFilterOption(LocationId(1), "Downtown", true),
     ),
 )
 

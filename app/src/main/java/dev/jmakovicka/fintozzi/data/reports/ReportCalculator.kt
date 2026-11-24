@@ -5,8 +5,6 @@ import dev.jmakovicka.fintozzi.data.blotter.resolveDateRange
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -23,7 +21,6 @@ data class ReportTransactionInput(
     val convertedAmount: Long?,
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
-    val locationId: LocationId?,
     val projectId: ProjectId?,
 )
 
@@ -238,22 +235,6 @@ object ReportCalculator {
         idSelector = { it.payeeId },
         rawId = { it.value },
         labelSelector = { payees[it]?.title },
-    )
-
-    fun buildLocationReport(
-        transactions: List<ReportTransactionInput>,
-        locations: Map<LocationId, Location>,
-        mode: ReportIncomeExpenseMode,
-        currency: Currency?,
-    ): BarReportData = buildEntityReport(
-        kind = BarReportKind.BY_LOCATION,
-        keyPrefix = "location",
-        transactions = transactions,
-        mode = mode,
-        currency = currency,
-        idSelector = { it.locationId },
-        rawId = { it.value },
-        labelSelector = { locations[it]?.name },
     )
 
     fun buildProjectReport(

@@ -10,7 +10,6 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -54,7 +53,6 @@ data class TransactionDraftForSave(
     val categoryId: CategoryId? = null,
     val payeeId: PayeeId? = null,
     val projectId: ProjectId? = null,
-    val locationId: LocationId? = null,
     val note: String? = null,
     val fromAmount: Long = 0L,
     val toAmount: Long = 0L,
@@ -143,7 +141,6 @@ class TransactionRepository @Inject constructor(
             toAccountId = if (isSplit) null else draft.toAccountId,
             categoryId = if (isSplit) null else draft.categoryId,
             projectId = if (isSplit) null else draft.projectId,
-            locationId = draft.locationId,
             note = draft.note?.trim()?.takeIf(String::isNotEmpty),
             fromAmount = draft.fromAmount,
             toAmount = if (isSplit) 0L else draft.toAmount,
@@ -173,7 +170,6 @@ class TransactionRepository @Inject constructor(
                 toAccountId = split.toAccountId,
                 categoryId = if (split.toAccountId != null) null else split.categoryId,
                 projectId = split.projectId,
-                locationId = null,
                 note = split.note?.trim()?.takeIf(String::isNotEmpty),
                 fromAmount = split.fromAmount,
                 toAmount = if (split.toAccountId != null) split.toAmount else 0L,

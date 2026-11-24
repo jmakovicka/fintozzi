@@ -23,8 +23,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -54,7 +52,6 @@ class ReportRepository @Inject constructor(
         categories: List<Category>,
         currencies: Map<CurrencyId, Currency>,
         payees: Map<PayeeId, Payee>,
-        locations: Map<LocationId, Location>,
         projects: Map<ProjectId, Project>,
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
@@ -95,7 +92,6 @@ class ReportRepository @Inject constructor(
 
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasProjectFilter = criteria.projectIds.isNotEmpty()
-        val hasLocationFilter = criteria.locationIds.isNotEmpty()
 
         val rows = blotterDao.getFilteredTransactionsForReport(
             periodStart = periodStart,
@@ -108,8 +104,6 @@ class ReportRepository @Inject constructor(
             payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else BlotterRepository.SENTINEL_PAYEE_IDS,
             hasProjectFilter = hasProjectFilter,
             projectIds = if (hasProjectFilter) criteria.projectIds.toList() else BlotterRepository.SENTINEL_PROJECT_IDS,
-            hasLocationFilter = hasLocationFilter,
-            locationIds = if (hasLocationFilter) criteria.locationIds.toList() else BlotterRepository.SENTINEL_LOCATION_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
             includeTransfers = includeTransfers,
@@ -131,7 +125,6 @@ class ReportRepository @Inject constructor(
                 convertedAmount = converted,
                 categoryId = row.categoryId,
                 payeeId = row.payeeId,
-                locationId = row.locationId,
                 projectId = row.projectId,
             )
         }
@@ -154,12 +147,6 @@ class ReportRepository @Inject constructor(
             BarReportKind.BY_PAYEE -> ReportCalculator.buildPayeeReport(
                 transactions = inputs,
                 payees = payees,
-                mode = mode,
-                currency = targetCurrency,
-            )
-            BarReportKind.BY_LOCATION -> ReportCalculator.buildLocationReport(
-                transactions = inputs,
-                locations = locations,
                 mode = mode,
                 currency = targetCurrency,
             )

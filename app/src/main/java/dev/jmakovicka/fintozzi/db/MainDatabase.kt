@@ -24,7 +24,6 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
-import dev.jmakovicka.fintozzi.db.dao.LocationDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
@@ -39,7 +38,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
-import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
@@ -57,7 +55,6 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
         Category::class,
         Currency::class,
         CurrencyExchangeRate::class,
-        Location::class,
         Payee::class,
         Project::class,
         RunningBalance::class,
@@ -87,7 +84,6 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao
     abstract fun currencyExchangeRateDao(): CurrencyExchangeRateDao
-    abstract fun locationDao(): LocationDao
     abstract fun payeeDao(): PayeeDao
     abstract fun projectDao(): ProjectDao
     abstract fun runningBalanceDao(): RunningBalanceDao

@@ -33,7 +33,6 @@ data class BlotterEntry(
     val category: Category?,
 
     val projectTitle: String?,
-    val locationName: String?,
     val payeeTitle: String?,
 
     // Include the calculated running balance for the 'from' account.
@@ -61,17 +60,16 @@ data class BlotterEntry(
     a1.title as from_account_title,
     a1.currencyId as from_account_currencyId,
     a1.isIncludeIntoTotals as from_account_isIncludeIntoTotals,
-    
+
     a2.title as to_account_title,
     a2.currencyId as to_account_currencyId,
     a2.isIncludeIntoTotals as to_account_isIncludeIntoTotals,
-    
+
     cat.title as category_title,
     cat.parentId as category_parentId,
     cat.type as category_type,
 
     p.title as projectTitle,
-    loc.name as locationName,
     pp.title as payeeTitle,
 
     frb.balance as fromAccountBalance,
@@ -89,7 +87,6 @@ data class BlotterEntry(
         ) AND frb.accountId=`Transaction`.fromAccountId
     LEFT OUTER JOIN RunningBalance as trb ON trb.transactionId=`Transaction`.id AND trb.accountId=`Transaction`.toAccountId
     LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
-    LEFT OUTER JOIN Location as loc ON loc.id=`Transaction`.locationId
     LEFT OUTER JOIN Project as p ON p.id=`Transaction`.projectId
     LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId
 """

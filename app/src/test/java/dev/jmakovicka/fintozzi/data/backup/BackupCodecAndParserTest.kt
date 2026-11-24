@@ -17,8 +17,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -312,9 +310,7 @@ class BackupCodecAndParserTest {
         assertEquals("'.'", snapshot.currencies[0].decimalSeparator)
         assertNull(snapshot.currencies[0].updateDatetime)
 
-        // System id=0 location/project excluded; location name copied to title
-        assertEquals(1, snapshot.locations.size)
-        assertEquals("Downtown Market", snapshot.locations[0].title)
+        // Legacy locations are discarded; system id=0 project excluded
         assertEquals(2, snapshot.projects.size)
 
         // Nested-set categories converted to adjacency list with sibling sortOrder
@@ -324,7 +320,6 @@ class BackupCodecAndParserTest {
         assertEquals(0, categoriesById[CategoryId(1)]?.sortOrder)
         assertEquals(1L, categoriesById[CategoryId(2)]?.parentId?.value)
         assertEquals(0, categoriesById[CategoryId(2)]?.sortOrder)
-        assertEquals(10L, categoriesById[CategoryId(2)]?.lastLocationId?.value)
         assertEquals(20L, categoriesById[CategoryId(2)]?.lastProjectId?.value)
         assertEquals(1L, categoriesById[CategoryId(3)]?.parentId?.value)
         assertEquals(1, categoriesById[CategoryId(3)]?.sortOrder)
@@ -421,16 +416,6 @@ class BackupCodecAndParserTest {
                     isActive = true,
                 ),
             ),
-            locations = listOf(
-                Location(
-                    id = LocationId(1),
-                    name = "Corner Cafe",
-                    title = "Corner Cafe",
-                    latitude = 48.2,
-                    longitude = 16.3,
-                    isPayee = false,
-                ),
-            ),
             projects = listOf(
                 Project(id = ProjectId(1), title = "Everyday"),
             ),
@@ -440,7 +425,6 @@ class BackupCodecAndParserTest {
                     id = CategoryId(2),
                     title = "Coffee",
                     parentId = CategoryId(1),
-                    lastLocationId = LocationId(1),
                     lastProjectId = ProjectId(1),
                     sortOrder = 0,
                     type = CategoryType.EXPENSE,
@@ -478,7 +462,6 @@ class BackupCodecAndParserTest {
                     fromAccountId = AccountId(1),
                     categoryId = CategoryId(2),
                     projectId = ProjectId(1),
-                    locationId = LocationId(1),
                     payeeId = PayeeId(1),
                     note = "Line one\nLine two",
                     fromAmount = -450,
@@ -537,6 +520,8 @@ class BackupCodecAndParserTest {
         assertTrue(plainText.contains("rate_date:2025-03-15"))
         assertTrue(plainText.contains("\$ENTITY:budget_category"))
         assertTrue(plainText.contains("\$ENTITY:budget_project"))
+        assertFalse(plainText.contains("\$ENTITY:location"))
+        assertFalse(plainText.contains("location_id:"))
 
         // GZIP round-trip
         val gzipBytes = ByteArrayOutputStream()
@@ -614,6 +599,56 @@ class BackupCodecAndParserTest {
         val childTx = txById[TransactionId(201)]!!
         assertFalse(childTx.isSplitParent)
         assertEquals(200L, childTx.parentId?.value)
+    }
+
+    @Test
+    fun `discards legacy Fintozzi location entities and location references on import`() {
+        val backupText = """
+            PACKAGE:dev.jmakovicka.fintozzi
+            VERSION_CODE:1
+            VERSION_NAME:1.0
+            DATABASE_VERSION:1
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:location
+            _id:5
+            name:Downtown
+            title:Downtown
+            ${'$'}${'$'}
+            ${'$'}ENTITY:category
+            _id:2
+            title:Coffee
+            last_location_id:5
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Wallet
+            currency_id:1
+            type:CASH
+            creation_datetime:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transaction
+            _id:10
+            from_account_id:1
+            category_id:2
+            location_id:5
+            from_amount:-450
+            datetime:1700000500000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(backupText.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(BackupFormat.FINTOZZI, parsed.format)
+        assertEquals(1, parsed.snapshot.categories.size)
+        assertEquals(1, parsed.snapshot.transactions.size)
+        assertEquals(TransactionId(10), parsed.snapshot.transactions.single().id)
     }
 
     @Test

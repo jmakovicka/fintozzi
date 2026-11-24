@@ -15,10 +15,9 @@ object BlotterFormatting {
     fun formatRegularTitle(
         categoryTitle: String?,
         payeeTitle: String?,
-        locationName: String?,
         note: String?,
     ): String {
-        val extras = joinNonBlank(payeeTitle, locationName, note)
+        val extras = joinNonBlank(payeeTitle, note)
         val trimmedCategory = categoryTitle?.trim().orEmpty()
         return when {
             trimmedCategory.isNotEmpty() && extras.isNotEmpty() -> "$trimmedCategory ($extras)"
@@ -29,11 +28,10 @@ object BlotterFormatting {
 
     fun formatSplitTitle(
         payeeTitle: String?,
-        locationName: String?,
         note: String?,
         fallbackLabel: String = "",
     ): String {
-        val extras = joinNonBlank(locationName, note)
+        val extras = joinNonBlank(note)
         val trimmedPayee = payeeTitle?.trim().orEmpty()
         return when {
             trimmedPayee.isNotEmpty() && extras.isNotEmpty() -> "[$trimmedPayee...] $extras"

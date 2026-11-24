@@ -11,8 +11,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -266,24 +264,20 @@ class TransactionEditValidationTest {
     }
 
     @Test
-    fun `payee location and project fields are hidden when no entities are defined`() {
+    fun `payee and project fields are hidden when no entities are defined`() {
         val emptyState = baseState()
         assertFalse(emptyState.showPayeeField)
-        assertFalse(emptyState.showLocationField)
         assertFalse(emptyState.showProjectField)
         assertFalse(emptyState.showSplitProjectField)
 
         val payee = Payee(id = PayeeId(1), title = "Market")
-        val location = Location(id = LocationId(1), name = "Downtown")
         val project = Project(id = ProjectId(1), title = "Home")
 
         val populatedState = emptyState.copy(
             payees = listOf(payee),
-            locations = listOf(location),
             projects = listOf(project),
         )
         assertTrue(populatedState.showPayeeField)
-        assertTrue(populatedState.showLocationField)
         assertTrue(populatedState.showProjectField)
         assertTrue(populatedState.showSplitProjectField)
 

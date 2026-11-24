@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
@@ -71,13 +70,6 @@ private val REPORT_HUB_ENTRIES = listOf(
         icon = Icons.Default.Person,
     ),
     ReportHubEntry(
-        key = BarReportKind.BY_LOCATION.name,
-        destination = ReportHubDestination.BarReport(BarReportKind.BY_LOCATION),
-        titleRes = R.string.report_by_location_title,
-        descriptionRes = R.string.report_by_location_description,
-        icon = Icons.Default.LocationOn,
-    ),
-    ReportHubEntry(
         key = BarReportKind.BY_PROJECT.name,
         destination = ReportHubDestination.BarReport(BarReportKind.BY_PROJECT),
         titleRes = R.string.report_by_project_title,
@@ -91,7 +83,6 @@ internal fun BarReportKind.titleRes(): Int = when (this) {
     BarReportKind.BY_PERIOD -> R.string.report_by_period_title
     BarReportKind.BY_CATEGORY -> R.string.report_by_category_title
     BarReportKind.BY_PAYEE -> R.string.report_by_payee_title
-    BarReportKind.BY_LOCATION -> R.string.report_by_location_title
     BarReportKind.BY_PROJECT -> R.string.report_by_project_title
 }
 

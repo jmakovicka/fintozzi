@@ -28,7 +28,7 @@ import dev.jmakovicka.fintozzi.R
 
 /**
  * Outlined selector row used across edit screens to open bottom-sheet pickers (account, currency,
- * category, payee, project, location, budget scope, recurrence, etc.).
+ * category, payee, project, budget scope, recurrence, etc.).
  */
 @Composable
 fun EntitySelectorField(

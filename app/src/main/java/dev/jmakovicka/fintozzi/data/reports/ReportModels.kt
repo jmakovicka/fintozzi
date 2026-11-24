@@ -10,7 +10,6 @@ enum class BarReportKind {
     BY_PERIOD,
     BY_CATEGORY,
     BY_PAYEE,
-    BY_LOCATION,
     BY_PROJECT,
 }
 

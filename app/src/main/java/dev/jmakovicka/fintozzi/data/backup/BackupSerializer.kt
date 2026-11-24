@@ -9,7 +9,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
-import dev.jmakovicka.fintozzi.db.entities.Location
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -29,7 +28,6 @@ class BackupSerializer {
     ) {
         val records = sequence {
             snapshot.currencies.forEach { yield(serializeCurrency(it)) }
-            snapshot.locations.forEach { yield(serializeLocation(it)) }
             snapshot.projects.forEach { yield(serializeProject(it)) }
             snapshot.categories.forEach { yield(serializeCategory(it)) }
             snapshot.payees.forEach { yield(serializePayee(it)) }
@@ -66,22 +64,6 @@ class BackupSerializer {
         putBool("is_active", c.isActive)
     }
 
-    private fun serializeLocation(l: Location): RawBackupRecord = record(BackupProtocol.ENTITY_LOCATION) {
-        put("id", l.id.value)
-        put("name", l.name)
-        putInstant("datetime", l.datetime)
-        putOptional("provider", l.provider)
-        putOptional("accuracy", l.accuracy)
-        putOptional("latitude", l.latitude)
-        putOptional("longitude", l.longitude)
-        putBool("is_payee", l.isPayee)
-        putOptional("resolved_address", l.resolvedAddress)
-        putInstant("update_datetime", l.updateDatetime)
-        putOptional("title", l.title)
-        put("sort_order", l.sortOrder)
-        putBool("is_active", l.isActive)
-    }
-
     private fun serializeProject(p: Project): RawBackupRecord = record(BackupProtocol.ENTITY_PROJECT) {
         put("id", p.id.value)
         putOptional("title", p.title)
@@ -94,7 +76,6 @@ class BackupSerializer {
         put("id", c.id.value)
         put("title", c.title)
         putOptional("parent_id", c.parentId?.value)
-        putOptional("last_location_id", c.lastLocationId?.value)
         putOptional("last_project_id", c.lastProjectId?.value)
         put("sort_order", c.sortOrder)
         put("type", c.type.code)
@@ -156,7 +137,6 @@ class BackupSerializer {
             putOptional("to_account_id", t.toAccountId?.value)
             putOptional("category_id", t.categoryId?.value)
             putOptional("project_id", t.projectId?.value)
-            putOptional("location_id", t.locationId?.value)
             putOptional("note", t.note)
             put("from_amount", t.fromAmount)
             put("to_amount", t.toAmount)

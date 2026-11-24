@@ -15,12 +15,6 @@ import kotlin.time.Instant
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = Location::class,
-            parentColumns = ["id"],
-            childColumns = ["lastLocationId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
-        ForeignKey(
             entity = Project::class,
             parentColumns = ["id"],
             childColumns = ["lastProjectId"],
@@ -29,7 +23,6 @@ import kotlin.time.Instant
     ],
     indices = [
         Index(value = ["parentId"]),
-        Index(value = ["lastLocationId"]),
         Index(value = ["lastProjectId"]),
     ]
 )
@@ -38,7 +31,6 @@ data class Category(
     val id: CategoryId = CategoryId(0),
     val title: String,
     val parentId: CategoryId? = null,
-    val lastLocationId: LocationId? = null,
     val lastProjectId: ProjectId? = null,
     val sortOrder: Int = 0,
     val type: CategoryType = CategoryType.EXPENSE,

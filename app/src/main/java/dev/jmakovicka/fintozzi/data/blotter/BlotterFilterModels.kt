@@ -5,7 +5,6 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -107,7 +106,6 @@ data class BlotterFilterCriteria(
     val categoryIds: Set<CategoryId> = emptySet(),
     val payeeIds: Set<PayeeId> = emptySet(),
     val projectIds: Set<ProjectId> = emptySet(),
-    val locationIds: Set<LocationId> = emptySet(),
     val noteQuery: String? = null,
     val status: TransactionStatus? = null,
 ) {
@@ -122,7 +120,6 @@ data class BlotterFilterCriteria(
             categoryIds.isNotEmpty(),
             payeeIds.isNotEmpty(),
             projectIds.isNotEmpty(),
-            locationIds.isNotEmpty(),
             normalizedNoteQuery != null,
             status != null,
         ).count { it }

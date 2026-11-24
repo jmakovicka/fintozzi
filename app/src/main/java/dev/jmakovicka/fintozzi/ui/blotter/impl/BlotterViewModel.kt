@@ -24,7 +24,6 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
-import dev.jmakovicka.fintozzi.db.dao.LocationDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -34,8 +33,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -136,7 +133,6 @@ internal data class BlotterTransactionInfoUiModel(
     val payeeTitle: String? = null,
     val categoryTitle: String? = null,
     val projectTitle: String? = null,
-    val locationDisplay: String? = null,
     val note: String? = null,
     val splits: List<BlotterSplitInfoUiModel> = emptyList(),
     val attributes: List<BlotterTransactionAttributeUiModel> = emptyList(),
@@ -203,19 +199,12 @@ internal data class ProjectFilterOption(
     val isActive: Boolean,
 )
 
-internal data class LocationFilterOption(
-    val id: LocationId,
-    val name: String,
-    val isActive: Boolean,
-)
-
 internal data class BlotterFilterOptions(
     val accounts: List<AccountFilterOption> = emptyList(),
     val currencies: List<CurrencyFilterOption> = emptyList(),
     val categories: List<CategoryFilterOption> = emptyList(),
     val payees: List<PayeeFilterOption> = emptyList(),
     val projects: List<ProjectFilterOption> = emptyList(),
-    val locations: List<LocationFilterOption> = emptyList(),
 )
 
 internal fun buildBlotterFilterOptions(
@@ -224,7 +213,6 @@ internal fun buildBlotterFilterOptions(
     categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
     payees: List<Payee>,
     projects: List<Project>,
-    locations: List<Location>,
 ): BlotterFilterOptions {
     val currencyById = currencies.associateBy { it.id }
 
@@ -284,23 +272,12 @@ internal fun buildBlotterFilterOptions(
                 .thenBy { it.title.lowercase() },
         )
 
-    val locationOptions = locations
-        .mapNotNull { location ->
-            val name = location.name.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
-            LocationFilterOption(id = location.id, name = name, isActive = location.isActive)
-        }
-        .sortedWith(
-            compareByDescending<LocationFilterOption> { it.isActive }
-                .thenBy { it.name.lowercase() },
-        )
-
     return BlotterFilterOptions(
         accounts = accountOptions,
         currencies = currencyOptions,
         categories = categoryOptions,
         payees = payeeOptions,
         projects = projectOptions,
-        locations = locationOptions,
     )
 }
 
@@ -310,7 +287,6 @@ private data class ReferenceEntities(
     val categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
     val payees: List<Payee>,
     val projects: List<Project>,
-    val locations: List<Location>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -323,7 +299,6 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val categoryDao: CategoryDao,
     payeeDao: PayeeDao,
     projectDao: ProjectDao,
-    locationDao: LocationDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
     @Assisted fixedAccountId: Long?,
     @Assisted initialFilter: BlotterFilterCriteria,
@@ -378,22 +353,20 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val secondaryReferenceEntities = combine(
         payeeDao.observeAll(),
         projectDao.observeAll(),
-        locationDao.observeAll(),
-    ) { payees, projects, locations ->
-        Triple(payees, projects, locations)
+    ) { payees, projects ->
+        payees to projects
     }
 
     private val referenceEntities: Flow<ReferenceEntities> = combine(
         primaryReferenceEntities,
         secondaryReferenceEntities,
-    ) { (accounts, currencies, categories), (payees, projects, locations) ->
+    ) { (accounts, currencies, categories), (payees, projects) ->
         ReferenceEntities(
             accounts = accounts,
             currencies = currencies,
             categories = categories,
             payees = payees,
             projects = projects,
-            locations = locations,
         )
     }
 
@@ -406,7 +379,6 @@ internal class BlotterViewModel @AssistedInject constructor(
                     categories = refs.categories,
                     payees = refs.payees,
                     projects = refs.projects,
-                    locations = refs.locations,
                 )
             }
         }
@@ -693,14 +665,12 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
     val title = if (tx.isSplitParent) {
         BlotterFormatting.formatSplitTitle(
             payeeTitle = payeeTitle,
-            locationName = locationName,
             note = tx.note,
         )
     } else {
         BlotterFormatting.formatRegularTitle(
             categoryTitle = category?.title,
             payeeTitle = payeeTitle,
-            locationName = locationName,
             note = tx.note,
         )
     }
@@ -754,14 +724,6 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
     val trimmedCategory = entry.category?.title?.trim()?.takeIf(String::isNotEmpty)
     val trimmedProject = entry.projectTitle?.trim()?.takeIf(String::isNotEmpty)
     val trimmedNote = tx.note?.trim()?.takeIf(String::isNotEmpty)
-    val trimmedLocation = entry.locationName?.trim()?.takeIf(String::isNotEmpty)
-    val trimmedAddress = locationResolvedAddress?.trim()?.takeIf(String::isNotEmpty)
-    val locationDisplay = when {
-        trimmedLocation != null && trimmedAddress != null && trimmedAddress != trimmedLocation ->
-            "$trimmedLocation ($trimmedAddress)"
-        trimmedLocation != null -> trimmedLocation
-        else -> null
-    }
 
     val mappedAttributes = attributes.mapNotNull { attr ->
         val name = attr.name?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
@@ -814,7 +776,6 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
             payeeTitle = trimmedPayee,
             categoryTitle = trimmedCategory,
             projectTitle = trimmedProject,
-            locationDisplay = locationDisplay,
             note = trimmedNote,
             attributes = mappedAttributes,
         )
@@ -901,7 +862,6 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         fromAccountTitle = entry.fromAccount.title,
         payeeTitle = trimmedPayee,
         projectTitle = trimmedProject,
-        locationDisplay = locationDisplay,
         note = trimmedNote,
         splits = mappedSplits,
         attributes = mappedAttributes,
@@ -942,7 +902,6 @@ internal fun BlotterEntry.toBlotterTemplateUiModel(
         category?.title,
         payeeTitle,
         projectTitle,
-        locationName,
         tx.note,
     ).map { it.trim() }
         .filter(String::isNotEmpty)

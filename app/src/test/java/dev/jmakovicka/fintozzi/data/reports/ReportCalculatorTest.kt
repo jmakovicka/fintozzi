@@ -8,8 +8,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Location
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -41,14 +39,12 @@ class ReportCalculatorTest {
         amount: Long?,
         categoryId: Long? = null,
         payeeId: Long? = null,
-        locationId: Long? = null,
         projectId: Long? = null,
     ) = ReportTransactionInput(
         datetime = date.atTime(12, 0).toInstant(utc),
         convertedAmount = amount,
         categoryId = categoryId?.let(::CategoryId),
         payeeId = payeeId?.let(::PayeeId),
-        locationId = locationId?.let(::LocationId),
         projectId = projectId?.let(::ProjectId),
     )
 
@@ -230,33 +226,17 @@ class ReportCalculatorTest {
     }
 
     @Test
-    fun `buildLocationReport and buildProjectReport aggregate and propagate missing rates`() {
-        val locations = mapOf(
-            LocationId(10L) to Location(id = LocationId(10L), name = "Prague"),
-            LocationId(20L) to Location(id = LocationId(20L), name = "Vienna"),
-        )
+    fun `buildProjectReport aggregates and propagates missing rates`() {
         val projects = mapOf(
             ProjectId(100L) to Project(id = ProjectId(100L), title = "Vacation"),
             ProjectId(200L) to Project(id = ProjectId(200L), title = "Renovation"),
         )
         val date = LocalDate(2026, 4, 10)
         val transactions = listOf(
-            tx(date, -1_500L, locationId = 10L, projectId = 100L),
-            tx(date, null, locationId = 20L, projectId = 100L), // Missing exchange rate
-            tx(date, -5_000L, locationId = 10L, projectId = 200L),
+            tx(date, -1_500L, projectId = 100L),
+            tx(date, null, projectId = 100L), // Missing exchange rate
+            tx(date, -5_000L, projectId = 200L),
         )
-
-        val locReport = ReportCalculator.buildLocationReport(
-            transactions = transactions,
-            locations = locations,
-            mode = ReportIncomeExpenseMode.BOTH,
-            currency = eur,
-        )
-        assertTrue(locReport.hasMissingExchangeRates)
-        assertEquals(listOf("Prague", "Vienna"), locReport.items.map { it.label })
-        assertFalse(locReport.items[0].missingExchangeRate)
-        assertTrue(locReport.items[1].missingExchangeRate)
-        assertEquals(-6_500L, locReport.items[0].expense)
 
         val projReport = ReportCalculator.buildProjectReport(
             transactions = transactions,
@@ -281,7 +261,6 @@ class ReportCalculatorTest {
                 categoryIds = setOf(CategoryId(10L), CategoryId(20L)),
                 payeeIds = setOf(PayeeId(5L)),
                 projectIds = setOf(ProjectId(8L)),
-                locationIds = setOf(LocationId(9L)),
                 noteQuery = "coffee",
                 status = TransactionStatus.CLEARED,
             ),

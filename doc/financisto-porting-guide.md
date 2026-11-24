@@ -37,12 +37,13 @@ This document is the primary architectural and functional reference for porting 
 | **Preserve** | Blotter & transactions / transfers / splits | Keep core workflows, filtering, templates, multi-currency, splits, statuses, running balance. Drop legacy photo attachments (potential future Android AICore receipt scanning). *(Implemented)* |
 | **Preserve** | Budgets & budget editor | Replicate budget tracking (account/currency scope, multi-category/project filters, recurring series, budget blotter, totals breakdown, and editor) with full Financisto `.backup` compatibility. *(Implemented)* |
 | **Preserve** | Preferences screen | Preserve useful behavioral settings; heavily simplify and drop obsolete legacy options (see [§3.7](#37-preferences-screen-inventory--simplification-plan)). |
-| **Preserve** | Entity editors | Currencies, Exchange Rates, Categories (tree) & Attributes, Payees, Projects, Locations. |
+| **Preserve** | Entity editors | Currencies, Exchange Rates, Categories (tree) & Attributes, Payees, Projects. *(Locations dropped)* |
 | **Preserve** | Import / Export & Backup | Must import original Financisto `.backup` files cleanly; modern SAF file picker; CSV import/export (QIF dropped). *(`.backup` implemented; CSV pending)* |
 | **Preserve** | Mass operations | Filtered multi-select Clear / Reconcile / Delete. |
 | **Redesign** | Reports | Likely completely rewritten with modern Compose charts & Room aggregate queries. |
 | **Redesign** | Scheduled transactions & Planner | Can be redesigned using `WorkManager` and modern recurrence/planning UI. |
 | **Drop** | Homebrew ORM (`orb`), `DatabaseHelper`, `WhereFilter` | Replaced by **Room 3** + typed DAOs. |
+| **Drop** | Locations (`locations`, `LocationsListActivity`, `LocationActivity`) | Completely dropped (mostly unused GPS fields; overlaps with Payee). Legacy `locations` table and `location_id` / `last_location_id` references are discarded on `.backup` import. |
 | **Drop** | SMS processing (`SmsReceiver`, `SmsTemplate*`) | Completely dropped. |
 | **Drop** | Home screen widgets (`AccountWidget*`) | Completely dropped. |
 | **Drop** | QIF import / export (`export/qif/*`) | Completely dropped (CSV + `.backup` preserved). |
@@ -52,7 +53,7 @@ This document is the primary architectural and functional reference for porting 
 ### 1.2 Already Implemented in Fintozzi
 
 - **Room 3 Database & Bookkeeping** ([`MainDatabase.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/MainDatabase.kt)):
-  - Entities: `Account`, `Attribute`, `Budget`, `BudgetCategory`, `BudgetProject`, `Category`, `CategoryAttribute`, `Currency`, `CurrencyExchangeRate`, `Location`, `Payee`, `Project`, `RunningBalance`, `Transaction`, `TransactionAttribute` with type-safe value-class IDs ([`EntityId.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/EntityId.kt)).
+  - Entities: `Account`, `Attribute`, `Budget`, `BudgetCategory`, `BudgetProject`, `Category`, `CategoryAttribute`, `Currency`, `CurrencyExchangeRate`, `Payee`, `Project`, `RunningBalance`, `Transaction`, `TransactionAttribute` with type-safe value-class IDs ([`EntityId.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/EntityId.kt)).
   - Core bookkeeping DAOs, pure-Kotlin calculators, and repositories with unit + instrumented tests: [`TransactionDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionDao.kt), [`TransactionSummaryDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/TransactionSummaryDao.kt), [`BlotterDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BlotterDao.kt), [`AccountDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/AccountDao.kt), [`BudgetDao.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/db/dao/BudgetDao.kt), [`TransactionRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/TransactionRepository.kt), [`BlotterRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BlotterRepository.kt), [`AccountRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/AccountRepository.kt), [`BudgetRepository.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/repository/BudgetRepository.kt), [`AccountTotalCalculator.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/account/AccountTotalCalculator.kt), [`BudgetCalculator.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/budget/BudgetCalculator.kt), [`BudgetRecurrence.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/budget/BudgetRecurrence.kt), [`TransactionEditorMath.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/transaction/TransactionEditorMath.kt), and [`CurrencyTotalsBreakdown.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/totals/CurrencyTotalsBreakdown.kt).
   - Monetary scale & formatting: [`Currency.MAX_DECIMALS`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/Currency.kt) / `MINOR_UNIT_MULTIPLIER` and [`MoneyFormatter.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/data/format/MoneyFormatter.kt).
 - **Backup & Restore (`.backup`)**:
@@ -60,7 +61,7 @@ This document is the primary architectural and functional reference for porting 
 - **App Shell, Shared Components & Implemented Screens**:
   - Hilt DI ([`AppModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/AppModule.kt), [`DatabaseModule.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/di/DatabaseModule.kt)), Navigation 3 adaptive shell ([`MainActivity.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/MainActivity.kt), [`TopNavKey.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/TopNavKey.kt), [`NavigationState.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/NavigationState.kt), [`Navigator.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/navigation/Navigator.kt)), and shared UI components ([`TotalsBreakdownScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/common/TotalsBreakdownScreen.kt), [`CalculatorSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/common/CalculatorSheet.kt), [`PickerSearchField.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/common/PickerSearchField.kt), [`FuzzySearchMatcher.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/common/FuzzySearchMatcher.kt)).
   - **Accounts**: [`AccountScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountScreen.kt) (compact rows, credit card limit bar, home-currency total pill → [`AccountTotalsViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountTotalsViewModel.kt)), [`AccountActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountActionsSheet.kt) (header with currency name & note; all actions wired: New transaction, New transfer, Update balance, Edit, Close/Reopen, Delete with orphan-transfer preservation), and [`AccountEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/account/impl/AccountEditScreen.kt).
-  - **Blotter & Transaction Editor**: [`BlotterScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterScreen.kt) (Paging 3 global blotter + dedicated Account Blotter + totals pill → [`BlotterTotalsViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterTotalsViewModel.kt)), [`BlotterFilterSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterFilterSheet.kt), [`BlotterActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterActionsSheet.kt) (transaction info header + all actions wired: Edit, Duplicate, Save as template, Clear, Reconcile, Delete), [`SelectTemplateSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/SelectTemplateSheet.kt) (New from template, without multiplier stepper), and unified [`TransactionEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditScreen.kt) / [`TransactionEditViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditViewModel.kt) / [`TransactionEditPickers.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditPickers.kt) (Transactions, Transfers, Splits, Multi-currency with exchange rates, Update Balance, Templates, Category Attributes, calculator sheet; hides Payee/Location/Project fields when empty).
+  - **Blotter & Transaction Editor**: [`BlotterScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterScreen.kt) (Paging 3 global blotter + dedicated Account Blotter + totals pill → [`BlotterTotalsViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterTotalsViewModel.kt)), [`BlotterFilterSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterFilterSheet.kt), [`BlotterActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/BlotterActionsSheet.kt) (transaction info header + all actions wired: Edit, Duplicate, Save as template, Clear, Reconcile, Delete), [`SelectTemplateSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/SelectTemplateSheet.kt) (New from template, without multiplier stepper), and unified [`TransactionEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditScreen.kt) / [`TransactionEditViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditViewModel.kt) / [`TransactionEditPickers.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditPickers.kt) (Transactions, Transfers, Splits, Multi-currency with exchange rates, Update Balance, Templates, Category Attributes, calculator sheet; hides Payee/Project fields when empty).
   - **Budgets**: [`BudgetsScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetsScreen.kt) (period filter + sort sheet [`BudgetFilterSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetFilterSheet.kt), totals pill → [`BudgetTotalsViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetTotalsViewModel.kt), [`BudgetActionsSheet.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetActionsSheet.kt) with single/all recurring delete), [`BudgetBlotterScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetBlotterScreen.kt) (matching transactions + summary header), and [`BudgetEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetEditScreen.kt) / [`BudgetEditViewModel.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetEditViewModel.kt) / [`BudgetEditPickers.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/budgets/impl/BudgetEditPickers.kt) (currency/account scope, multi-select categories/projects, calculator-backed amount, period & recurrence sheet, options switches).
   - **Menu & Pending Areas**: [`MenuScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/menu/impl/MenuScreen.kt) (Backup/Restore wired; Entity editors, Preferences, Mass operations, Scheduled/Planner, CSV import/export, Integrity Fix, and About remain pending). Reports tab is currently a placeholder.
 
@@ -75,7 +76,7 @@ Keep these structural improvements in mind whenever porting screens or writing b
 | Budget categories & projects | Comma-separated ID strings (`budget.category_id`, `budget.project_id`). | Normalized join tables (`BudgetCategory`, `BudgetProject`) with `ON DELETE CASCADE`, copied onto every materialized recurring period row. |
 | Transaction kind | `is_template` integer (`0` = regular, `1` = template, `2` = scheduled). | `Transaction.type: TransactionType` (`REGULAR`, `TEMPLATE`, `SCHEDULED`). |
 | Account `cardIssuer` | Hardcoded `CardIssuer` / `ElectronicPaymentType` enum string in `account.card_issuer`. | **Dropped.** `Account.issuer` is used for bank, card issuer, and electronic provider names; [`AccountType`](../app/src/main/java/dev/jmakovicka/fintozzi/db/entities/AccountType.kt) capability flags drive conditional fields. |
-| Legacy Flowzr & `Transaction` columns | Dead inline GPS columns (`provider`, `accuracy`, `latitude`, `longitude`), `attached_picture`, `is_ccard_payment`, `blob_key` on `transactions`, and `remote_key` across all entities. | **Dropped from Room entities.** Safely ignored by [`BackupParser`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupParser.kt) when importing legacy `.backup` files. |
+| Legacy Flowzr, `Location` & `Transaction` columns | `locations` table, `location_id` / `last_location_id`, dead inline GPS columns (`provider`, `accuracy`, `latitude`, `longitude`), `attached_picture`, `is_ccard_payment`, `blob_key` on `transactions`, and `remote_key` across all entities. | **Dropped from Room entities.** Safely discarded by [`BackupParser`](../app/src/main/java/dev/jmakovicka/fintozzi/data/backup/BackupParser.kt) when importing legacy `.backup` files. |
 | Foreign keys | Unenforced SQLite integer columns (`0` means unset). | Real Room `@ForeignKey` constraints (`CASCADE` / `SET_NULL` / `RESTRICT`). |
 | Timestamps | Raw epoch-ms `Long` columns (`creation_date`, `last_transaction_date`, `datetime`, `updated_on`). | `kotlin.time.Instant` / `LocalDate` via `@ColumnTypeConverters`. |
 
@@ -255,7 +256,7 @@ flowchart TD
 
 #### Interactions & Operations (`BlotterOperations` → `BlotterActionsBottomSheet`)
 - **Tap (`BlotterActionsBottomSheet`):** Merges Financisto's `TransactionInfoDialog`, Quick Action Grid, and Context Menu into one bottom sheet:
-  - **Top Header:** Transaction info (type/category, date/time, amount, status dot + label, account or from/to accounts with amounts, original currency amount, payee, project, location + resolved address, attributes, split breakdown, and note).
+  - **Top Header:** Transaction info (type/category, date/time, amount, status dot + label, account or from/to accounts with amounts, original currency amount, payee, project, attributes, split breakdown, and note).
   - **Actions:** `Edit`, `Duplicate`, `Save as template`, `Clear`, `Reconcile`, and `Delete`.
 - **Split-Child Redirect Rule:** In `BlotterOperations` (and Fintozzi's `BlotterRepository.getTransactionDetails`), if the tapped row is a split child (`parentId != null`), **all operations (Info, Edit, Delete, Duplicate, Clear, Reconcile) target the parent transaction**. Deleting a split child shows a warning that the parent transaction will be deleted.
 - **Inline Search:** Clicking the search icon reveals an inline search box that live-updates a `NOTE LIKE '%...%'` criterion in the blotter filter.
@@ -267,7 +268,7 @@ Supports combining AND criteria across:
 - **Account** (locked in Account Blotter mode).
 - **Currency** (`from_account_currency_id`).
 - **Category** (single category or subtree match).
-- **Payee**, **Project**, **Location** (each supports clear/minus button).
+- **Payee**, **Project** (each supports clear/minus button; legacy **Location** filter is dropped in Fintozzi).
 - **Note** (substring `LIKE`).
 - **Transaction Status** (`RS`/`PN`/`UR`/`CL`/`RC`).
 - **Sort Order:** Newer to Older (default, `datetime DESC`) vs Older to Newer (`datetime ASC`).
@@ -298,8 +299,7 @@ Supports combining AND criteria across:
 - **Template Name field:** Shown only when `type == TEMPLATE`.
 - **Scheduled Fields** (shown only when `type == SCHEDULED`): Recurrence picker (`RecurrenceActivity`), Notification options (`NotificationOptionsActivity`), and system attribute `Delete after expired` checkbox.
 - **Category Attributes Section:** Whenever a category is selected, dynamically renders input fields for all attributes attached to that category *and its ancestor categories* (Text, Number, List dropdown, Checkbox).
-- **Common Optional Fields** (visibility & ordering configurable in legacy prefs; in Fintozzi's [`TransactionEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditScreen.kt), **Payee, Location, and Project fields are automatically hidden when no selectable entities exist**):
-  - **Location** (selector with searchable picker).
+- **Common Optional Fields** (visibility & ordering configurable in legacy prefs; in Fintozzi's [`TransactionEditScreen.kt`](../app/src/main/java/dev/jmakovicka/fintozzi/ui/blotter/impl/TransactionEditScreen.kt), **Payee and Project fields are automatically hidden when no selectable entities exist**, and legacy **Location** is dropped):
   - **Note** (multi-line text).
   - **Project** (hidden when Split category is selected because each split carries its own project, or when no projects exist).
   - **Credit Card Payment checkbox (`isCCardPayment`):** *Dropped in Fintozzi* (only used by dropped credit card statements; column dropped from `Transaction` and ignored on legacy `.backup` import).
@@ -372,7 +372,7 @@ Accessed via **Menu → Entities** ([`MenuListItem.MenuEntities`](../../financis
 | **Attributes** | [`AttributeListActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/AttributeListActivity.java) | [`AttributeActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/AttributeActivity.java) | Reusable custom fields attached to categories. Fields: Name, Type (`TEXT = 1`, `NUMBER = 2`, `LIST = 3`, `CHECKBOX = 4`), Values (semicolon-separated list options for `LIST`, or `checked;unchecked` labels for `CHECKBOX`), Default Value (text or checkbox). |
 | **Payees** | [`PayeeListActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/PayeeListActivity.java) | [`PayeeActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/PayeeActivity.java) | Standard `MyEntityListActivity` (with live search filter & active/inactive visual state) + `MyEntityActivity` (Title + `isActive` checkbox). |
 | **Projects** | [`ProjectListActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/ProjectListActivity.java) | [`ProjectActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/ProjectActivity.java) | Same `MyEntityListActivity` / `MyEntityActivity` (Title + `isActive`). |
-| **Locations** | [`LocationsListActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/LocationsListActivity.java) | [`LocationActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/LocationActivity.java) | Same `MyEntityListActivity` / `MyEntityActivity` (Title + `isActive`; legacy GPS coordinates/resolvedAddress columns exist in DB and `.backup` for historical data). |
+| **Locations** | [`LocationsListActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/LocationsListActivity.java) | [`LocationActivity`](../../financisto/app/src/main/java/ru/orangesoftware/financisto/activity/LocationActivity.java) | **Dropped in Fintozzi** (legacy GPS coordinates/resolvedAddress were mostly unused and overlapped with Payees; discarded on `.backup` import). |
 
 ---
 
@@ -408,9 +408,8 @@ Accessed via **Menu → Entities** ([`MenuListItem.MenuEntities`](../../financis
 
 Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`LocalDate`, adjacency-list `Category`, and no `_id <= 0` sentinel rows**, the Fintozzi backup importer cannot blindly stream rows directly into SQLite as Financisto did. It MUST stage/transform entities as follows:
 
-1. **Skip Dropped/Unused Tables:** Ignore `sms_template`, `split`, and `ccard_closing_date`. Ignore any row with `_id <= 0`.
+1. **Skip Dropped/Unused Tables:** Ignore `locations`, `location`, `sms_template`, `split`, and `ccard_closing_date`. Ignore any row with `_id <= 0`.
 2. **Legacy Column & Enum Normalization** (from `DatabaseImport.cleanupValues` and `Backup.RESTORE_SCRIPTS`):
-   - `locations`: if `name` is present and `title` missing, copy `name` → `title`.
    - `attributes`: rename `name` → `title`.
    - `account`:
      - Legacy `type` in `{VISA, VISA_ELECTRON, MASTERCARD, MAESTRO, AMEX}` → set `type = "DEBIT_CARD"` (and populate `issuer` from legacy `card_issuer` only if `issuer` is blank; `card_issuer` itself is dropped).
@@ -420,12 +419,12 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
    - `category`:
      - Financisto exports `left` and `right` (nested set), **not** `parent_id`!
      - **Conversion algorithm:** Sort all imported categories by `left ASC`. Maintain a stack of active ancestor intervals `(id, right)`: while stack top has `top.right < curr.left`, pop. The stack top (if non-empty) is `curr.parentId`; push `(curr.id, curr.right)`. Assign sibling `sortOrder` sequentially.
-     - Preserve `last_location_id = 0` → `null`, `last_project_id = 0` → `null`.
+     - Preserve `last_project_id = 0` → `null`; discard legacy `last_location_id`.
    - `transactions`:
      - Map `is_template` (`0`/`1`/`2`) → `type: TransactionType` (`REGULAR`/`TEMPLATE`/`SCHEDULED`).
      - Normalize `isSplitParent` from actual split children (any transaction referenced by a child's `parentId` has `isSplitParent = true`, and childless transactions have `isSplitParent = false`, rather than trusting `category_id == -1` alone).
      - On export (`BackupSerializer`), emit transactions chronologically with each parent's split children immediately following their parent.
-     - Convert sentinel zeros to `null` for all nullable FKs: `to_account_id`, `category_id`, `project_id`, `location_id`, `payee_id`, `parent_id`, `original_currency_id`.
+     - Convert sentinel zeros to `null` for all nullable FKs: `to_account_id`, `category_id`, `project_id`, `payee_id`, `parent_id`, `original_currency_id` (and discard legacy `location_id`).
      - **Legacy split-template fix** (`20110903_0129_alter_template_splits.sql`): propagate parent's `type` (`TEMPLATE` / `SCHEDULED`) onto its split children (`parentId == parent.id`).
      - Map `updated_on` → `updateDatetime`.
    - `currency`:
@@ -438,8 +437,8 @@ Because Fintozzi uses Room 3 with **enforced Foreign Keys, Kotlin `Instant`/`Loc
 3. **Topological Insertion Order (for Room FK integrity):**
    Inside a single database transaction (after clearing existing tables in reverse order):
    1. `Currency`
-   2. `Location`, `Project`
-   3. `Category` (in `left ASC` order so every parent exists before its children; update `lastLocationId`/`lastProjectId` safely only if target ID exists)
+   2. `Project`
+   3. `Category` (in `left ASC` order so every parent exists before its children; update `lastProjectId` safely only if target ID exists)
    4. `Payee` (clear dangling `lastCategoryId` if missing)
    5. `Account` (clear dangling `lastCategoryId` if missing)
    6. `Attribute`

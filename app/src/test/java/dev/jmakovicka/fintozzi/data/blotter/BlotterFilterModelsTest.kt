@@ -5,7 +5,6 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.LocationId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -158,11 +157,10 @@ class BlotterFilterModelsTest {
             categoryIds = setOf(CategoryId(2)),
             payeeIds = setOf(PayeeId(3)),
             projectIds = setOf(ProjectId(4)),
-            locationIds = setOf(LocationId(5)),
             noteQuery = "trip",
             status = TransactionStatus.RECONCILED,
         )
-        assertEquals(9, full.activeCount)
+        assertEquals(8, full.activeCount)
         assertTrue(full.shouldExpandSplits)
     }
 }
