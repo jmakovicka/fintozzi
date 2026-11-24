@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +53,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -68,6 +65,7 @@ import dev.jmakovicka.fintozzi.db.dao.AttributeWithUsage
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
@@ -169,7 +167,12 @@ internal fun AttributeListScreenContent(
                     }
                 }
                 uiState.attributes.isEmpty() -> {
-                    EmptyAttributesState(modifier = Modifier.fillMaxSize())
+                    EmptyStatePlaceholder(
+                        icon = Icons.Default.Tune,
+                        title = stringResource(R.string.attribute_empty_title),
+                        subtitle = stringResource(R.string.attribute_empty_subtitle),
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
                 else -> {
                     LazyColumn(
@@ -518,35 +521,6 @@ private fun formatUsageSummary(
         }
     }
     return parts.takeIf(List<String>::isNotEmpty)?.joinToString(", ")
-}
-
-@Composable
-private fun EmptyAttributesState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Tune,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.attribute_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.attribute_empty_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
 }
 
 @Preview(showBackground = true)

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,7 +62,6 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -76,6 +74,7 @@ import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
@@ -243,15 +242,27 @@ internal fun ExchangeRateListScreenContent(
                     }
                 }
                 !uiState.hasEnoughCurrencies || fromCurrency == null || toCurrency == null -> {
-                    NotEnoughCurrenciesState(
-                        onManageCurrencies = onManageCurrencies,
+                    EmptyStatePlaceholder(
+                        icon = Icons.Default.CurrencyExchange,
+                        title = stringResource(R.string.exchange_rate_need_currencies_title),
+                        subtitle = stringResource(R.string.exchange_rate_need_currencies_subtitle),
                         modifier = Modifier.fillMaxSize(),
+                        action = {
+                            FilledTonalButton(onClick = onManageCurrencies) {
+                                Text(text = stringResource(R.string.exchange_rate_manage_currencies))
+                            }
+                        },
                     )
                 }
                 uiState.rates.isEmpty() -> {
-                    EmptyRatesForPairState(
-                        fromCode = fromCurrency.name,
-                        toCode = toCurrency.name,
+                    EmptyStatePlaceholder(
+                        icon = Icons.Default.CurrencyExchange,
+                        title = stringResource(R.string.exchange_rate_empty_title),
+                        subtitle = stringResource(
+                            R.string.exchange_rate_empty_subtitle,
+                            fromCurrency.name,
+                            toCurrency.name,
+                        ),
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -555,75 +566,6 @@ private fun ExchangeRateRow(
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun NotEnoughCurrenciesState(
-    onManageCurrencies: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.CurrencyExchange,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.exchange_rate_need_currencies_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.exchange_rate_need_currencies_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        FilledTonalButton(onClick = onManageCurrencies) {
-            Text(text = stringResource(R.string.exchange_rate_manage_currencies))
-        }
-    }
-}
-
-@Composable
-private fun EmptyRatesForPairState(
-    fromCode: String,
-    toCode: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.CurrencyExchange,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.exchange_rate_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.exchange_rate_empty_subtitle, fromCode, toCode),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
     }
 }
