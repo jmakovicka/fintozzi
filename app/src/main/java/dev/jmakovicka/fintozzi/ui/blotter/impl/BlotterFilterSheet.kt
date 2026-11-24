@@ -1,6 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +81,7 @@ import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.labelRes
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -336,7 +336,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     val noteSummary = draft.normalizedNoteQuery?.let {
         stringResource(R.string.blotter_filter_note_summary, it)
     }
-    val statusSummary = draft.status?.let { stringResource(it.labelRes()) }
+    val statusSummary = draft.status?.let { stringResource(it.statusLabelRes()) }
 
     Row(
         modifier = Modifier
@@ -1117,7 +1117,7 @@ private fun StatusPickerPage(
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Text(
-                    text = stringResource(status.labelRes()),
+                    text = stringResource(status.statusLabelRes()),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     ),
@@ -1166,15 +1166,6 @@ internal fun formatMultiSelectSummary(selectedNames: List<String>): String? = wh
         selectedNames.first(),
         selectedNames.size - 1,
     )
-}
-
-@StringRes
-internal fun TransactionStatus.labelRes(): Int = when (this) {
-    TransactionStatus.RESTORED -> R.string.transaction_status_restored
-    TransactionStatus.PENDING -> R.string.transaction_status_pending
-    TransactionStatus.UNRECONCILED -> R.string.transaction_status_unreconciled
-    TransactionStatus.CLEARED -> R.string.transaction_status_cleared
-    TransactionStatus.RECONCILED -> R.string.transaction_status_reconciled
 }
 
 private val previewFilterOptions = BlotterFilterOptions(

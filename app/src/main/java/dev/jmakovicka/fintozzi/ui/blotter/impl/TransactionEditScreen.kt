@@ -109,6 +109,7 @@ import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceFull
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -851,7 +852,7 @@ private fun StatusDateTimeHeaderRow(
                         .background(statusColor),
                 )
                 Text(
-                    text = stringResource(status.labelRes()),
+                    text = stringResource(status.statusLabelRes()),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -83,6 +83,7 @@ import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
 import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
@@ -365,7 +366,7 @@ internal fun StatusPickerSheet(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) {
                     Text(
-                        text = stringResource(status.labelRes()),
+                        text = stringResource(status.statusLabelRes()),
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }

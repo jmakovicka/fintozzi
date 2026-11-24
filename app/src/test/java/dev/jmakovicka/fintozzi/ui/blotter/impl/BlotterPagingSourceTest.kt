@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -173,7 +174,7 @@ class BlotterPagingSourceTest {
         val expenseUi = expenseEntry.toBlotterListItemUiModel(currencies, Locale.US)
         assertEquals("Wallet", expenseUi.accountTitle)
         assertEquals("Food (Bistro: Lunch)", expenseUi.title)
-        assertEquals(BlotterEntryKind.EXPENSE, expenseUi.kind)
+        assertEquals(TransactionEntryKind.EXPENSE, expenseUi.kind)
         assertEquals("-42.50 €", expenseUi.formattedAmount)
         assertEquals(BlotterAmountTone.NEGATIVE, expenseUi.amountTone)
         assertEquals("157.50 €", expenseUi.formattedBalance)
@@ -188,7 +189,7 @@ class BlotterPagingSourceTest {
             payeeTitle = "Supermarket",
         )
         val splitUi = splitEntry.toBlotterListItemUiModel(currencies, Locale.US)
-        assertEquals(BlotterEntryKind.SPLIT, splitUi.kind)
+        assertEquals(TransactionEntryKind.SPLIT, splitUi.kind)
         assertEquals("[Supermarket...] Monthly run", splitUi.title)
 
         val transferEntry = BlotterEntry(
@@ -212,7 +213,7 @@ class BlotterPagingSourceTest {
         val transferUi = transferEntry.toBlotterListItemUiModel(currencies, Locale.US)
         assertNull(transferUi.accountTitle)
         assertEquals("Checking » Savings", transferUi.title)
-        assertEquals(BlotterEntryKind.TRANSFER, transferUi.kind)
+        assertEquals(TransactionEntryKind.TRANSFER, transferUi.kind)
         assertEquals("200.00 €", transferUi.formattedAmount)
         assertEquals(BlotterAmountTone.TRANSFER, transferUi.amountTone)
         assertEquals("800.00 € » 1,200.00 €", transferUi.formattedBalance)
@@ -316,7 +317,7 @@ class BlotterPagingSourceTest {
             attributes = emptyList(),
         ).toTransactionInfoUiModel(currencies, Locale.US)
 
-        assertEquals(BlotterEntryKind.TRANSFER, transferInfo.kind)
+        assertEquals(TransactionEntryKind.TRANSFER, transferInfo.kind)
         assertNull(transferInfo.headerTitle)
         assertEquals("100.00 € » $108.50", transferInfo.formattedPrimaryAmount)
         assertEquals("Checking", transferInfo.fromAccountTitle)
@@ -379,7 +380,7 @@ class BlotterPagingSourceTest {
             attributes = emptyList(),
         ).toTransactionInfoUiModel(currencies, Locale.US)
 
-        assertEquals(BlotterEntryKind.SPLIT, splitInfo.kind)
+        assertEquals(TransactionEntryKind.SPLIT, splitInfo.kind)
         assertNull(splitInfo.headerTitle)
         assertEquals("-120.00 €", splitInfo.formattedPrimaryAmount)
         assertEquals(2, splitInfo.splits.size)

@@ -14,16 +14,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallSplit
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,18 +26,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
+import dev.jmakovicka.fintozzi.ui.common.TransactionInfoDetailRow
+import dev.jmakovicka.fintozzi.ui.common.TransactionKindIconBadge
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceFull
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
@@ -105,8 +100,8 @@ internal fun ScheduledActionsSheetContent(
     }
 
     val headline = when (details.kind) {
-        ScheduledEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
-        ScheduledEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        TransactionEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
+        TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
         else -> details.headerTitle ?: stringResource(R.string.blotter_transaction)
     }
 
@@ -135,7 +130,11 @@ internal fun ScheduledActionsSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ScheduledKindIconBadge(kind = details.kind)
+                TransactionKindIconBadge(
+                    kind = details.kind,
+                    containerColor = details.kind.iconColor().copy(alpha = 0.14f),
+                    iconSize = 22.dp,
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -209,11 +208,13 @@ internal fun ScheduledActionsSheetContent(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ScheduledDetailRow(
+                    TransactionInfoDetailRow(
                         label = stringResource(R.string.scheduled_detail_recurrence),
                         value = recurrenceSummary,
+                        isTabularValue = true,
+                        maxValueLines = Int.MAX_VALUE,
                     )
-                    ScheduledDetailRow(
+                    TransactionInfoDetailRow(
                         label = stringResource(R.string.scheduled_detail_next_occurrence),
                         value = nextOccurrenceText,
                         valueColor = if (details.isUpcoming) {
@@ -221,8 +222,9 @@ internal fun ScheduledActionsSheetContent(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        isTabularValue = true,
                     )
-                    ScheduledDetailRow(
+                    TransactionInfoDetailRow(
                         label = stringResource(R.string.scheduled_detail_notifications),
                         value = stringResource(
                             if (details.isNotificationsEnabled) {
@@ -235,54 +237,58 @@ internal fun ScheduledActionsSheetContent(
                     if (details.isTransfer) {
                         details.fromAccountTitle?.let { fromTitle ->
                             val value = details.formattedFromAmount?.let { "$fromTitle ($it)" } ?: fromTitle
-                            ScheduledDetailRow(
+                            TransactionInfoDetailRow(
                                 label = stringResource(R.string.blotter_info_account_from),
                                 value = value,
+                                isTabularValue = true,
                             )
                         }
                         details.toAccountTitle?.let { toTitle ->
                             val value = details.formattedToAmount?.let { "$toTitle ($it)" } ?: toTitle
-                            ScheduledDetailRow(
+                            TransactionInfoDetailRow(
                                 label = stringResource(R.string.blotter_info_account_to),
                                 value = value,
+                                isTabularValue = true,
                             )
                         }
                     } else {
                         details.fromAccountTitle?.let { accountTitle ->
-                            ScheduledDetailRow(
+                            TransactionInfoDetailRow(
                                 label = stringResource(R.string.blotter_info_account),
                                 value = accountTitle,
                             )
                         }
                     }
                     details.formattedOriginalAmount?.let { origAmount ->
-                        ScheduledDetailRow(
+                        TransactionInfoDetailRow(
                             label = stringResource(R.string.blotter_info_original_amount),
                             value = origAmount,
+                            isTabularValue = true,
                         )
                     }
                     details.categoryTitle?.let { cat ->
-                        ScheduledDetailRow(
+                        TransactionInfoDetailRow(
                             label = stringResource(R.string.blotter_info_category),
                             value = cat,
                         )
                     }
                     details.payeeTitle?.let { payee ->
-                        ScheduledDetailRow(
+                        TransactionInfoDetailRow(
                             label = stringResource(R.string.blotter_info_payee),
                             value = payee,
                         )
                     }
                     details.projectTitle?.let { project ->
-                        ScheduledDetailRow(
+                        TransactionInfoDetailRow(
                             label = stringResource(R.string.blotter_info_project),
                             value = project,
                         )
                     }
                     details.note?.let { note ->
-                        ScheduledDetailRow(
+                        TransactionInfoDetailRow(
                             label = stringResource(R.string.blotter_info_note),
                             value = note,
+                            maxValueLines = Int.MAX_VALUE,
                         )
                     }
                     if (details.splits.isNotEmpty()) {
@@ -302,10 +308,11 @@ internal fun ScheduledActionsSheetContent(
                             } else {
                                 amountColor(split.amountSign)
                             }
-                            ScheduledDetailRow(
+                            TransactionInfoDetailRow(
                                 label = split.title.ifBlank { stringResource(R.string.blotter_no_category) },
                                 value = split.formattedAmount,
                                 valueColor = splitColor,
+                                isTabularValue = true,
                             )
                         }
                     }
@@ -341,63 +348,6 @@ internal fun ScheduledActionsSheetContent(
             labelRes = R.string.blotter_action_delete,
             isDestructive = true,
             onClick = { onActionClick(ScheduledQuickAction.DELETE) },
-        )
-    }
-}
-
-@Composable
-private fun ScheduledKindIconBadge(kind: ScheduledEntryKind) {
-    val colors = LocalFintozziColors.current
-    val (icon, tint) = when (kind) {
-        ScheduledEntryKind.INCOME -> Icons.Default.ArrowUpward to colors.positiveAmount
-        ScheduledEntryKind.EXPENSE -> Icons.Default.ArrowDownward to colors.negativeAmount
-        ScheduledEntryKind.TRANSFER -> Icons.Default.SwapHoriz to colors.transferAmount
-        ScheduledEntryKind.SPLIT -> Icons.AutoMirrored.Filled.CallSplit to colors.splitIndicator
-        ScheduledEntryKind.NEUTRAL -> Icons.AutoMirrored.Filled.ReceiptLong to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(22.dp),
-        )
-    }
-}
-
-@Composable
-private fun ScheduledDetailRow(
-    label: String,
-    value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.42f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
-                fontFeatureSettings = "tnum",
-            ),
-            color = valueColor,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.58f),
         )
     }
 }

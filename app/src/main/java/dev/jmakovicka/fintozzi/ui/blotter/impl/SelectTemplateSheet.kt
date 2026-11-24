@@ -50,6 +50,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 
@@ -229,12 +230,12 @@ private fun BlotterTemplateRow(
     onEditClick: () -> Unit,
 ) {
     val fallbackName = when (template.kind) {
-        BlotterEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
-        BlotterEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        TransactionEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
+        TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
         else -> stringResource(R.string.blotter_transaction)
     }
     val displayTitle = template.name.ifBlank { fallbackName }
-    val kindColor = entryKindIconColor(template.kind)
+    val kindColor = template.kind.iconColor()
     val kindIcon = template.kind.icon() ?: Icons.Default.Bookmarks
 
     Row(
@@ -313,7 +314,7 @@ private val previewTemplates = listOf(
         id = TransactionId(1),
         name = "Monthly Rent",
         subtitle = "Main Checking · Housing · Landlord",
-        kind = BlotterEntryKind.EXPENSE,
+        kind = TransactionEntryKind.EXPENSE,
         formattedAmount = "-1 200.00 €",
         amountTone = BlotterAmountTone.NEGATIVE,
         isZeroAmount = false,
@@ -323,7 +324,7 @@ private val previewTemplates = listOf(
         id = TransactionId(2),
         name = "Weekly Groceries",
         subtitle = "Main Checking · Groceries",
-        kind = BlotterEntryKind.EXPENSE,
+        kind = TransactionEntryKind.EXPENSE,
         formattedAmount = "0.00 €",
         amountTone = BlotterAmountTone.ZERO,
         isZeroAmount = true,
@@ -333,7 +334,7 @@ private val previewTemplates = listOf(
         id = TransactionId(3),
         name = "Savings Transfer",
         subtitle = "Main Checking → Savings",
-        kind = BlotterEntryKind.TRANSFER,
+        kind = TransactionEntryKind.TRANSFER,
         formattedAmount = "500.00 €",
         amountTone = BlotterAmountTone.TRANSFER,
         isZeroAmount = false,
@@ -343,7 +344,7 @@ private val previewTemplates = listOf(
         id = TransactionId(4),
         name = "Monthly Paycheck",
         subtitle = "Main Checking · Salary · Acme Corp",
-        kind = BlotterEntryKind.INCOME,
+        kind = TransactionEntryKind.INCOME,
         formattedAmount = "+3 500.00 €",
         amountTone = BlotterAmountTone.POSITIVE,
         isZeroAmount = false,

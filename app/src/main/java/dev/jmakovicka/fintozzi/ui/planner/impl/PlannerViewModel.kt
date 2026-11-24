@@ -134,7 +134,7 @@ internal class PlannerViewModel @Inject constructor(
                             currency = home.currency,
                             addPlus = true,
                         ),
-                        sign = amountSignOf(home.amount),
+                        sign = AmountSign.of(home.amount),
                     )
                     is HomeTotalSummary.MissingExchangeRates -> PlannerTotalUiModel.MissingRate
                     HomeTotalSummary.Unavailable -> null
@@ -159,12 +159,6 @@ internal class PlannerViewModel @Inject constructor(
         selectedPeriod.value = period
         plannerFilterStore.save(period)
     }
-}
-
-private fun amountSignOf(amount: Long): AmountSign = when {
-    amount > 0L -> AmountSign.POSITIVE
-    amount < 0L -> AmountSign.NEGATIVE
-    else -> AmountSign.ZERO
 }
 
 private fun PlannedTransaction.toUiModel(
@@ -213,7 +207,7 @@ private fun PlannedTransaction.toUiModel(
         accountTitle = if (isTransfer) null else entry.fromAccount.title,
         title = title,
         formattedAmount = formattedAmount,
-        amountSign = if (isTransfer) AmountSign.ZERO else amountSignOf(tx.fromAmount),
+        amountSign = if (isTransfer) AmountSign.ZERO else AmountSign.of(tx.fromAmount),
         plannedDatetime = plannedDatetime,
         status = tx.status,
     )

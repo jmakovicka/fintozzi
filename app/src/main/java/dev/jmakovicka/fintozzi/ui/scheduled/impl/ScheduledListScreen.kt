@@ -22,10 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Repeat
@@ -79,6 +76,7 @@ import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceShort
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -386,10 +384,10 @@ private fun ScheduledListRow(
     val hasExplicitTitle = item.title.isNotEmpty()
     val displayTitle = when {
         hasExplicitTitle -> item.title
-        item.kind == ScheduledEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        item.kind == TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
         else -> stringResource(R.string.blotter_no_category)
     }
-    val titleColor = if (hasExplicitTitle || item.kind == ScheduledEntryKind.SPLIT) {
+    val titleColor = if (hasExplicitTitle || item.kind == TransactionEntryKind.SPLIT) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -478,18 +476,12 @@ private fun ScheduledListRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                val (icon, iconTint) = when (item.kind) {
-                    ScheduledEntryKind.INCOME -> Icons.Default.ArrowUpward to LocalFintozziColors.current.positiveAmount
-                    ScheduledEntryKind.EXPENSE -> Icons.Default.ArrowDownward to LocalFintozziColors.current.negativeAmount
-                    ScheduledEntryKind.TRANSFER -> Icons.Default.SwapHoriz to LocalFintozziColors.current.transferAmount
-                    ScheduledEntryKind.SPLIT -> Icons.AutoMirrored.Filled.CallSplit to LocalFintozziColors.current.splitIndicator
-                    ScheduledEntryKind.NEUTRAL -> null to MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                val icon = item.kind.icon()
                 if (icon != null) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = iconTint,
+                        tint = item.kind.iconColor(),
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -557,7 +549,7 @@ private fun ScheduledListScreenPreview() {
     val sampleItems = listOf(
         ScheduledListItemUiModel(
             id = TransactionId(1L),
-            kind = ScheduledEntryKind.EXPENSE,
+            kind = TransactionEntryKind.EXPENSE,
             accountTitle = "Main Checking",
             title = "Rent (Landlord Co: Apartment)",
             formattedAmount = "-1,200.00 €",
@@ -579,7 +571,7 @@ private fun ScheduledListScreenPreview() {
         ),
         ScheduledListItemUiModel(
             id = TransactionId(2L),
-            kind = ScheduledEntryKind.TRANSFER,
+            kind = TransactionEntryKind.TRANSFER,
             accountTitle = null,
             title = "Main Checking » Savings",
             formattedAmount = "500.00 €",
@@ -601,7 +593,7 @@ private fun ScheduledListScreenPreview() {
         ),
         ScheduledListItemUiModel(
             id = TransactionId(3L),
-            kind = ScheduledEntryKind.INCOME,
+            kind = TransactionEntryKind.INCOME,
             accountTitle = "Main Checking",
             title = "Bonus (Acme Corp)",
             formattedAmount = "+850.00 €",

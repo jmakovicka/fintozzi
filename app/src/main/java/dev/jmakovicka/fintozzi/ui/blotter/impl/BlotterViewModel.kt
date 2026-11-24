@@ -42,6 +42,7 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,14 +69,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal enum class BlotterEntryKind {
-    INCOME,
-    EXPENSE,
-    TRANSFER,
-    SPLIT,
-    NEUTRAL,
-}
-
 internal enum class BlotterAmountTone {
     POSITIVE,
     NEGATIVE,
@@ -95,7 +88,7 @@ internal data class BlotterListItemUiModel(
     val id: TransactionId,
     val accountTitle: String?,
     val title: String,
-    val kind: BlotterEntryKind,
+    val kind: TransactionEntryKind,
     val status: TransactionStatus,
     val datetime: Instant,
     val formattedAmount: String,
@@ -122,7 +115,7 @@ internal data class BlotterSplitInfoUiModel(
 
 internal data class BlotterTransactionInfoUiModel(
     val id: TransactionId,
-    val kind: BlotterEntryKind,
+    val kind: TransactionEntryKind,
     val status: TransactionStatus,
     val datetime: Instant,
     val headerTitle: String?,
@@ -145,7 +138,7 @@ internal data class BlotterTemplateUiModel(
     val id: TransactionId,
     val name: String,
     val subtitle: String?,
-    val kind: BlotterEntryKind,
+    val kind: TransactionEntryKind,
     val formattedAmount: String,
     val amountTone: BlotterAmountTone,
     val isZeroAmount: Boolean,
@@ -742,7 +735,7 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
                 fromAccountTitle = fromAccount.title,
                 toAccountTitle = toAccountRef.title,
             ),
-            kind = BlotterEntryKind.TRANSFER,
+            kind = TransactionEntryKind.TRANSFER,
             status = tx.status,
             datetime = tx.datetime,
             formattedAmount = BlotterFormatting.formatTransferAmount(
@@ -764,14 +757,12 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
     }
 
     val originalCurrency = tx.originalCurrencyId?.let { currencies[it] }
-    val kind = when {
-        tx.isSplitParent -> BlotterEntryKind.SPLIT
-        tx.fromAmount > 0L -> BlotterEntryKind.INCOME
-        tx.fromAmount < 0L -> BlotterEntryKind.EXPENSE
-        category?.type == CategoryType.INCOME -> BlotterEntryKind.INCOME
-        category?.type == CategoryType.EXPENSE -> BlotterEntryKind.EXPENSE
-        else -> BlotterEntryKind.NEUTRAL
-    }
+    val kind = TransactionEntryKind.of(
+        isTransfer = false,
+        isSplitParent = tx.isSplitParent,
+        fromAmount = tx.fromAmount,
+        categoryType = category?.type,
+    )
 
     val title = if (tx.isSplitParent) {
         BlotterFormatting.formatSplitTitle(
@@ -814,7 +805,7 @@ internal fun BlotterListItemUiModel.toPlaceholderTransactionInfoUiModel(): Blott
         status = status,
         datetime = datetime,
         headerTitle = when (kind) {
-            BlotterEntryKind.TRANSFER, BlotterEntryKind.SPLIT -> null
+            TransactionEntryKind.TRANSFER, TransactionEntryKind.SPLIT -> null
             else -> title.takeIf(String::isNotEmpty)
         },
         formattedPrimaryAmount = formattedAmount,
@@ -858,7 +849,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         val toCurrency = currencies[toAccountRef.currencyId]
         return BlotterTransactionInfoUiModel(
             id = tx.id,
-            kind = BlotterEntryKind.TRANSFER,
+            kind = TransactionEntryKind.TRANSFER,
             status = tx.status,
             datetime = tx.datetime,
             headerTitle = null,
@@ -893,14 +884,12 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
     }
 
     val originalCurrency = tx.originalCurrencyId?.let { currencies[it] }
-    val kind = when {
-        tx.isSplitParent -> BlotterEntryKind.SPLIT
-        tx.fromAmount > 0L -> BlotterEntryKind.INCOME
-        tx.fromAmount < 0L -> BlotterEntryKind.EXPENSE
-        entry.category?.type == CategoryType.INCOME -> BlotterEntryKind.INCOME
-        entry.category?.type == CategoryType.EXPENSE -> BlotterEntryKind.EXPENSE
-        else -> BlotterEntryKind.NEUTRAL
-    }
+    val kind = TransactionEntryKind.of(
+        isTransfer = false,
+        isSplitParent = tx.isSplitParent,
+        fromAmount = tx.fromAmount,
+        categoryType = entry.category?.type,
+    )
 
     val mappedSplits = splits.map { splitEntry ->
         val splitTx = splitEntry.transaction

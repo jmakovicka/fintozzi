@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,17 +33,9 @@ import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal enum class ScheduledEntryKind {
-    INCOME,
-    EXPENSE,
-    TRANSFER,
-    SPLIT,
-    NEUTRAL,
-}
-
 internal data class ScheduledListItemUiModel(
     val id: TransactionId,
-    val kind: ScheduledEntryKind,
+    val kind: TransactionEntryKind,
     val accountTitle: String?,
     val title: String,
     val formattedAmount: String,
@@ -67,7 +60,7 @@ internal data class ScheduledSplitInfoUiModel(
 
 internal data class ScheduledTransactionDetailsUiModel(
     val id: TransactionId,
-    val kind: ScheduledEntryKind,
+    val kind: TransactionEntryKind,
     val headerTitle: String?,
     val formattedPrimaryAmount: String,
     val amountSign: AmountSign,
@@ -235,19 +228,12 @@ private fun BlotterEntry.toScheduledListItem(
     val toCurrency = toAccount?.let { currenciesById[it.currencyId] }
     val origCurrency = tx.originalCurrencyId?.let { currenciesById[it] }
 
-    val kind = when {
-        isTransfer -> ScheduledEntryKind.TRANSFER
-        isSplit -> ScheduledEntryKind.SPLIT
-        tx.fromAmount > 0L -> ScheduledEntryKind.INCOME
-        tx.fromAmount < 0L -> ScheduledEntryKind.EXPENSE
-        else -> ScheduledEntryKind.NEUTRAL
-    }
-
-    val amountSign = when {
-        tx.fromAmount > 0L -> AmountSign.POSITIVE
-        tx.fromAmount < 0L -> AmountSign.NEGATIVE
-        else -> AmountSign.ZERO
-    }
+    val kind = TransactionEntryKind.of(
+        isTransfer = isTransfer,
+        isSplitParent = isSplit,
+        fromAmount = tx.fromAmount,
+    )
+    val amountSign = AmountSign.of(tx.fromAmount)
 
     val title = when {
         isTransfer -> BlotterFormatting.formatTransferTitle(fromAccount.title, toAccount.title)
@@ -322,19 +308,12 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
     val toCurrency = entry.toAccount?.let { currenciesById[it.currencyId] }
     val origCurrency = tx.originalCurrencyId?.let { currenciesById[it] }
 
-    val kind = when {
-        isTransfer -> ScheduledEntryKind.TRANSFER
-        isSplit -> ScheduledEntryKind.SPLIT
-        tx.fromAmount > 0L -> ScheduledEntryKind.INCOME
-        tx.fromAmount < 0L -> ScheduledEntryKind.EXPENSE
-        else -> ScheduledEntryKind.NEUTRAL
-    }
-
-    val amountSign = when {
-        tx.fromAmount > 0L -> AmountSign.POSITIVE
-        tx.fromAmount < 0L -> AmountSign.NEGATIVE
-        else -> AmountSign.ZERO
-    }
+    val kind = TransactionEntryKind.of(
+        isTransfer = isTransfer,
+        isSplitParent = isSplit,
+        fromAmount = tx.fromAmount,
+    )
+    val amountSign = AmountSign.of(tx.fromAmount)
 
     val headerTitle = when {
         isTransfer -> BlotterFormatting.formatTransferTitle(entry.fromAccount.title, entry.toAccount.title)
@@ -398,11 +377,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
             id = splitTx.id,
             title = splitTitle,
             formattedAmount = splitAmount,
-            amountSign = when {
-                splitTx.fromAmount > 0L -> AmountSign.POSITIVE
-                splitTx.fromAmount < 0L -> AmountSign.NEGATIVE
-                else -> AmountSign.ZERO
-            },
+            amountSign = AmountSign.of(splitTx.fromAmount),
             isTransfer = splitIsTransfer,
         )
     }

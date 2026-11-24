@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +42,11 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
+import dev.jmakovicka.fintozzi.ui.common.TransactionInfoDetailRow
+import dev.jmakovicka.fintozzi.ui.common.TransactionKindIconBadge
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -96,8 +97,8 @@ internal fun BlotterActionsSheetContent(
     val isFuture = transaction.datetime > now
 
     val headline = when (transaction.kind) {
-        BlotterEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
-        BlotterEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        TransactionEntryKind.TRANSFER -> stringResource(R.string.blotter_transfer)
+        TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
         else -> transaction.headerTitle ?: stringResource(R.string.blotter_transaction)
     }
 
@@ -129,7 +130,7 @@ internal fun BlotterActionsSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                BlotterKindIconBadge(kind = transaction.kind)
+                TransactionKindIconBadge(kind = transaction.kind)
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -182,7 +183,7 @@ internal fun BlotterActionsSheetContent(
                                 .background(transaction.status.indicatorColor()),
                         )
                         Text(
-                            text = stringResource(transaction.status.labelRes()),
+                            text = stringResource(transaction.status.statusLabelRes()),
                             style = MaterialTheme.typography.bodySmall.increaseFontSize(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -205,7 +206,7 @@ internal fun BlotterActionsSheetContent(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (transaction.kind == BlotterEntryKind.TRANSFER) {
+                        if (transaction.kind == TransactionEntryKind.TRANSFER) {
                             transaction.fromAccountTitle?.let { accountTitle ->
                                 TransactionInfoDetailRow(
                                     label = stringResource(R.string.blotter_info_account_from),
@@ -392,82 +393,6 @@ internal fun BlotterActionsSheetContent(
     }
 }
 
-@Composable
-private fun BlotterKindIconBadge(
-    kind: BlotterEntryKind,
-    modifier: Modifier = Modifier,
-) {
-    val icon = kind.icon() ?: Icons.AutoMirrored.Filled.ReceiptLong
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = entryKindIconColor(kind),
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun TransactionInfoDetailRow(
-    label: String,
-    value: String,
-    trailingAmount: String? = null,
-    trailingAmountColor: Color = MaterialTheme.colorScheme.onSurface,
-    isTabularValue: Boolean = false,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = if (isTabularValue) "tnum" else null,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                modifier = if (trailingAmount != null) Modifier.weight(1f, fill = false) else Modifier,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (trailingAmount != null) {
-                Text(
-                    text = trailingAmount,
-                    style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = trailingAmountColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-    }
-}
-
 private val previewActionsNow = Instant.fromEpochMilliseconds(1_763_700_000_000L)
 private val previewExpenseDatetime = Instant.fromEpochMilliseconds(1_763_683_200_000L)
 private val previewTransferDatetime = Instant.fromEpochMilliseconds(1_763_650_000_000L)
@@ -481,7 +406,7 @@ private fun BlotterActionsSheetExpensePreview() {
             BlotterActionsSheetContent(
                 transaction = BlotterTransactionInfoUiModel(
                     id = TransactionId(6),
-                    kind = BlotterEntryKind.EXPENSE,
+                    kind = TransactionEntryKind.EXPENSE,
                     status = TransactionStatus.CLEARED,
                     datetime = previewExpenseDatetime,
                     headerTitle = "Dining",
@@ -514,7 +439,7 @@ private fun BlotterActionsSheetTransferPreview() {
             BlotterActionsSheetContent(
                 transaction = BlotterTransactionInfoUiModel(
                     id = TransactionId(3),
-                    kind = BlotterEntryKind.TRANSFER,
+                    kind = TransactionEntryKind.TRANSFER,
                     status = TransactionStatus.RECONCILED,
                     datetime = previewTransferDatetime,
                     headerTitle = null,
@@ -541,7 +466,7 @@ private fun BlotterActionsSheetSplitPreview() {
             BlotterActionsSheetContent(
                 transaction = BlotterTransactionInfoUiModel(
                     id = TransactionId(4),
-                    kind = BlotterEntryKind.SPLIT,
+                    kind = TransactionEntryKind.SPLIT,
                     status = TransactionStatus.UNRECONCILED,
                     datetime = previewSplitDatetime,
                     headerTitle = null,

@@ -28,11 +28,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
@@ -82,7 +79,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -115,9 +111,11 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -316,11 +314,11 @@ internal fun BlotterScreen(
 
     pendingDeleteTransaction?.let { txToDelete ->
         val titleRes = when (txToDelete.kind) {
-            BlotterEntryKind.TRANSFER -> R.string.blotter_delete_transfer_confirm_title
-            BlotterEntryKind.SPLIT -> R.string.blotter_delete_split_confirm_title
+            TransactionEntryKind.TRANSFER -> R.string.blotter_delete_transfer_confirm_title
+            TransactionEntryKind.SPLIT -> R.string.blotter_delete_split_confirm_title
             else -> R.string.blotter_delete_confirm_title
         }
-        val messageRes = if (txToDelete.kind == BlotterEntryKind.SPLIT) {
+        val messageRes = if (txToDelete.kind == TransactionEntryKind.SPLIT) {
             R.string.blotter_delete_split_confirm_message
         } else {
             R.string.blotter_delete_confirm_message
@@ -508,7 +506,7 @@ internal fun suggestTemplateName(
 ): String {
     transaction.note?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
     transaction.payeeTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
-    if (transaction.kind == BlotterEntryKind.TRANSFER) {
+    if (transaction.kind == TransactionEntryKind.TRANSFER) {
         val from = transaction.fromAccountTitle?.trim().orEmpty()
         val to = transaction.toAccountTitle?.trim().orEmpty()
         if (from.isNotEmpty() && to.isNotEmpty()) {
@@ -518,8 +516,8 @@ internal fun suggestTemplateName(
     transaction.categoryTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
     transaction.headerTitle?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
     return when (transaction.kind) {
-        BlotterEntryKind.TRANSFER -> transferFallback
-        BlotterEntryKind.SPLIT -> splitFallback
+        TransactionEntryKind.TRANSFER -> transferFallback
+        TransactionEntryKind.SPLIT -> splitFallback
         else -> transactionFallback
     }
 }
@@ -1083,7 +1081,7 @@ internal fun ActiveFilterChipRow(
             add(
                 ActiveFilterChipModel(
                     key = "status",
-                    label = stringResource(status.labelRes()),
+                    label = stringResource(status.statusLabelRes()),
                     page = BlotterFilterPage.STATUS,
                     onRemove = { onUpdateFilter(filter.copy(status = null)) },
                 ),
@@ -1186,10 +1184,10 @@ private fun BlotterListRow(
     val hasExplicitTitle = item.title.isNotEmpty()
     val displayTitle = when {
         hasExplicitTitle -> item.title
-        item.kind == BlotterEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
+        item.kind == TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
         else -> stringResource(R.string.blotter_no_category)
     }
-    val titleColor = if (hasExplicitTitle || item.kind == BlotterEntryKind.SPLIT) {
+    val titleColor = if (hasExplicitTitle || item.kind == TransactionEntryKind.SPLIT) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -1285,7 +1283,7 @@ private fun BlotterListRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = entryKindIconColor(item.kind),
+                        tint = item.kind.iconColor(),
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -1457,23 +1455,6 @@ internal fun blotterAmountColor(tone: BlotterAmountTone): Color = when (tone) {
     BlotterAmountTone.TRANSFER -> LocalFintozziColors.current.transferAmount
 }
 
-@Composable
-internal fun entryKindIconColor(kind: BlotterEntryKind): Color = when (kind) {
-    BlotterEntryKind.INCOME -> LocalFintozziColors.current.positiveAmount
-    BlotterEntryKind.EXPENSE -> LocalFintozziColors.current.negativeAmount
-    BlotterEntryKind.TRANSFER -> LocalFintozziColors.current.transferAmount
-    BlotterEntryKind.SPLIT -> LocalFintozziColors.current.splitIndicator
-    BlotterEntryKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-internal fun BlotterEntryKind.icon(): ImageVector? = when (this) {
-    BlotterEntryKind.INCOME -> Icons.Default.ArrowUpward
-    BlotterEntryKind.EXPENSE -> Icons.Default.ArrowDownward
-    BlotterEntryKind.TRANSFER -> Icons.Default.SwapHoriz
-    BlotterEntryKind.SPLIT -> Icons.AutoMirrored.Filled.CallSplit
-    BlotterEntryKind.NEUTRAL -> null
-}
-
 internal fun formatBlotterDateTime(instant: Instant, formatter: DateTimeFormatter): String {
     val javaInstant = java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds())
     return formatter.format(javaInstant)
@@ -1486,7 +1467,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(1),
         accountTitle = "Main Checking",
         title = "Rent (Landlord Co: December rent)",
-        kind = BlotterEntryKind.EXPENSE,
+        kind = TransactionEntryKind.EXPENSE,
         status = TransactionStatus.PENDING,
         datetime = Instant.fromEpochMilliseconds(1_764_564_000_000L),
         formattedAmount = "-1,200.00 €",
@@ -1497,7 +1478,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(2),
         accountTitle = "Wallet",
         title = "Groceries (Fresh Market: Weekly basket)",
-        kind = BlotterEntryKind.EXPENSE,
+        kind = TransactionEntryKind.EXPENSE,
         status = TransactionStatus.UNRECONCILED,
         datetime = Instant.fromEpochMilliseconds(1_763_683_200_000L),
         formattedAmount = "-48.90 €",
@@ -1508,7 +1489,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(3),
         accountTitle = null,
         title = "Main Checking » Travel Credit Card",
-        kind = BlotterEntryKind.TRANSFER,
+        kind = TransactionEntryKind.TRANSFER,
         status = TransactionStatus.CLEARED,
         datetime = Instant.fromEpochMilliseconds(1_763_650_000_000L),
         formattedAmount = "350.00 €",
@@ -1519,7 +1500,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(4),
         accountTitle = "Main Checking",
         title = "[Superstore...] Household & garden",
-        kind = BlotterEntryKind.SPLIT,
+        kind = TransactionEntryKind.SPLIT,
         status = TransactionStatus.RECONCILED,
         datetime = Instant.fromEpochMilliseconds(1_763_596_800_000L),
         formattedAmount = "-126.40 €",
@@ -1530,7 +1511,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(5),
         accountTitle = "Main Checking",
         title = "Salary (Acme Corp)",
-        kind = BlotterEntryKind.INCOME,
+        kind = TransactionEntryKind.INCOME,
         status = TransactionStatus.RECONCILED,
         datetime = Instant.fromEpochMilliseconds(1_763_510_400_000L),
         formattedAmount = "+3,400.00 €",
@@ -1541,7 +1522,7 @@ private val previewBlotterItems = listOf(
         id = TransactionId(6),
         accountTitle = "Travel Credit Card",
         title = "Dining (Airport Cafe)",
-        kind = BlotterEntryKind.EXPENSE,
+        kind = TransactionEntryKind.EXPENSE,
         status = TransactionStatus.RESTORED,
         datetime = Instant.fromEpochMilliseconds(1_763_424_000_000L),
         formattedAmount = "-$18.50 (-17.10 €)",
