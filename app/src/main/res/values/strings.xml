@@ -246,7 +246,7 @@
     <string name="menu_preferences_title">Preferences</string>
     <string name="menu_preferences_description">Application settings</string>
     <string name="menu_entities_title">Entities</string>
-    <string name="menu_entities_description">Accounts, categories, payees, etc.</string>
+    <string name="menu_entities_description">Currencies, categories, payees, etc.</string>
     <string name="menu_backup_title">Backup database</string>
     <string name="menu_backup_description">Save database to external storage</string>
     <string name="menu_restore_title">Restore database</string>
@@ -495,4 +495,22 @@
         <item quantity="one">%1$d transaction</item>
         <item quantity="other">%1$d transactions</item>
     </plurals>
+
+    <!-- Entities submenu screen -->
+    <string name="entities_title">Entities</string>
+    <string name="entities_navigate_back">Back</string>
+    <string name="entity_currencies_title">Currencies</string>
+    <string name="entity_currencies_description">Manage currencies, symbols, and home currency</string>
+    <string name="entity_exchange_rates_title">Exchange rates</string>
+    <string name="entity_exchange_rates_description">View and edit historical currency conversion rates</string>
+    <string name="entity_categories_title">Categories</string>
+    <string name="entity_categories_description">Organize income and expense categories</string>
+    <string name="entity_attributes_title">Attributes</string>
+    <string name="entity_attributes_description">Custom fields attached to categories</string>
+    <string name="entity_payees_title">Payees</string>
+    <string name="entity_payees_description">People and merchants you transact with</string>
+    <string name="entity_projects_title">Projects</string>
+    <string name="entity_projects_description">Group transactions by project or goal</string>
+    <string name="entity_locations_title">Locations</string>
+    <string name="entity_locations_description">Places where transactions occur</string>
 </resources>
