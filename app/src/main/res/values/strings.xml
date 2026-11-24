@@ -592,4 +592,28 @@
     <string name="exchange_rate_edit_overwrite_hint">An existing rate on this date will be replaced.</string>
     <string name="exchange_rate_edit_preview_label">Conversion preview</string>
     <string name="exchange_rate_edit_calculator">Calculator</string>
+
+    <!-- Preferences screen -->
+    <string name="preferences_title">Preferences</string>
+    <string name="preferences_navigate_back">Back</string>
+    <string name="preferences_section_database_backup">Database Backup</string>
+    <string name="preferences_backup_folder_title">Backup folder</string>
+    <string name="preferences_backup_folder_summary">Select folder for database backups</string>
+    <string name="preferences_auto_backup_reminder_title">Remind about auto-backup</string>
+    <string name="preferences_auto_backup_reminder_summary">Remind if auto-backup has not been enabled</string>
+    <string name="preferences_auto_backup_enabled_title">Enable auto-backup</string>
+    <string name="preferences_auto_backup_enabled_summary">Back up database daily at the scheduled time</string>
+    <string name="preferences_auto_backup_time_title">Auto-backup time</string>
+    <string name="preferences_auto_backup_time_summary">Daily backup at 06:00</string>
+    <string name="preferences_auto_backup_warning_title">Notify about failures</string>
+    <string name="preferences_auto_backup_warning_summary">Notify if the last auto-backup failed</string>
+    <string name="preferences_backup_placeholder">Database backup settings are not implemented yet.</string>
+    <string name="preferences_section_exchange_rates">Exchange Rates</string>
+    <string name="preferences_exchange_rate_provider_title">Exchange rate provider</string>
+    <string name="preferences_exchange_rate_provider_picker_title">Exchange rate provider</string>
+    <string name="preferences_exchange_rate_provider_summary">%1$s · %2$s</string>
+    <string name="preferences_provider_free_currency_name">FreeCurrency</string>
+    <string name="preferences_provider_free_currency_description">freecurrencyrates.com</string>
+    <string name="preferences_provider_frankfurter_name">Frankfurter</string>
+    <string name="preferences_provider_frankfurter_description">ECB rates · api.frankfurter.dev</string>
 </resources>

@@ -101,6 +101,7 @@ internal enum class MenuItem(
 
 @Composable
 internal fun MenuScreen(
+    onOpenPreferences: () -> Unit,
     onOpenEntities: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MenuViewModel = hiltViewModel(),
@@ -127,6 +128,7 @@ internal fun MenuScreen(
         uiState = uiState,
         onMenuItemClick = { item ->
             when (item) {
+                MenuItem.PREFERENCES -> onOpenPreferences()
                 MenuItem.ENTITIES -> onOpenEntities()
                 MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
                 MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())

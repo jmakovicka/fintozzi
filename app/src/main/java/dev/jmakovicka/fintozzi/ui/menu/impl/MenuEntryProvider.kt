@@ -11,12 +11,14 @@ import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+import dev.jmakovicka.fintozzi.ui.preferences.api.PreferencesNavKey
 
 internal fun EntryProviderScope<NavKey>.menuEntryBuilder(
     navigator: Navigator,
 ) {
     entry<MenuNavKey> {
         MenuScreen(
+            onOpenPreferences = { navigator.navigate(PreferencesNavKey) },
             onOpenEntities = { navigator.navigate(EntitiesNavKey) },
         )
     }
