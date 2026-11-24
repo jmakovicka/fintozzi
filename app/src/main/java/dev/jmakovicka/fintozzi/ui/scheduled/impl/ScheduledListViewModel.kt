@@ -108,14 +108,13 @@ internal sealed interface ScheduledUiEvent {
 internal class ScheduledListViewModel @Inject constructor(
     private val blotterRepository: BlotterRepository,
     private val transactionRepository: TransactionRepository,
-    currencyDao: CurrencyDao,
+    private val currencyDao: CurrencyDao,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val isSearchVisible = MutableStateFlow(false)
     private val selectedDetails = MutableStateFlow<ScheduledTransactionDetailsUiModel?>(null)
     private val isMutating = MutableStateFlow(false)
-    private val currenciesById = MutableStateFlow<Map<CurrencyId, Currency>>(emptyMap())
 
     private val _events = Channel<ScheduledUiEvent>(Channel.BUFFERED)
     val events: Flow<ScheduledUiEvent> = _events.receiveAsFlow()
@@ -128,7 +127,6 @@ internal class ScheduledListViewModel @Inject constructor(
         combine(selectedDetails, isMutating) { details, mutating -> details to mutating },
     ) { entries, currencies, query, searchOpen, (details, mutating) ->
         val currencyMap = currencies.associateBy { it.id }
-        currenciesById.value = currencyMap
         val now = Clock.System.now()
         val mapped = entries.map { entry -> entry.toScheduledListItem(currencyMap, now) }
             .sortedWith(
@@ -168,7 +166,7 @@ internal class ScheduledListViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val details = blotterRepository.getTransactionDetails(transactionId) ?: return@launch
-                val currencyMap = currenciesById.value
+                val currencyMap = currencyDao.getAll().associateBy { it.id }
                 val now = Clock.System.now()
                 selectedDetails.value = details.toDetailsUiModel(currencyMap, now)
             } catch (ce: CancellationException) {
