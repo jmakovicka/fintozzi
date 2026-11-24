@@ -31,3 +31,12 @@ data object AttributeListNavKey : NavKey
 data class AttributeEditNavKey(
     val attributeId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object CategoryListNavKey : NavKey
+
+@Serializable
+data class CategoryEditNavKey(
+    val categoryId: Long? = null,
+    val initialParentId: Long? = null,
+) : NavKey

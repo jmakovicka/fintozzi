@@ -10,6 +10,8 @@ import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.CategoryEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.CategoryListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
@@ -28,6 +30,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                 when (item) {
                     EntityMenuItem.CURRENCIES -> navigator.navigate(CurrencyListNavKey)
                     EntityMenuItem.EXCHANGE_RATES -> navigator.navigate(ExchangeRateListNavKey)
+                    EntityMenuItem.CATEGORIES -> navigator.navigate(CategoryListNavKey)
                     EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
                     else -> {
                         // Remaining entity editors will be wired here as they are implemented
@@ -91,6 +94,41 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             },
         )
         ExchangeRateEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<CategoryListNavKey> {
+        CategoryListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onAddCategory = { parentId ->
+                navigator.navigate(
+                    CategoryEditNavKey(
+                        categoryId = null,
+                        initialParentId = parentId?.value,
+                    ),
+                )
+            },
+            onEditCategory = { categoryId ->
+                navigator.navigate(
+                    CategoryEditNavKey(
+                        categoryId = categoryId.value,
+                        initialParentId = null,
+                    ),
+                )
+            },
+        )
+    }
+    entry<CategoryEditNavKey> { key ->
+        val viewModel = hiltViewModel<CategoryEditViewModel, CategoryEditViewModel.Factory>(
+            creationCallback = { factory ->
+                factory.create(
+                    categoryId = key.categoryId,
+                    initialParentId = key.initialParentId,
+                )
+            },
+        )
+        CategoryEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

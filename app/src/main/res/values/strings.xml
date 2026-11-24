@@ -672,4 +672,51 @@
     <string name="attribute_edit_default_list_empty">Add list values above to pick a default.</string>
     <string name="attribute_edit_default_checkbox_checked">Checked by default (%1$s)</string>
     <string name="attribute_edit_default_checkbox_unchecked">Unchecked by default (%1$s)</string>
+
+    <!-- Categories list & editor -->
+    <string name="categories_title">Categories</string>
+    <string name="category_add">Add category</string>
+    <string name="category_expand_all">Expand all</string>
+    <string name="category_collapse_all">Collapse all</string>
+    <string name="category_expand_branch">Expand</string>
+    <string name="category_collapse_branch">Collapse</string>
+    <string name="category_sort_all_by_title">Sort all by title</string>
+    <string name="category_sort_children_by_title">Sort subcategories by title</string>
+    <string name="category_empty_title">No categories</string>
+    <string name="category_empty_subtitle">Tap + to create income and expense categories.</string>
+    <string name="category_type_expense">Expense</string>
+    <string name="category_type_income">Income</string>
+    <plurals name="category_subcategories_count">
+        <item quantity="one">%d subcategory</item>
+        <item quantity="other">%d subcategories</item>
+    </plurals>
+    <string name="category_action_edit">Edit</string>
+    <string name="category_action_add_child">Add subcategory</string>
+    <string name="category_action_delete">Delete</string>
+    <string name="category_order_section_label">Order</string>
+    <string name="category_move_top">Move to top</string>
+    <string name="category_move_up">Move up</string>
+    <string name="category_move_down">Move down</string>
+    <string name="category_move_bottom">Move to bottom</string>
+    <string name="category_delete_confirm_title">Delete category?</string>
+    <string name="category_delete_confirm_message">Delete \"%1$s\"? Transactions using it will become uncategorized.</string>
+    <string name="category_delete_confirm_message_with_children">Delete \"%1$s\" and its %2$s? Transactions using them will become uncategorized.</string>
+    <string name="category_edit_new_title">New category</string>
+    <string name="category_edit_title">Edit category</string>
+    <string name="category_edit_save">Save</string>
+    <string name="category_edit_name_label">Title</string>
+    <string name="category_edit_name_error">Enter a category title</string>
+    <string name="category_edit_parent_label">Parent category</string>
+    <string name="category_edit_parent_none">None (Top-level)</string>
+    <string name="category_edit_parent_picker_title">Parent category</string>
+    <string name="category_edit_type_label">Type</string>
+    <string name="category_edit_type_inherited_hint">Inherited from parent category</string>
+    <string name="category_edit_type_propagates_hint">Changing type also updates all subcategories</string>
+    <string name="category_edit_attributes_label">Attributes</string>
+    <string name="category_edit_attributes_add">Add attribute</string>
+    <string name="category_edit_attributes_remove">Remove %1$s</string>
+    <string name="category_edit_attributes_empty">No attributes assigned</string>
+    <string name="category_edit_attributes_none_available">No attributes defined yet</string>
+    <string name="category_edit_attributes_picker_title">Add attribute</string>
+    <string name="category_edit_parent_attributes_label">Inherited from parent</string>
 </resources>
