@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.ui.blotter.api.MassOperationsNavKey
+import dev.jmakovicka.fintozzi.ui.csvexport.api.CsvExportNavKey
 import dev.jmakovicka.fintozzi.ui.csvimport.api.CsvImportNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
@@ -24,6 +25,7 @@ internal fun EntryProviderScope<NavKey>.menuEntryBuilder(
         MenuScreen(
             onOpenPreferences = { navigator.navigate(PreferencesNavKey) },
             onOpenEntities = { navigator.navigate(EntitiesNavKey) },
+            onOpenCsvExport = { navigator.navigate(CsvExportNavKey) },
             onOpenCsvImport = { navigator.navigate(CsvImportNavKey) },
             onOpenMassOperations = { navigator.navigate(MassOperationsNavKey()) },
             onOpenScheduled = { navigator.navigate(ScheduledListNavKey) },

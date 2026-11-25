@@ -226,12 +226,28 @@ object CategoryTreeHelper {
         separator: String = " › ",
     ): String? {
         if (categoryId == null) return null
-        val byId = categories.associateBy { it.id }
+        return formatCategoryPath(
+            categoryId = categoryId,
+            categoriesById = categories.associateBy { it.id },
+            separator = separator,
+        )
+    }
+
+    /**
+     * Formats the breadcrumb path from root down to [categoryId] using a prebuilt [categoriesById]
+     * lookup map (cycle-safe, O(depth)).
+     */
+    fun formatCategoryPath(
+        categoryId: CategoryId?,
+        categoriesById: Map<CategoryId, Category>,
+        separator: String = " › ",
+    ): String? {
+        if (categoryId == null) return null
         val segments = ArrayList<String>()
         val visited = HashSet<CategoryId>()
         var current: CategoryId? = categoryId
         while (current != null && visited.add(current)) {
-            val category = byId[current] ?: break
+            val category = categoriesById[current] ?: break
             segments.add(category.title)
             current = category.parentId
         }

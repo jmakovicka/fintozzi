@@ -257,4 +257,31 @@ abstract class TransactionDao : TransactionSummaryDao() {
         accountIds: List<AccountId>,
         type: TransactionType = TransactionType.REGULAR,
     ): List<Transaction>
+
+    @Query(
+        """
+        SELECT * FROM `Transaction`
+        WHERE type = :type
+          AND parentId IS NULL
+          AND (:periodStart IS NULL OR datetime >= :periodStart)
+          AND (:periodEndExclusive IS NULL OR datetime < :periodEndExclusive)
+        ORDER BY datetime DESC, id DESC
+        """
+    )
+    abstract suspend fun getTopLevelTransactionsForExport(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<Transaction>
+
+    @Query(
+        """
+        SELECT * FROM `Transaction`
+        WHERE parentId IN (:parentIds)
+        ORDER BY parentId ASC, id ASC
+        """
+    )
+    abstract suspend fun getSplitsForParents(
+        parentIds: List<TransactionId>,
+    ): List<Transaction>
 }

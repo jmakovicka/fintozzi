@@ -1046,4 +1046,23 @@
     <string name="csv_import_help_col_project">Project name.</string>
     <string name="csv_import_help_col_note">Transaction note.</string>
     <string name="csv_import_help_col_status">0–4 or RS, PN, UR, CL, RC (defaults to UR).</string>
+
+    <!-- CSV Export -->
+    <string name="csv_export_title">CSV export</string>
+    <string name="csv_export_period_all_time">All time</string>
+    <string name="csv_export_period_picker_title">Select period</string>
+    <string name="csv_export_action_export">Export to CSV</string>
+    <string name="csv_export_in_progress">Exporting transactions to CSV…</string>
+    <string name="csv_export_success_title">CSV exported</string>
+    <string name="csv_export_success_empty">No transactions matched the selected period. Exported an empty CSV file with headers.</string>
+    <plurals name="csv_export_success_transactions">
+        <item quantity="one">Exported %d transaction.</item>
+        <item quantity="other">Exported %d transactions.</item>
+    </plurals>
+    <plurals name="csv_export_success_transactions_with_rows">
+        <item quantity="one">Exported %1$d transaction (%2$d CSV rows).</item>
+        <item quantity="other">Exported %1$d transactions (%2$d CSV rows).</item>
+    </plurals>
+    <string name="csv_export_error_title">CSV export failed</string>
+    <string name="csv_export_error_unknown">An unexpected error occurred while exporting the CSV file.</string>
 </resources>
