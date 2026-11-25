@@ -38,19 +38,24 @@ internal data class CsvImportUiState(
         get() = accounts.firstOrNull { it.account.id == selectedAccountId }
 
     val eligibleCounterAccounts: List<CsvImportAccountOption>
-        get() {
-            val target = selectedAccount ?: return emptyList()
-            return accounts.filter { option ->
-                option.account.id != target.account.id &&
-                    option.account.currencyId == target.account.currencyId
-            }
-        }
+        get() = eligibleCounterAccountsFor(accounts = accounts, targetAccount = selectedAccount)
 
     val selectedCounterAccounts: List<CsvImportAccountOption>
         get() = eligibleCounterAccounts.filter { it.account.id in selectedCounterAccountIds }
 
     val canImport: Boolean
         get() = !isImporting && selectedAccount != null && selectedFileUri != null
+}
+
+private fun eligibleCounterAccountsFor(
+    accounts: List<CsvImportAccountOption>,
+    targetAccount: CsvImportAccountOption?,
+): List<CsvImportAccountOption> {
+    val target = targetAccount ?: return emptyList()
+    return accounts.filter { option ->
+        option.account.id != target.account.id &&
+            option.account.currencyId == target.account.currencyId
+    }
 }
 
 @HiltViewModel
@@ -68,15 +73,11 @@ internal class CsvImportViewModel @Inject constructor(
                     val preservedId = state.selectedAccountId
                         ?.takeIf { id -> accounts.any { it.account.id == id } }
                     val effectiveTargetId = preservedId ?: accounts.firstOrNull()?.account?.id
-                    val targetCurrencyId = accounts
-                        .firstOrNull { it.account.id == effectiveTargetId }
-                        ?.account
-                        ?.currencyId
+                    val targetAccount = accounts.firstOrNull { it.account.id == effectiveTargetId }
                     val validCounterIds = filterEligibleCounterIds(
                         requestedIds = state.selectedCounterAccountIds,
                         accounts = accounts,
-                        targetAccountId = effectiveTargetId,
-                        targetCurrencyId = targetCurrencyId,
+                        targetAccount = targetAccount,
                     )
                     state.copy(
                         isLoadingAccounts = false,
@@ -91,15 +92,11 @@ internal class CsvImportViewModel @Inject constructor(
 
     fun selectAccount(accountId: AccountId) {
         _uiState.update { state ->
-            val targetCurrencyId = state.accounts
-                .firstOrNull { it.account.id == accountId }
-                ?.account
-                ?.currencyId
+            val targetAccount = state.accounts.firstOrNull { it.account.id == accountId }
             val validCounterIds = filterEligibleCounterIds(
                 requestedIds = state.selectedCounterAccountIds,
                 accounts = state.accounts,
-                targetAccountId = accountId,
-                targetCurrencyId = targetCurrencyId,
+                targetAccount = targetAccount,
             )
             state.copy(
                 selectedAccountId = accountId,
@@ -202,16 +199,13 @@ internal class CsvImportViewModel @Inject constructor(
     private fun filterEligibleCounterIds(
         requestedIds: Set<AccountId>,
         accounts: List<CsvImportAccountOption>,
-        targetAccountId: AccountId?,
-        targetCurrencyId: dev.jmakovicka.fintozzi.db.entities.CurrencyId?,
+        targetAccount: CsvImportAccountOption?,
     ): Set<AccountId> {
-        if (requestedIds.isEmpty() || targetAccountId == null || targetCurrencyId == null) {
+        if (requestedIds.isEmpty() || targetAccount == null) {
             return emptySet()
         }
-        val eligibleIds = accounts.asSequence()
-            .filter { it.account.id != targetAccountId && it.account.currencyId == targetCurrencyId }
-            .map { it.account.id }
-            .toHashSet()
+        val eligibleIds = eligibleCounterAccountsFor(accounts = accounts, targetAccount = targetAccount)
+            .mapTo(HashSet()) { it.account.id }
         return requestedIds.filterTo(LinkedHashSet()) { it in eligibleIds }
     }
 }

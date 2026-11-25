@@ -66,7 +66,6 @@ import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.time.Clock
@@ -110,9 +109,7 @@ internal fun CsvExportScreenContent(
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            .withLocale(locale)
-            .withZone(ZoneOffset.UTC)
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     }
     var showPeriodPicker by remember { mutableStateOf(false) }
 
@@ -129,7 +126,7 @@ internal fun CsvExportScreenContent(
                 IconButton(onClick = onNavigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.totals_breakdown_back),
+                        contentDescription = stringResource(R.string.action_back),
                     )
                 }
             },

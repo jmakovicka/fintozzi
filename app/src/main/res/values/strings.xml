@@ -278,6 +278,7 @@
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
     <string name="action_delete">Delete</string>
 
     <!-- Calculator bottom sheet -->
@@ -294,7 +295,6 @@
     <string name="calculator_error">Error</string>
 
     <!-- Currency totals breakdown screen -->
-    <string name="totals_breakdown_back">Back</string>
     <string name="totals_breakdown_accounts_title">Accounts total</string>
     <string name="totals_breakdown_accounts_subtitle">Active accounts included in totals</string>
     <string name="totals_breakdown_blotter_title">Blotter total</string>
