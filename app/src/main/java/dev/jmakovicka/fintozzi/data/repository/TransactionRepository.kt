@@ -332,64 +332,18 @@ class TransactionRepository @Inject constructor(
         val attrsByTxId = transactionAttributeDao.getForTransactions(allOriginalIds)
             .groupBy { it.transactionId }
 
-        val isSplit = originalSplits.isNotEmpty()
-        val copiedParent = parent.copy(
-            id = TransactionId(0),
-            toAccountId = if (isSplit) null else parent.toAccountId,
+        return TransactionCopyHelper.insertCopiedTransactionWithSplits(
+            transactionDao = transactionDao,
+            transactionAttributeDao = transactionAttributeDao,
+            parent = parent,
+            originalSplits = originalSplits,
+            attrsByOriginalTxId = attrsByTxId,
+            targetType = targetType,
             datetime = now,
-            type = targetType,
-            isSplitParent = isSplit,
-            templateName = if (targetType == TransactionType.TEMPLATE || targetType == TransactionType.SCHEDULED) {
-                templateName
-            } else {
-                null
-            },
-            recurrence = null,
-            notificationOptions = null,
-            status = TransactionStatus.UNRECONCILED,
-            lastRecurrence = null,
-            parentId = null,
             updateDatetime = now,
+            status = TransactionStatus.UNRECONCILED,
+            templateName = templateName,
         )
-        val copiedSplits = originalSplits.map { split ->
-            split.copy(
-                id = TransactionId(0),
-                fromAccountId = parent.fromAccountId,
-                datetime = now,
-                type = targetType,
-                isSplitParent = false,
-                templateName = null,
-                recurrence = null,
-                notificationOptions = null,
-                status = TransactionStatus.UNRECONCILED,
-                lastRecurrence = null,
-                payeeId = parent.payeeId,
-                parentId = null, // assigned by TransactionDao.upsertSplits
-                updateDatetime = now,
-            )
-        }
-
-        val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
-            transaction = copiedParent,
-            splits = copiedSplits,
-        )
-
-        val copiedAttributes = buildList {
-            attrsByTxId[parent.id].orEmpty().forEach { attr ->
-                add(attr.copy(transactionId = savedParent.id))
-            }
-            savedSplits.forEachIndexed { index, savedSplit ->
-                val originalSplit = originalSplits.getOrNull(index) ?: return@forEachIndexed
-                attrsByTxId[originalSplit.id].orEmpty().forEach { attr ->
-                    add(attr.copy(transactionId = savedSplit.id))
-                }
-            }
-        }
-        if (copiedAttributes.isNotEmpty()) {
-            transactionAttributeDao.insertAll(copiedAttributes)
-        }
-
-        return savedParent.id
     }
 
     /**

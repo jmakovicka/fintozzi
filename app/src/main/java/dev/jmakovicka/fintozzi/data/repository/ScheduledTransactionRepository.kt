@@ -128,63 +128,22 @@ class ScheduledTransactionRepository @Inject constructor(
                 for (due in plan.dueOccurrences) {
                     val templateParent = parentsById[due.scheduledTransactionId] ?: continue
                     val templateSplits = splitsByParentId[templateParent.id].orEmpty()
-                    val isSplit = templateSplits.isNotEmpty()
 
-                    val regularParent = templateParent.copy(
-                        id = TransactionId(0),
-                        toAccountId = if (isSplit) null else templateParent.toAccountId,
+                    val savedParentId = TransactionCopyHelper.insertCopiedTransactionWithSplits(
+                        transactionDao = transactionDao,
+                        transactionAttributeDao = transactionAttributeDao,
+                        parent = templateParent,
+                        originalSplits = templateSplits,
+                        attrsByOriginalTxId = attrsByTemplateTxId,
+                        targetType = TransactionType.REGULAR,
                         datetime = due.occurrenceDatetime,
-                        type = TransactionType.REGULAR,
-                        isSplitParent = isSplit,
-                        templateName = null,
-                        recurrence = null,
-                        notificationOptions = null,
-                        status = due.status,
-                        lastRecurrence = null,
-                        parentId = null,
                         updateDatetime = now,
+                        status = due.status,
                     )
-                    val regularSplits = templateSplits.map { split ->
-                        split.copy(
-                            id = TransactionId(0),
-                            fromAccountId = templateParent.fromAccountId,
-                            datetime = due.occurrenceDatetime,
-                            type = TransactionType.REGULAR,
-                            isSplitParent = false,
-                            templateName = null,
-                            recurrence = null,
-                            notificationOptions = null,
-                            status = due.status,
-                            lastRecurrence = null,
-                            payeeId = templateParent.payeeId,
-                            parentId = null, // assigned by TransactionDao.upsertTransactionWithSplits
-                            updateDatetime = now,
-                        )
-                    }
-
-                    val (savedParent, savedSplits) = transactionDao.upsertTransactionWithSplits(
-                        transaction = regularParent,
-                        splits = regularSplits,
-                    )
-
-                    val copiedAttributes = buildList {
-                        attrsByTemplateTxId[templateParent.id].orEmpty().forEach { attr ->
-                            add(attr.copy(transactionId = savedParent.id))
-                        }
-                        savedSplits.forEachIndexed { index, savedSplit ->
-                            val templateSplit = templateSplits.getOrNull(index) ?: return@forEachIndexed
-                            attrsByTemplateTxId[templateSplit.id].orEmpty().forEach { attr ->
-                                add(attr.copy(transactionId = savedSplit.id))
-                            }
-                        }
-                    }
-                    if (copiedAttributes.isNotEmpty()) {
-                        transactionAttributeDao.insertAll(copiedAttributes)
-                    }
 
                     createdList.add(
                         PostedScheduledTransaction(
-                            createdTransactionId = savedParent.id,
+                            createdTransactionId = savedParentId,
                             scheduledTransactionId = due.scheduledTransactionId,
                             occurrenceDatetime = due.occurrenceDatetime,
                             isRestored = due.isRestored,
