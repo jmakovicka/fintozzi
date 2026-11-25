@@ -25,7 +25,6 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import java.io.BufferedWriter
 import java.io.IOException
-import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.io.Writer
 import java.nio.charset.StandardCharsets
@@ -50,33 +49,17 @@ class CsvExportRepository @Inject constructor(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
     ): CsvExportSummary = withContext(Dispatchers.IO) {
-        val dataset = loadDataset(period = period, timeZone = timeZone, today = today)
         val outputStream = context.contentResolver.openOutputStream(uri)
             ?: throw IOException("Unable to open destination file for CSV export.")
         outputStream.use { stream ->
             BufferedWriter(OutputStreamWriter(stream, StandardCharsets.UTF_8)).use { writer ->
-                CsvTransactionExporter.export(
+                exportToWriter(
                     writer = writer,
-                    dataset = dataset,
+                    period = period,
                     timeZone = timeZone,
+                    today = today,
                 )
             }
-        }
-    }
-
-    suspend fun exportToStream(
-        outputStream: OutputStream,
-        period: BlotterPeriod?,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
-        today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
-    ): CsvExportSummary = withContext(Dispatchers.IO) {
-        val dataset = loadDataset(period = period, timeZone = timeZone, today = today)
-        BufferedWriter(OutputStreamWriter(outputStream, StandardCharsets.UTF_8)).use { writer ->
-            CsvTransactionExporter.export(
-                writer = writer,
-                dataset = dataset,
-                timeZone = timeZone,
-            )
         }
     }
 
