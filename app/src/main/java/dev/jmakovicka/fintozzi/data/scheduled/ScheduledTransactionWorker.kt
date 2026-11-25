@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.scheduled
 
 import android.content.Context
+import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -34,7 +35,8 @@ class ScheduledTransactionWorker @AssistedInject constructor(
             Result.success()
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Scheduled transaction execution attempt $runAttemptCount failed", e)
             if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
                 Result.retry()
             } else {
@@ -46,6 +48,7 @@ class ScheduledTransactionWorker @AssistedInject constructor(
 
     companion object {
         const val KEY_EXECUTION_MODE = "execution_mode"
+        private const val TAG = "ScheduledTxWorker"
         private const val MAX_RETRY_ATTEMPTS = 2
     }
 }
