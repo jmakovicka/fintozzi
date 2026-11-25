@@ -62,39 +62,8 @@ class CsvImportException(
  */
 object CsvTransactionImportParser {
 
-    const val COL_DATE = "date"
-    const val COL_TIME = "time"
-    const val COL_AMOUNT = "amount"
-    const val COL_CURRENCY = "currency"
-    const val COL_ORIGINAL_AMOUNT = "original amount"
-    const val COL_ORIGINAL_CURRENCY = "original currency"
-    const val COL_CATEGORY = "category"
-    const val COL_PARENT = "parent"
-    const val COL_PAYEE = "payee"
-    const val COL_PROJECT = "project"
-    const val COL_NOTE = "note"
-    const val COL_STATUS = "status"
-
     private const val NO_PROJECT_SENTINEL = "No project"
     private const val NO_CATEGORY_SENTINEL = "No category"
-    private const val CATEGORY_PATH_SEPARATOR = ':'
-
-    val REQUIRED_COLUMNS: List<String> = listOf(COL_DATE, COL_AMOUNT)
-
-    val SUPPORTED_COLUMNS: List<String> = listOf(
-        COL_DATE,
-        COL_TIME,
-        COL_AMOUNT,
-        COL_CURRENCY,
-        COL_ORIGINAL_AMOUNT,
-        COL_ORIGINAL_CURRENCY,
-        COL_CATEGORY,
-        COL_PARENT,
-        COL_PAYEE,
-        COL_PROJECT,
-        COL_NOTE,
-        COL_STATUS,
-    )
 
     fun parse(
         text: String,
@@ -114,13 +83,13 @@ object CsvTransactionImportParser {
         val deltaByBaseInstant = HashMap<Instant, Long>()
         val results = mutableListOf<ParsedCsvTransaction>()
 
-        CsvParser.forEachRow(reader = reader, config = CsvConfig()) { rawRow ->
+        CsvParser.forEachRow(reader = reader, config = CsvTransactionSchema.RFC_4180_CONFIG) { rawRow ->
             rowNumber++
 
             val columns = headerIndex
             if (columns == null) {
                 val parsedHeader = buildHeaderIndex(rawRow)
-                val missing = REQUIRED_COLUMNS.filterNot { it in parsedHeader }
+                val missing = CsvTransactionSchema.IMPORT_REQUIRED_COLUMNS.filterNot { it in parsedHeader }
                 if (missing.isNotEmpty()) {
                     throw CsvImportException(
                         error = CsvImportError.MissingRequiredColumns(missing),
@@ -138,14 +107,14 @@ object CsvTransactionImportParser {
             fun cell(columnName: String): String =
                 columns[columnName]?.let { idx -> rawRow.getOrNull(idx) }.orEmpty()
 
-            val rawDate = cell(COL_DATE).trim()
+            val rawDate = cell(CsvTransactionSchema.COL_DATE).trim()
             val parsedDate = CsvDateTimeParser.parseDate(rawDate)
                 ?: throw CsvImportException(
                     error = CsvImportError.InvalidDate(rowNumber = rowNumber, rawValue = rawDate),
                     message = "Row $rowNumber: invalid date '$rawDate'",
                 )
 
-            val rawTime = cell(COL_TIME).trim()
+            val rawTime = cell(CsvTransactionSchema.COL_TIME).trim()
             val time = when {
                 rawTime.isNotEmpty() -> CsvDateTimeParser.parseTime(rawTime)
                     ?: throw CsvImportException(
@@ -156,7 +125,7 @@ object CsvTransactionImportParser {
                 else -> LocalTime(hour = 0, minute = 0, second = 0)
             }
 
-            val rawCurrency = cell(COL_CURRENCY).trim()
+            val rawCurrency = cell(CsvTransactionSchema.COL_CURRENCY).trim()
             if (rawCurrency.isNotEmpty() && !rawCurrency.equals(accountCurrencyName, ignoreCase = true)) {
                 throw CsvImportException(
                     error = CsvImportError.CurrencyMismatch(
@@ -169,17 +138,18 @@ object CsvTransactionImportParser {
             }
 
             val fromAmount = parseMinorUnits(
-                rawValue = cell(COL_AMOUNT),
+                rawValue = cell(CsvTransactionSchema.COL_AMOUNT),
                 rowNumber = rowNumber,
-                columnName = COL_AMOUNT,
+                columnName = CsvTransactionSchema.COL_AMOUNT,
             )
 
             val originalFromAmount = parseMinorUnits(
-                rawValue = cell(COL_ORIGINAL_AMOUNT),
+                rawValue = cell(CsvTransactionSchema.COL_ORIGINAL_AMOUNT),
                 rowNumber = rowNumber,
-                columnName = COL_ORIGINAL_AMOUNT,
+                columnName = CsvTransactionSchema.COL_ORIGINAL_AMOUNT,
             )
-            val rawOriginalCurrency = cell(COL_ORIGINAL_CURRENCY).trim().takeIf { it.isNotEmpty() }
+            val rawOriginalCurrency = cell(CsvTransactionSchema.COL_ORIGINAL_CURRENCY).trim()
+                .takeIf { it.isNotEmpty() }
             if (originalFromAmount != 0L && rawOriginalCurrency == null) {
                 throw CsvImportException(
                     error = CsvImportError.MissingOriginalCurrency(rowNumber = rowNumber),
@@ -188,14 +158,14 @@ object CsvTransactionImportParser {
             }
 
             val categoryPath = parseCategoryPath(
-                parentRaw = cell(COL_PARENT),
-                categoryRaw = cell(COL_CATEGORY),
+                parentRaw = cell(CsvTransactionSchema.COL_PARENT),
+                categoryRaw = cell(CsvTransactionSchema.COL_CATEGORY),
             )
-            val payeeTitle = cell(COL_PAYEE).trim().takeIf { it.isNotEmpty() }
-            val projectTitle = cell(COL_PROJECT).trim()
+            val payeeTitle = cell(CsvTransactionSchema.COL_PAYEE).trim().takeIf { it.isNotEmpty() }
+            val projectTitle = cell(CsvTransactionSchema.COL_PROJECT).trim()
                 .takeIf { it.isNotEmpty() && !it.equals(NO_PROJECT_SENTINEL, ignoreCase = true) }
-            val note = cell(COL_NOTE).takeIf { it.isNotBlank() }?.trim()
-            val status = parseStatus(rawValue = cell(COL_STATUS), rowNumber = rowNumber)
+            val note = cell(CsvTransactionSchema.COL_NOTE).takeIf { it.isNotBlank() }?.trim()
+            val status = parseStatus(rawValue = cell(CsvTransactionSchema.COL_STATUS), rowNumber = rowNumber)
 
             val baseInstant = CsvDateTimeParser.toInstant(
                 date = parsedDate.date,
@@ -295,7 +265,7 @@ object CsvTransactionImportParser {
 
     private fun splitCategorySegments(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
-        return raw.split(CATEGORY_PATH_SEPARATOR)
+        return raw.split(CsvTransactionSchema.CATEGORY_PATH_SEPARATOR)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
     }

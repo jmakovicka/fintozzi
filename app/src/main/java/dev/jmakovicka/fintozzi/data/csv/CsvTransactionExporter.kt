@@ -60,28 +60,6 @@ data class CsvExportSummary(
  */
 object CsvTransactionExporter {
 
-    const val COL_ACCOUNT = "account"
-
-    private const val CATEGORY_PATH_SEPARATOR = ":"
-    private const val CRLF = "\r\n"
-    private val RFC_4180_CONFIG = CsvConfig()
-
-    val HEADER: List<String> = listOf(
-        CsvTransactionImportParser.COL_DATE,
-        CsvTransactionImportParser.COL_TIME,
-        COL_ACCOUNT,
-        CsvTransactionImportParser.COL_AMOUNT,
-        CsvTransactionImportParser.COL_CURRENCY,
-        CsvTransactionImportParser.COL_ORIGINAL_AMOUNT,
-        CsvTransactionImportParser.COL_ORIGINAL_CURRENCY,
-        CsvTransactionImportParser.COL_CATEGORY,
-        CsvTransactionImportParser.COL_PARENT,
-        CsvTransactionImportParser.COL_PAYEE,
-        CsvTransactionImportParser.COL_PROJECT,
-        CsvTransactionImportParser.COL_NOTE,
-        CsvTransactionImportParser.COL_STATUS,
-    )
-
     fun exportToString(
         dataset: CsvExportDataset,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
@@ -95,7 +73,7 @@ object CsvTransactionExporter {
         dataset: CsvExportDataset,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): CsvExportSummary {
-        writeRow(writer, HEADER)
+        writeRow(writer, CsvTransactionSchema.EXPORT_HEADER)
 
         var exportedTransactions = 0
         var exportedRows = 0
@@ -178,7 +156,7 @@ object CsvTransactionExporter {
         val parentPath = CategoryTreeHelper.formatCategoryPath(
             categoryId = category?.parentId,
             categoriesById = dataset.categoriesById,
-            separator = CATEGORY_PATH_SEPARATOR,
+            separator = CsvTransactionSchema.CATEGORY_PATH_SEPARATOR,
         ).orEmpty()
         val projectTitle = transaction.projectId?.let { dataset.projectsById[it]?.title }.orEmpty()
         val noteText = note.orEmpty()
@@ -273,8 +251,8 @@ object CsvTransactionExporter {
     }
 
     private fun writeRow(writer: Writer, fields: List<String>) {
-        writer.write(CsvWriter.formatRow(fields, RFC_4180_CONFIG))
-        writer.write(CRLF)
+        writer.write(CsvWriter.formatRow(fields, CsvTransactionSchema.RFC_4180_CONFIG))
+        writer.write(CsvTransactionSchema.CRLF)
     }
 
     internal fun formatMinorUnits(minorUnits: Long): String =

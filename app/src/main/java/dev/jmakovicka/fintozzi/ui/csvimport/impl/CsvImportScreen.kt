@@ -69,7 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
-import dev.jmakovicka.fintozzi.data.csv.CsvTransactionImportParser
+import dev.jmakovicka.fintozzi.data.csv.CsvTransactionSchema
 import dev.jmakovicka.fintozzi.data.repository.CsvImportAccountOption
 import dev.jmakovicka.fintozzi.data.repository.CsvImportSummary
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -98,51 +98,51 @@ private data class CsvColumnHelpItem(
 
 private val CSV_COLUMN_HELP_ITEMS = listOf(
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_DATE),
+        columnNames = listOf(CsvTransactionSchema.COL_DATE),
         descriptionRes = R.string.csv_import_help_col_date,
         isRequired = true,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_AMOUNT),
+        columnNames = listOf(CsvTransactionSchema.COL_AMOUNT),
         descriptionRes = R.string.csv_import_help_col_amount,
         isRequired = true,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_TIME),
+        columnNames = listOf(CsvTransactionSchema.COL_TIME),
         descriptionRes = R.string.csv_import_help_col_time,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_CURRENCY),
+        columnNames = listOf(CsvTransactionSchema.COL_CURRENCY),
         descriptionRes = R.string.csv_import_help_col_currency,
     ),
     CsvColumnHelpItem(
         columnNames = listOf(
-            CsvTransactionImportParser.COL_ORIGINAL_AMOUNT,
-            CsvTransactionImportParser.COL_ORIGINAL_CURRENCY,
+            CsvTransactionSchema.COL_ORIGINAL_AMOUNT,
+            CsvTransactionSchema.COL_ORIGINAL_CURRENCY,
         ),
         descriptionRes = R.string.csv_import_help_col_original_amount,
     ),
     CsvColumnHelpItem(
         columnNames = listOf(
-            CsvTransactionImportParser.COL_CATEGORY,
-            CsvTransactionImportParser.COL_PARENT,
+            CsvTransactionSchema.COL_CATEGORY,
+            CsvTransactionSchema.COL_PARENT,
         ),
         descriptionRes = R.string.csv_import_help_col_category,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_PAYEE),
+        columnNames = listOf(CsvTransactionSchema.COL_PAYEE),
         descriptionRes = R.string.csv_import_help_col_payee,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_PROJECT),
+        columnNames = listOf(CsvTransactionSchema.COL_PROJECT),
         descriptionRes = R.string.csv_import_help_col_project,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_NOTE),
+        columnNames = listOf(CsvTransactionSchema.COL_NOTE),
         descriptionRes = R.string.csv_import_help_col_note,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionImportParser.COL_STATUS),
+        columnNames = listOf(CsvTransactionSchema.COL_STATUS),
         descriptionRes = R.string.csv_import_help_col_status,
     ),
 )

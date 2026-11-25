@@ -109,7 +109,7 @@ class CsvTransactionExporterTest {
 
         assertTrue(csv.contains("\r\n"))
         val table = CsvParser.parseWithHeader(csv)
-        assertEquals(CsvTransactionExporter.HEADER, table.headers)
+        assertEquals(CsvTransactionSchema.EXPORT_HEADER, table.headers)
         assertEquals(1, table.rows.size)
 
         val row = table.rows.single()
