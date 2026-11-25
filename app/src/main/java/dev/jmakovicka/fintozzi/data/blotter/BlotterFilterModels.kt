@@ -12,8 +12,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlin.time.Instant
 
 enum class PeriodPreset {
     TODAY,
@@ -46,6 +49,22 @@ sealed interface BlotterPeriod {
         is Preset -> preset.resolveDateRange(today)
     }
 }
+
+/**
+ * Converts an inclusive calendar date range into half-open `[startInclusive, endExclusive)`
+ * [Instant] bounds in [timeZone].
+ */
+fun LocalDateRange.toInstantBounds(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Pair<Instant, Instant> =
+    start.atStartOfDayIn(timeZone) to endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
+
+/**
+ * Nullable convenience overload returning `(null, null)` when this range is `null`.
+ */
+fun LocalDateRange?.toNullableInstantBounds(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Pair<Instant?, Instant?> = this?.toInstantBounds(timeZone) ?: (null to null)
 
 fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this) {
     PeriodPreset.TODAY -> today..today

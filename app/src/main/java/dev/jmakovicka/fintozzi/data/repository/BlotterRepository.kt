@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
+import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
@@ -25,12 +26,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,19 +73,12 @@ class BlotterRepository @Inject constructor(
         val status: TransactionStatus?,
     )
 
-    private fun dateRangeToInstants(range: LocalDateRange?): Pair<Instant?, Instant?> =
-        Pair(
-            range?.start?.atStartOfDayIn(TimeZone.currentSystemDefault()),
-            range?.endInclusive?.plus(1, DateTimeUnit.DAY)
-                ?.atStartOfDayIn(TimeZone.currentSystemDefault())
-        )
-
     private fun prepareFilter(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
         today: LocalDate,
     ): PreparedBlotterFilter {
-        val (periodStart, periodEndExclusive) = dateRangeToInstants(criteria.period?.toDateRange(today))
+        val (periodStart, periodEndExclusive) = criteria.period?.toDateRange(today).toNullableInstantBounds()
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasProjectFilter = criteria.projectIds.isNotEmpty()
@@ -111,7 +102,7 @@ class BlotterRepository @Inject constructor(
     suspend fun getTransactionsSumByCurrency(
         blotterFilter: BlotterFilter = BlotterFilter()
     ): List<TotalByCurrency> {
-        val (periodStartInstant, periodEndInstant) = dateRangeToInstants(blotterFilter.period)
+        val (periodStartInstant, periodEndInstant) = blotterFilter.period.toNullableInstantBounds()
 
         val sums: List<List<TotalByCurrency>> = coroutineScope {
             val sumFrom = async {

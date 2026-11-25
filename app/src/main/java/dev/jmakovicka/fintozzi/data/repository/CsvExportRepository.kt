@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
 import dev.jmakovicka.fintozzi.data.csv.CsvExportDataset
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.data.csv.CsvTransactionExporter
@@ -17,11 +18,8 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import java.io.BufferedWriter
 import java.io.IOException
@@ -82,11 +80,8 @@ class CsvExportRepository @Inject constructor(
         timeZone: TimeZone,
         today: LocalDate,
     ): CsvExportDataset {
-        val dateRange = period?.toDateRange(today)
-        val periodStart = dateRange?.start?.atStartOfDayIn(timeZone)
-        val periodEndExclusive = dateRange?.endInclusive
-            ?.plus(1, DateTimeUnit.DAY)
-            ?.atStartOfDayIn(timeZone)
+        val (periodStart, periodEndExclusive) =
+            period?.toDateRange(today).toNullableInstantBounds(timeZone)
 
         val topLevelTransactions = transactionDao.getTopLevelTransactionsForExport(
             periodStart = periodStart,

@@ -3,6 +3,8 @@ package dev.jmakovicka.fintozzi.data.repository
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.resolveDateRange
+import dev.jmakovicka.fintozzi.data.blotter.toInstantBounds
+import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportCalculator
@@ -221,12 +223,9 @@ class ReportRepository @Inject constructor(
             val ranges = ReportCalculator.REPORT_PERIOD_PRESETS.map { it.resolveDateRange(today) }
             val minStart = ranges.minOf { it.start }
             val maxEnd = ranges.maxOf { it.endInclusive }
-            return minStart.atStartOfDayIn(timeZone) to
-                maxEnd.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
+            return (minStart..maxEnd).toInstantBounds(timeZone)
         }
-        val range = criteria.period?.toDateRange(today) ?: return null to null
-        return range.start.atStartOfDayIn(timeZone) to
-            range.endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
+        return criteria.period?.toDateRange(today).toNullableInstantBounds(timeZone)
     }
 
     private suspend fun loadRateTable(
