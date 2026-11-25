@@ -7,8 +7,10 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationOptions
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -101,6 +103,7 @@ internal sealed interface ScheduledUiEvent {
 internal class ScheduledListViewModel @Inject constructor(
     private val blotterRepository: BlotterRepository,
     private val transactionRepository: TransactionRepository,
+    private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val currencyDao: CurrencyDao,
 ) : ViewModel() {
 
@@ -203,7 +206,9 @@ internal class ScheduledListViewModel @Inject constructor(
             try {
                 val deleted = transactionRepository.deleteTransaction(transactionId)
                 selectedDetails.value = null
-                if (!deleted) {
+                if (deleted) {
+                    scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.NORMAL)
+                } else {
                     _events.trySend(ScheduledUiEvent.ActionFailed)
                 }
             } catch (ce: CancellationException) {

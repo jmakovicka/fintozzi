@@ -13,8 +13,10 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationOptions
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
 import dev.jmakovicka.fintozzi.data.transaction.CategoryAttributeResolver
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.data.transaction.SplitAdjuster
@@ -552,6 +554,7 @@ internal fun validateTransactionEditState(
 @HiltViewModel(assistedFactory = TransactionEditViewModel.Factory::class)
 internal class TransactionEditViewModel @AssistedInject constructor(
     private val transactionRepository: TransactionRepository,
+    private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
@@ -1714,6 +1717,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 viewModelScope.launch {
                     try {
                         transactionRepository.saveTransaction(validation.draft)
+                        if (validation.draft.type == TransactionType.SCHEDULED) {
+                            scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.NORMAL)
+                        }
                         if (saveAndNew && !current.isEditMode && !current.isUpdateBalanceMode) {
                             _uiState.update { state ->
                                 state.copy(
@@ -1778,6 +1784,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 transactionRepository.deleteTransaction(current.editingTransactionId)
+                if (current.isScheduled) {
+                    scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.NORMAL)
+                }
                 _uiState.update { it.copy(isDeleting = false, isDeleted = true) }
             } catch (ce: CancellationException) {
                 throw ce

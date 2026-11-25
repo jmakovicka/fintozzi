@@ -70,7 +70,9 @@ object PlannerCalculator {
                 val parsed = ScheduledRecurrence.parse(tx.recurrence)
                 if (parsed == null || !parsed.isRecurring) {
                     // One-time scheduled transaction: include only if not yet executed and in range.
-                    if (tx.lastRecurrence == null && tx.datetime >= scheduleLowerBound && tx.datetime <= windowEnd) {
+                    val alreadyExecuted = tx.lastRecurrence != null &&
+                        tx.lastRecurrence >= tx.datetime.toEpochMilliseconds()
+                    if (!alreadyExecuted && tx.datetime >= scheduleLowerBound && tx.datetime <= windowEnd) {
                         result.add(
                             PlannedTransaction(
                                 entry = entry,

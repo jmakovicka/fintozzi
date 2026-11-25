@@ -1078,4 +1078,19 @@
     </plurals>
     <string name="csv_export_error_title">CSV export failed</string>
     <string name="csv_export_error_unknown">An unexpected error occurred while exporting the CSV file.</string>
+
+    <!-- Scheduled Transaction Notifications -->
+    <string name="scheduled_notification_channel_transactions_name">Scheduled transactions</string>
+    <string name="scheduled_notification_channel_transactions_description">Alerts when a scheduled transaction is posted automatically</string>
+    <string name="scheduled_notification_channel_restored_name">Restored scheduled transactions</string>
+    <string name="scheduled_notification_channel_restored_description">Summary alerts when missed scheduled transactions are caught up</string>
+    <string name="scheduled_notification_posted_title">Scheduled transaction posted</string>
+    <string name="scheduled_notification_posted_transfer_title">Scheduled transfer posted</string>
+    <string name="scheduled_notification_posted_body_with_detail">%1$s · %2$s (%3$s)</string>
+    <string name="scheduled_notification_posted_body_simple">%1$s (%2$s)</string>
+    <string name="scheduled_notification_restored_title">Scheduled transactions restored</string>
+    <plurals name="scheduled_notification_restored_body">
+        <item quantity="one">%d missed scheduled transaction has been posted. Tap to review.</item>
+        <item quantity="other">%d missed scheduled transactions have been posted. Tap to review.</item>
+    </plurals>
 </resources>

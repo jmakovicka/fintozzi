@@ -1,5 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,8 +74,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -129,6 +136,24 @@ internal fun TransactionEditScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val context = LocalContext.current
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { /* Non-blocking: notifier checks permission state at post time */ },
+    )
+
+    fun maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     LaunchedEffect(uiState.isSaved, uiState.isDeleted) {
         if (uiState.isSaved || uiState.isDeleted) {
@@ -148,15 +173,30 @@ internal fun TransactionEditScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
-        onSaveClick = { viewModel.save(saveAndNew = false) },
-        onSaveAndNewClick = { viewModel.save(saveAndNew = true) },
+        onSaveClick = {
+            if (uiState.isScheduled && uiState.notifyOnExecution) {
+                maybeRequestNotificationPermission()
+            }
+            viewModel.save(saveAndNew = false)
+        },
+        onSaveAndNewClick = {
+            if (uiState.isScheduled && uiState.notifyOnExecution) {
+                maybeRequestNotificationPermission()
+            }
+            viewModel.save(saveAndNew = true)
+        },
         onDeleteClick = viewModel::deleteTemplate,
         onModeSelected = viewModel::onModeSelected,
         onStatusSelected = viewModel::onStatusSelected,
         onDatetimeChanged = viewModel::onDatetimeChanged,
         onTemplateNameChanged = viewModel::onTemplateNameChanged,
         onScheduledRecurrenceChanged = viewModel::onScheduledRecurrenceChanged,
-        onNotifyOnExecutionChanged = viewModel::onNotifyOnExecutionChanged,
+        onNotifyOnExecutionChanged = { enabled ->
+            if (enabled) {
+                maybeRequestNotificationPermission()
+            }
+            viewModel.onNotifyOnExecutionChanged(enabled)
+        },
         onFromAccountSelected = viewModel::onFromAccountSelected,
         onToAccountSelected = viewModel::onToAccountSelected,
         onPayeeSelected = viewModel::onPayeeSelected,

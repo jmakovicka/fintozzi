@@ -9,6 +9,8 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.backup.BackupRestoreSummary
 import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +35,7 @@ internal data class MenuUiState(
 @HiltViewModel
 internal class MenuViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
+    private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MenuUiState())
@@ -50,6 +53,7 @@ internal class MenuViewModel @Inject constructor(
             }
             val result = try {
                 val summary = backupRepository.restoreFromUri(uri)
+                scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.RESTORE_MISSED)
                 MenuOperationResult.RestoreSuccess(summary)
             } catch (ce: CancellationException) {
                 throw ce

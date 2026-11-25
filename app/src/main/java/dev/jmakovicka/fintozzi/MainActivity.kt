@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,6 +38,7 @@ import androidx.navigation3.ui.defaultPopTransitionSpec
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupStartupNotice
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationDeepLink
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
@@ -73,16 +75,31 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var appPreferencesStore: AppPreferencesStore
 
+    private val pendingDeepLink = mutableStateOf<NavKey?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            pendingDeepLink.value = ScheduledNotificationDeepLink.resolveNavKey(intent)
+        }
         enableEdgeToEdge()
         setContent {
             FintozziTheme {
                 FintozziApp(
                     entryBuilders = entryBuilders,
                     appPreferencesStore = appPreferencesStore,
+                    pendingDeepLink = pendingDeepLink.value,
+                    onDeepLinkConsumed = { pendingDeepLink.value = null },
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ScheduledNotificationDeepLink.resolveNavKey(intent)?.let { target ->
+            pendingDeepLink.value = target
         }
     }
 }
@@ -91,6 +108,8 @@ class MainActivity : ComponentActivity() {
 fun FintozziApp(
     entryBuilders: Set<@JvmSuppressWildcards EntryProviderInstaller>,
     appPreferencesStore: AppPreferencesStore? = null,
+    pendingDeepLink: NavKey? = null,
+    onDeepLinkConsumed: () -> Unit = {},
 ) {
     val navigationState = rememberNavigationState(
         startRoute = AccountNavKey,
@@ -103,6 +122,13 @@ fun FintozziApp(
         }
     }
     var startupNotice by remember { mutableStateOf<AutoBackupStartupNotice>(AutoBackupStartupNotice.None) }
+
+    LaunchedEffect(pendingDeepLink) {
+        if (pendingDeepLink != null) {
+            navigator.navigate(pendingDeepLink)
+            onDeepLinkConsumed()
+        }
+    }
 
     LaunchedEffect(appPreferencesStore) {
         if (appPreferencesStore != null) {

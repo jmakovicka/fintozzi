@@ -501,7 +501,8 @@ data class ScheduledRecurrence(
          * - For recurring transactions: returns the first occurrence at or after [now] (and strictly
          *   after [lastRecurrenceMillis] if present), or `null` if the recurrence has expired.
          * - For one-time scheduled transactions (`recurrenceRaw == null` or `NO_RECUR`): returns
-         *   [datetime] if not yet executed (`lastRecurrenceMillis == null`), else `null`.
+         *   [datetime] if not yet executed (`lastRecurrenceMillis == null` or earlier than
+         *   [datetime], e.g. legacy Financisto backups or rescheduled items), else `null`.
          */
         fun computeNextScheduledOccurrence(
             datetime: Instant,
@@ -512,7 +513,9 @@ data class ScheduledRecurrence(
         ): Instant? {
             val parsed = parse(recurrenceRaw)
             if (parsed == null || !parsed.isRecurring) {
-                return if (lastRecurrenceMillis != null) null else datetime
+                val alreadyExecuted = lastRecurrenceMillis != null &&
+                    lastRecurrenceMillis >= datetime.toEpochMilliseconds()
+                return if (alreadyExecuted) null else datetime
             }
             val lowerBound = if (lastRecurrenceMillis != null) {
                 val afterLast = Instant.fromEpochMilliseconds(lastRecurrenceMillis + 1L)

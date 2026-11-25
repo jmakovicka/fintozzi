@@ -284,4 +284,30 @@ abstract class TransactionDao : TransactionSummaryDao() {
     abstract suspend fun getSplitsForParents(
         parentIds: List<TransactionId>,
     ): List<Transaction>
+
+    @Query(
+        """
+        SELECT * FROM `Transaction`
+        WHERE type = :type AND parentId IS NULL
+        ORDER BY id ASC
+        """
+    )
+    abstract suspend fun getTopLevelByType(
+        type: TransactionType = TransactionType.SCHEDULED,
+    ): List<Transaction>
+
+    @Query(
+        """
+        UPDATE `Transaction`
+        SET
+            lastRecurrence = :lastRecurrence,
+            updateDatetime = :updateDatetime
+        WHERE id = :transactionId
+        """
+    )
+    abstract suspend fun updateLastRecurrence(
+        transactionId: TransactionId,
+        lastRecurrence: Long,
+        updateDatetime: Instant,
+    ): Int
 }

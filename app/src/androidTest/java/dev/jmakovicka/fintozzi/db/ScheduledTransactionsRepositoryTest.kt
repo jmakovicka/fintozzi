@@ -5,30 +5,42 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.data.repository.ScheduledTransactionRepository
 import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationOptions
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Attribute
+import dev.jmakovicka.fintozzi.db.entities.AttributeId
+import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,6 +66,9 @@ class ScheduledTransactionsRepositoryTest {
     lateinit var transactionRepository: TransactionRepository
 
     @Inject
+    lateinit var scheduledTransactionRepository: ScheduledTransactionRepository
+
+    @Inject
     lateinit var blotterRepository: BlotterRepository
 
     @Inject
@@ -64,6 +79,12 @@ class ScheduledTransactionsRepositoryTest {
 
     @Inject
     lateinit var categoryDao: CategoryDao
+
+    @Inject
+    lateinit var attributeDao: AttributeDao
+
+    @Inject
+    lateinit var transactionAttributeDao: TransactionAttributeDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
@@ -143,5 +164,131 @@ class ScheduledTransactionsRepositoryTest {
         transactionRepository.deleteTransaction(scheduledId)
         assertTrue(blotterRepository.observeScheduledTransactions().first().isEmpty())
         assertEquals(-120_000L, accountDao.getById(accountId)?.totalAmount)
+    }
+
+    @Test
+    fun executeDueScheduledTransactionsPostsSplitsAttributesUpdatesBalancesAndIsIdempotent() = runBlocking {
+        val utc = TimeZone.UTC
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val checkingId = AccountId(
+            accountDao.insert(
+                Account(title = "Checking", creationDatetime = t1, currencyId = currencyId, totalAmount = 0L),
+            ),
+        )
+        val savingsId = AccountId(
+            accountDao.insert(
+                Account(title = "Savings", creationDatetime = t1, currencyId = currencyId, totalAmount = 0L),
+            ),
+        )
+        val rentCategory = CategoryId(categoryDao.insert(Category(title = "Rent")))
+        val attrId = AttributeId(attributeDao.insert(Attribute(type = AttributeType.TEXT, title = "Ref")))
+
+        val june1 = LocalDateTime(2026, 6, 1, 9, 0, 0).toInstant(utc)
+        val june2 = LocalDateTime(2026, 6, 2, 9, 0, 0).toInstant(utc)
+        val june3 = LocalDateTime(2026, 6, 3, 9, 0, 0).toInstant(utc)
+
+        val dailyRecurrence = ScheduledRecurrence(
+            frequency = ScheduledFrequency.DAILY,
+            startDate = LocalDate(2026, 6, 1),
+            startTime = LocalTime(9, 0),
+            interval = 1,
+        ).toWireStringOrNull()
+
+        val recurringSplitId = transactionRepository.saveTransaction(
+            TransactionDraftForSave(
+                fromAccountId = checkingId,
+                fromAmount = -15_000L,
+                datetime = june1,
+                type = TransactionType.SCHEDULED,
+                status = TransactionStatus.PENDING,
+                note = "Daily split",
+                preservedRecurrence = dailyRecurrence,
+                preservedNotificationOptions = null,
+                splits = listOf(
+                    SplitDraftForSave(
+                        categoryId = rentCategory,
+                        fromAmount = -10_000L,
+                        attributes = mapOf(attrId to "INV-42"),
+                    ),
+                    SplitDraftForSave(
+                        toAccountId = savingsId,
+                        fromAmount = -5_000L,
+                        toAmount = 5_000L,
+                    ),
+                ),
+            ),
+            now = t1,
+        )
+
+        val silentOneTimeId = transactionRepository.saveTransaction(
+            TransactionDraftForSave(
+                fromAccountId = checkingId,
+                fromAmount = -2_000L,
+                datetime = june1,
+                type = TransactionType.SCHEDULED,
+                note = "Silent one-time",
+                preservedRecurrence = null,
+                preservedNotificationOptions = ScheduledNotificationOptions.OFF_WIRE_VALUE,
+            ),
+            now = t1,
+        )
+
+        // Execute at June 1 09:10
+        val run1Now = LocalDateTime(2026, 6, 1, 9, 10, 0).toInstant(utc)
+        val report1 = scheduledTransactionRepository.executeDueScheduledTransactions(
+            now = run1Now,
+            mode = ScheduledExecutionMode.NORMAL,
+            timeZone = utc,
+        )
+
+        assertEquals(2, report1.postedTransactions.size)
+        assertEquals(1, report1.normalNotifiable.size)
+        assertEquals(0, report1.restoredCount)
+        assertEquals(june2, report1.nextWakeUpInstant)
+        assertNotNull(report1.normalNotifiable.single().summary)
+
+        val postedSplitItem = report1.postedTransactions.first { it.scheduledTransactionId == recurringSplitId }
+        val postedSplitParent = transactionDao.getTransaction(postedSplitItem.createdTransactionId)!!
+        assertEquals(TransactionType.REGULAR, postedSplitParent.type)
+        assertEquals(june1, postedSplitParent.datetime)
+        assertEquals(TransactionStatus.PENDING, postedSplitParent.status)
+        val postedChildren = transactionDao.getSplitsForTransaction(postedSplitParent.id)
+        assertEquals(2, postedChildren.size)
+        val copiedAttrs = transactionAttributeDao.getForTransactions(postedChildren.map { it.id })
+        assertEquals(1, copiedAttrs.size)
+        assertEquals("INV-42", copiedAttrs.single().value)
+
+        // Account balances reflect both posted transactions + split transfer
+        assertEquals(-17_000L, accountDao.getById(checkingId)?.totalAmount)
+        assertEquals(5_000L, accountDao.getById(savingsId)?.totalAmount)
+        assertEquals(june1.toEpochMilliseconds(), transactionDao.getTransaction(recurringSplitId)?.lastRecurrence)
+        assertEquals(june1.toEpochMilliseconds(), transactionDao.getTransaction(silentOneTimeId)?.lastRecurrence)
+
+        // Re-running immediately is strictly idempotent
+        val replayReport = scheduledTransactionRepository.executeDueScheduledTransactions(
+            now = LocalDateTime(2026, 6, 1, 9, 30, 0).toInstant(utc),
+            mode = ScheduledExecutionMode.NORMAL,
+            timeZone = utc,
+        )
+        assertTrue(replayReport.postedTransactions.isEmpty())
+        assertEquals(june2, replayReport.nextWakeUpInstant)
+        assertEquals(-17_000L, accountDao.getById(checkingId)?.totalAmount)
+
+        // Catch up June 2 and June 3 in RESTORE_MISSED mode
+        val restoreReport = scheduledTransactionRepository.executeDueScheduledTransactions(
+            now = LocalDateTime(2026, 6, 3, 12, 0, 0).toInstant(utc),
+            mode = ScheduledExecutionMode.RESTORE_MISSED,
+            timeZone = utc,
+        )
+        assertEquals(2, restoreReport.postedTransactions.size)
+        assertEquals(2, restoreReport.restoredCount)
+        assertEquals(2, restoreReport.restoredNotifiableCount)
+        assertEquals(listOf(june2, june3), restoreReport.postedTransactions.map { it.occurrenceDatetime })
+        restoreReport.postedTransactions.forEach { posted ->
+            assertEquals(TransactionStatus.RESTORED, transactionDao.getTransaction(posted.createdTransactionId)?.status)
+        }
+        assertFalse(restoreReport.normalNotifiable.isNotEmpty())
+        assertEquals(-47_000L, accountDao.getById(checkingId)?.totalAmount)
+        assertEquals(15_000L, accountDao.getById(savingsId)?.totalAmount)
     }
 }
