@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -571,31 +573,41 @@ private fun ExchangeRateProviderPickerBottomSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            providers.forEachIndexed { index, provider ->
-                val isSelected = provider == selectedProvider
-                ListItem(
-                    onClick = { onSelect(provider) },
-                    leadingContent = {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+            ) {
+                providers.forEachIndexed { index, provider ->
+                    val isSelected = provider == selectedProvider
+                    ListItem(
+                        onClick = { onSelect(provider) },
+                        modifier = Modifier.semantics {
+                            role = Role.RadioButton
+                            selected = isSelected
+                        },
+                        leadingContent = {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(provider.descriptionRes()))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
+                        Text(
+                            text = stringResource(provider.displayNameRes()),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(provider.descriptionRes()))
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                ) {
-                    Text(
-                        text = stringResource(provider.displayNameRes()),
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-                if (index < providers.lastIndex) {
-                    HorizontalDivider(
-                        thickness = Dp.Hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    }
+                    if (index < providers.lastIndex) {
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                 }
             }
         }
