@@ -26,6 +26,7 @@ import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -374,5 +375,51 @@ class CsvImportRepositoryTest {
             .sortedBy { it.datetime }
             .map { it.balance }
         assertEquals(listOf(500_00L, 380_00L, 430_00L), savingsBalances)
+    }
+
+    @Test
+    fun observeActiveAccountsMatchesAccountsScreenSortOrder() = runBlocking {
+        val eurId = CurrencyId(
+            currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
+        )
+        accountDao.insert(
+            Account(
+                title = "Beta",
+                creationDatetime = instant(2026, 1, 1),
+                currencyId = eurId,
+                sortOrder = 5,
+                isActive = true,
+            ),
+        )
+        accountDao.insert(
+            Account(
+                title = "Alpha",
+                creationDatetime = instant(2026, 1, 1),
+                currencyId = eurId,
+                sortOrder = 5,
+                isActive = true,
+            ),
+        )
+        accountDao.insert(
+            Account(
+                title = "Primary",
+                creationDatetime = instant(2026, 1, 1),
+                currencyId = eurId,
+                sortOrder = 100,
+                isActive = true,
+            ),
+        )
+        accountDao.insert(
+            Account(
+                title = "Archived",
+                creationDatetime = instant(2026, 1, 1),
+                currencyId = eurId,
+                sortOrder = 999,
+                isActive = false,
+            ),
+        )
+
+        val titles = csvImportRepository.observeActiveAccounts().first().map { it.account.title }
+        assertEquals(listOf("Primary", "Alpha", "Beta"), titles)
     }
 }

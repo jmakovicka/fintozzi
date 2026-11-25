@@ -7,6 +7,7 @@ import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
 import dev.jmakovicka.fintozzi.data.csv.CsvImportException
 import dev.jmakovicka.fintozzi.data.csv.CsvTransactionImportParser
@@ -86,11 +87,7 @@ class CsvImportRepository @Inject constructor(
         accounts
             .asSequence()
             .filter { it.isActive }
-            .sortedWith(
-                compareBy<Account> { it.sortOrder }
-                    .thenBy { it.title.lowercase() }
-                    .thenBy { it.id.value },
-            )
+            .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
             .mapNotNull { account ->
                 val currency = currencyById[account.currencyId] ?: return@mapNotNull null
                 CsvImportAccountOption(account = account, currency = currency)
