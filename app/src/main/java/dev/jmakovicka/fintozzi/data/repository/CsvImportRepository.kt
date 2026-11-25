@@ -1,0 +1,387 @@
+package dev.jmakovicka.fintozzi.data.repository
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
+import dev.jmakovicka.fintozzi.data.csv.CsvImportError
+import dev.jmakovicka.fintozzi.data.csv.CsvImportException
+import dev.jmakovicka.fintozzi.data.csv.CsvTransactionImportParser
+import dev.jmakovicka.fintozzi.db.MainDatabase
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import java.io.IOException
+import java.io.InputStreamReader
+import java.io.Reader
+import java.nio.charset.StandardCharsets
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+data class CsvImportAccountOption(
+    val account: Account,
+    val currency: Currency,
+)
+
+data class CsvImportSummary(
+    val accountTitle: String,
+    val importedTransactionsCount: Int,
+    val createdCategoriesCount: Int,
+    val createdPayeesCount: Int,
+    val createdProjectsCount: Int,
+    val createdCurrenciesCount: Int,
+)
+
+@Singleton
+class CsvImportRepository @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val database: MainDatabase,
+    private val accountDao: AccountDao,
+    private val currencyDao: CurrencyDao,
+    private val categoryDao: CategoryDao,
+    private val payeeDao: PayeeDao,
+    private val projectDao: ProjectDao,
+    private val transactionDao: TransactionDao,
+    private val runningBalanceDao: RunningBalanceDao,
+) {
+
+    /**
+     * Observes active accounts paired with their currencies for the import target picker.
+     */
+    fun observeActiveAccounts(): Flow<List<CsvImportAccountOption>> = combine(
+        accountDao.observeAll(),
+        currencyDao.observeAll(),
+    ) { accounts, currencies ->
+        val currencyById = currencies.associateBy { it.id }
+        accounts
+            .asSequence()
+            .filter { it.isActive }
+            .sortedWith(
+                compareBy<Account> { it.sortOrder }
+                    .thenBy { it.title.lowercase() }
+                    .thenBy { it.id.value },
+            )
+            .mapNotNull { account ->
+                val currency = currencyById[account.currencyId] ?: return@mapNotNull null
+                CsvImportAccountOption(account = account, currency = currency)
+            }
+            .toList()
+    }
+
+    /**
+     * Resolves a human-readable file name for a SAF [uri] on [Dispatchers.IO].
+     */
+    suspend fun resolveDisplayName(uri: Uri): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0 && cursor.moveToFirst()) {
+                    cursor.getString(nameIndex)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Imports transactions from an RFC 4180 CSV file at [uri] into [accountId] atomically.
+     */
+    suspend fun importFromUri(
+        accountId: AccountId,
+        uri: Uri,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        now: Instant = Clock.System.now(),
+    ): CsvImportSummary = withContext(Dispatchers.IO) {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to open selected CSV file.")
+        inputStream.use { stream ->
+            InputStreamReader(stream, StandardCharsets.UTF_8).use { reader ->
+                importFromReader(
+                    accountId = accountId,
+                    reader = reader,
+                    timeZone = timeZone,
+                    now = now,
+                )
+            }
+        }
+    }
+
+    /**
+     * Imports transactions from [reader] into [accountId] inside a single database transaction,
+     * auto-creating missing categories (preserving hierarchy), payees, projects, and original
+     * currencies, and rebuilding running balances and account totals in O(N log N) time.
+     */
+    suspend fun importFromReader(
+        accountId: AccountId,
+        reader: Reader,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        now: Instant = Clock.System.now(),
+    ): CsvImportSummary = withContext(Dispatchers.IO) {
+        val initialAccount = accountDao.getById(accountId)
+            ?: throw CsvImportException(
+                error = CsvImportError.AccountNotFound(accountId.value),
+                message = "Target account ${accountId.value} not found",
+            )
+        val initialCurrency = currencyDao.getById(initialAccount.currencyId)
+            ?: throw IOException("Currency ${initialAccount.currencyId.value} not found for account.")
+
+        // Parse and validate the full CSV file before acquiring the SQLite writer lock.
+        val parsedRows = CsvTransactionImportParser.parse(
+            reader = reader,
+            accountCurrencyName = initialCurrency.name,
+            timeZone = timeZone,
+        )
+
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val account = accountDao.getById(accountId)
+                    ?: throw CsvImportException(
+                        error = CsvImportError.AccountNotFound(accountId.value),
+                        message = "Target account ${accountId.value} not found",
+                    )
+
+                if (parsedRows.isEmpty()) {
+                    return@immediateTransaction CsvImportSummary(
+                        accountTitle = account.title,
+                        importedTransactionsCount = 0,
+                        createdCategoriesCount = 0,
+                        createdPayeesCount = 0,
+                        createdProjectsCount = 0,
+                        createdCurrenciesCount = 0,
+                    )
+                }
+
+                // Load existing lookup caches.
+                val existingCategories = categoryDao.getAll()
+                val categoryByParentAndKey = HashMap<Pair<CategoryId?, String>, Category>(
+                    existingCategories.size * 2,
+                )
+                val nextCategorySortOrder = HashMap<CategoryId?, Int>()
+                for (category in existingCategories) {
+                    val key = category.parentId to category.title.trim().lowercase()
+                    categoryByParentAndKey.putIfAbsent(key, category)
+                    val currentNext = nextCategorySortOrder[category.parentId] ?: 0
+                    if (category.sortOrder + 1 > currentNext) {
+                        nextCategorySortOrder[category.parentId] = category.sortOrder + 1
+                    }
+                }
+
+                val payeeByKey = HashMap<String, PayeeId>()
+                for (payee in payeeDao.getAll()) {
+                    val key = payee.title?.trim()?.lowercase()
+                    if (!key.isNullOrEmpty()) {
+                        payeeByKey.putIfAbsent(key, payee.id)
+                    }
+                }
+
+                val projectByKey = HashMap<String, ProjectId>()
+                for (project in projectDao.getAll()) {
+                    val key = project.title?.trim()?.lowercase()
+                    if (!key.isNullOrEmpty()) {
+                        projectByKey.putIfAbsent(key, project.id)
+                    }
+                }
+
+                val currencyByKey = HashMap<String, CurrencyId>()
+                for (currency in currencyDao.getAll()) {
+                    val key = currency.name.trim().lowercase()
+                    if (key.isNotEmpty()) {
+                        currencyByKey.putIfAbsent(key, currency.id)
+                    }
+                }
+
+                var createdCategoriesCount = 0
+                var createdPayeesCount = 0
+                var createdProjectsCount = 0
+                var createdCurrenciesCount = 0
+
+                suspend fun resolveCategory(path: List<String>, fromAmount: Long): CategoryId? {
+                    if (path.isEmpty()) return null
+                    var parent: Category? = null
+                    for (segment in path) {
+                        val lookupKey = parent?.id to segment.lowercase()
+                        val existing = categoryByParentAndKey[lookupKey]
+                        if (existing != null) {
+                            parent = existing
+                        } else {
+                            val effectiveParentId = parent?.id
+                            val effectiveType = parent?.type
+                                ?: if (fromAmount > 0L) CategoryType.INCOME else CategoryType.EXPENSE
+                            val sortOrder = nextCategorySortOrder[effectiveParentId] ?: 0
+                            nextCategorySortOrder[effectiveParentId] = sortOrder + 1
+                            val newCategory = Category(
+                                title = segment,
+                                parentId = effectiveParentId,
+                                sortOrder = sortOrder,
+                                type = effectiveType,
+                                updateDatetime = now,
+                                isActive = true,
+                            )
+                            val newId = CategoryId(categoryDao.insert(newCategory))
+                            val persisted = newCategory.copy(id = newId)
+                            categoryByParentAndKey[lookupKey] = persisted
+                            createdCategoriesCount++
+                            parent = persisted
+                        }
+                    }
+                    return parent?.id
+                }
+
+                suspend fun resolvePayee(title: String?): PayeeId? {
+                    if (title.isNullOrEmpty()) return null
+                    val key = title.lowercase()
+                    payeeByKey[key]?.let { return it }
+                    val newId = PayeeId(
+                        payeeDao.insert(
+                            Payee(
+                                title = title,
+                                isActive = true,
+                                updateDatetime = now,
+                            ),
+                        ),
+                    )
+                    payeeByKey[key] = newId
+                    createdPayeesCount++
+                    return newId
+                }
+
+                suspend fun resolveProject(title: String?): ProjectId? {
+                    if (title.isNullOrEmpty()) return null
+                    val key = title.lowercase()
+                    projectByKey[key]?.let { return it }
+                    val newId = ProjectId(
+                        projectDao.insert(
+                            Project(
+                                title = title,
+                                isActive = true,
+                                updateDatetime = now,
+                            ),
+                        ),
+                    )
+                    projectByKey[key] = newId
+                    createdProjectsCount++
+                    return newId
+                }
+
+                suspend fun resolveCurrency(code: String?): CurrencyId? {
+                    if (code.isNullOrEmpty()) return null
+                    val key = code.lowercase()
+                    currencyByKey[key]?.let { return it }
+                    val newId = CurrencyId(
+                        currencyDao.insert(
+                            Currency(
+                                name = code,
+                                title = code,
+                                symbol = code,
+                                isDefault = false,
+                                updateDatetime = now,
+                                isActive = true,
+                            ),
+                        ),
+                    )
+                    currencyByKey[key] = newId
+                    createdCurrenciesCount++
+                    return newId
+                }
+
+                val transactionsToInsert = ArrayList<Transaction>(parsedRows.size)
+                for (row in parsedRows) {
+                    val categoryId = resolveCategory(row.categoryPath, row.fromAmount)
+                    val payeeId = resolvePayee(row.payeeTitle)
+                    val projectId = resolveProject(row.projectTitle)
+                    val originalCurrencyId = if (row.originalFromAmount != 0L) {
+                        resolveCurrency(row.originalCurrencyName)
+                    } else {
+                        null
+                    }
+                    transactionsToInsert.add(
+                        Transaction(
+                            fromAccountId = account.id,
+                            categoryId = categoryId,
+                            projectId = projectId,
+                            payeeId = payeeId,
+                            note = row.note,
+                            fromAmount = row.fromAmount,
+                            datetime = row.datetime,
+                            type = TransactionType.REGULAR,
+                            status = row.status,
+                            updateDatetime = now,
+                            originalCurrencyId = originalCurrencyId,
+                            originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else 0L,
+                        ),
+                    )
+                }
+
+                transactionsToInsert.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                    transactionDao.insertRawBatch(chunk)
+                }
+
+                // Rebuild running balances and account summary in O(N log N) time.
+                val accountIds = listOf(account.id)
+                runningBalanceDao.deleteForAccounts(accountIds)
+                val regularTransactions = transactionDao.getRegularTransactionsForAccounts(accountIds)
+                val rebuilt = AccountBalanceRebuilder.rebuild(
+                    accounts = listOf(account),
+                    transactions = regularTransactions,
+                )
+                rebuilt.runningBalances.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                    runningBalanceDao.insertList(chunk)
+                }
+                rebuilt.accounts.forEach { rebuiltAccount ->
+                    accountDao.updateBalanceSummary(
+                        accountId = rebuiltAccount.id,
+                        totalAmount = rebuiltAccount.totalAmount,
+                        lastTransactionDatetime = rebuiltAccount.lastTransactionDatetime,
+                    )
+                }
+
+                CsvImportSummary(
+                    accountTitle = account.title,
+                    importedTransactionsCount = transactionsToInsert.size,
+                    createdCategoriesCount = createdCategoriesCount,
+                    createdPayeesCount = createdPayeesCount,
+                    createdProjectsCount = createdProjectsCount,
+                    createdCurrenciesCount = createdCurrenciesCount,
+                )
+            }
+        }
+    }
+
+    private companion object {
+        const val BATCH_CHUNK_SIZE = 500
+    }
+}

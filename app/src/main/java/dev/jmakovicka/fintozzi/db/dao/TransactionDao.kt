@@ -24,6 +24,15 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @Insert
     protected abstract suspend fun insert(transaction: Transaction): Long
 
+    /**
+     * Bulk-inserts raw [Transaction] rows without updating running balances or account totals.
+     * Callers MUST rebuild affected account summaries via
+     * [dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder] within the same database
+     * transaction.
+     */
+    @Insert
+    abstract suspend fun insertRawBatch(transactions: List<Transaction>): List<Long>
+
     @Upsert
     protected abstract suspend fun upsert(transaction: Transaction): Long
 

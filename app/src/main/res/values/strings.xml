@@ -966,4 +966,66 @@
         <item quantity="one">%d planned transaction</item>
         <item quantity="other">%d planned transactions</item>
     </plurals>
+
+    <!-- CSV Import -->
+    <string name="csv_import_title">CSV import</string>
+    <string name="csv_import_account_label">Account</string>
+    <string name="csv_import_account_placeholder">Select account</string>
+    <string name="csv_import_no_accounts_placeholder">No active accounts</string>
+    <string name="csv_import_no_accounts_hint">Create or activate an account before importing CSV transactions.</string>
+    <string name="csv_import_account_display_format">%1$s (%2$s)</string>
+    <string name="csv_import_account_picker_title">Select account</string>
+    <string name="csv_import_file_label">CSV file</string>
+    <string name="csv_import_file_placeholder">Choose a CSV file…</string>
+    <string name="csv_import_action_import">Import transactions</string>
+    <string name="csv_import_in_progress">Importing CSV transactions…</string>
+    <string name="csv_import_success_title">CSV imported</string>
+    <string name="csv_import_success_empty">The CSV file contained no transaction rows to import.</string>
+    <plurals name="csv_import_success_transactions">
+        <item quantity="one">Imported %1$d transaction into %2$s.</item>
+        <item quantity="other">Imported %1$d transactions into %2$s.</item>
+    </plurals>
+    <string name="csv_import_created_entities_prefix">Created: %1$s.</string>
+    <plurals name="csv_import_created_categories">
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
+    </plurals>
+    <plurals name="csv_import_created_payees">
+        <item quantity="one">%d payee</item>
+        <item quantity="other">%d payees</item>
+    </plurals>
+    <plurals name="csv_import_created_projects">
+        <item quantity="one">%d project</item>
+        <item quantity="other">%d projects</item>
+    </plurals>
+    <plurals name="csv_import_created_currencies">
+        <item quantity="one">%d currency</item>
+        <item quantity="other">%d currencies</item>
+    </plurals>
+    <string name="csv_import_error_title">CSV import failed</string>
+    <string name="csv_import_error_empty_file">The selected CSV file is empty.</string>
+    <string name="csv_import_error_missing_columns">Missing required header column(s): %1$s.</string>
+    <string name="csv_import_error_invalid_date">Row %1$d: unrecognized date \"%2$s\". Use yyyy-MM-dd, dd.MM.yyyy, or MM/dd/yyyy.</string>
+    <string name="csv_import_error_invalid_time">Row %1$d: unrecognized time \"%2$s\". Use HH:mm or HH:mm:ss.</string>
+    <string name="csv_import_error_invalid_amount">Row %1$d: invalid %2$s \"%3$s\".</string>
+    <string name="csv_import_error_currency_mismatch">Row %1$d: currency \"%2$s\" does not match account currency \"%3$s\".</string>
+    <string name="csv_import_error_missing_original_currency">Row %1$d: original currency is required when original amount is non-zero.</string>
+    <string name="csv_import_error_invalid_status">Row %1$d: invalid status \"%2$s\".</string>
+    <string name="csv_import_error_account_not_found">The selected account no longer exists.</string>
+    <string name="csv_import_error_unknown">An unexpected error occurred while importing the CSV file.</string>
+
+    <string name="csv_import_help_title">Supported CSV format</string>
+    <string name="csv_import_help_format_summary">Uses standard RFC 4180 CSV (comma-separated, double quotes, UTF-8) with column names in the first row. Dates are autodetected (yyyy-MM-dd, dd.MM.yyyy, or American MM/dd/yyyy), and amounts use a dot decimal separator. Missing categories, payees, projects, and foreign currencies are created automatically.</string>
+    <string name="csv_import_help_columns_heading">Supported columns</string>
+    <string name="csv_import_help_required_badge">Required</string>
+    <string name="csv_import_help_col_date">Transaction date (yyyy-MM-dd, dd.MM.yyyy, MM/dd/yyyy; optional time).</string>
+    <string name="csv_import_help_col_amount">Signed amount using \".\" decimal separator (e.g. -12.50, 250.00).</string>
+    <string name="csv_import_help_col_time">Time of day (HH:mm or HH:mm:ss; defaults to 00:00:00).</string>
+    <string name="csv_import_help_col_currency">Currency code; when present, must match the selected account.</string>
+    <string name="csv_import_help_col_original_amount">Foreign currency amount and code (both required for multi-currency rows).</string>
+    <string name="csv_import_help_col_category">Category name or colon-separated hierarchy (e.g. Food:Groceries). Combine with optional \"parent\" column.</string>
+    <string name="csv_import_help_col_payee">Payee name.</string>
+    <string name="csv_import_help_col_project">Project name.</string>
+    <string name="csv_import_help_col_note">Transaction note.</string>
+    <string name="csv_import_help_col_status">0–4 or RS, PN, UR, CL, RC (defaults to UR).</string>
 </resources>

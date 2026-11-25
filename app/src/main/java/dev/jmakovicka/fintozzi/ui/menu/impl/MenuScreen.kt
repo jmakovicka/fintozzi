@@ -141,6 +141,7 @@ private enum class MenuSection(
 internal fun MenuScreen(
     onOpenPreferences: () -> Unit,
     onOpenEntities: () -> Unit,
+    onOpenCsvImport: () -> Unit,
     onOpenMassOperations: () -> Unit,
     onOpenScheduled: () -> Unit,
     onOpenPlanner: () -> Unit,
@@ -171,13 +172,13 @@ internal fun MenuScreen(
             when (item) {
                 MenuItem.PREFERENCES -> onOpenPreferences()
                 MenuItem.ENTITIES -> onOpenEntities()
+                MenuItem.CSV_IMPORT -> onOpenCsvImport()
                 MenuItem.MASS_OPERATIONS -> onOpenMassOperations()
                 MenuItem.SCHEDULED -> onOpenScheduled()
                 MenuItem.PLANNER -> onOpenPlanner()
                 MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
                 MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
                 MenuItem.CSV_EXPORT,
-                MenuItem.CSV_IMPORT,
                 MenuItem.ABOUT,
                 -> {
                     // TODO: Handle remaining menu items as screens are implemented
