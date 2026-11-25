@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.data.backup.BackupSerializer
 import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.BackupDao
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -150,14 +151,18 @@ class BackupRepository @Inject constructor(
         )
 
         if (latestEntry != null) {
-            val isIdentical = runCatching {
+            val isIdentical = try {
                 context.contentResolver.openInputStream(latestEntry.uriString.toUri())?.use { input ->
                     BackupContentComparator.isIdenticalContent(
                         expectedUncompressedBytes = uncompressedBytes,
                         existingBackupStream = input,
                     )
                 } ?: false
-            }.getOrDefault(false)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                false
+            }
 
             if (isIdentical) {
                 return@withContext AutoBackupExecutionResult.SkippedUnchanged(

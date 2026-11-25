@@ -53,24 +53,25 @@ object BackupContentComparator {
         expectedUncompressedBytes: ByteArray,
         existingBackupStream: InputStream,
     ): Boolean {
-        val decompressed = BackupStreamCodec.decompressIfGzip(existingBackupStream)
-        val buffer = ByteArray(BUFFER_SIZE)
-        var offset = 0
+        BackupStreamCodec.decompressIfGzip(existingBackupStream).use { decompressed ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            var offset = 0
 
-        while (true) {
-            val bytesRead = decompressed.read(buffer)
-            if (bytesRead == -1) break
-            if (offset + bytesRead > expectedUncompressedBytes.size) {
-                return false
-            }
-            for (i in 0 until bytesRead) {
-                if (buffer[i] != expectedUncompressedBytes[offset + i]) {
+            while (true) {
+                val bytesRead = decompressed.read(buffer)
+                if (bytesRead == -1) break
+                if (offset + bytesRead > expectedUncompressedBytes.size) {
                     return false
                 }
+                for (i in 0 until bytesRead) {
+                    if (buffer[i] != expectedUncompressedBytes[offset + i]) {
+                        return false
+                    }
+                }
+                offset += bytesRead
             }
-            offset += bytesRead
-        }
 
-        return offset == expectedUncompressedBytes.size
+            return offset == expectedUncompressedBytes.size
+        }
     }
 }
