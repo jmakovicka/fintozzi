@@ -4,7 +4,6 @@ import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +28,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -181,6 +180,7 @@ internal fun CsvImportScreenContent(
     modifier: Modifier = Modifier,
 ) {
     var showAccountPicker by remember { mutableStateOf(false) }
+    var showHelpSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -196,6 +196,14 @@ internal fun CsvImportScreenContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.totals_breakdown_back),
+                    )
+                }
+            },
+            actions = {
+                IconButton(onClick = { showHelpSheet = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.csv_import_help_title),
                     )
                 }
             },
@@ -266,8 +274,6 @@ internal fun CsvImportScreenContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = stringResource(R.string.csv_import_action_import))
             }
-
-            CsvFormatHelpCard()
         }
     }
 
@@ -281,6 +287,10 @@ internal fun CsvImportScreenContent(
             },
             onDismiss = { showAccountPicker = false },
         )
+    }
+
+    if (showHelpSheet) {
+        CsvFormatHelpSheet(onDismiss = { showHelpSheet = false })
     }
 
     if (uiState.isImporting) {
@@ -349,62 +359,66 @@ internal fun CsvImportScreenContent(
 }
 
 @Composable
-private fun CsvFormatHelpCard(
+private fun CsvFormatHelpSheet(
+    onDismiss: () -> Unit,
+) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        CsvFormatHelpContent(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+        )
+    }
+}
+
+@Composable
+private fun CsvFormatHelpContent(
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = stringResource(R.string.csv_import_help_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.csv_import_help_format_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
             )
-
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
             Text(
-                text = stringResource(R.string.csv_import_help_columns_heading),
-                style = MaterialTheme.typography.labelMedium,
+                text = stringResource(R.string.csv_import_help_title),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CSV_COLUMN_HELP_ITEMS.forEach { item ->
-                    CsvColumnHelpRow(item = item)
-                }
+        Text(
+            text = stringResource(R.string.csv_import_help_format_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HorizontalDivider(
+            thickness = Dp.Hairline,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+
+        Text(
+            text = stringResource(R.string.csv_import_help_columns_heading),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CSV_COLUMN_HELP_ITEMS.forEach { item ->
+                CsvColumnHelpRow(item = item)
             }
         }
     }
@@ -417,7 +431,7 @@ private fun CsvColumnHelpRow(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -431,19 +445,19 @@ private fun CsvColumnHelpRow(
                 ) {
                     Text(
                         text = columnName,
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
             if (item.isRequired) {
                 Text(
                     text = stringResource(R.string.csv_import_help_required_badge),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -452,7 +466,7 @@ private fun CsvColumnHelpRow(
 
         Text(
             text = stringResource(item.descriptionRes),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -671,6 +685,20 @@ private fun CsvImportScreenPreview() {
                 onClearFile = {},
                 onImportClick = {},
                 onDismissResult = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CsvFormatHelpPreview() {
+    FintozziTheme {
+        Surface {
+            CsvFormatHelpContent(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
     }
