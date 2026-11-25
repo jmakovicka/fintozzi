@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +23,8 @@ class AppPreferencesStore @Inject constructor(
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
+
+    private val autoBackupMutex = Mutex()
 
     @Volatile
     private var isProviderLoaded: Boolean = false
@@ -48,177 +52,202 @@ class AppPreferencesStore @Inject constructor(
         return _exchangeRateProvider.value
     }
 
-    fun setExchangeRateProvider(provider: ExchangeRateProvider) {
+    suspend fun setExchangeRateProvider(provider: ExchangeRateProvider) {
         isProviderLoaded = true
         _exchangeRateProvider.value = provider
-        prefs.edit {
-            putString(KEY_EXCHANGE_RATE_PROVIDER, provider.storageKey)
+        withContext(Dispatchers.IO) {
+            prefs.edit {
+                putString(KEY_EXCHANGE_RATE_PROVIDER, provider.storageKey)
+            }
         }
     }
 
-    suspend fun loadAutoBackupSettings(forceReload: Boolean = false): AutoBackupSettings {
-        if (isAutoBackupLoaded && !forceReload) return _autoBackupSettings.value
-        val loaded = withContext(Dispatchers.IO) {
-            readAutoBackupSettingsFromPrefs()
+    suspend fun loadAutoBackupSettings(forceReload: Boolean = false): AutoBackupSettings =
+        withContext(Dispatchers.IO) {
+            autoBackupMutex.withLock {
+                if (isAutoBackupLoaded && !forceReload) {
+                    return@withLock _autoBackupSettings.value
+                }
+                val loaded = readAutoBackupSettingsFromPrefs()
+                _autoBackupSettings.update { loaded }
+                isAutoBackupLoaded = true
+                loaded
+            }
         }
-        if (!isAutoBackupLoaded || forceReload) {
-            _autoBackupSettings.value = loaded
-            isAutoBackupLoaded = true
-        }
-        return _autoBackupSettings.value
-    }
 
-    fun setAutoBackupFolder(uriString: String?, displayName: String?) {
-        val current = ensureAutoBackupLoaded()
-        val folderChanged = current.folderUri != uriString
-        val updated = current.copy(
-            folderUri = uriString,
-            folderDisplayName = displayName,
-            enabled = if (uriString.isNullOrBlank()) false else current.enabled,
-            lastBackupFileUri = if (folderChanged) null else current.lastBackupFileUri,
-            lastBackupFileName = if (folderChanged) null else current.lastBackupFileName,
+    suspend fun setAutoBackupFolder(uriString: String?, displayName: String?): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { current ->
+                val folderChanged = current.folderUri != uriString
+                current.copy(
+                    folderUri = uriString,
+                    folderDisplayName = displayName,
+                    enabled = if (uriString.isNullOrBlank()) false else current.enabled,
+                    lastBackupFileUri = if (folderChanged) null else current.lastBackupFileUri,
+                    lastBackupFileName = if (folderChanged) null else current.lastBackupFileName,
+                )
+            },
+            persist = { previous, _ ->
+                val folderChanged = previous.folderUri != uriString
+                if (uriString.isNullOrBlank()) {
+                    remove(KEY_BACKUP_FOLDER_URI)
+                    remove(KEY_BACKUP_FOLDER_NAME)
+                    putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+                } else {
+                    putString(KEY_BACKUP_FOLDER_URI, uriString)
+                    putString(KEY_BACKUP_FOLDER_NAME, displayName)
+                }
+                if (folderChanged) {
+                    remove(KEY_AUTO_BACKUP_LAST_FILE_URI)
+                    remove(KEY_AUTO_BACKUP_LAST_FILE_NAME)
+                }
+            },
         )
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            if (uriString.isNullOrBlank()) {
-                remove(KEY_BACKUP_FOLDER_URI)
-                remove(KEY_BACKUP_FOLDER_NAME)
-                putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
-            } else {
-                putString(KEY_BACKUP_FOLDER_URI, uriString)
-                putString(KEY_BACKUP_FOLDER_NAME, displayName)
-            }
-            if (folderChanged) {
-                remove(KEY_AUTO_BACKUP_LAST_FILE_URI)
-                remove(KEY_AUTO_BACKUP_LAST_FILE_NAME)
-            }
-        }
-    }
 
-    fun setAutoBackupReminderEnabled(enabled: Boolean) {
-        val updated = ensureAutoBackupLoaded().copy(reminderEnabled = enabled)
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putBoolean(KEY_AUTO_BACKUP_REMINDER_ENABLED, enabled)
-        }
-    }
+    suspend fun setAutoBackupReminderEnabled(enabled: Boolean): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { it.copy(reminderEnabled = enabled) },
+            persist = { _, _ ->
+                putBoolean(KEY_AUTO_BACKUP_REMINDER_ENABLED, enabled)
+            },
+        )
 
-    fun setAutoBackupEnabled(enabled: Boolean) {
-        val updated = ensureAutoBackupLoaded().copy(enabled = enabled)
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled)
-            if (!enabled) {
-                putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
-            }
-        }
-    }
+    suspend fun setAutoBackupEnabled(enabled: Boolean): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { it.copy(enabled = enabled) },
+            persist = { _, _ ->
+                putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled)
+                if (!enabled) {
+                    putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
+                }
+            },
+        )
 
-    fun setAutoBackupTime(time: AutoBackupTime) {
-        val updated = ensureAutoBackupLoaded().copy(time = time)
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putInt(KEY_AUTO_BACKUP_TIME, time.toStorageValue())
-        }
-    }
+    suspend fun setAutoBackupTime(time: AutoBackupTime): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { it.copy(time = time) },
+            persist = { _, _ ->
+                putInt(KEY_AUTO_BACKUP_TIME, time.toStorageValue())
+            },
+        )
 
-    fun setAutoBackupWarningEnabled(enabled: Boolean) {
-        val updated = ensureAutoBackupLoaded().copy(warningEnabled = enabled)
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putBoolean(KEY_AUTO_BACKUP_WARNING_ENABLED, enabled)
-            if (!enabled) {
-                putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
-            }
-        }
-    }
+    suspend fun setAutoBackupWarningEnabled(enabled: Boolean): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { it.copy(warningEnabled = enabled) },
+            persist = { _, _ ->
+                putBoolean(KEY_AUTO_BACKUP_WARNING_ENABLED, enabled)
+                if (!enabled) {
+                    putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
+                }
+            },
+        )
 
-    fun recordAutoBackupSuccess(
+    suspend fun recordAutoBackupSuccess(
         outcome: AutoBackupRunOutcome,
         fileName: String,
         fileUri: String,
         timestampMillis: Long = System.currentTimeMillis(),
-    ) {
-        val updated = ensureAutoBackupLoaded().copy(
-            lastRunTimestampMillis = timestampMillis,
-            lastRunOutcome = outcome,
-            lastBackupFileName = fileName,
-            lastBackupFileUri = fileUri,
+    ): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { current ->
+                current.copy(
+                    lastRunTimestampMillis = timestampMillis,
+                    lastRunOutcome = outcome,
+                    lastBackupFileName = fileName,
+                    lastBackupFileUri = fileUri,
+                )
+            },
+            persist = { _, _ ->
+                putLong(KEY_AUTO_BACKUP_LAST_RUN_TIMESTAMP, timestampMillis)
+                putString(KEY_AUTO_BACKUP_LAST_RUN_OUTCOME, outcome.storageKey)
+                putString(KEY_AUTO_BACKUP_LAST_FILE_NAME, fileName)
+                putString(KEY_AUTO_BACKUP_LAST_FILE_URI, fileUri)
+                putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
+                remove(KEY_AUTO_BACKUP_FAILED_ERROR)
+                remove(KEY_AUTO_BACKUP_FAILED_TIMESTAMP)
+            },
         )
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putLong(KEY_AUTO_BACKUP_LAST_RUN_TIMESTAMP, timestampMillis)
-            putString(KEY_AUTO_BACKUP_LAST_RUN_OUTCOME, outcome.storageKey)
-            putString(KEY_AUTO_BACKUP_LAST_FILE_NAME, fileName)
-            putString(KEY_AUTO_BACKUP_LAST_FILE_URI, fileUri)
-            putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
-            remove(KEY_AUTO_BACKUP_FAILED_ERROR)
-            remove(KEY_AUTO_BACKUP_FAILED_TIMESTAMP)
-        }
-    }
 
-    fun recordAutoBackupFailure(
+    suspend fun recordAutoBackupFailure(
         errorMessage: String,
         timestampMillis: Long = System.currentTimeMillis(),
-    ) {
-        val current = ensureAutoBackupLoaded()
-        val updated = current.copy(
-            lastRunTimestampMillis = timestampMillis,
-            lastRunOutcome = AutoBackupRunOutcome.FAILED,
+    ): AutoBackupSettings =
+        updateAutoBackupLocked(
+            transform = { current ->
+                current.copy(
+                    lastRunTimestampMillis = timestampMillis,
+                    lastRunOutcome = AutoBackupRunOutcome.FAILED,
+                )
+            },
+            persist = { previous, _ ->
+                putLong(KEY_AUTO_BACKUP_LAST_RUN_TIMESTAMP, timestampMillis)
+                putString(KEY_AUTO_BACKUP_LAST_RUN_OUTCOME, AutoBackupRunOutcome.FAILED.storageKey)
+                putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, previous.warningEnabled)
+                putString(KEY_AUTO_BACKUP_FAILED_ERROR, errorMessage)
+                putLong(KEY_AUTO_BACKUP_FAILED_TIMESTAMP, timestampMillis)
+            },
         )
-        _autoBackupSettings.value = updated
-        prefs.edit {
-            putLong(KEY_AUTO_BACKUP_LAST_RUN_TIMESTAMP, timestampMillis)
-            putString(KEY_AUTO_BACKUP_LAST_RUN_OUTCOME, AutoBackupRunOutcome.FAILED.storageKey)
-            putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, current.warningEnabled)
-            putString(KEY_AUTO_BACKUP_FAILED_ERROR, errorMessage)
-            putLong(KEY_AUTO_BACKUP_FAILED_TIMESTAMP, timestampMillis)
-        }
-    }
 
     suspend fun evaluateAndConsumeStartupNotice(
         nowMillis: Long = System.currentTimeMillis(),
     ): AutoBackupStartupNotice = withContext(Dispatchers.IO) {
-        val settings = readAutoBackupSettingsFromPrefs()
-        _autoBackupSettings.update { settings }
-        isAutoBackupLoaded = true
+        autoBackupMutex.withLock {
+            val settings = readAutoBackupSettingsFromPrefs()
+            _autoBackupSettings.update { settings }
+            isAutoBackupLoaded = true
 
-        val pendingFailure = if (prefs.getBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)) {
-            AutoBackupFailureNotice(
-                errorMessage = prefs.getString(KEY_AUTO_BACKUP_FAILED_ERROR, null).orEmpty(),
-                timestampMillis = prefs.getLong(KEY_AUTO_BACKUP_FAILED_TIMESTAMP, nowMillis),
+            val pendingFailure = if (prefs.getBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)) {
+                AutoBackupFailureNotice(
+                    errorMessage = prefs.getString(KEY_AUTO_BACKUP_FAILED_ERROR, null).orEmpty(),
+                    timestampMillis = prefs.getLong(KEY_AUTO_BACKUP_FAILED_TIMESTAMP, nowMillis),
+                )
+            } else {
+                null
+            }
+            val lastReminderCheck = prefs.getLong(KEY_AUTO_BACKUP_LAST_REMINDER_CHECK, 0L)
+
+            val decision = AutoBackupScheduleCalculator.evaluateStartupNotice(
+                autoBackupEnabled = settings.enabled,
+                warningEnabled = settings.warningEnabled,
+                pendingFailure = pendingFailure,
+                reminderEnabled = settings.reminderEnabled,
+                lastReminderCheckMillis = lastReminderCheck,
+                nowMillis = nowMillis,
             )
-        } else {
-            null
-        }
-        val lastReminderCheck = prefs.getLong(KEY_AUTO_BACKUP_LAST_REMINDER_CHECK, 0L)
 
-        val decision = AutoBackupScheduleCalculator.evaluateStartupNotice(
-            autoBackupEnabled = settings.enabled,
-            warningEnabled = settings.warningEnabled,
-            pendingFailure = pendingFailure,
-            reminderEnabled = settings.reminderEnabled,
-            lastReminderCheckMillis = lastReminderCheck,
-            nowMillis = nowMillis,
-        )
-
-        if (decision.shouldClearPendingFailure || decision.updatedReminderCheckMillis != null) {
-            prefs.edit {
-                if (decision.shouldClearPendingFailure) {
-                    putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
-                }
-                decision.updatedReminderCheckMillis?.let { updatedTs ->
-                    putLong(KEY_AUTO_BACKUP_LAST_REMINDER_CHECK, updatedTs)
+            if (decision.shouldClearPendingFailure || decision.updatedReminderCheckMillis != null) {
+                prefs.edit {
+                    if (decision.shouldClearPendingFailure) {
+                        putBoolean(KEY_AUTO_BACKUP_FAILED_NOTIFY, false)
+                    }
+                    decision.updatedReminderCheckMillis?.let { updatedTs ->
+                        putLong(KEY_AUTO_BACKUP_LAST_REMINDER_CHECK, updatedTs)
+                    }
                 }
             }
-        }
 
-        decision.notice
+            decision.notice
+        }
     }
 
-    private fun ensureAutoBackupLoaded(): AutoBackupSettings {
+    private suspend fun updateAutoBackupLocked(
+        transform: (AutoBackupSettings) -> AutoBackupSettings,
+        persist: SharedPreferences.Editor.(previous: AutoBackupSettings, updated: AutoBackupSettings) -> Unit,
+    ): AutoBackupSettings = withContext(Dispatchers.IO) {
+        autoBackupMutex.withLock {
+            val previous = ensureAutoBackupLoadedLocked()
+            val updated = transform(previous)
+            _autoBackupSettings.update { updated }
+            prefs.edit {
+                persist(previous, updated)
+            }
+            updated
+        }
+    }
+
+    private fun ensureAutoBackupLoadedLocked(): AutoBackupSettings {
         if (!isAutoBackupLoaded) {
-            _autoBackupSettings.value = readAutoBackupSettingsFromPrefs()
+            _autoBackupSettings.update { readAutoBackupSettingsFromPrefs() }
             isAutoBackupLoaded = true
         }
         return _autoBackupSettings.value

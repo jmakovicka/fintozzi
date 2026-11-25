@@ -96,17 +96,16 @@ internal class PreferencesViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val displayName = backupRepository.persistBackupFolderAccess(treeUri)
-                appPreferencesStore.setAutoBackupFolder(
+                var updatedSettings = appPreferencesStore.setAutoBackupFolder(
                     uriString = treeUri.toString(),
                     displayName = displayName,
                 )
                 folderAccessLost.value = false
 
                 if (enableAutoBackupAfterPick) {
-                    appPreferencesStore.setAutoBackupEnabled(true)
+                    updatedSettings = appPreferencesStore.setAutoBackupEnabled(true)
                 }
 
-                val updatedSettings = appPreferencesStore.autoBackupSettings.value
                 if (updatedSettings.enabled) {
                     autoBackupScheduler.scheduleDaily(
                         time = updatedSettings.time,
@@ -127,44 +126,53 @@ internal class PreferencesViewModel @Inject constructor(
     }
 
     fun onAutoBackupReminderToggled(enabled: Boolean) {
-        appPreferencesStore.setAutoBackupReminderEnabled(enabled)
+        viewModelScope.launch {
+            appPreferencesStore.setAutoBackupReminderEnabled(enabled)
+        }
     }
 
     fun onAutoBackupEnabledToggled(enabled: Boolean) {
-        if (enabled) {
-            val current = appPreferencesStore.autoBackupSettings.value
-            if (!current.hasFolder || !backupRepository.hasPersistedFolderAccess(current.folderUri)) {
-                folderAccessLost.value = current.hasFolder
-                _messages.tryEmit(PreferencesMessage.FolderRequiredForAutoBackup)
-                return
+        viewModelScope.launch {
+            if (enabled) {
+                val current = appPreferencesStore.loadAutoBackupSettings()
+                if (!current.hasFolder || !backupRepository.hasPersistedFolderAccess(current.folderUri)) {
+                    folderAccessLost.value = current.hasFolder
+                    _messages.tryEmit(PreferencesMessage.FolderRequiredForAutoBackup)
+                    return@launch
+                }
+                val updated = appPreferencesStore.setAutoBackupEnabled(true)
+                autoBackupScheduler.scheduleDaily(
+                    time = updated.time,
+                    replaceExisting = true,
+                )
+            } else {
+                appPreferencesStore.setAutoBackupEnabled(false)
+                autoBackupScheduler.cancel()
             }
-            appPreferencesStore.setAutoBackupEnabled(true)
-            autoBackupScheduler.scheduleDaily(
-                time = current.time,
-                replaceExisting = true,
-            )
-        } else {
-            appPreferencesStore.setAutoBackupEnabled(false)
-            autoBackupScheduler.cancel()
         }
     }
 
     fun onAutoBackupTimeSelected(time: AutoBackupTime) {
-        appPreferencesStore.setAutoBackupTime(time)
-        val current = appPreferencesStore.autoBackupSettings.value
-        if (current.enabled && current.hasFolder) {
-            autoBackupScheduler.scheduleDaily(
-                time = time,
-                replaceExisting = true,
-            )
+        viewModelScope.launch {
+            val updated = appPreferencesStore.setAutoBackupTime(time)
+            if (updated.enabled && updated.hasFolder) {
+                autoBackupScheduler.scheduleDaily(
+                    time = updated.time,
+                    replaceExisting = true,
+                )
+            }
         }
     }
 
     fun onAutoBackupWarningToggled(enabled: Boolean) {
-        appPreferencesStore.setAutoBackupWarningEnabled(enabled)
+        viewModelScope.launch {
+            appPreferencesStore.setAutoBackupWarningEnabled(enabled)
+        }
     }
 
     fun onExchangeRateProviderSelected(provider: ExchangeRateProvider) {
-        appPreferencesStore.setExchangeRateProvider(provider)
+        viewModelScope.launch {
+            appPreferencesStore.setExchangeRateProvider(provider)
+        }
     }
 }
