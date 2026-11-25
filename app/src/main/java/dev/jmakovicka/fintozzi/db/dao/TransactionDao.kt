@@ -5,6 +5,7 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction as RoomTransaction
+import androidx.room3.Update
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -32,6 +33,15 @@ abstract class TransactionDao : TransactionSummaryDao() {
      */
     @Insert
     abstract suspend fun insertRawBatch(transactions: List<Transaction>): List<Long>
+
+    /**
+     * Bulk-updates raw [Transaction] rows without updating running balances or account totals.
+     * Callers MUST rebuild affected account summaries via
+     * [dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder] within the same database
+     * transaction.
+     */
+    @Update
+    abstract suspend fun updateRawBatch(transactions: List<Transaction>): Int
 
     @Upsert
     protected abstract suspend fun upsert(transaction: Transaction): Long
@@ -225,6 +235,25 @@ abstract class TransactionDao : TransactionSummaryDao() {
         """
     )
     abstract suspend fun getRegularTransactionsForAccounts(
+        accountIds: List<AccountId>,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<Transaction>
+
+    @Query(
+        """
+        SELECT * FROM `Transaction`
+        WHERE type = :type
+          AND fromAccountId IN (:accountIds)
+          AND toAccountId IS NULL
+          AND isSplitParent = 0
+          AND parentId IS NULL
+          AND payeeId IS NULL
+          AND originalCurrencyId IS NULL
+          AND originalFromAmount = 0
+          AND fromAmount != 0
+        """
+    )
+    abstract suspend fun getTransferPairingCandidates(
         accountIds: List<AccountId>,
         type: TransactionType = TransactionType.REGULAR,
     ): List<Transaction>

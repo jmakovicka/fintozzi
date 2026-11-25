@@ -975,6 +975,14 @@
     <string name="csv_import_no_accounts_hint">Create or activate an account before importing CSV transactions.</string>
     <string name="csv_import_account_display_format">%1$s (%2$s)</string>
     <string name="csv_import_account_picker_title">Select account</string>
+    <string name="csv_import_counter_accounts_label">Pair transfers with accounts</string>
+    <string name="csv_import_counter_accounts_placeholder">None (optional)</string>
+    <string name="csv_import_counter_accounts_none_eligible">No other %1$s accounts</string>
+    <string name="csv_import_counter_accounts_picker_title">Pair transfers with accounts</string>
+    <string name="csv_import_counter_accounts_picker_hint">Payee-less CSV rows matching an opposite-amount, same-timestamp, payee-less non-split transaction in these %1$s accounts are converted into transfers.</string>
+    <string name="csv_import_counter_accounts_select_all">Select all</string>
+    <string name="csv_import_counter_accounts_clear_all">Clear</string>
+    <string name="csv_import_counter_accounts_done">Done</string>
     <string name="csv_import_file_label">CSV file</string>
     <string name="csv_import_file_placeholder">Choose a CSV file…</string>
     <string name="csv_import_action_import">Import transactions</string>
@@ -984,6 +992,14 @@
     <plurals name="csv_import_success_transactions">
         <item quantity="one">Imported %1$d transaction into %2$s.</item>
         <item quantity="other">Imported %1$d transactions into %2$s.</item>
+    </plurals>
+    <plurals name="csv_import_success_transfers_only">
+        <item quantity="one">Paired %1$d transfer with %2$s.</item>
+        <item quantity="other">Paired %1$d transfers with %2$s.</item>
+    </plurals>
+    <plurals name="csv_import_success_paired_transfers_line">
+        <item quantity="one">Paired %d transaction as a transfer.</item>
+        <item quantity="other">Paired %d transactions as transfers.</item>
     </plurals>
     <string name="csv_import_created_entities_prefix">Created: %1$s.</string>
     <plurals name="csv_import_created_categories">
@@ -1016,6 +1032,8 @@
 
     <string name="csv_import_help_title">Supported CSV format</string>
     <string name="csv_import_help_format_summary">Uses standard RFC 4180 CSV (comma-separated, double quotes, UTF-8) with column names in the first row. Dates are autodetected (yyyy-MM-dd, dd.MM.yyyy, or American MM/dd/yyyy), and amounts use a dot decimal separator. Missing categories, payees, projects, and foreign currencies are created automatically.</string>
+    <string name="csv_import_help_transfers_heading">Transfer pairing</string>
+    <string name="csv_import_help_transfers_summary">Select same-currency counter accounts to convert matching opposite-side transactions into transfers instead of importing duplicates. Pairing requires no payee, no splits, no currency conversion, and an exact unique match on timestamp and opposite amount.</string>
     <string name="csv_import_help_columns_heading">Supported columns</string>
     <string name="csv_import_help_required_badge">Required</string>
     <string name="csv_import_help_col_date">Transaction date (yyyy-MM-dd, dd.MM.yyyy, MM/dd/yyyy; optional time).</string>

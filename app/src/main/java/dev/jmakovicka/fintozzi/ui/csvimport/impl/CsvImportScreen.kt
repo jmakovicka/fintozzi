@@ -4,12 +4,14 @@ import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,9 +30,11 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,6 +165,9 @@ internal fun CsvImportScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
         onSelectAccount = viewModel::selectAccount,
+        onToggleCounterAccount = viewModel::toggleCounterAccount,
+        onSelectAllCounterAccounts = viewModel::selectAllCounterAccounts,
+        onClearCounterAccounts = viewModel::clearCounterAccounts,
         onPickFileClick = { filePickerLauncher.launch(CSV_MIME_TYPES) },
         onClearFile = viewModel::clearFile,
         onImportClick = viewModel::startImport,
@@ -173,6 +181,9 @@ internal fun CsvImportScreenContent(
     uiState: CsvImportUiState,
     onNavigateBack: () -> Unit,
     onSelectAccount: (AccountId) -> Unit,
+    onToggleCounterAccount: (AccountId) -> Unit,
+    onSelectAllCounterAccounts: () -> Unit,
+    onClearCounterAccounts: () -> Unit,
     onPickFileClick: () -> Unit,
     onClearFile: () -> Unit,
     onImportClick: () -> Unit,
@@ -180,6 +191,7 @@ internal fun CsvImportScreenContent(
     modifier: Modifier = Modifier,
 ) {
     var showAccountPicker by remember { mutableStateOf(false) }
+    var showCounterAccountsPicker by remember { mutableStateOf(false) }
     var showHelpSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -248,6 +260,32 @@ internal fun CsvImportScreenContent(
                 enabled = !uiState.isImporting && uiState.accounts.isNotEmpty(),
             )
 
+            val eligibleCounterAccounts = uiState.eligibleCounterAccounts
+            val selectedCounterAccounts = uiState.selectedCounterAccounts
+            val counterAccountsSummary = when {
+                selectedCounterAccounts.size == 1 -> selectedCounterAccounts.first().account.title
+                selectedCounterAccounts.size > 1 -> stringResource(
+                    R.string.blotter_filter_multi_summary,
+                    selectedCounterAccounts.first().account.title,
+                    selectedCounterAccounts.size - 1,
+                )
+                selectedAccount != null && eligibleCounterAccounts.isEmpty() -> stringResource(
+                    R.string.csv_import_counter_accounts_none_eligible,
+                    selectedAccount.currency.name,
+                )
+                else -> stringResource(R.string.csv_import_counter_accounts_placeholder)
+            }
+
+            EntitySelectorField(
+                label = stringResource(R.string.csv_import_counter_accounts_label),
+                value = counterAccountsSummary,
+                onClick = { showCounterAccountsPicker = true },
+                leadingIcon = Icons.Default.SwapHoriz,
+                isPlaceholder = selectedCounterAccounts.isEmpty(),
+                enabled = !uiState.isImporting && eligibleCounterAccounts.isNotEmpty(),
+                onClear = if (selectedCounterAccounts.isNotEmpty()) onClearCounterAccounts else null,
+            )
+
             EntitySelectorField(
                 label = stringResource(R.string.csv_import_file_label),
                 value = uiState.selectedFileName
@@ -286,6 +324,19 @@ internal fun CsvImportScreenContent(
                 showAccountPicker = false
             },
             onDismiss = { showAccountPicker = false },
+        )
+    }
+
+    if (showCounterAccountsPicker) {
+        val targetCurrencyName = uiState.selectedAccount?.currency?.name.orEmpty()
+        CsvImportCounterAccountsPickerSheet(
+            accounts = uiState.eligibleCounterAccounts,
+            selectedAccountIds = uiState.selectedCounterAccountIds,
+            currencyName = targetCurrencyName,
+            onToggle = onToggleCounterAccount,
+            onSelectAll = onSelectAllCounterAccounts,
+            onClearAll = onClearCounterAccounts,
+            onDismiss = { showCounterAccountsPicker = false },
         )
     }
 
@@ -400,6 +451,24 @@ private fun CsvFormatHelpContent(
 
         Text(
             text = stringResource(R.string.csv_import_help_format_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HorizontalDivider(
+            thickness = Dp.Hairline,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+
+        Text(
+            text = stringResource(R.string.csv_import_help_transfers_heading),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+
+        Text(
+            text = stringResource(R.string.csv_import_help_transfers_summary),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -555,62 +624,220 @@ private fun CsvImportAccountPickerSheet(
     }
 }
 
+@Composable
+private fun CsvImportCounterAccountsPickerSheet(
+    accounts: List<CsvImportAccountOption>,
+    selectedAccountIds: Set<AccountId>,
+    currencyName: String,
+    onToggle: (AccountId) -> Unit,
+    onSelectAll: () -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val filteredAccounts = remember(accounts, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = accounts,
+            query = query,
+            primaryText = { it.account.title },
+            secondaryText = { "${it.currency.name} ${it.currency.title}" },
+        )
+    }
+    val allSelected = accounts.isNotEmpty() && accounts.all { it.account.id in selectedAccountIds }
+
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.csv_import_counter_accounts_picker_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = if (allSelected) onClearAll else onSelectAll) {
+                Text(
+                    text = stringResource(
+                        if (allSelected) {
+                            R.string.csv_import_counter_accounts_clear_all
+                        } else {
+                            R.string.csv_import_counter_accounts_select_all
+                        },
+                    ),
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.csv_import_counter_accounts_picker_hint, currencyName),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        PickerSearchField(
+            query = query,
+            onQueryChange = { query = it },
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp),
+        ) {
+            items(
+                items = filteredAccounts,
+                key = { it.account.id.value },
+            ) { option ->
+                val checked = option.account.id in selectedAccountIds
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .clickable(role = Role.Checkbox) { onToggle(option.account.id) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = null,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = option.account.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = option.currency.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.csv_import_counter_accounts_done))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
 private fun formatImportSuccessMessage(
     summary: CsvImportSummary,
     resources: Resources,
 ): String {
-    if (summary.importedTransactionsCount == 0) {
+    if (summary.importedTransactionsCount == 0 && summary.pairedTransfersCount == 0) {
         return resources.getString(R.string.csv_import_success_empty)
     }
-    val mainLine = resources.getQuantityString(
-        R.plurals.csv_import_success_transactions,
-        summary.importedTransactionsCount,
-        summary.importedTransactionsCount,
-        summary.accountTitle,
-    )
-    val createdParts = buildList {
-        if (summary.createdCategoriesCount > 0) {
-            add(
-                resources.getQuantityString(
-                    R.plurals.csv_import_created_categories,
-                    summary.createdCategoriesCount,
-                    summary.createdCategoriesCount,
-                ),
-            )
+
+    val paragraphs = buildList {
+        when {
+            summary.importedTransactionsCount > 0 && summary.pairedTransfersCount > 0 -> {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_success_transactions,
+                        summary.importedTransactionsCount,
+                        summary.importedTransactionsCount,
+                        summary.accountTitle,
+                    ),
+                )
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_success_paired_transfers_line,
+                        summary.pairedTransfersCount,
+                        summary.pairedTransfersCount,
+                    ),
+                )
+            }
+            summary.importedTransactionsCount > 0 -> {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_success_transactions,
+                        summary.importedTransactionsCount,
+                        summary.importedTransactionsCount,
+                        summary.accountTitle,
+                    ),
+                )
+            }
+            else -> {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_success_transfers_only,
+                        summary.pairedTransfersCount,
+                        summary.pairedTransfersCount,
+                        summary.accountTitle,
+                    ),
+                )
+            }
         }
-        if (summary.createdPayeesCount > 0) {
-            add(
-                resources.getQuantityString(
-                    R.plurals.csv_import_created_payees,
-                    summary.createdPayeesCount,
-                    summary.createdPayeesCount,
-                ),
-            )
+
+        val createdParts = buildList {
+            if (summary.createdCategoriesCount > 0) {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_created_categories,
+                        summary.createdCategoriesCount,
+                        summary.createdCategoriesCount,
+                    ),
+                )
+            }
+            if (summary.createdPayeesCount > 0) {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_created_payees,
+                        summary.createdPayeesCount,
+                        summary.createdPayeesCount,
+                    ),
+                )
+            }
+            if (summary.createdProjectsCount > 0) {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_created_projects,
+                        summary.createdProjectsCount,
+                        summary.createdProjectsCount,
+                    ),
+                )
+            }
+            if (summary.createdCurrenciesCount > 0) {
+                add(
+                    resources.getQuantityString(
+                        R.plurals.csv_import_created_currencies,
+                        summary.createdCurrenciesCount,
+                        summary.createdCurrenciesCount,
+                    ),
+                )
+            }
         }
-        if (summary.createdProjectsCount > 0) {
+        if (createdParts.isNotEmpty()) {
             add(
-                resources.getQuantityString(
-                    R.plurals.csv_import_created_projects,
-                    summary.createdProjectsCount,
-                    summary.createdProjectsCount,
-                ),
-            )
-        }
-        if (summary.createdCurrenciesCount > 0) {
-            add(
-                resources.getQuantityString(
-                    R.plurals.csv_import_created_currencies,
-                    summary.createdCurrenciesCount,
-                    summary.createdCurrenciesCount,
+                resources.getString(
+                    R.string.csv_import_created_entities_prefix,
+                    createdParts.joinToString(", "),
                 ),
             )
         }
     }
-    return if (createdParts.isEmpty()) {
-        mainLine
-    } else {
-        "$mainLine\n\n${resources.getString(R.string.csv_import_created_entities_prefix, createdParts.joinToString(", "))}"
-    }
+
+    return paragraphs.joinToString("\n\n")
 }
 
 private fun formatImportErrorMessage(
@@ -670,17 +897,37 @@ private fun CsvImportScreenPreview() {
         creationDatetime = PREVIEW_ACCOUNT_CREATED_AT,
         currencyId = eur.id,
     )
+    val savings = Account(
+        id = AccountId(2),
+        title = "Savings",
+        creationDatetime = PREVIEW_ACCOUNT_CREATED_AT,
+        currencyId = eur.id,
+    )
+    val wallet = Account(
+        id = AccountId(3),
+        title = "Cash Wallet",
+        creationDatetime = PREVIEW_ACCOUNT_CREATED_AT,
+        currencyId = eur.id,
+    )
     FintozziTheme {
         Surface {
             CsvImportScreenContent(
                 uiState = CsvImportUiState(
                     isLoadingAccounts = false,
-                    accounts = listOf(CsvImportAccountOption(account = checking, currency = eur)),
+                    accounts = listOf(
+                        CsvImportAccountOption(account = checking, currency = eur),
+                        CsvImportAccountOption(account = savings, currency = eur),
+                        CsvImportAccountOption(account = wallet, currency = eur),
+                    ),
                     selectedAccountId = checking.id,
+                    selectedCounterAccountIds = setOf(savings.id, wallet.id),
                     selectedFileName = "bank_statement_2026.csv",
                 ),
                 onNavigateBack = {},
                 onSelectAccount = {},
+                onToggleCounterAccount = {},
+                onSelectAllCounterAccounts = {},
+                onClearCounterAccounts = {},
                 onPickFileClick = {},
                 onClearFile = {},
                 onImportClick = {},

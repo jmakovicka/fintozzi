@@ -244,4 +244,135 @@ class CsvImportRepositoryTest {
         assertTrue(projectDao.getAll().isEmpty())
         assertEquals(0L, accountDao.getById(accountId)!!.totalAmount)
     }
+
+    @Test
+    fun pairsUnambiguousOppositeTransactionsIntoTransfersAndRebuildsBalances() = runBlocking {
+        val eurId = CurrencyId(
+            currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
+        )
+        val usdId = CurrencyId(
+            currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$")),
+        )
+        val checkingId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Checking",
+                    creationDatetime = instant(2026, 1, 1),
+                    currencyId = eurId,
+                ),
+            ),
+        )
+        val savingsId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Savings",
+                    creationDatetime = instant(2026, 1, 1),
+                    currencyId = eurId,
+                ),
+            ),
+        )
+        val usdAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "USD Wallet",
+                    creationDatetime = instant(2026, 1, 1),
+                    currencyId = usdId,
+                ),
+            ),
+        )
+
+        // Seed counter-account transactions:
+        // 1) Savings +500.00 on Mar 10 09:00 -> will pair with Checking -500.00 (Checking -> Savings)
+        val savingsIn = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = savingsId,
+                fromAmount = 500_00L,
+                datetime = instant(2026, 3, 10, 9),
+                note = "Deposit from checking",
+            ),
+        )
+        // 2) Savings -120.00 on Mar 12 15:00 -> will pair with Checking +120.00 (Savings -> Checking)
+        val savingsOut = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = savingsId,
+                fromAmount = -120_00L,
+                datetime = instant(2026, 3, 12, 15),
+                note = "Back to checking",
+            ),
+        )
+        // 3) USD Wallet +80.00 on Mar 14 10:00 -> different currency, MUST NOT pair even if passed!
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAccountId,
+                fromAmount = 80_00L,
+                datetime = instant(2026, 3, 14, 10),
+            ),
+        )
+        // 4) Savings +50.00 with a payee on Mar 15 10:00 -> has payee, MUST NOT pair!
+        val friendId = dev.jmakovicka.fintozzi.db.entities.PayeeId(
+            payeeDao.insert(Payee(title = "Friend")),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = savingsId,
+                fromAmount = 50_00L,
+                datetime = instant(2026, 3, 15, 10),
+                payeeId = friendId,
+            ),
+        )
+
+        val checkingCsv = """
+            date,time,amount,currency,payee,note,status
+            2026-03-10,09:00:00,-500.00,EUR,,Move to savings,CL
+            2026-03-12,15:00:00,120.00,EUR,,Withdraw from savings,RC
+            2026-03-14,10:00:00,-80.00,EUR,,Different currency row,UR
+            2026-03-15,10:00:00,-50.00,EUR,,Counter has payee,UR
+            2026-03-16,12:00:00,-20.00,EUR,Cafe,Coffee,UR
+        """.trimIndent()
+
+        val summary = csvImportRepository.importFromReader(
+            accountId = checkingId,
+            reader = StringReader(checkingCsv),
+            counterAccountIds = setOf(savingsId, usdAccountId),
+            timeZone = utc,
+            now = instant(2026, 3, 20, 10),
+        )
+
+        assertEquals(2, summary.pairedTransfersCount)
+        assertEquals(3, summary.importedTransactionsCount)
+
+        // Verify the two existing Savings rows were converted into transfers in place.
+        val transferOut = transactionDao.getTransaction(savingsIn.id)!!
+        assertEquals(checkingId.value, transferOut.fromAccountId.value)
+        assertEquals(savingsId.value, transferOut.toAccountId?.value)
+        assertEquals(-500_00L, transferOut.fromAmount)
+        assertEquals(500_00L, transferOut.toAmount)
+        assertEquals("Deposit from checking\nMove to savings", transferOut.note)
+        assertEquals(TransactionStatus.CLEARED, transferOut.status)
+
+        val transferIn = transactionDao.getTransaction(savingsOut.id)!!
+        assertEquals(savingsId.value, transferIn.fromAccountId.value)
+        assertEquals(checkingId.value, transferIn.toAccountId?.value)
+        assertEquals(-120_00L, transferIn.fromAmount)
+        assertEquals(120_00L, transferIn.toAmount)
+        assertEquals("Back to checking\nWithdraw from savings", transferIn.note)
+        assertEquals(TransactionStatus.RECONCILED, transferIn.status)
+
+        // Checking total: -500 + 120 - 80 - 50 - 20 = -530.00
+        assertEquals(-530_00L, accountDao.getById(checkingId)!!.totalAmount)
+        // Savings total unchanged: +500 - 120 + 50 = +430.00
+        assertEquals(430_00L, accountDao.getById(savingsId)!!.totalAmount)
+
+        val checkingBalances = runningBalanceDao.getAll()
+            .filter { it.accountId == checkingId }
+            .sortedBy { it.datetime }
+            .map { it.balance }
+        assertEquals(listOf(-500_00L, -380_00L, -460_00L, -510_00L, -530_00L), checkingBalances)
+
+        val savingsBalances = runningBalanceDao.getAll()
+            .filter { it.accountId == savingsId }
+            .sortedBy { it.datetime }
+            .map { it.balance }
+        assertEquals(listOf(500_00L, 380_00L, 430_00L), savingsBalances)
+    }
 }

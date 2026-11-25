@@ -90,7 +90,7 @@ class CsvTransactionImportParserTest {
 
         val second = parsed[1]
         assertEquals(
-            LocalDateTime(LocalDate(2026, 3, 16), LocalTime(0, 0, 0)).toInstant(utc) + 1.milliseconds,
+            LocalDateTime(LocalDate(2026, 3, 16), LocalTime(0, 0, 0)).toInstant(utc),
             second.datetime,
         )
         assertEquals(150000L, second.fromAmount)
@@ -104,7 +104,7 @@ class CsvTransactionImportParserTest {
 
         val third = parsed[2]
         assertEquals(
-            LocalDateTime(LocalDate(2026, 3, 17), LocalTime(19, 20, 0)).toInstant(utc) + 2.milliseconds,
+            LocalDateTime(LocalDate(2026, 3, 17), LocalTime(19, 20, 0)).toInstant(utc),
             third.datetime,
         )
         assertEquals(-1200L, third.fromAmount)
@@ -157,7 +157,7 @@ class CsvTransactionImportParserTest {
             parsed[0].datetime,
         )
         assertEquals(
-            LocalDateTime(LocalDate(2026, 6, 1), LocalTime(11, 30, 0)).toInstant(utc) + 1.milliseconds,
+            LocalDateTime(LocalDate(2026, 6, 1), LocalTime(11, 30, 0)).toInstant(utc),
             parsed[1].datetime,
         )
     }

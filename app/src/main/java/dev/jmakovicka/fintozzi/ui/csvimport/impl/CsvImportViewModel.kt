@@ -28,6 +28,7 @@ internal data class CsvImportUiState(
     val isLoadingAccounts: Boolean = true,
     val accounts: List<CsvImportAccountOption> = emptyList(),
     val selectedAccountId: AccountId? = null,
+    val selectedCounterAccountIds: Set<AccountId> = emptySet(),
     val selectedFileUri: Uri? = null,
     val selectedFileName: String? = null,
     val isImporting: Boolean = false,
@@ -35,6 +36,18 @@ internal data class CsvImportUiState(
 ) {
     val selectedAccount: CsvImportAccountOption?
         get() = accounts.firstOrNull { it.account.id == selectedAccountId }
+
+    val eligibleCounterAccounts: List<CsvImportAccountOption>
+        get() {
+            val target = selectedAccount ?: return emptyList()
+            return accounts.filter { option ->
+                option.account.id != target.account.id &&
+                    option.account.currencyId == target.account.currencyId
+            }
+        }
+
+    val selectedCounterAccounts: List<CsvImportAccountOption>
+        get() = eligibleCounterAccounts.filter { it.account.id in selectedCounterAccountIds }
 
     val canImport: Boolean
         get() = !isImporting && selectedAccount != null && selectedFileUri != null
@@ -54,10 +67,22 @@ internal class CsvImportViewModel @Inject constructor(
                 _uiState.update { state ->
                     val preservedId = state.selectedAccountId
                         ?.takeIf { id -> accounts.any { it.account.id == id } }
+                    val effectiveTargetId = preservedId ?: accounts.firstOrNull()?.account?.id
+                    val targetCurrencyId = accounts
+                        .firstOrNull { it.account.id == effectiveTargetId }
+                        ?.account
+                        ?.currencyId
+                    val validCounterIds = filterEligibleCounterIds(
+                        requestedIds = state.selectedCounterAccountIds,
+                        accounts = accounts,
+                        targetAccountId = effectiveTargetId,
+                        targetCurrencyId = targetCurrencyId,
+                    )
                     state.copy(
                         isLoadingAccounts = false,
                         accounts = accounts,
-                        selectedAccountId = preservedId ?: accounts.firstOrNull()?.account?.id,
+                        selectedAccountId = effectiveTargetId,
+                        selectedCounterAccountIds = validCounterIds,
                     )
                 }
             }
@@ -65,7 +90,48 @@ internal class CsvImportViewModel @Inject constructor(
     }
 
     fun selectAccount(accountId: AccountId) {
-        _uiState.update { it.copy(selectedAccountId = accountId) }
+        _uiState.update { state ->
+            val targetCurrencyId = state.accounts
+                .firstOrNull { it.account.id == accountId }
+                ?.account
+                ?.currencyId
+            val validCounterIds = filterEligibleCounterIds(
+                requestedIds = state.selectedCounterAccountIds,
+                accounts = state.accounts,
+                targetAccountId = accountId,
+                targetCurrencyId = targetCurrencyId,
+            )
+            state.copy(
+                selectedAccountId = accountId,
+                selectedCounterAccountIds = validCounterIds,
+            )
+        }
+    }
+
+    fun toggleCounterAccount(accountId: AccountId) {
+        _uiState.update { state ->
+            val eligibleIds = state.eligibleCounterAccounts.mapTo(HashSet()) { it.account.id }
+            if (accountId !in eligibleIds) return@update state
+            val updated = if (accountId in state.selectedCounterAccountIds) {
+                state.selectedCounterAccountIds - accountId
+            } else {
+                state.selectedCounterAccountIds + accountId
+            }
+            state.copy(selectedCounterAccountIds = updated)
+        }
+    }
+
+    fun selectAllCounterAccounts() {
+        _uiState.update { state ->
+            state.copy(
+                selectedCounterAccountIds = state.eligibleCounterAccounts
+                    .mapTo(LinkedHashSet()) { it.account.id },
+            )
+        }
+    }
+
+    fun clearCounterAccounts() {
+        _uiState.update { it.copy(selectedCounterAccountIds = emptySet()) }
     }
 
     fun selectFile(uri: Uri) {
@@ -104,6 +170,8 @@ internal class CsvImportViewModel @Inject constructor(
         if (state.isImporting) return
         val accountId = state.selectedAccount?.account?.id ?: return
         val fileUri = state.selectedFileUri ?: return
+        val counterAccountIds = state.selectedCounterAccounts
+            .mapTo(LinkedHashSet()) { it.account.id }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isImporting = true, result = null) }
@@ -111,6 +179,7 @@ internal class CsvImportViewModel @Inject constructor(
                 val summary = csvImportRepository.importFromUri(
                     accountId = accountId,
                     uri = fileUri,
+                    counterAccountIds = counterAccountIds,
                 )
                 CsvImportResult.Success(summary)
             } catch (ce: CancellationException) {
@@ -128,5 +197,21 @@ internal class CsvImportViewModel @Inject constructor(
 
     fun dismissResult() {
         _uiState.update { it.copy(result = null) }
+    }
+
+    private fun filterEligibleCounterIds(
+        requestedIds: Set<AccountId>,
+        accounts: List<CsvImportAccountOption>,
+        targetAccountId: AccountId?,
+        targetCurrencyId: dev.jmakovicka.fintozzi.db.entities.CurrencyId?,
+    ): Set<AccountId> {
+        if (requestedIds.isEmpty() || targetAccountId == null || targetCurrencyId == null) {
+            return emptySet()
+        }
+        val eligibleIds = accounts.asSequence()
+            .filter { it.account.id != targetAccountId && it.account.currencyId == targetCurrencyId }
+            .map { it.account.id }
+            .toHashSet()
+        return requestedIds.filterTo(LinkedHashSet()) { it in eligibleIds }
     }
 }

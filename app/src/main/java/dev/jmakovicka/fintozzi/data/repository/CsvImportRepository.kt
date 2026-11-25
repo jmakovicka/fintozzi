@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
 import dev.jmakovicka.fintozzi.data.csv.CsvImportException
 import dev.jmakovicka.fintozzi.data.csv.CsvTransactionImportParser
+import dev.jmakovicka.fintozzi.data.csv.CsvTransferMatcher
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
@@ -30,6 +31,7 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +55,7 @@ data class CsvImportAccountOption(
 data class CsvImportSummary(
     val accountTitle: String,
     val importedTransactionsCount: Int,
+    val pairedTransfersCount: Int = 0,
     val createdCategoriesCount: Int,
     val createdPayeesCount: Int,
     val createdProjectsCount: Int,
@@ -119,10 +122,15 @@ class CsvImportRepository @Inject constructor(
 
     /**
      * Imports transactions from an RFC 4180 CSV file at [uri] into [accountId] atomically.
+     *
+     * When [counterAccountIds] is non-empty, eligible payee-less CSV rows that unambiguously match
+     * an opposite-side same-currency regular transaction in those accounts are converted into
+     * transfers instead of inserting duplicate transactions.
      */
     suspend fun importFromUri(
         accountId: AccountId,
         uri: Uri,
+        counterAccountIds: Set<AccountId> = emptySet(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         now: Instant = Clock.System.now(),
     ): CsvImportSummary = withContext(Dispatchers.IO) {
@@ -133,6 +141,7 @@ class CsvImportRepository @Inject constructor(
                 importFromReader(
                     accountId = accountId,
                     reader = reader,
+                    counterAccountIds = counterAccountIds,
                     timeZone = timeZone,
                     now = now,
                 )
@@ -142,12 +151,14 @@ class CsvImportRepository @Inject constructor(
 
     /**
      * Imports transactions from [reader] into [accountId] inside a single database transaction,
+     * pairing unambiguous opposite-side transactions in [counterAccountIds] as transfers,
      * auto-creating missing categories (preserving hierarchy), payees, projects, and original
      * currencies, and rebuilding running balances and account totals in O(N log N) time.
      */
     suspend fun importFromReader(
         accountId: AccountId,
         reader: Reader,
+        counterAccountIds: Set<AccountId> = emptySet(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         now: Instant = Clock.System.now(),
     ): CsvImportSummary = withContext(Dispatchers.IO) {
@@ -318,45 +329,115 @@ class CsvImportRepository @Inject constructor(
                     return newId
                 }
 
-                val transactionsToInsert = ArrayList<Transaction>(parsedRows.size)
-                for (row in parsedRows) {
-                    val categoryId = resolveCategory(row.categoryPath, row.fromAmount)
-                    val payeeId = resolvePayee(row.payeeTitle)
-                    val projectId = resolveProject(row.projectTitle)
-                    val originalCurrencyId = if (row.originalFromAmount != 0L) {
-                        resolveCurrency(row.originalCurrencyName)
-                    } else {
-                        null
-                    }
-                    transactionsToInsert.add(
-                        Transaction(
-                            fromAccountId = account.id,
-                            categoryId = categoryId,
-                            projectId = projectId,
-                            payeeId = payeeId,
-                            note = row.note,
-                            fromAmount = row.fromAmount,
-                            datetime = row.datetime,
-                            type = TransactionType.REGULAR,
-                            status = row.status,
-                            updateDatetime = now,
-                            originalCurrencyId = originalCurrencyId,
-                            originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else 0L,
-                        ),
+                // Resolve eligible same-currency counter accounts and find unambiguous transfer matches.
+                val requestedCounterIds = counterAccountIds.filter { it != account.id }
+                val eligibleCounterAccounts = if (requestedCounterIds.isEmpty()) {
+                    emptyList()
+                } else {
+                    requestedCounterIds
+                        .chunked(BATCH_CHUNK_SIZE)
+                        .flatMap { chunk -> accountDao.getByIds(chunk) }
+                        .filter { it.currencyId == account.currencyId }
+                }
+                val eligibleCounterAccountIds = eligibleCounterAccounts.mapTo(LinkedHashSet()) { it.id }
+                val pairedByRowIndex = if (eligibleCounterAccountIds.isEmpty()) {
+                    emptyMap()
+                } else {
+                    val candidates = eligibleCounterAccountIds.toList()
+                        .chunked(BATCH_CHUNK_SIZE)
+                        .flatMap { chunk -> transactionDao.getTransferPairingCandidates(chunk) }
+                    CsvTransferMatcher.findUnambiguousMatches(
+                        parsedRows = parsedRows,
+                        existingCandidates = candidates,
+                        eligibleCounterAccountIds = eligibleCounterAccountIds,
                     )
                 }
 
-                transactionsToInsert.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
-                    transactionDao.insertRawBatch(chunk)
+                val transactionsToInsert = ArrayList<Transaction>(parsedRows.size)
+                val transfersToUpdate = ArrayList<Transaction>(pairedByRowIndex.size)
+                val affectedAccountIds = LinkedHashSet<AccountId>().apply { add(account.id) }
+
+                parsedRows.forEachIndexed { index, row ->
+                    val matchedExisting = pairedByRowIndex[index]
+                    if (matchedExisting != null) {
+                        val csvCategoryId = if (matchedExisting.categoryId == null) {
+                            resolveCategory(row.categoryPath, row.fromAmount)
+                        } else {
+                            null
+                        }
+                        val csvProjectId = if (matchedExisting.projectId == null) {
+                            resolveProject(row.projectTitle)
+                        } else {
+                            null
+                        }
+                        transfersToUpdate.add(
+                            CsvTransferMatcher.convertToTransfer(
+                                existing = matchedExisting,
+                                targetAccountId = account.id,
+                                csvRow = row,
+                                resolvedCsvCategoryId = csvCategoryId,
+                                resolvedCsvProjectId = csvProjectId,
+                                now = now,
+                            ),
+                        )
+                        affectedAccountIds.add(matchedExisting.fromAccountId)
+                    } else {
+                        val categoryId = resolveCategory(row.categoryPath, row.fromAmount)
+                        val payeeId = resolvePayee(row.payeeTitle)
+                        val projectId = resolveProject(row.projectTitle)
+                        val originalCurrencyId = if (row.originalFromAmount != 0L) {
+                            resolveCurrency(row.originalCurrencyName)
+                        } else {
+                            null
+                        }
+                        transactionsToInsert.add(
+                            Transaction(
+                                fromAccountId = account.id,
+                                categoryId = categoryId,
+                                projectId = projectId,
+                                payeeId = payeeId,
+                                note = row.note,
+                                fromAmount = row.fromAmount,
+                                datetime = row.datetime,
+                                type = TransactionType.REGULAR,
+                                status = row.status,
+                                updateDatetime = now,
+                                originalCurrencyId = originalCurrencyId,
+                                originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else 0L,
+                            ),
+                        )
+                    }
                 }
 
-                // Rebuild running balances and account summary in O(N log N) time.
-                val accountIds = listOf(account.id)
-                runningBalanceDao.deleteForAccounts(accountIds)
-                val regularTransactions = transactionDao.getRegularTransactionsForAccounts(accountIds)
+                if (transactionsToInsert.isNotEmpty()) {
+                    transactionsToInsert.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                        transactionDao.insertRawBatch(chunk)
+                    }
+                }
+                if (transfersToUpdate.isNotEmpty()) {
+                    transfersToUpdate.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                        transactionDao.updateRawBatch(chunk)
+                    }
+                }
+
+                // Rebuild running balances and account summaries in O(N log N) time for the target
+                // account and any counter accounts involved in paired transfers.
+                val affectedAccountIdList = affectedAccountIds.toList()
+                val affectedAccounts = affectedAccountIdList
+                    .chunked(BATCH_CHUNK_SIZE)
+                    .flatMap { chunk -> accountDao.getByIds(chunk) }
+                affectedAccountIdList.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                    runningBalanceDao.deleteForAccounts(chunk)
+                }
+                val regularTransactionsById = LinkedHashMap<TransactionId, Transaction>()
+                affectedAccountIdList.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                    transactionDao.getRegularTransactionsForAccounts(chunk).forEach { tx ->
+                        regularTransactionsById[tx.id] = tx
+                    }
+                }
                 val rebuilt = AccountBalanceRebuilder.rebuild(
-                    accounts = listOf(account),
-                    transactions = regularTransactions,
+                    accounts = affectedAccounts,
+                    transactions = regularTransactionsById.values.toList(),
                 )
                 rebuilt.runningBalances.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
                     runningBalanceDao.insertList(chunk)
@@ -372,6 +453,7 @@ class CsvImportRepository @Inject constructor(
                 CsvImportSummary(
                     accountTitle = account.title,
                     importedTransactionsCount = transactionsToInsert.size,
+                    pairedTransfersCount = transfersToUpdate.size,
                     createdCategoriesCount = createdCategoriesCount,
                     createdPayeesCount = createdPayeesCount,
                     createdProjectsCount = createdProjectsCount,

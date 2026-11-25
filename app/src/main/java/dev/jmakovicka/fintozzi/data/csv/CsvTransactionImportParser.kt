@@ -110,7 +110,7 @@ object CsvTransactionImportParser {
     ): List<ParsedCsvTransaction> {
         var headerIndex: Map<String, Int>? = null
         var rowNumber = 0
-        var deltaMillis = 0L
+        val deltaByBaseInstant = HashMap<Instant, Long>()
         val results = mutableListOf<ParsedCsvTransaction>()
 
         CsvParser.forEachRow(reader = reader, config = CsvConfig()) { rawRow ->
@@ -196,11 +196,19 @@ object CsvTransactionImportParser {
             val note = cell(COL_NOTE).takeIf { it.isNotBlank() }?.trim()
             val status = parseStatus(rawValue = cell(COL_STATUS), rowNumber = rowNumber)
 
+            val baseInstant = CsvDateTimeParser.toInstant(
+                date = parsedDate.date,
+                time = time,
+                timeZone = timeZone,
+                deltaMillis = 0L,
+            )
+            val deltaMillis = deltaByBaseInstant[baseInstant] ?: 0L
+            deltaByBaseInstant[baseInstant] = deltaMillis + 1L
             val datetime = CsvDateTimeParser.toInstant(
                 date = parsedDate.date,
                 time = time,
                 timeZone = timeZone,
-                deltaMillis = deltaMillis++,
+                deltaMillis = deltaMillis,
             )
 
             results.add(
