@@ -270,4 +270,24 @@ class CsvTransactionImportParserTest {
             ex.error,
         )
     }
+
+    @Test
+    fun `parses uppercase headers and lowercase status names under Turkish locale`() {
+        val originalLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            val csv = """
+                DATE,TIME,AMOUNT,ORIGINAL AMOUNT,ORIGINAL CURRENCY,STATUS
+                2026-03-01,14:30:00,-10.00,-12.00,USD,reconciled
+            """.trimIndent()
+
+            val rows = CsvTransactionImportParser.parse(csv, accountCurrencyName = "EUR", timeZone = utc)
+            assertEquals(1, rows.size)
+            assertEquals(-1200L, rows[0].originalFromAmount)
+            assertEquals("USD", rows[0].originalCurrencyName)
+            assertEquals(TransactionStatus.RECONCILED, rows[0].status)
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
 }

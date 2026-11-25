@@ -43,6 +43,7 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.io.Reader
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -200,7 +201,7 @@ class CsvImportRepository @Inject constructor(
                 )
                 val nextCategorySortOrder = HashMap<CategoryId?, Int>()
                 for (category in existingCategories) {
-                    val key = category.parentId to category.title.trim().lowercase()
+                    val key = category.parentId to category.title.trim().lowercase(Locale.ROOT)
                     categoryByParentAndKey.putIfAbsent(key, category)
                     val currentNext = nextCategorySortOrder[category.parentId] ?: 0
                     if (category.sortOrder + 1 > currentNext) {
@@ -210,7 +211,7 @@ class CsvImportRepository @Inject constructor(
 
                 val payeeByKey = HashMap<String, PayeeId>()
                 for (payee in payeeDao.getAll()) {
-                    val key = payee.title?.trim()?.lowercase()
+                    val key = payee.title?.trim()?.lowercase(Locale.ROOT)
                     if (!key.isNullOrEmpty()) {
                         payeeByKey.putIfAbsent(key, payee.id)
                     }
@@ -218,7 +219,7 @@ class CsvImportRepository @Inject constructor(
 
                 val projectByKey = HashMap<String, ProjectId>()
                 for (project in projectDao.getAll()) {
-                    val key = project.title?.trim()?.lowercase()
+                    val key = project.title?.trim()?.lowercase(Locale.ROOT)
                     if (!key.isNullOrEmpty()) {
                         projectByKey.putIfAbsent(key, project.id)
                     }
@@ -226,7 +227,7 @@ class CsvImportRepository @Inject constructor(
 
                 val currencyByKey = HashMap<String, CurrencyId>()
                 for (currency in currencyDao.getAll()) {
-                    val key = currency.name.trim().lowercase()
+                    val key = currency.name.trim().lowercase(Locale.ROOT)
                     if (key.isNotEmpty()) {
                         currencyByKey.putIfAbsent(key, currency.id)
                     }
@@ -241,7 +242,7 @@ class CsvImportRepository @Inject constructor(
                     if (path.isEmpty()) return null
                     var parent: Category? = null
                     for (segment in path) {
-                        val lookupKey = parent?.id to segment.lowercase()
+                        val lookupKey = parent?.id to segment.lowercase(Locale.ROOT)
                         val existing = categoryByParentAndKey[lookupKey]
                         if (existing != null) {
                             parent = existing
@@ -271,7 +272,7 @@ class CsvImportRepository @Inject constructor(
 
                 suspend fun resolvePayee(title: String?): PayeeId? {
                     if (title.isNullOrEmpty()) return null
-                    val key = title.lowercase()
+                    val key = title.lowercase(Locale.ROOT)
                     payeeByKey[key]?.let { return it }
                     val newId = PayeeId(
                         payeeDao.insert(
@@ -289,7 +290,7 @@ class CsvImportRepository @Inject constructor(
 
                 suspend fun resolveProject(title: String?): ProjectId? {
                     if (title.isNullOrEmpty()) return null
-                    val key = title.lowercase()
+                    val key = title.lowercase(Locale.ROOT)
                     projectByKey[key]?.let { return it }
                     val newId = ProjectId(
                         projectDao.insert(
@@ -307,7 +308,7 @@ class CsvImportRepository @Inject constructor(
 
                 suspend fun resolveCurrency(code: String?): CurrencyId? {
                     if (code.isNullOrEmpty()) return null
-                    val key = code.lowercase()
+                    val key = code.lowercase(Locale.ROOT)
                     currencyByKey[key]?.let { return it }
                     val newId = CurrencyId(
                         currencyDao.insert(

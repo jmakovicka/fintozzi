@@ -8,6 +8,7 @@ import java.io.Reader
 import java.io.StringReader
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 import kotlin.time.Instant
 
 /**
@@ -240,7 +241,7 @@ object CsvTransactionImportParser {
     private fun buildHeaderIndex(rawHeader: List<String>): Map<String, Int> =
         buildMap(rawHeader.size) {
             rawHeader.forEachIndexed { index, rawName ->
-                val normalized = rawName.trim().lowercase()
+                val normalized = rawName.trim().lowercase(Locale.ROOT)
                 if (normalized.isNotEmpty() && normalized !in this) {
                     put(normalized, index)
                 }
@@ -311,7 +312,7 @@ object CsvTransactionImportParser {
                 )
         }
 
-        val upper = trimmed.uppercase()
+        val upper = trimmed.uppercase(Locale.ROOT)
         TransactionStatus.entries.firstOrNull { it.code == upper || it.name == upper }?.let {
             return it
         }

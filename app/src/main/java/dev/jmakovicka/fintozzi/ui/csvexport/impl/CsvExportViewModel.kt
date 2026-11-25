@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 internal sealed interface CsvExportResult {
@@ -70,7 +71,7 @@ internal class CsvExportViewModel @Inject constructor(
 
     companion object {
         private val EXPORT_NAME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS")
+            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)
 
         fun generateExportFileName(now: LocalDateTime = LocalDateTime.now()): String =
             "${now.format(EXPORT_NAME_FORMATTER)}.csv"

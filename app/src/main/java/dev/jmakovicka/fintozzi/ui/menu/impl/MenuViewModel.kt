@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 internal sealed interface MenuOperationResult {
@@ -92,7 +93,7 @@ internal class MenuViewModel @Inject constructor(
 
     companion object {
         private val BACKUP_NAME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS")
+            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)
 
         fun generateBackupFileName(now: LocalDateTime = LocalDateTime.now()): String {
             return "${now.format(BACKUP_NAME_FORMATTER)}.backup"
