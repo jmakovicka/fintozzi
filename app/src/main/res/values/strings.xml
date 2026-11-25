@@ -975,6 +975,7 @@
     <string name="csv_import_no_accounts_hint">Create or activate an account before importing CSV transactions.</string>
     <string name="csv_import_account_display_format">%1$s (%2$s)</string>
     <string name="csv_import_account_picker_title">Select account</string>
+    <string name="csv_import_account_picker_no_matches">No matching accounts</string>
     <string name="csv_import_counter_accounts_label">Pair transfers with accounts</string>
     <string name="csv_import_counter_accounts_placeholder">None (optional)</string>
     <string name="csv_import_counter_accounts_none_eligible">No other %1$s accounts</string>
