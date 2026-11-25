@@ -24,6 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.AutoBackupFailureNotice
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupStartupNotice
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationDeepLink
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
@@ -121,7 +124,10 @@ fun FintozziApp(
             entryBuilders.forEach { builder -> builder(navigator) }
         }
     }
-    var startupNotice by remember { mutableStateOf<AutoBackupStartupNotice>(AutoBackupStartupNotice.None) }
+    var startupNotice by rememberSaveable(stateSaver = AutoBackupStartupNoticeSaver) {
+        mutableStateOf<AutoBackupStartupNotice>(AutoBackupStartupNotice.None)
+    }
+    var hasEvaluatedStartupNotice by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(pendingDeepLink) {
         if (pendingDeepLink != null) {
@@ -131,12 +137,14 @@ fun FintozziApp(
     }
 
     LaunchedEffect(appPreferencesStore) {
-        if (appPreferencesStore != null) {
+        if (appPreferencesStore != null && !hasEvaluatedStartupNotice) {
             try {
                 startupNotice = appPreferencesStore.evaluateAndConsumeStartupNotice()
+                hasEvaluatedStartupNotice = true
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
+                hasEvaluatedStartupNotice = true
                 // Non-critical startup check
             }
         }
@@ -155,6 +163,32 @@ fun FintozziApp(
         },
     )
 }
+
+private val AutoBackupStartupNoticeSaver = listSaver<AutoBackupStartupNotice, Any>(
+    save = { notice ->
+        when (notice) {
+            AutoBackupStartupNotice.None -> listOf("none")
+            AutoBackupStartupNotice.EnableReminder -> listOf("reminder")
+            is AutoBackupStartupNotice.LastRunFailed -> listOf(
+                "failed",
+                notice.notice.errorMessage,
+                notice.notice.timestampMillis,
+            )
+        }
+    },
+    restore = { saved ->
+        when (saved.firstOrNull() as? String) {
+            "reminder" -> AutoBackupStartupNotice.EnableReminder
+            "failed" -> AutoBackupStartupNotice.LastRunFailed(
+                AutoBackupFailureNotice(
+                    errorMessage = saved.getOrNull(1) as? String ?: "",
+                    timestampMillis = saved.getOrNull(2) as? Long ?: 0L,
+                ),
+            )
+            else -> AutoBackupStartupNotice.None
+        }
+    },
+)
 
 @Composable
 private fun AutoBackupStartupNoticeDialog(
