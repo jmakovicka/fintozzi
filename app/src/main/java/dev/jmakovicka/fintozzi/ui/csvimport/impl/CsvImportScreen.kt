@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -419,6 +420,7 @@ private fun CsvFormatHelpSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         )
     }
@@ -560,72 +562,78 @@ private fun CsvImportAccountPickerSheet(
     }
 
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = stringResource(R.string.csv_import_account_picker_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        ) {
+            Text(
+                text = stringResource(R.string.csv_import_account_picker_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
 
-        PickerSearchField(
-            query = query,
-            onQueryChange = { query = it },
-        )
+            PickerSearchField(
+                query = query,
+                onQueryChange = { query = it },
+            )
 
-        if (filteredAccounts.isEmpty()) {
-            EmptyAccountPickerMessage()
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp),
-            ) {
-                items(
-                    items = filteredAccounts,
-                    key = { it.account.id.value },
-                ) { option ->
-                    val isSelected = option.account.id == selectedAccountId
-                    ListItem(
-                        onClick = { onSelect(option.account.id) },
-                        leadingContent = {
-                            Icon(
-                                imageVector = Icons.Default.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = option.currency.name)
-                        },
-                        trailingContent = if (isSelected) {
-                            {
+            if (filteredAccounts.isEmpty()) {
+                EmptyAccountPickerMessage()
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                ) {
+                    items(
+                        items = filteredAccounts,
+                        key = { it.account.id.value },
+                    ) { option ->
+                        val isSelected = option.account.id == selectedAccountId
+                        ListItem(
+                            onClick = { onSelect(option.account.id) },
+                            leadingContent = {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = Icons.Default.AccountBalanceWallet,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = option.account.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                            },
+                            supportingContent = {
+                                Text(text = option.currency.name)
+                            },
+                            trailingContent = if (isSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = option.account.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 
@@ -651,105 +659,111 @@ private fun CsvImportCounterAccountsPickerSheet(
     val allSelected = accounts.isNotEmpty() && accounts.all { it.account.id in selectedAccountIds }
 
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .navigationBarsPadding(),
         ) {
-            Text(
-                text = stringResource(R.string.csv_import_counter_accounts_picker_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = if (allSelected) onClearAll else onSelectAll) {
-                Text(
-                    text = stringResource(
-                        if (allSelected) {
-                            R.string.csv_import_counter_accounts_clear_all
-                        } else {
-                            R.string.csv_import_counter_accounts_select_all
-                        },
-                    ),
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.csv_import_counter_accounts_picker_hint, currencyName),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
-        PickerSearchField(
-            query = query,
-            onQueryChange = { query = it },
-        )
-
-        if (filteredAccounts.isEmpty()) {
-            EmptyAccountPickerMessage()
-        } else {
-            LazyColumn(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                items(
-                    items = filteredAccounts,
-                    key = { it.account.id.value },
-                ) { option ->
-                    val checked = option.account.id in selectedAccountIds
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 52.dp)
-                            .toggleable(
-                                value = checked,
-                                role = Role.Checkbox,
-                                onValueChange = { onToggle(option.account.id) },
+                Text(
+                    text = stringResource(R.string.csv_import_counter_accounts_picker_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = if (allSelected) onClearAll else onSelectAll) {
+                    Text(
+                        text = stringResource(
+                            if (allSelected) {
+                                R.string.csv_import_counter_accounts_clear_all
+                            } else {
+                                R.string.csv_import_counter_accounts_select_all
+                            },
+                        ),
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.csv_import_counter_accounts_picker_hint, currencyName),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+
+            PickerSearchField(
+                query = query,
+                onQueryChange = { query = it },
+            )
+
+            if (filteredAccounts.isEmpty()) {
+                EmptyAccountPickerMessage()
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                ) {
+                    items(
+                        items = filteredAccounts,
+                        key = { it.account.id.value },
+                    ) { option ->
+                        val checked = option.account.id in selectedAccountIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 52.dp)
+                                .toggleable(
+                                    value = checked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggle(option.account.id) },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
                             )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = null,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = option.account.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = option.currency.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = option.account.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = option.currency.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.csv_import_counter_accounts_done))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(R.string.csv_import_counter_accounts_done))
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }
 
