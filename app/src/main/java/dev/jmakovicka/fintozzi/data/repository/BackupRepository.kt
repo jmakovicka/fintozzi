@@ -1,23 +1,47 @@
 package dev.jmakovicka.fintozzi.data.repository
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jmakovicka.fintozzi.data.backup.AutoBackupFileSelector
+import dev.jmakovicka.fintozzi.data.backup.BackupContentComparator
+import dev.jmakovicka.fintozzi.data.backup.BackupFolderEntry
 import dev.jmakovicka.fintozzi.data.backup.BackupHeader
 import dev.jmakovicka.fintozzi.data.backup.BackupParser
 import dev.jmakovicka.fintozzi.data.backup.BackupRestoreSummary
 import dev.jmakovicka.fintozzi.data.backup.BackupSerializer
+import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.BackupDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDateTime
+import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+
+class AutoBackupFolderUnavailableException(message: String) : IOException(message)
+
+sealed interface AutoBackupExecutionResult {
+    data class Saved(
+        val fileName: String,
+        val fileUri: String,
+    ) : AutoBackupExecutionResult
+
+    data class SkippedUnchanged(
+        val existingFileName: String,
+        val existingFileUri: String,
+    ) : AutoBackupExecutionResult
+}
 
 @Singleton
 class BackupRepository @Inject constructor(
@@ -68,6 +92,133 @@ class BackupRepository @Inject constructor(
             )
         }
 
+    /**
+     * Takes a persistable read+write SAF permission on [treeUri] and returns a human-readable
+     * folder name for display in Preferences.
+     */
+    suspend fun persistBackupFolderAccess(treeUri: Uri): String = withContext(Dispatchers.IO) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        context.contentResolver.takePersistableUriPermission(treeUri, flags)
+        resolveFolderDisplayName(treeUri)
+    }
+
+    fun hasPersistedFolderAccess(treeUriString: String?): Boolean {
+        if (treeUriString.isNullOrBlank()) return false
+        val targetUri = runCatching { treeUriString.toUri() }.getOrNull() ?: return false
+        return context.contentResolver.persistedUriPermissions.any { perm ->
+            perm.uri == targetUri && perm.isReadPermission && perm.isWritePermission
+        }
+    }
+
+    /**
+     * Runs an automatic database backup into the SAF folder at [folderUri].
+     *
+     * If the latest existing `.backup` file in [folderUri] still exists and its uncompressed
+     * content is 100% identical to the current database snapshot, no new file is written and
+     * [AutoBackupExecutionResult.SkippedUnchanged] is returned.
+     */
+    suspend fun runAutoBackup(
+        folderUri: Uri,
+        recordedLastBackupUri: String? = null,
+        now: LocalDateTime = LocalDateTime.now(),
+    ): AutoBackupExecutionResult = withContext(Dispatchers.IO) {
+        val folder = DocumentFile.fromTreeUri(context, folderUri)
+            ?.takeIf { it.exists() && it.isDirectory && it.canWrite() }
+            ?: throw AutoBackupFolderUnavailableException(
+                "Backup folder is no longer accessible. Please select it again in Preferences.",
+            )
+
+        val uncompressedBytes = serializeCurrentDatabaseUncompressed()
+
+        val existingEntries = folder.listFiles().mapNotNull { doc ->
+            val name = doc.name
+            if (doc.isFile && AutoBackupFileSelector.isBackupFileName(name)) {
+                BackupFolderEntry(
+                    uriString = doc.uri.toString(),
+                    name = name.orEmpty(),
+                    lastModifiedMillis = doc.lastModified(),
+                    sizeBytes = doc.length(),
+                )
+            } else {
+                null
+            }
+        }
+
+        val latestEntry = AutoBackupFileSelector.selectLatestBackup(
+            entries = existingEntries,
+            recordedLastBackupUri = recordedLastBackupUri,
+        )
+
+        if (latestEntry != null) {
+            val isIdentical = runCatching {
+                context.contentResolver.openInputStream(latestEntry.uriString.toUri())?.use { input ->
+                    BackupContentComparator.isIdenticalContent(
+                        expectedUncompressedBytes = uncompressedBytes,
+                        existingBackupStream = input,
+                    )
+                } ?: false
+            }.getOrDefault(false)
+
+            if (isIdentical) {
+                return@withContext AutoBackupExecutionResult.SkippedUnchanged(
+                    existingFileName = latestEntry.name,
+                    existingFileUri = latestEntry.uriString,
+                )
+            }
+        }
+
+        val fileName = ExportFileNameUtils.generateTimestampedFileName(
+            extension = "backup",
+            now = now,
+        )
+        // Use application/octet-stream so DocumentsProvider preserves the `.backup` extension
+        // instead of appending `.gz`.
+        val newDocument = folder.createFile(AUTO_BACKUP_MIME_TYPE, fileName)
+            ?: throw IOException("Unable to create backup file in selected folder.")
+
+        try {
+            val outputStream = context.contentResolver.openOutputStream(newDocument.uri)
+                ?: throw IOException("Unable to open destination backup file for writing.")
+            outputStream.use { rawOut ->
+                GZIPOutputStream(rawOut).use { gzipOut ->
+                    gzipOut.write(uncompressedBytes)
+                }
+            }
+        } catch (e: Exception) {
+            runCatching { newDocument.delete() }
+            throw e
+        }
+
+        AutoBackupExecutionResult.Saved(
+            fileName = newDocument.name ?: fileName,
+            fileUri = newDocument.uri.toString(),
+        )
+    }
+
+    private suspend fun serializeCurrentDatabaseUncompressed(): ByteArray {
+        val snapshot = backupDao.readAllData()
+        val buffer = ByteArrayOutputStream(64 * 1024)
+        serializer.write(
+            outputStream = buffer,
+            snapshot = snapshot,
+            header = createBackupHeader(),
+            useGzip = false,
+        )
+        return buffer.toByteArray()
+    }
+
+    private fun resolveFolderDisplayName(treeUri: Uri): String {
+        val docName = runCatching {
+            DocumentFile.fromTreeUri(context, treeUri)?.name
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+
+        val lastSegment = treeUri.lastPathSegment
+            ?.substringAfter(':', missingDelimiterValue = "")
+            ?.takeIf { it.isNotBlank() }
+
+        return lastSegment ?: docName ?: treeUri.toString()
+    }
+
     private fun createBackupHeader(): BackupHeader {
         val packageInfo = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -86,5 +237,9 @@ class BackupRepository @Inject constructor(
             versionName = packageInfo?.versionName,
             databaseVersion = MainDatabase.SCHEMA_VERSION,
         )
+    }
+
+    private companion object {
+        const val AUTO_BACKUP_MIME_TYPE = "application/octet-stream"
     }
 }

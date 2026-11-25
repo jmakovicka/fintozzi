@@ -8,18 +8,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.navigation3.runtime.NavEntry
@@ -28,6 +35,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.AutoBackupStartupNotice
 import dev.jmakovicka.fintozzi.ui.account.api.AccountNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
@@ -37,8 +46,14 @@ import dev.jmakovicka.fintozzi.ui.navigation.NavigationSuiteNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.navigation.TopNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.rememberNavigationState
+import dev.jmakovicka.fintozzi.ui.preferences.api.PreferencesNavKey
 import dev.jmakovicka.fintozzi.ui.reports.api.ReportsNavKey
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import kotlinx.coroutines.CancellationException
+import java.time.Instant as JavaInstant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import javax.inject.Inject
 
 private val TOP_LEVEL_ROUTES: List<TopNavKey> = listOf(
@@ -55,12 +70,18 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var entryBuilders: Set<@JvmSuppressWildcards EntryProviderInstaller>
 
+    @Inject
+    lateinit var appPreferencesStore: AppPreferencesStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             FintozziTheme {
-                FintozziApp(entryBuilders = entryBuilders)
+                FintozziApp(
+                    entryBuilders = entryBuilders,
+                    appPreferencesStore = appPreferencesStore,
+                )
             }
         }
     }
@@ -69,6 +90,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun FintozziApp(
     entryBuilders: Set<@JvmSuppressWildcards EntryProviderInstaller>,
+    appPreferencesStore: AppPreferencesStore? = null,
 ) {
     val navigationState = rememberNavigationState(
         startRoute = AccountNavKey,
@@ -80,7 +102,97 @@ fun FintozziApp(
             entryBuilders.forEach { builder -> builder(navigator) }
         }
     }
+    var startupNotice by remember { mutableStateOf<AutoBackupStartupNotice>(AutoBackupStartupNotice.None) }
+
+    LaunchedEffect(appPreferencesStore) {
+        if (appPreferencesStore != null) {
+            try {
+                startupNotice = appPreferencesStore.evaluateAndConsumeStartupNotice()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Non-critical startup check
+            }
+        }
+    }
+
     FintozziApp(entryProvider = entryProvider, navigator = navigator)
+
+    AutoBackupStartupNoticeDialog(
+        notice = startupNotice,
+        onOpenSettings = {
+            startupNotice = AutoBackupStartupNotice.None
+            navigator.navigate(PreferencesNavKey)
+        },
+        onDismiss = {
+            startupNotice = AutoBackupStartupNotice.None
+        },
+    )
+}
+
+@Composable
+private fun AutoBackupStartupNoticeDialog(
+    notice: AutoBackupStartupNotice,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    when (notice) {
+        AutoBackupStartupNotice.None -> Unit
+        AutoBackupStartupNotice.EnableReminder -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.auto_backup_reminder_dialog_title)) },
+                text = { Text(stringResource(R.string.auto_backup_reminder_dialog_message)) },
+                confirmButton = {
+                    TextButton(onClick = onOpenSettings) {
+                        Text(stringResource(R.string.auto_backup_dialog_open_settings))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+            )
+        }
+        is AutoBackupStartupNotice.LastRunFailed -> {
+            val locale = LocalLocale.current.platformLocale
+            val formattedTime = remember(notice.notice.timestampMillis, locale) {
+                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                    .withLocale(locale)
+                    .format(
+                        JavaInstant.ofEpochMilli(notice.notice.timestampMillis)
+                            .atZone(ZoneId.systemDefault()),
+                    )
+            }
+            val detail = notice.notice.errorMessage.ifBlank {
+                stringResource(R.string.backup_restore_unknown_error)
+            }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.auto_backup_failed_dialog_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.auto_backup_failed_dialog_message,
+                            formattedTime,
+                            detail,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = onOpenSettings) {
+                        Text(stringResource(R.string.auto_backup_dialog_open_settings))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+            )
+        }
+    }
 }
 
 @Composable

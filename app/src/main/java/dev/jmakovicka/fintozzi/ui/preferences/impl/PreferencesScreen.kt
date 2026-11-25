@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.preferences.impl
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +21,13 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
@@ -31,32 +35,49 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.preferences.AutoBackupRunOutcome
+import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
+import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
-import kotlinx.coroutines.launch
+import java.time.Instant as JavaInstant
+import java.time.LocalTime as JavaLocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @StringRes
 private fun ExchangeRateProvider.descriptionRes(): Int = when (this) {
@@ -72,21 +93,66 @@ internal fun PreferencesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    var pendingEnableAfterFolderPick by remember { mutableStateOf(false) }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri ->
+        val shouldEnable = pendingEnableAfterFolderPick
+        pendingEnableAfterFolderPick = false
+        if (treeUri != null) {
+            viewModel.onBackupFolderSelected(
+                treeUri = treeUri,
+                enableAutoBackupAfterPick = shouldEnable,
+            )
+        } else if (shouldEnable) {
+            viewModel.onFolderPickCancelledForEnable()
+        }
+    }
+
+    LaunchedEffect(viewModel, resources) {
+        viewModel.messages.collect { message ->
+            val text = when (message) {
+                is PreferencesMessage.FolderSelected -> resources.getString(
+                    R.string.preferences_backup_folder_selected,
+                    message.displayName,
+                )
+                PreferencesMessage.FolderRequiredForAutoBackup -> resources.getString(
+                    R.string.preferences_backup_folder_required,
+                )
+                PreferencesMessage.FolderAccessError -> resources.getString(
+                    R.string.preferences_backup_folder_error,
+                )
+            }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message = text)
+        }
+    }
 
     PreferencesScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
-        onBackupSettingClick = {
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = resources.getString(R.string.preferences_backup_placeholder),
-                )
+        onPickBackupFolder = {
+            pendingEnableAfterFolderPick = false
+            val initialUri = uiState.autoBackup.folderUri?.let { runCatching { it.toUri() }.getOrNull() }
+            folderPickerLauncher.launch(initialUri)
+        },
+        onAutoBackupReminderToggled = viewModel::onAutoBackupReminderToggled,
+        onAutoBackupEnabledToggled = { enabled ->
+            if (enabled && (!uiState.autoBackup.hasFolder || uiState.isBackupFolderAccessLost)) {
+                pendingEnableAfterFolderPick = true
+                val initialUri = uiState.autoBackup.folderUri?.let {
+                    runCatching { it.toUri() }.getOrNull()
+                }
+                folderPickerLauncher.launch(initialUri)
+            } else {
+                viewModel.onAutoBackupEnabledToggled(enabled)
             }
         },
+        onAutoBackupTimeSelected = viewModel::onAutoBackupTimeSelected,
+        onAutoBackupWarningToggled = viewModel::onAutoBackupWarningToggled,
         onExchangeRateProviderSelected = viewModel::onExchangeRateProviderSelected,
         modifier = modifier,
     )
@@ -97,11 +163,30 @@ internal fun PreferencesScreenContent(
     uiState: PreferencesUiState,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
-    onBackupSettingClick: () -> Unit,
+    onPickBackupFolder: () -> Unit,
+    onAutoBackupReminderToggled: (Boolean) -> Unit,
+    onAutoBackupEnabledToggled: (Boolean) -> Unit,
+    onAutoBackupTimeSelected: (AutoBackupTime) -> Unit,
+    onAutoBackupWarningToggled: (Boolean) -> Unit,
     onExchangeRateProviderSelected: (ExchangeRateProvider) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val locale = LocalLocale.current.platformLocale
+    val timeFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    }
+    val dateTimeFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale)
+    }
+
+    val autoBackup = uiState.autoBackup
+    val formattedScheduledTime = remember(autoBackup.time, timeFormatter) {
+        timeFormatter.format(JavaLocalTime.of(autoBackup.time.hour, autoBackup.time.minute))
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -137,7 +222,7 @@ internal fun PreferencesScreenContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                // Database Backup section (dummy entries ported from Financisto)
+                // Database Backup section
                 item(key = "section_database_backup") {
                     PreferenceSectionHeader(
                         title = stringResource(R.string.preferences_section_database_backup),
@@ -145,31 +230,53 @@ internal fun PreferencesScreenContent(
                 }
 
                 item(key = "backup_folder") {
+                    val folderLabel = autoBackup.folderDisplayName
+                        ?.takeIf { it.isNotBlank() }
+                        ?: autoBackup.folderUri
+                    val folderSummary = when {
+                        folderLabel == null -> stringResource(R.string.preferences_backup_folder_summary)
+                        uiState.isBackupFolderAccessLost -> stringResource(
+                            R.string.preferences_backup_folder_access_lost,
+                            folderLabel,
+                        )
+                        else -> folderLabel
+                    }
                     PreferenceActionRow(
                         icon = Icons.Default.FolderOpen,
                         title = stringResource(R.string.preferences_backup_folder_title),
-                        summary = stringResource(R.string.preferences_backup_folder_summary),
-                        onClick = onBackupSettingClick,
+                        summary = folderSummary,
+                        summaryColor = if (uiState.isBackupFolderAccessLost) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            Color.Unspecified
+                        },
+                        onClick = onPickBackupFolder,
                     )
                     PreferenceItemDivider()
                 }
 
                 item(key = "auto_backup_reminder") {
-                    DummyPreferenceSwitchRow(
+                    PreferenceSwitchRow(
                         icon = Icons.Default.Notifications,
                         title = stringResource(R.string.preferences_auto_backup_reminder_title),
                         summary = stringResource(R.string.preferences_auto_backup_reminder_summary),
-                        onClick = onBackupSettingClick,
+                        checked = autoBackup.reminderEnabled,
+                        onCheckedChange = onAutoBackupReminderToggled,
                     )
                     PreferenceItemDivider()
                 }
 
                 item(key = "auto_backup_enabled") {
-                    DummyPreferenceSwitchRow(
+                    val enabledSummary = formatAutoBackupStatusSummary(
+                        settings = autoBackup,
+                        dateTimeFormatter = dateTimeFormatter,
+                    )
+                    PreferenceSwitchRow(
                         icon = Icons.Default.Backup,
                         title = stringResource(R.string.preferences_auto_backup_enabled_title),
-                        summary = stringResource(R.string.preferences_auto_backup_enabled_summary),
-                        onClick = onBackupSettingClick,
+                        summary = enabledSummary,
+                        checked = autoBackup.enabled,
+                        onCheckedChange = onAutoBackupEnabledToggled,
                     )
                     PreferenceItemDivider()
                 }
@@ -178,18 +285,24 @@ internal fun PreferencesScreenContent(
                     PreferenceActionRow(
                         icon = Icons.Default.Schedule,
                         title = stringResource(R.string.preferences_auto_backup_time_title),
-                        summary = stringResource(R.string.preferences_auto_backup_time_summary),
-                        onClick = onBackupSettingClick,
+                        summary = stringResource(
+                            R.string.preferences_auto_backup_time_summary,
+                            formattedScheduledTime,
+                        ),
+                        enabled = autoBackup.enabled,
+                        onClick = { showTimePicker = true },
                     )
                     PreferenceItemDivider()
                 }
 
                 item(key = "auto_backup_warning") {
-                    DummyPreferenceSwitchRow(
+                    PreferenceSwitchRow(
                         icon = Icons.Default.WarningAmber,
                         title = stringResource(R.string.preferences_auto_backup_warning_title),
                         summary = stringResource(R.string.preferences_auto_backup_warning_summary),
-                        onClick = onBackupSettingClick,
+                        checked = autoBackup.warningEnabled,
+                        enabled = autoBackup.enabled,
+                        onCheckedChange = onAutoBackupWarningToggled,
                     )
                 }
 
@@ -234,6 +347,17 @@ internal fun PreferencesScreenContent(
         }
     }
 
+    if (showTimePicker) {
+        AutoBackupTimePickerDialog(
+            currentTime = autoBackup.time,
+            onTimeSelected = { picked ->
+                showTimePicker = false
+                onAutoBackupTimeSelected(picked)
+            },
+            onDismiss = { showTimePicker = false },
+        )
+    }
+
     if (showProviderPicker) {
         ExchangeRateProviderPickerBottomSheet(
             selectedProvider = uiState.exchangeRateProvider,
@@ -242,6 +366,37 @@ internal fun PreferencesScreenContent(
                 onExchangeRateProviderSelected(provider)
             },
             onDismiss = { showProviderPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun formatAutoBackupStatusSummary(
+    settings: AutoBackupSettings,
+    dateTimeFormatter: DateTimeFormatter,
+): String {
+    val lastTimestamp = settings.lastRunTimestampMillis
+    val lastOutcome = settings.lastRunOutcome
+    if (!settings.enabled || lastTimestamp == null || lastOutcome == null) {
+        return stringResource(R.string.preferences_auto_backup_enabled_summary)
+    }
+    val formatted = remember(lastTimestamp, dateTimeFormatter) {
+        dateTimeFormatter.format(
+            JavaInstant.ofEpochMilli(lastTimestamp).atZone(ZoneId.systemDefault()),
+        )
+    }
+    return when (lastOutcome) {
+        AutoBackupRunOutcome.SAVED -> stringResource(
+            R.string.preferences_auto_backup_last_saved,
+            formatted,
+        )
+        AutoBackupRunOutcome.SKIPPED_UNCHANGED -> stringResource(
+            R.string.preferences_auto_backup_last_unchanged,
+            formatted,
+        )
+        AutoBackupRunOutcome.FAILED -> stringResource(
+            R.string.preferences_auto_backup_last_failed,
+            formatted,
         )
     }
 }
@@ -276,24 +431,31 @@ private fun PreferenceActionRow(
     title: String,
     summary: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
+    summaryColor: Color = Color.Unspecified,
 ) {
     ListItem(
         onClick = onClick,
+        enabled = enabled,
+        verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
         },
         supportingContent = {
-            Text(text = summary)
+            Text(
+                text = summary,
+                color = summaryColor,
+            )
         },
         trailingContent = {
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
             )
         },
     ) {
@@ -302,19 +464,27 @@ private fun PreferenceActionRow(
 }
 
 @Composable
-private fun DummyPreferenceSwitchRow(
+private fun PreferenceSwitchRow(
     icon: ImageVector,
     title: String,
     summary: String,
-    onClick: () -> Unit,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     ListItem(
-        onClick = onClick,
+        onClick = { onCheckedChange(!checked) },
+        enabled = enabled,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         leadingContent = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
         },
         supportingContent = {
@@ -322,14 +492,58 @@ private fun DummyPreferenceSwitchRow(
         },
         trailingContent = {
             Switch(
-                checked = false,
+                checked = checked,
                 onCheckedChange = null,
-                enabled = false,
+                enabled = enabled,
             )
         },
     ) {
         Text(text = title)
     }
+}
+
+@Composable
+private fun AutoBackupTimePickerDialog(
+    currentTime: AutoBackupTime,
+    onTimeSelected: (AutoBackupTime) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = currentTime.hour,
+        initialMinute = currentTime.minute,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.preferences_auto_backup_time_picker_title)) },
+        text = {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                TimePicker(state = timePickerState)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onTimeSelected(
+                        AutoBackupTime(
+                            hour = timePickerState.hour,
+                            minute = timePickerState.minute,
+                        ),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -395,11 +609,21 @@ private fun PreferencesScreenPreview() {
         Surface {
             PreferencesScreenContent(
                 uiState = PreferencesUiState(
+                    autoBackup = AutoBackupSettings(
+                        folderUri = "content://com.android.externalstorage.documents/tree/primary%3ABackups",
+                        folderDisplayName = "Backups",
+                        enabled = true,
+                        time = AutoBackupTime(6, 0),
+                    ),
                     exchangeRateProvider = ExchangeRateProvider.FREE_CURRENCY,
                 ),
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
-                onBackupSettingClick = {},
+                onPickBackupFolder = {},
+                onAutoBackupReminderToggled = {},
+                onAutoBackupEnabledToggled = {},
+                onAutoBackupTimeSelected = {},
+                onAutoBackupWarningToggled = {},
                 onExchangeRateProviderSelected = {},
             )
         }

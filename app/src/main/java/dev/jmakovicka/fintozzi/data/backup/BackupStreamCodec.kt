@@ -147,7 +147,7 @@ internal object BackupStreamCodec {
     }
 
     @Throws(IOException::class)
-    private fun decompressIfGzip(input: InputStream): InputStream {
+    internal fun decompressIfGzip(input: InputStream): InputStream {
         val pushback = PushbackInputStream(input, 2)
         val header = ByteArray(2)
         val bytesRead = pushback.read(header)
