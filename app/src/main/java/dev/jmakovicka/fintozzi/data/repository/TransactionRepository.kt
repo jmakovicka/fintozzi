@@ -2,7 +2,6 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
-import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
@@ -484,32 +483,14 @@ class TransactionRepository @Inject constructor(
                     deletedCount += transactionDao.deleteByIds(chunk)
                 }
 
-                if (affectedAccountList.isNotEmpty()) {
-                    val affectedAccounts = affectedAccountList
-                        .chunked(SQLITE_BIND_CHUNK_SIZE)
-                        .flatMap { chunk -> accountDao.getByIds(chunk) }
-                    val remainingTransactions = LinkedHashMap<TransactionId, Transaction>()
-                    affectedAccountList.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
-                        transactionDao.getRegularTransactionsForAccounts(chunk).forEach { tx ->
-                            remainingTransactions[tx.id] = tx
-                        }
-                    }
-
-                    val rebuilt = AccountBalanceRebuilder.rebuild(
-                        accounts = affectedAccounts,
-                        transactions = remainingTransactions.values.toList(),
-                    )
-                    rebuilt.runningBalances.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
-                        runningBalanceDao.insertList(chunk)
-                    }
-                    rebuilt.accounts.forEach { account ->
-                        accountDao.updateBalanceSummary(
-                            accountId = account.id,
-                            totalAmount = account.totalAmount,
-                            lastTransactionDatetime = account.lastTransactionDatetime,
-                        )
-                    }
-                }
+                AccountBalanceRebuildHelper.rebuildAndPersist(
+                    accountIds = affectedAccountList,
+                    accountDao = accountDao,
+                    transactionDao = transactionDao,
+                    runningBalanceDao = runningBalanceDao,
+                    deleteExistingRunningBalances = false,
+                    chunkSize = SQLITE_BIND_CHUNK_SIZE,
+                )
 
                 deletedCount
             }

@@ -6,7 +6,6 @@ import android.provider.OpenableColumns
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
 import dev.jmakovicka.fintozzi.data.csv.CsvImportException
@@ -32,7 +31,6 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
-import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -420,33 +418,14 @@ class CsvImportRepository @Inject constructor(
 
                 // Rebuild running balances and account summaries in O(N log N) time for the target
                 // account and any counter accounts involved in paired transfers.
-                val affectedAccountIdList = affectedAccountIds.toList()
-                val affectedAccounts = affectedAccountIdList
-                    .chunked(BATCH_CHUNK_SIZE)
-                    .flatMap { chunk -> accountDao.getByIds(chunk) }
-                affectedAccountIdList.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
-                    runningBalanceDao.deleteForAccounts(chunk)
-                }
-                val regularTransactionsById = LinkedHashMap<TransactionId, Transaction>()
-                affectedAccountIdList.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
-                    transactionDao.getRegularTransactionsForAccounts(chunk).forEach { tx ->
-                        regularTransactionsById[tx.id] = tx
-                    }
-                }
-                val rebuilt = AccountBalanceRebuilder.rebuild(
-                    accounts = affectedAccounts,
-                    transactions = regularTransactionsById.values.toList(),
+                AccountBalanceRebuildHelper.rebuildAndPersist(
+                    accountIds = affectedAccountIds,
+                    accountDao = accountDao,
+                    transactionDao = transactionDao,
+                    runningBalanceDao = runningBalanceDao,
+                    deleteExistingRunningBalances = true,
+                    chunkSize = BATCH_CHUNK_SIZE,
                 )
-                rebuilt.runningBalances.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
-                    runningBalanceDao.insertList(chunk)
-                }
-                rebuilt.accounts.forEach { rebuiltAccount ->
-                    accountDao.updateBalanceSummary(
-                        accountId = rebuiltAccount.id,
-                        totalAmount = rebuiltAccount.totalAmount,
-                        lastTransactionDatetime = rebuiltAccount.lastTransactionDatetime,
-                    )
-                }
 
                 CsvImportSummary(
                     accountTitle = account.title,
