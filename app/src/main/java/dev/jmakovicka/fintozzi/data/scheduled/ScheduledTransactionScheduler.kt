@@ -6,9 +6,9 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jmakovicka.fintozzi.data.common.getWorkManagerOrNull
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +36,7 @@ class ScheduledTransactionScheduler @Inject constructor(
      * and recalculate the next WorkManager wake-up delay.
      */
     fun enqueueImmediateSync(mode: ScheduledExecutionMode = ScheduledExecutionMode.NORMAL) {
-        val workManager = getWorkManagerOrNull() ?: return
+        val workManager = context.getWorkManagerOrNull() ?: return
         val request = OneTimeWorkRequestBuilder<ScheduledTransactionWorker>()
             .setInputData(workDataOf(ScheduledTransactionWorker.KEY_EXECUTION_MODE to mode.name))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_BACKOFF_MINUTES, TimeUnit.MINUTES)
@@ -58,7 +58,7 @@ class ScheduledTransactionScheduler @Inject constructor(
         nextWakeUpInstant: Instant?,
         now: Instant = Clock.System.now(),
     ) {
-        val workManager = getWorkManagerOrNull() ?: return
+        val workManager = context.getWorkManagerOrNull() ?: return
         if (nextWakeUpInstant == null) {
             workManager.cancelUniqueWork(UNIQUE_NEXT_WORK_NAME)
             workManager.cancelUniqueWork(UNIQUE_PERIODIC_WORK_NAME)
@@ -104,11 +104,6 @@ class ScheduledTransactionScheduler @Inject constructor(
             ExistingPeriodicWorkPolicy.KEEP,
             periodicRequest,
         )
-    }
-
-    private fun getWorkManagerOrNull(): WorkManager? {
-        if (!WorkManager.isInitialized()) return null
-        return runCatching { WorkManager.getInstance(context) }.getOrNull()
     }
 
     companion object {

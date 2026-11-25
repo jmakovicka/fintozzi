@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jmakovicka.fintozzi.data.common.getWorkManagerOrNull
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import kotlinx.datetime.TimeZone
@@ -34,7 +34,7 @@ class AutoBackupScheduler @Inject constructor(
         now: Instant = Clock.System.now(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ) {
-        val workManager = WorkManager.getInstance(context)
+        val workManager = context.getWorkManagerOrNull() ?: return
         if (!settings.enabled || !settings.hasFolder) {
             workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
             return
@@ -71,12 +71,12 @@ class AutoBackupScheduler @Inject constructor(
         } else {
             ExistingPeriodicWorkPolicy.KEEP
         }
-        WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, policy, request)
+        val workManager = context.getWorkManagerOrNull() ?: return
+        workManager.enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, policy, request)
     }
 
     fun cancel() {
-        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+        context.getWorkManagerOrNull()?.cancelUniqueWork(UNIQUE_WORK_NAME)
     }
 
     private fun buildPeriodicRequest(initialDelayMillis: Long) =
