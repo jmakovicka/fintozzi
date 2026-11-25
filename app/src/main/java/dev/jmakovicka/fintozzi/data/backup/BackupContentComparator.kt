@@ -8,7 +8,6 @@ data class BackupFolderEntry(
     val uriString: String,
     val name: String,
     val lastModifiedMillis: Long,
-    val sizeBytes: Long = 0L,
 )
 
 object AutoBackupFileSelector {

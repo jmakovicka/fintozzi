@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -131,19 +132,7 @@ class BackupRepository @Inject constructor(
 
         val uncompressedBytes = serializeCurrentDatabaseUncompressed()
 
-        val existingEntries = folder.listFiles().mapNotNull { doc ->
-            val name = doc.name
-            if (doc.isFile && AutoBackupFileSelector.isBackupFileName(name)) {
-                BackupFolderEntry(
-                    uriString = doc.uri.toString(),
-                    name = name.orEmpty(),
-                    lastModifiedMillis = doc.lastModified(),
-                    sizeBytes = doc.length(),
-                )
-            } else {
-                null
-            }
-        }
+        val existingEntries = listBackupEntriesInFolder(folderUri)
 
         val latestEntry = AutoBackupFileSelector.selectLatestBackup(
             entries = existingEntries,
@@ -210,6 +199,50 @@ class BackupRepository @Inject constructor(
             useGzip = false,
         )
         return buffer.toByteArray()
+    }
+
+    private fun listBackupEntriesInFolder(folderUri: Uri): List<BackupFolderEntry> {
+        val parentDocId = if (DocumentsContract.isDocumentUri(context, folderUri)) {
+            DocumentsContract.getDocumentId(folderUri)
+        } else {
+            DocumentsContract.getTreeDocumentId(folderUri)
+        }
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        return buildList {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val modifiedIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                if (idIdx < 0 || nameIdx < 0) return@use
+                while (cursor.moveToNext()) {
+                    val docId = cursor.getString(idIdx) ?: continue
+                    val name = cursor.getString(nameIdx) ?: continue
+                    val mimeType = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
+                    if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                    if (!AutoBackupFileSelector.isBackupFileName(name)) continue
+                    val lastModified = if (modifiedIdx >= 0 && !cursor.isNull(modifiedIdx)) {
+                        cursor.getLong(modifiedIdx)
+                    } else {
+                        0L
+                    }
+                    val docUri = DocumentsContract.buildDocumentUriUsingTree(folderUri, docId)
+                    add(
+                        BackupFolderEntry(
+                            uriString = docUri.toString(),
+                            name = name,
+                            lastModifiedMillis = lastModified,
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     private fun resolveFolderDisplayName(treeUri: Uri): String {
