@@ -142,6 +142,7 @@ internal fun MenuScreen(
     onOpenMassOperations: () -> Unit,
     onOpenScheduled: () -> Unit,
     onOpenPlanner: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MenuViewModel = hiltViewModel(),
 ) {
@@ -176,9 +177,7 @@ internal fun MenuScreen(
                 MenuItem.PLANNER -> onOpenPlanner()
                 MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
                 MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
-                MenuItem.ABOUT -> {
-                    // TODO: Handle About screen when implemented
-                }
+                MenuItem.ABOUT -> onOpenAbout()
             }
         },
         onDismissResult = viewModel::dismissResult,
