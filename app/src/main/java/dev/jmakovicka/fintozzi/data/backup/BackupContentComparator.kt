@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.backup
 
 import java.io.IOException
 import java.io.InputStream
+import java.util.Locale
 
 data class BackupFolderEntry(
     val uriString: String,
@@ -34,7 +35,7 @@ object AutoBackupFileSelector {
             .filter { isBackupFileName(it.name) }
             .maxWithOrNull(
                 compareBy<BackupFolderEntry> { it.lastModifiedMillis }
-                    .thenBy { it.name.lowercase() }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
                     .thenBy { if (it.uriString == recordedLastBackupUri) 1 else 0 },
             )
     }
