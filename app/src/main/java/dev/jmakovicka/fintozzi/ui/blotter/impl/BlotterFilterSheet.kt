@@ -40,7 +40,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -75,14 +74,15 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.ui.common.CustomDateRangeSelector
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
-import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
-import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
+import dev.jmakovicka.fintozzi.ui.common.STANDARD_PERIOD_PRESETS
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.labelRes
+import dev.jmakovicka.fintozzi.ui.common.orderedCustomPeriod
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -614,21 +614,6 @@ private fun PeriodPickerPage(
     var customEnd by remember(selectedPeriod) {
         mutableStateOf(initialRange?.endInclusive ?: today)
     }
-    var pickingStartDate by remember { mutableStateOf(false) }
-    var pickingEndDate by remember { mutableStateOf(false) }
-
-    val presets = remember {
-        listOf(
-            PeriodPreset.TODAY,
-            PeriodPreset.YESTERDAY,
-            PeriodPreset.THIS_WEEK,
-            PeriodPreset.THIS_MONTH,
-            PeriodPreset.LAST_WEEK,
-            PeriodPreset.LAST_MONTH,
-            PeriodPreset.THIS_AND_LAST_WEEK,
-            PeriodPreset.THIS_AND_LAST_MONTH,
-        )
-    }
 
     FilterSubPageHeader(
         title = stringResource(R.string.blotter_filter_period),
@@ -643,7 +628,7 @@ private fun PeriodPickerPage(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp),
     ) {
-        presets.forEach { preset ->
+        STANDARD_PERIOD_PRESETS.forEach { preset ->
             val isSelected = selectedPeriod is BlotterPeriod.Preset && selectedPeriod.preset == preset
             Row(
                 modifier = Modifier
@@ -678,49 +663,15 @@ private fun PeriodPickerPage(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            OutlinedButton(
-                onClick = { pickingStartDate = true },
-                modifier = Modifier.weight(1f),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.blotter_filter_period_from),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = formatLocalDate(customStart, dateFormatter),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            OutlinedButton(
-                onClick = { pickingEndDate = true },
-                modifier = Modifier.weight(1f),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.blotter_filter_period_to),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = formatLocalDate(customEnd, dateFormatter),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        CustomDateRangeSelector(
+            startDate = customStart,
+            endDate = customEnd,
+            dateFormatter = dateFormatter,
+            onStartDateChange = { customStart = it },
+            onEndDateChange = { customEnd = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            dismissLabelRes = R.string.blotter_filter_cancel,
+        )
 
         Row(
             modifier = Modifier
@@ -730,42 +681,12 @@ private fun PeriodPickerPage(
         ) {
             Button(
                 onClick = {
-                    val range = if (customStart <= customEnd) {
-                        BlotterPeriod.Custom(customStart, customEnd)
-                    } else {
-                        BlotterPeriod.Custom(customEnd, customStart)
-                    }
-                    onSelectPeriod(range)
+                    onSelectPeriod(orderedCustomPeriod(customStart, customEnd))
                 },
             ) {
                 Text(text = stringResource(R.string.blotter_filter_done))
             }
         }
-    }
-
-    if (pickingStartDate) {
-        LocalDatePickerDialog(
-            initialDate = customStart,
-            onDateSelected = { picked ->
-                customStart = picked
-                if (customEnd < picked) customEnd = picked
-                pickingStartDate = false
-            },
-            onDismiss = { pickingStartDate = false },
-            dismissLabelRes = R.string.blotter_filter_cancel,
-        )
-    }
-    if (pickingEndDate) {
-        LocalDatePickerDialog(
-            initialDate = customEnd,
-            onDateSelected = { picked ->
-                customEnd = picked
-                if (customStart > picked) customStart = picked
-                pickingEndDate = false
-            },
-            onDismiss = { pickingEndDate = false },
-            dismissLabelRes = R.string.blotter_filter_cancel,
-        )
     }
 }
 

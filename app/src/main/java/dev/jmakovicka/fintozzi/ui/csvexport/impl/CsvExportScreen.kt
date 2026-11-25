@@ -31,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -57,12 +55,13 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.ui.common.BlockingProgressDialog
+import dev.jmakovicka.fintozzi.ui.common.CustomDateRangeSelector
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
-import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
-import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
+import dev.jmakovicka.fintozzi.ui.common.STANDARD_PERIOD_PRESETS
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.labelRes
+import dev.jmakovicka.fintozzi.ui.common.orderedCustomPeriod
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -71,17 +70,6 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.time.Clock
-
-private val EXPORT_PERIOD_PRESETS: List<PeriodPreset> = listOf(
-    PeriodPreset.THIS_MONTH,
-    PeriodPreset.LAST_MONTH,
-    PeriodPreset.THIS_AND_LAST_MONTH,
-    PeriodPreset.THIS_WEEK,
-    PeriodPreset.LAST_WEEK,
-    PeriodPreset.THIS_AND_LAST_WEEK,
-    PeriodPreset.TODAY,
-    PeriodPreset.YESTERDAY,
-)
 
 @Composable
 internal fun CsvExportScreen(
@@ -264,8 +252,6 @@ private fun CsvExportPeriodPickerSheet(
     var customEnd by remember(initialCustom) {
         mutableStateOf(initialCustom?.endDate ?: today)
     }
-    var pickingStartDate by remember { mutableStateOf(false) }
-    var pickingEndDate by remember { mutableStateOf(false) }
     var showCustomControls by remember(currentPeriod) {
         mutableStateOf(currentPeriod is BlotterPeriod.Custom)
     }
@@ -305,7 +291,7 @@ private fun CsvExportPeriodPickerSheet(
                     },
                 )
 
-                EXPORT_PERIOD_PRESETS.forEach { preset ->
+                STANDARD_PERIOD_PRESETS.forEach { preset ->
                     val selected = !showCustomControls &&
                         (currentPeriod as? BlotterPeriod.Preset)?.preset == preset
                     FilterChip(
@@ -336,57 +322,20 @@ private fun CsvExportPeriodPickerSheet(
             }
 
             if (showCustomControls) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = { pickingStartDate = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = stringResource(R.string.blotter_filter_period_from),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = formatLocalDate(customStart, dateFormatter),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { pickingEndDate = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = stringResource(R.string.blotter_filter_period_to),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = formatLocalDate(customEnd, dateFormatter),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                CustomDateRangeSelector(
+                    startDate = customStart,
+                    endDate = customEnd,
+                    dateFormatter = dateFormatter,
+                    onStartDateChange = { customStart = it },
+                    onEndDateChange = { customEnd = it },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(
                         onClick = {
-                            val start = if (customStart <= customEnd) customStart else customEnd
-                            val end = if (customStart <= customEnd) customEnd else customStart
-                            onSelectPeriod(BlotterPeriod.Custom(start, end))
+                            onSelectPeriod(orderedCustomPeriod(customStart, customEnd))
                         },
                     ) {
                         Text(stringResource(R.string.blotter_filter_apply))
@@ -394,30 +343,6 @@ private fun CsvExportPeriodPickerSheet(
                 }
             }
         }
-    }
-
-    if (pickingStartDate) {
-        LocalDatePickerDialog(
-            initialDate = customStart,
-            onDateSelected = { picked ->
-                customStart = picked
-                if (customEnd < picked) customEnd = picked
-                pickingStartDate = false
-            },
-            onDismiss = { pickingStartDate = false },
-        )
-    }
-
-    if (pickingEndDate) {
-        LocalDatePickerDialog(
-            initialDate = customEnd,
-            onDateSelected = { picked ->
-                customEnd = picked
-                if (customStart > picked) customStart = picked
-                pickingEndDate = false
-            },
-            onDismiss = { pickingEndDate = false },
-        )
     }
 }
 
