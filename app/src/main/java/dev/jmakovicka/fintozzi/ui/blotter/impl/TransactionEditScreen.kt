@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -138,20 +139,56 @@ internal fun TransactionEditScreen(
     val resources = LocalResources.current
     val context = LocalContext.current
 
+    var pendingSaveAndNew by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var hasPromptedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-        onResult = { /* Non-blocking: notifier checks permission state at post time */ },
+        onResult = {
+            val pending = pendingSaveAndNew
+            pendingSaveAndNew = null
+            if (pending != null) {
+                viewModel.save(saveAndNew = pending)
+            }
+        },
     )
 
-    fun maybeRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    fun requestNotificationPermissionIfNeeded(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return false
+        hasPromptedNotificationPermission = true
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        return true
+    }
+
+    fun saveWithOptionalNotificationPrompt(saveAndNew: Boolean) {
+        if (
+            pendingSaveAndNew != null ||
+            uiState.isLoading ||
+            uiState.isSaving ||
+            uiState.isDeleting ||
+            uiState.isSaved ||
+            uiState.isDeleted
+        ) {
+            return
+        }
+        val shouldCheckPermission = uiState.isScheduled &&
+            uiState.notifyOnExecution &&
+            !hasPromptedNotificationPermission &&
+            validateTransactionEditState(uiState) is TransactionValidationResult.Valid
+
+        if (shouldCheckPermission) {
+            pendingSaveAndNew = saveAndNew
+            if (!requestNotificationPermissionIfNeeded()) {
+                pendingSaveAndNew = null
+                viewModel.save(saveAndNew = saveAndNew)
             }
+        } else {
+            viewModel.save(saveAndNew = saveAndNew)
         }
     }
 
@@ -173,18 +210,8 @@ internal fun TransactionEditScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
-        onSaveClick = {
-            if (uiState.isScheduled && uiState.notifyOnExecution) {
-                maybeRequestNotificationPermission()
-            }
-            viewModel.save(saveAndNew = false)
-        },
-        onSaveAndNewClick = {
-            if (uiState.isScheduled && uiState.notifyOnExecution) {
-                maybeRequestNotificationPermission()
-            }
-            viewModel.save(saveAndNew = true)
-        },
+        onSaveClick = { saveWithOptionalNotificationPrompt(saveAndNew = false) },
+        onSaveAndNewClick = { saveWithOptionalNotificationPrompt(saveAndNew = true) },
         onDeleteClick = viewModel::deleteTemplate,
         onModeSelected = viewModel::onModeSelected,
         onStatusSelected = viewModel::onStatusSelected,
@@ -193,7 +220,7 @@ internal fun TransactionEditScreen(
         onScheduledRecurrenceChanged = viewModel::onScheduledRecurrenceChanged,
         onNotifyOnExecutionChanged = { enabled ->
             if (enabled) {
-                maybeRequestNotificationPermission()
+                requestNotificationPermissionIfNeeded()
             }
             viewModel.onNotifyOnExecutionChanged(enabled)
         },
