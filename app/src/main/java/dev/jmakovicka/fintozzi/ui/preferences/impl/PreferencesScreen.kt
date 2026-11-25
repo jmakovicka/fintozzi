@@ -73,6 +73,7 @@ import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
+import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import java.time.Instant as JavaInstant
@@ -196,7 +197,7 @@ internal fun PreferencesScreenContent(
                 IconButton(onClick = onNavigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.preferences_navigate_back),
+                        contentDescription = stringResource(R.string.action_back),
                     )
                 }
             },
@@ -226,7 +227,7 @@ internal fun PreferencesScreenContent(
             ) {
                 // Database Backup section
                 item(key = "section_database_backup") {
-                    PreferenceSectionHeader(
+                    SectionHeader(
                         title = stringResource(R.string.preferences_section_database_backup),
                     )
                 }
@@ -318,7 +319,7 @@ internal fun PreferencesScreenContent(
 
                 // Exchange Rates section
                 item(key = "section_exchange_rates") {
-                    PreferenceSectionHeader(
+                    SectionHeader(
                         title = stringResource(R.string.preferences_section_exchange_rates),
                     )
                 }
@@ -401,22 +402,6 @@ private fun formatAutoBackupStatusSummary(
             formatted,
         )
     }
-}
-
-@Composable
-private fun PreferenceSectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
-    )
 }
 
 @Composable

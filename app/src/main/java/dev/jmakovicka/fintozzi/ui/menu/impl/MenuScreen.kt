@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -44,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.common.BlockingProgressDialog
 import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
+import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 internal enum class MenuItem(
@@ -227,7 +226,7 @@ internal fun MenuScreenContent(
                     }
                 }
                 item(key = "section_${section.name}") {
-                    MenuSectionHeader(
+                    SectionHeader(
                         title = stringResource(section.titleRes),
                     )
                 }
@@ -309,22 +308,6 @@ internal fun MenuScreenContent(
         }
         null -> Unit
     }
-}
-
-@Composable
-private fun MenuSectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
-    )
 }
 
 @Preview(showBackground = true)

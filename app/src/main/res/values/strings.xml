@@ -601,7 +601,6 @@
 
     <!-- Preferences screen -->
     <string name="preferences_title">Preferences</string>
-    <string name="preferences_navigate_back">Back</string>
     <string name="preferences_section_database_backup">Database Backup</string>
     <string name="preferences_backup_folder_title">Backup folder</string>
     <string name="preferences_backup_folder_summary">Select folder for database backups</string>
