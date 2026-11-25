@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.backup.BackupRestoreSummary
+import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 
 internal sealed interface MenuOperationResult {
@@ -92,11 +91,7 @@ internal class MenuViewModel @Inject constructor(
     }
 
     companion object {
-        private val BACKUP_NAME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)
-
-        fun generateBackupFileName(now: LocalDateTime = LocalDateTime.now()): String {
-            return "${now.format(BACKUP_NAME_FORMATTER)}.backup"
-        }
+        fun generateBackupFileName(now: LocalDateTime = LocalDateTime.now()): String =
+            ExportFileNameUtils.generateTimestampedFileName(extension = "backup", now = now)
     }
 }

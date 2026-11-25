@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.data.repository.CsvExportRepository
 import kotlinx.coroutines.CancellationException
@@ -15,8 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 
 internal sealed interface CsvExportResult {
@@ -70,10 +69,7 @@ internal class CsvExportViewModel @Inject constructor(
     }
 
     companion object {
-        private val EXPORT_NAME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)
-
         fun generateExportFileName(now: LocalDateTime = LocalDateTime.now()): String =
-            "${now.format(EXPORT_NAME_FORMATTER)}.csv"
+            ExportFileNameUtils.generateTimestampedFileName(extension = "csv", now = now)
     }
 }
