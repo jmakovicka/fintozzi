@@ -34,24 +34,16 @@ class AutoBackupScheduler @Inject constructor(
         now: Instant = Clock.System.now(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ) {
-        val workManager = context.getWorkManagerOrNull() ?: return
         if (!settings.enabled || !settings.hasFolder) {
-            workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
+            cancel()
             return
         }
-
-        val initialDelayMillis = AutoBackupScheduleCalculator.computeInitialDelayMillis(
-            targetTime = settings.time,
+        scheduleDaily(
+            time = settings.time,
+            replaceExisting = replaceExisting,
             now = now,
             timeZone = timeZone,
         )
-        val request = buildPeriodicRequest(initialDelayMillis)
-        val policy = if (replaceExisting) {
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
-        }
-        workManager.enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, policy, request)
     }
 
     fun scheduleDaily(
