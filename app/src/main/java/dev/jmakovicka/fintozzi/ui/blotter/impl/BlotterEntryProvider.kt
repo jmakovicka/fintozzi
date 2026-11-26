@@ -91,7 +91,17 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
         } else {
             stringResource(R.string.totals_breakdown_blotter_title)
         }
+        val trimmedSearchQuery = key.searchQuery?.trim()?.takeIf(String::isNotEmpty)
         val screenSubtitle = when {
+            trimmedSearchQuery != null && criteria.isActive && !key.isAccountBlotter -> pluralStringResource(
+                R.plurals.totals_breakdown_filtered_subtitle,
+                criteria.activeCount + 1,
+                criteria.activeCount + 1,
+            )
+            trimmedSearchQuery != null -> stringResource(
+                R.string.totals_breakdown_search_subtitle,
+                trimmedSearchQuery,
+            )
             key.isAccountBlotter -> stringResource(R.string.totals_breakdown_account_blotter_subtitle)
             criteria.isActive -> pluralStringResource(
                 R.plurals.totals_breakdown_filtered_subtitle,
@@ -167,12 +177,13 @@ private fun BlotterDestination(
                 ),
             )
         },
-        onTotalClick = { criteria, accountTitle ->
+        onTotalClick = { criteria, accountTitle, searchQuery ->
             navigator.navigate(
                 BlotterTotalsNavKey.from(
                     criteria = criteria,
                     accountTitle = accountTitle ?: initialAccountTitle,
                     isAccountBlotter = fixedAccountId != null,
+                    searchQuery = searchQuery,
                 ),
             )
         },

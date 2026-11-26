@@ -46,6 +46,7 @@ import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,8 +57,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -291,7 +295,7 @@ private data class ReferenceEntities(
     val projects: List<Project>,
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel(assistedFactory = BlotterViewModel.Factory::class)
 internal class BlotterViewModel @AssistedInject constructor(
     private val blotterRepository: BlotterRepository,
@@ -338,6 +342,18 @@ internal class BlotterViewModel @AssistedInject constructor(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: initialFilter,
     )
     val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
+
+    private val _isSearchVisible = MutableStateFlow(false)
+    val isSearchVisible: StateFlow<Boolean> = _isSearchVisible.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val effectiveSearchQuery: Flow<String?> = _searchQuery
+        .map { it.trim().takeIf(String::isNotEmpty) }
+        .distinctUntilChanged()
+        .debounce { query -> if (query == null) 0L else SEARCH_DEBOUNCE_MS }
+        .distinctUntilChanged()
 
     val selectedAccountTitle: StateFlow<String?> = combine(
         _filter,
@@ -398,8 +414,13 @@ internal class BlotterViewModel @AssistedInject constructor(
             initialValue = BlotterFilterOptions(),
         )
 
-    val items: Flow<PagingData<BlotterListItemUiModel>> = _filter
-        .flatMapLatest { criteria ->
+    val items: Flow<PagingData<BlotterListItemUiModel>> = combine(
+        _filter,
+        effectiveSearchQuery,
+    ) { criteria, searchQuery ->
+        criteria to searchQuery
+    }
+        .flatMapLatest { (criteria, searchQuery) ->
             Pager(
                 config = PagingConfig(
                     pageSize = PAGE_SIZE,
@@ -433,6 +454,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 criteria = criteria,
                                 expandedCategoryIds = expandedCategoryIds(),
                                 today = today,
+                                searchQuery = searchQuery,
                             )
                         },
                         loadPage = { limit, offset ->
@@ -446,6 +468,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 today = today,
                                 limit = limit,
                                 offset = offset,
+                                searchQuery = searchQuery,
                             ).map { entry -> entry.toBlotterListItemUiModel(currencies) }
                         },
                     ).also { currentPagingSource.set(it) }
@@ -458,14 +481,15 @@ internal class BlotterViewModel @AssistedInject constructor(
         MutableStateFlow<BlotterTotalUiModel?>(null).asStateFlow()
     } else {
         combine(
-            _filter,
+            combine(_filter, effectiveSearchQuery) { criteria, query -> criteria to query },
             blotterRepository.observeGlobalBlotterCount(),
             primaryReferenceEntities,
             currencyExchangeRateDao.observeAll(),
-        ) { criteria, _, (accounts, currencies, categories), _ ->
-            Triple(criteria, accounts to currencies, categories)
+        ) { criteriaAndSearch, _, (accounts, currencies, categories), _ ->
+            Triple(criteriaAndSearch, accounts to currencies, categories)
         }
-            .mapLatest { (criteria, accountsAndCurrencies, categories) ->
+            .mapLatest { (criteriaAndSearch, accountsAndCurrencies, categories) ->
+                val (criteria, searchQuery) = criteriaAndSearch
                 withContext(Dispatchers.Default) {
                     val (accounts, currencies) = accountsAndCurrencies
                     val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
@@ -483,6 +507,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                             accounts = accounts.associateBy { it.id },
                             currencies = currencies.associateBy { it.id },
                             today = today,
+                            searchQuery = searchQuery,
                         )
                     ) {
                         BlotterTotalResult.Empty -> null
@@ -526,6 +551,22 @@ internal class BlotterViewModel @AssistedInject constructor(
                     currentPagingSource.get()?.invalidate()
                 }
         }
+    }
+
+    fun toggleSearch() {
+        val nextVisible = !_isSearchVisible.value
+        _isSearchVisible.value = nextVisible
+        if (!nextVisible) {
+            _searchQuery.value = ""
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun clearSearch() {
+        _searchQuery.value = ""
     }
 
     fun applyFilter(criteria: BlotterFilterCriteria) {
@@ -714,6 +755,7 @@ internal class BlotterViewModel @AssistedInject constructor(
     private companion object {
         const val PAGE_SIZE = 60
         const val PREFETCH_DISTANCE = 20
+        const val SEARCH_DEBOUNCE_MS = 250L
     }
 }
 

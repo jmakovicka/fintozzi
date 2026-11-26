@@ -84,6 +84,7 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
                     accounts = accounts.associateBy { it.id },
                     currencies = currencies.associateBy { it.id },
                     today = today,
+                    searchQuery = navKey.searchQuery,
                 ).toUiState()
             }
         }

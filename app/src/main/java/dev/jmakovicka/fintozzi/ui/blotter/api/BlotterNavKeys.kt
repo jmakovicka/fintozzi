@@ -75,6 +75,7 @@ data class BlotterTotalsNavKey(
     val filter: SerializedBlotterFilter = SerializedBlotterFilter(),
     val accountTitle: String? = null,
     val isAccountBlotter: Boolean = false,
+    val searchQuery: String? = null,
 ) : NavKey {
 
     fun toFilterCriteria(): BlotterFilterCriteria = filter.toFilterCriteria()
@@ -84,10 +85,12 @@ data class BlotterTotalsNavKey(
             criteria: BlotterFilterCriteria,
             accountTitle: String? = null,
             isAccountBlotter: Boolean = false,
+            searchQuery: String? = null,
         ): BlotterTotalsNavKey = BlotterTotalsNavKey(
             filter = SerializedBlotterFilter.from(criteria),
             accountTitle = accountTitle,
             isAccountBlotter = isAccountBlotter,
+            searchQuery = searchQuery?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 }

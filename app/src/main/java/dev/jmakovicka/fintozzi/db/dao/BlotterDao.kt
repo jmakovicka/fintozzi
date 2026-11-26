@@ -104,6 +104,45 @@ interface BlotterDao {
                 ))
             )
         """
+
+        private const val V_FILTERED_BLOTTER_SEARCH_JOINS = """
+            INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
+            LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+            LEFT OUTER JOIN Account AS a2 ON a2.id = `Transaction`.toAccountId
+            LEFT OUTER JOIN Category AS cat ON cat.id = `Transaction`.categoryId
+            LEFT OUTER JOIN Project AS p ON p.id = `Transaction`.projectId
+            LEFT OUTER JOIN Payee AS pp ON pp.id = `Transaction`.payeeId
+            LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
+        """
+
+        private const val V_FILTERED_BLOTTER_SEARCH_WHERE = """
+            (:searchPattern IS NULL OR
+                LOWER(
+                    COALESCE(a1.title, '') || ' ' ||
+                    COALESCE(a2.title, '') || ' ' ||
+                    COALESCE(cat.title, '') || ' ' ||
+                    COALESCE(pp.title, '') || ' ' ||
+                    COALESCE(parent_pp.title, '') || ' ' ||
+                    COALESCE(p.title, '') || ' ' ||
+                    COALESCE(`Transaction`.note, '') || ' ' ||
+                    COALESCE(parent_tx.note, '')
+                ) LIKE :searchPattern ESCAPE '\' OR
+                (`Transaction`.isSplitParent = 1 AND EXISTS (
+                    SELECT 1
+                    FROM `Transaction` AS split_tx
+                    LEFT OUTER JOIN Category AS split_cat ON split_cat.id = split_tx.categoryId
+                    LEFT OUTER JOIN Account AS split_a2 ON split_a2.id = split_tx.toAccountId
+                    LEFT OUTER JOIN Project AS split_p ON split_p.id = split_tx.projectId
+                    WHERE split_tx.parentId = `Transaction`.id AND
+                        LOWER(
+                            COALESCE(split_cat.title, '') || ' ' ||
+                            COALESCE(split_a2.title, '') || ' ' ||
+                            COALESCE(split_p.title, '') || ' ' ||
+                            COALESCE(split_tx.note, '')
+                        ) LIKE :searchPattern ESCAPE '\'
+                ))
+            )
+        """
     }
 
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
@@ -153,8 +192,10 @@ interface BlotterDao {
         """
         $V_BLOTTER
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         WHERE
-            $V_FILTERED_BLOTTER_PAGE_WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE
         ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
         LIMIT :limit OFFSET :offset
         """
@@ -175,6 +216,7 @@ interface BlotterDao {
         expandSplits: Boolean,
         limit: Int,
         offset: Int,
+        searchPattern: String? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
@@ -182,10 +224,10 @@ interface BlotterDao {
         """
         SELECT COUNT(*)
         FROM `Transaction`
-        INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
-        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        $V_FILTERED_BLOTTER_SEARCH_JOINS
         WHERE
-            $V_FILTERED_BLOTTER_PAGE_WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE
         """
     )
     suspend fun getFilteredBlotterCount(
@@ -202,6 +244,7 @@ interface BlotterDao {
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
+        searchPattern: String? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 
@@ -209,10 +252,10 @@ interface BlotterDao {
         """
         SELECT `Transaction`.id
         FROM `Transaction`
-        INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
-        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        $V_FILTERED_BLOTTER_SEARCH_JOINS
         WHERE
-            $V_FILTERED_BLOTTER_PAGE_WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE
         ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
         """
     )
@@ -230,6 +273,7 @@ interface BlotterDao {
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
+        searchPattern: String? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): List<TransactionId>
 
@@ -237,8 +281,10 @@ interface BlotterDao {
         """
         $V_BLOTTER
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
+        LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         WHERE
             $V_FILTERED_BLOTTER_COMMON AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE AND
             `Transaction`.isSplitParent = 0 AND
             (
                 :accountId IS NULL OR
@@ -260,6 +306,7 @@ interface BlotterDao {
         projectIds: List<ProjectId>,
         notePattern: String?,
         status: TransactionStatus?,
+        searchPattern: String? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 

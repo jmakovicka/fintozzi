@@ -1,0 +1,234 @@
+package dev.jmakovicka.fintozzi.db
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.di.AppModule
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import javax.inject.Inject
+import kotlin.time.Instant
+
+@RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(AppModule::class)
+class BlotterQuickSearchTest {
+
+    @get:Rule
+    var hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var db: MainDatabase
+
+    @Inject
+    lateinit var blotterRepository: BlotterRepository
+
+    @Inject
+    lateinit var currencyDao: CurrencyDao
+
+    @Inject
+    lateinit var accountDao: AccountDao
+
+    @Inject
+    lateinit var categoryDao: CategoryDao
+
+    @Inject
+    lateinit var payeeDao: PayeeDao
+
+    @Inject
+    lateinit var projectDao: ProjectDao
+
+    @Inject
+    lateinit var transactionDao: TransactionDao
+
+    private val t1 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+    private val t2 = Instant.fromEpochMilliseconds(1_700_000_060_000L)
+    private val t3 = Instant.fromEpochMilliseconds(1_700_000_120_000L)
+    private val today = LocalDate(2023, 11, 14)
+
+    @Before
+    fun setup() {
+        hiltRule.inject()
+    }
+
+    @After
+    fun teardown() {
+        db.close()
+    }
+
+    @Test
+    fun quickSearchMatchesAcrossFieldsSplitsFiltersAndTotals() = runBlocking {
+        val eur = Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)
+        val currencyId = CurrencyId(currencyDao.insert(eur))
+        val storedEur = eur.copy(id = currencyId)
+
+        val wallet = Account(title = "Wallet", creationDatetime = t1, currencyId = currencyId)
+        val walletId = AccountId(accountDao.insert(wallet))
+        val savings = Account(title = "Vacation Savings", creationDatetime = t1, currencyId = currencyId)
+        val savingsId = AccountId(accountDao.insert(savings))
+        val accountsMap = mapOf(
+            walletId to wallet.copy(id = walletId),
+            savingsId to savings.copy(id = savingsId),
+        )
+        val currenciesMap = mapOf(currencyId to storedEur)
+
+        val catGroceries = CategoryId(categoryDao.insert(Category(title = "Groceries")))
+        val catGarden = CategoryId(categoryDao.insert(Category(title = "Garden")))
+        val payeeMarket = PayeeId(payeeDao.insert(Payee(title = "Fresh Market")))
+        val payeeHardware = PayeeId(payeeDao.insert(Payee(title = "Superstore")))
+        val projectHome = ProjectId(projectDao.insert(Project(title = "Renovation")))
+
+        val txRegular = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = walletId,
+                categoryId = catGroceries,
+                payeeId = payeeMarket,
+                projectId = projectHome,
+                note = "50% off organic apples",
+                fromAmount = -2_500L,
+                datetime = t1,
+                status = TransactionStatus.CLEARED,
+            ),
+        )
+        val txTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = walletId,
+                toAccountId = savingsId,
+                fromAmount = -10_000L,
+                toAmount = 10_000L,
+                note = "Monthly reserve",
+                datetime = t2,
+                status = TransactionStatus.RECONCILED,
+            ),
+        )
+        val txSplitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = walletId,
+                payeeId = payeeHardware,
+                note = "Weekend errands",
+                fromAmount = -4_000L,
+                datetime = t3,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = walletId,
+                    categoryId = catGroceries,
+                    note = "Snacks",
+                    fromAmount = -1_200L,
+                    datetime = t3,
+                ),
+                Transaction(
+                    fromAccountId = walletId,
+                    categoryId = catGarden,
+                    note = "Potting soil",
+                    fromAmount = -2_800L,
+                    datetime = t3,
+                ),
+            ),
+        )
+        val grocerySplitChild = transactionDao.getSplitsForTransaction(txSplitParent.id)
+            .first { it.categoryId == catGroceries }
+
+        suspend fun searchIds(
+            query: String?,
+            criteria: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
+            expandedCategories: Set<CategoryId> = criteria.categoryIds,
+        ) = blotterRepository.getFilteredBlotterPage(
+            criteria = criteria,
+            expandedCategoryIds = expandedCategories,
+            today = today,
+            limit = 50,
+            offset = 0,
+            searchQuery = query,
+        ).map { it.transaction.id }.also { pageIds ->
+            val count = blotterRepository.getFilteredBlotterCount(
+                criteria = criteria,
+                expandedCategoryIds = expandedCategories,
+                today = today,
+                searchQuery = query,
+            )
+            assertEquals(pageIds.size, count)
+        }
+
+        // Matches payee (case-insensitive)
+        assertEquals(listOf(txRegular.id), searchIds("fresh market"))
+
+        // Matches category across both regular tx and split parent (via split child)
+        assertEquals(listOf(txSplitParent.id, txRegular.id), searchIds("groceries"))
+
+        // Matches split child note -> returns split parent in normal blotter
+        assertEquals(listOf(txSplitParent.id), searchIds("potting soil"))
+
+        // Matches project title
+        assertEquals(listOf(txRegular.id), searchIds("renovation"))
+
+        // Matches transfer destination account title
+        assertEquals(listOf(txTransfer.id), searchIds("vacation savings"))
+
+        // Matches multi-token query across fields in display order (category + payee)
+        assertEquals(listOf(txRegular.id), searchIds("groceries market"))
+
+        // Escapes SQLite LIKE wildcards ('50%')
+        assertEquals(listOf(txRegular.id), searchIds("50%"))
+        assertEquals(emptyList<Any>(), searchIds("50x"))
+
+        // Combines with Account Blotter filter (locked to savingsId)
+        val savingsCriteria = BlotterFilterCriteria(accountId = savingsId)
+        assertEquals(listOf(txTransfer.id), searchIds("monthly", criteria = savingsCriteria))
+        assertEquals(emptyList<Any>(), searchIds("fresh market", criteria = savingsCriteria))
+
+        // Expanded split children inherit parent payee/note during quick search
+        val categoryCriteria = BlotterFilterCriteria(categoryIds = setOf(catGroceries))
+        assertEquals(
+            listOf(grocerySplitChild.id),
+            searchIds("superstore", criteria = categoryCriteria),
+        )
+        assertEquals(
+            listOf(grocerySplitChild.id),
+            searchIds("weekend errands", criteria = categoryCriteria),
+        )
+
+        // Totals match quick search results
+        val groceriesTotal = blotterRepository.getFilteredBlotterTotal(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            accounts = accountsMap,
+            currencies = currenciesMap,
+            today = today,
+            searchQuery = "groceries",
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = -3_700L, currency = storedEur),
+            groceriesTotal,
+        )
+    }
+}

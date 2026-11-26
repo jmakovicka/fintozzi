@@ -78,8 +78,11 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -110,6 +113,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
+import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -138,7 +142,7 @@ internal fun BlotterScreen(
     onNewTransactionClick: (AccountId?) -> Unit,
     onNewTransferClick: (AccountId?) -> Unit,
     onNewTemplateClick: (AccountId?) -> Unit,
-    onTotalClick: (BlotterFilterCriteria, String?) -> Unit,
+    onTotalClick: (BlotterFilterCriteria, String?, String?) -> Unit,
     onSetupCurrencies: () -> Unit,
     onSetupAccounts: () -> Unit,
     modifier: Modifier = Modifier,
@@ -153,6 +157,8 @@ internal fun BlotterScreen(
     val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val total by viewModel.total.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val isSearchVisible by viewModel.isSearchVisible.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsStateWithLifecycle()
     val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -267,7 +273,11 @@ internal fun BlotterScreen(
                 pendingMassOperation = op
             }
         },
-        onSearchClick = {},
+        isSearchVisible = isSearchVisible,
+        searchQuery = searchQuery,
+        onSearchClick = viewModel::toggleSearch,
+        onSearchQueryChange = viewModel::setSearchQuery,
+        onClearSearch = viewModel::clearSearch,
         onFilterClick = {
             if (isFilterEnabled) {
                 filterSheetPage = BlotterFilterPage.OVERVIEW
@@ -280,7 +290,13 @@ internal fun BlotterScreen(
         },
         onUpdateFilter = viewModel::applyFilter,
         onClearFilters = viewModel::clearFilter,
-        onTotalClick = { onTotalClick(filter, selectedAccountTitle ?: initialAccountTitle) },
+        onTotalClick = {
+            onTotalClick(
+                filter,
+                selectedAccountTitle ?: initialAccountTitle,
+                searchQuery.trim().takeIf(String::isNotEmpty),
+            )
+        },
         onNewTransactionClick = { onNewTransactionClick(filter.accountId) },
         onNewTransferClick = { onNewTransferClick(filter.accountId) },
         onNewFromTemplateClick = { showTemplatePicker = true },
@@ -625,6 +641,10 @@ internal fun BlotterScreenContent(
     onNewTransferClick: () -> Unit,
     onNewFromTemplateClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSearchVisible: Boolean = false,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    onClearSearch: () -> Unit = {},
     accountTitle: String? = null,
     isFilterEnabled: Boolean = true,
     isMassOperationsMode: Boolean = false,
@@ -643,6 +663,8 @@ internal fun BlotterScreenContent(
     onRestoreBackup: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
+    val focusManager = LocalFocusManager.current
+    val searchFocusRequester = remember { FocusRequester() }
     val dateTimeFormatter = remember(locale) {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
             .withLocale(locale)
@@ -659,7 +681,14 @@ internal fun BlotterScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
 
+    LaunchedEffect(isSearchVisible) {
+        if (isSearchVisible && searchQuery.isEmpty()) {
+            searchFocusRequester.requestFocus()
+        }
+    }
+
     val currentItemCount = itemCount()
+    val hasActiveSearch = !isMassOperationsMode && searchQuery.isNotBlank()
     val selectedCount = if (isMassOperationsMode) selection.selectedCount(currentItemCount) else 0
     val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(currentItemCount)
 
@@ -739,8 +768,15 @@ internal fun BlotterScreenContent(
                 } else {
                     IconButton(onClick = onSearchClick) {
                         Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = stringResource(R.string.blotter_search),
+                            imageVector = if (isSearchVisible) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = stringResource(
+                                if (isSearchVisible) R.string.blotter_search_close else R.string.blotter_search,
+                            ),
+                            tint = if (isSearchVisible || hasActiveSearch) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
@@ -790,6 +826,19 @@ internal fun BlotterScreenContent(
             windowInsets = WindowInsets(0),
         )
 
+        if (!isMassOperationsMode && isSearchVisible) {
+            PickerSearchField(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = stringResource(R.string.blotter_search_placeholder),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = { focusManager.clearFocus() },
+                ),
+                modifier = Modifier.focusRequester(searchFocusRequester),
+            )
+        }
+
         if (showActiveFilterChips) {
             ActiveFilterChipRow(
                 filter = filter,
@@ -801,7 +850,7 @@ internal fun BlotterScreenContent(
             )
         }
 
-        if (isScrolled || showActiveFilterChips) {
+        if (isScrolled || showActiveFilterChips || (!isMassOperationsMode && isSearchVisible)) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -813,6 +862,7 @@ internal fun BlotterScreenContent(
             currentItemCount == 0 &&
             !isMassOperationsMode &&
             !showActiveFilterChips &&
+            !hasActiveSearch &&
             !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
 
         Box(
@@ -834,7 +884,9 @@ internal fun BlotterScreenContent(
                 !isInitialLoading && !isSetupLoading && currentItemCount == 0 -> {
                     EmptyBlotterState(
                         isFiltered = showActiveFilterChips,
+                        isSearched = hasActiveSearch,
                         onClearFilters = onClearFilters,
+                        onClearSearch = onClearSearch,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 32.dp)
@@ -1443,9 +1495,27 @@ private fun BlotterPlaceholderRow(
 @Composable
 private fun EmptyBlotterState(
     isFiltered: Boolean,
+    isSearched: Boolean,
     onClearFilters: () -> Unit,
+    onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val icon = when {
+        isSearched -> Icons.Default.Search
+        isFiltered -> Icons.Default.FilterList
+        else -> Icons.AutoMirrored.Filled.ReceiptLong
+    }
+    val titleRes = if (isFiltered || isSearched) {
+        R.string.blotter_empty_filtered_title
+    } else {
+        R.string.blotter_empty_title
+    }
+    val subtitleRes = when {
+        isFiltered && isSearched -> R.string.blotter_empty_filtered_and_search_subtitle
+        isSearched -> R.string.blotter_empty_search_subtitle
+        isFiltered -> R.string.blotter_empty_filtered_subtitle
+        else -> R.string.blotter_empty_subtitle
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
@@ -1459,7 +1529,7 @@ private fun EmptyBlotterState(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (isFiltered) Icons.Default.FilterList else Icons.AutoMirrored.Filled.ReceiptLong,
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(32.dp),
@@ -1467,26 +1537,34 @@ private fun EmptyBlotterState(
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(
-                if (isFiltered) R.string.blotter_empty_filtered_title else R.string.blotter_empty_title,
-            ),
+            text = stringResource(titleRes),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = stringResource(
-                if (isFiltered) R.string.blotter_empty_filtered_subtitle else R.string.blotter_empty_subtitle,
-            ),
+            text = stringResource(subtitleRes),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (isFiltered) {
+        if (isFiltered || isSearched) {
             Spacer(modifier = Modifier.height(16.dp))
-            FilledTonalButton(onClick = onClearFilters) {
-                Text(text = stringResource(R.string.blotter_filter_clear_all))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isSearched) {
+                    FilledTonalButton(onClick = onClearSearch) {
+                        Text(text = stringResource(R.string.blotter_search_clear))
+                    }
+                }
+                if (isFiltered) {
+                    FilledTonalButton(onClick = onClearFilters) {
+                        Text(text = stringResource(R.string.blotter_filter_clear_all))
+                    }
+                }
             }
         }
     }

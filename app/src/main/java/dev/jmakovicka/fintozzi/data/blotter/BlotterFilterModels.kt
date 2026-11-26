@@ -187,6 +187,12 @@ object BlotterFilterUtils {
     }
 
     /**
+     * Builds a lowercase SQLite `LIKE` pattern (using `\` as the escape character) for blotter
+     * quick search queries.
+     */
+    fun buildSearchLikePattern(rawQuery: String?): String? = buildNoteLikePattern(rawQuery)
+
+    /**
      * Expands [selectedIds] to include every descendant category in [allCategories].
      */
     fun expandCategoryIds(

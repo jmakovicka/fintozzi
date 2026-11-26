@@ -90,6 +90,14 @@ class BlotterFilterModelsTest {
     }
 
     @Test
+    fun `buildSearchLikePattern normalizes whitespace case and like wildcards`() {
+        assertNull(BlotterFilterUtils.buildSearchLikePattern(null))
+        assertNull(BlotterFilterUtils.buildSearchLikePattern("  \t "))
+        assertEquals("%groceries%fresh%", BlotterFilterUtils.buildSearchLikePattern("  Groceries   Fresh "))
+        assertEquals("%100\\%\\_cash%", BlotterFilterUtils.buildSearchLikePattern("100%_cash"))
+    }
+
+    @Test
     fun `expandCategoryIds includes all nested descendants and handles cycles`() {
         val categories = listOf(
             Category(id = CategoryId(1), title = "Food", parentId = null),

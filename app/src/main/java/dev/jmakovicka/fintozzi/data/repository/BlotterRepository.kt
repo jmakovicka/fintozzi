@@ -71,12 +71,14 @@ class BlotterRepository @Inject constructor(
         val projectIds: List<ProjectId>,
         val notePattern: String?,
         val status: TransactionStatus?,
+        val searchPattern: String?,
     )
 
     private fun prepareFilter(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): PreparedBlotterFilter {
         val (periodStart, periodEndExclusive) = criteria.period?.toDateRange(today).toNullableInstantBounds()
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
@@ -96,6 +98,7 @@ class BlotterRepository @Inject constructor(
             projectIds = if (hasProjectFilter) criteria.projectIds.toList() else SENTINEL_PROJECT_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
+            searchPattern = BlotterFilterUtils.buildSearchLikePattern(searchQuery),
         )
     }
 
@@ -152,8 +155,9 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         limit: Int,
         offset: Int,
+        searchQuery: String? = null,
     ): List<BlotterEntry> {
-        val filter = prepareFilter(criteria, expandedCategoryIds, today)
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
 
         return blotterDao.getFilteredBlotterPage(
             periodStart = filter.periodStart,
@@ -171,6 +175,7 @@ class BlotterRepository @Inject constructor(
             expandSplits = criteria.shouldExpandSplits,
             limit = limit,
             offset = offset,
+            searchPattern = filter.searchPattern,
         )
     }
 
@@ -178,8 +183,9 @@ class BlotterRepository @Inject constructor(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): Int {
-        val filter = prepareFilter(criteria, expandedCategoryIds, today)
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
 
         return blotterDao.getFilteredBlotterCount(
             periodStart = filter.periodStart,
@@ -195,6 +201,7 @@ class BlotterRepository @Inject constructor(
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
+            searchPattern = filter.searchPattern,
         )
     }
 
@@ -202,8 +209,9 @@ class BlotterRepository @Inject constructor(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): List<TransactionId> {
-        val filter = prepareFilter(criteria, expandedCategoryIds, today)
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
 
         return blotterDao.getFilteredBlotterTransactionIds(
             periodStart = filter.periodStart,
@@ -219,6 +227,7 @@ class BlotterRepository @Inject constructor(
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
+            searchPattern = filter.searchPattern,
         )
     }
 
@@ -291,6 +300,7 @@ class BlotterRepository @Inject constructor(
         accounts: Map<AccountId, Account>,
         currencies: Map<CurrencyId, Currency>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): BlotterTotalResult {
         val preferredCurrency = when {
             criteria.accountId != null -> accounts[criteria.accountId]?.currencyId?.let { currencies[it] }
@@ -306,6 +316,7 @@ class BlotterRepository @Inject constructor(
             criteria = criteria,
             expandedCategoryIds = expandedCategoryIds,
             today = today,
+            searchQuery = searchQuery,
         )
         if (transactions.isEmpty()) return BlotterTotalResult.Empty
 
@@ -323,6 +334,7 @@ class BlotterRepository @Inject constructor(
         accounts: Map<AccountId, Account>,
         currencies: Map<CurrencyId, Currency>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): CurrencyTotalsBreakdown {
         val fallbackCurrencyId = criteria.accountId?.let { accounts[it]?.currencyId }
             ?: criteria.currencyId
@@ -335,6 +347,7 @@ class BlotterRepository @Inject constructor(
             criteria = criteria,
             expandedCategoryIds = expandedCategoryIds,
             today = today,
+            searchQuery = searchQuery,
         )
         if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
 
@@ -384,8 +397,9 @@ class BlotterRepository @Inject constructor(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
         today: LocalDate,
+        searchQuery: String? = null,
     ): List<BlotterEntry> {
-        val filter = prepareFilter(criteria, expandedCategoryIds, today)
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
 
         return blotterDao.getFilteredTransactionsForTotal(
             periodStart = filter.periodStart,
@@ -400,6 +414,7 @@ class BlotterRepository @Inject constructor(
             projectIds = filter.projectIds,
             notePattern = filter.notePattern,
             status = filter.status,
+            searchPattern = filter.searchPattern,
         )
     }
 
