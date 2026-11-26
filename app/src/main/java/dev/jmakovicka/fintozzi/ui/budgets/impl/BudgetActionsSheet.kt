@@ -124,50 +124,68 @@ internal fun BudgetActionsSheetContent(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.increaseFontSize(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = buildList {
-                            add(typeLabel)
-                            if (budget.isRecurring) add("#${budget.recurNum + 1}")
-                            if (formattedDateRange != null) add(formattedDateRange)
-                        }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall.increaseFontSize(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                    if (formattedDateRange != null) {
+                        Text(
+                            text = formattedDateRange,
+                            style = MaterialTheme.typography.labelSmall.increaseFontSize(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = budget.formattedBalanceAmount,
-                        style = MaterialTheme.typography.titleMedium.increaseFontSize().copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = amountColor(budget.balanceSign),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Text(
-                        text = "${budget.formattedSpentAmount} / ${budget.formattedTargetAmount}",
-                        style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.End,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium.increaseFontSize(),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = buildList {
+                                    add(typeLabel)
+                                    if (budget.isRecurring) add("#${budget.recurNum + 1}")
+                                }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall.increaseFontSize(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = budget.formattedBalanceAmount,
+                                style = MaterialTheme.typography.titleMedium.increaseFontSize().copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = amountColor(budget.balanceSign),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                text = "${budget.formattedSpentAmount} / ${budget.formattedTargetAmount}",
+                                style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End,
+                            )
+                        }
+                    }
                 }
             }
 
