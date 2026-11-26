@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetBlotterTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetEditNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetTotalsNavKey
 import dev.jmakovicka.fintozzi.ui.budgets.api.BudgetsNavKey
@@ -25,6 +26,7 @@ import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -83,6 +85,45 @@ internal fun EntryProviderScope<NavKey>.budgetsEntryBuilder(
                     ),
                 )
             },
+            onTotalClick = { budgetTitle ->
+                navigator.navigate(
+                    BudgetBlotterTotalsNavKey(
+                        budgetId = key.budgetId,
+                        budgetTitle = budgetTitle ?: key.budgetTitle,
+                    ),
+                )
+            },
+        )
+    }
+
+    entry<BudgetBlotterTotalsNavKey> { key ->
+        val viewModel = hiltViewModel<BudgetBlotterTotalsViewModel, BudgetBlotterTotalsViewModel.Factory>(
+            creationCallback = { factory -> factory.create(navKey = key) },
+        )
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val locale = LocalLocale.current.platformLocale
+        val dateFormatter = remember(locale) {
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(locale)
+                .withZone(ZoneId.systemDefault())
+        }
+        val dateRangeText = formatBudgetDateRange(uiState.startDate, uiState.endDate, dateFormatter)
+        val screenTitle = uiState.budgetTitle ?: stringResource(R.string.budget_untitled)
+        val screenSubtitle = if (dateRangeText != null) {
+            stringResource(R.string.totals_breakdown_budget_blotter_period_subtitle, dateRangeText)
+        } else {
+            stringResource(R.string.totals_breakdown_budget_blotter_subtitle)
+        }
+
+        TotalsBreakdownScreen(
+            title = screenTitle,
+            subtitle = screenSubtitle,
+            uiState = uiState.breakdown,
+            onNavigateBack = navigator::navigateBack,
+            itemCountLabel = { count ->
+                pluralStringResource(R.plurals.totals_breakdown_transaction_count, count, count)
+            },
+            emptySubtitle = stringResource(R.string.budget_blotter_empty_subtitle),
         )
     }
 

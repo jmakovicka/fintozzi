@@ -37,6 +37,7 @@ data class BudgetWithRelations(
 
 data class BudgetTransactionMatch(
     val transactionId: TransactionId,
+    val accountId: AccountId,
     val signedAmount: Long,
     val isIncomingLeg: Boolean,
 )
@@ -153,6 +154,7 @@ object BudgetCalculator {
                 matches.add(
                     BudgetTransactionMatch(
                         transactionId = tx.id,
+                        accountId = tx.fromAccountId,
                         signedAmount = tx.fromAmount,
                         isIncomingLeg = false,
                     ),
@@ -172,6 +174,7 @@ object BudgetCalculator {
                     matches.add(
                         BudgetTransactionMatch(
                             transactionId = tx.id,
+                            accountId = toAccountId,
                             signedAmount = tx.toAmount,
                             isIncomingLeg = true,
                         ),
@@ -330,6 +333,56 @@ object BudgetCalculator {
             fallbackCurrencyProvider = { id, group ->
                 group.first().effectiveCurrency ?: CurrencyTotalsBreakdown.fallbackCurrency(id)
             },
+        )
+    }
+
+    /**
+     * Computes per-currency and home-currency totals for the transactions matched by a single
+     * budget [item], grouping each matched transaction leg by its account currency and converting
+     * non-home currencies using [exchangeRates].
+     */
+    fun calculateBlotterTotalsBreakdown(
+        item: BudgetWithRelations,
+        transactions: List<BudgetTransactionSlice>,
+        accountsById: Map<AccountId, Account>,
+        currencies: Map<CurrencyId, Currency>,
+        allCategories: List<Category>,
+        exchangeRates: List<CurrencyExchangeRate>,
+    ): CurrencyTotalsBreakdown {
+        val matches = matchTransactions(
+            item = item,
+            transactions = transactions,
+            accountsById = accountsById,
+            allCategories = allCategories,
+        )
+        if (matches.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+
+        val budget = item.budget
+        val fallbackCurrencyId = budget.budgetCurrencyId
+            ?: budget.budgetAccountId?.let { accountsById[it]?.currencyId }
+            ?: budget.currencyId
+        val fallbackCurrency = fallbackCurrencyId?.let(currencies::get)
+
+        val resolvedMatches = matches.mapNotNull { match ->
+            val currencyId = accountsById[match.accountId]?.currencyId ?: fallbackCurrencyId
+                ?: return@mapNotNull null
+            match to currencyId
+        }
+        if (resolvedMatches.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+
+        val homeCurrency = TotalsCalculatorUtils.resolveHomeCurrency(
+            currencies = currencies,
+            preferredCurrencies = resolvedMatches.mapNotNull { (_, cid) -> currencies[cid] },
+            fallbackCurrency = fallbackCurrency,
+        ) ?: return CurrencyTotalsBreakdown.EMPTY
+
+        return TotalsCalculatorUtils.calculateTotalsBreakdown(
+            items = resolvedMatches,
+            currencies = currencies,
+            exchangeRates = exchangeRates,
+            homeCurrency = homeCurrency,
+            currencyIdSelector = { (_, cid) -> cid },
+            amountSelector = { (match, _) -> match.signedAmount },
         )
     }
 

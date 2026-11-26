@@ -21,6 +21,12 @@ data class BudgetBlotterNavKey(
 ) : NavigationSuiteNavKey
 
 @Serializable
+data class BudgetBlotterTotalsNavKey(
+    val budgetId: Long,
+    val budgetTitle: String? = null,
+) : NavKey
+
+@Serializable
 data class BudgetEditNavKey(
     val budgetId: Long? = null,
 ) : NavKey

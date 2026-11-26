@@ -385,6 +385,8 @@
     <string name="totals_breakdown_budgets_title">Budgets total</string>
     <string name="totals_breakdown_budgets_all_subtitle">Remaining across all budgets</string>
     <string name="totals_breakdown_budgets_period_subtitle">Remaining · %1$s</string>
+    <string name="totals_breakdown_budget_blotter_subtitle">Budget blotter</string>
+    <string name="totals_breakdown_budget_blotter_period_subtitle">Budget blotter · %1$s</string>
     <string name="totals_breakdown_empty_budgets_subtitle">No budgets match the selected period.</string>
 
     <!-- Budget editor -->

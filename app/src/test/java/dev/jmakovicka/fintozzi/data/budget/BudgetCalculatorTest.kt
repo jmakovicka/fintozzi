@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.budget
 
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.dao.BudgetTransactionSlice
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -358,5 +359,109 @@ class BudgetCalculatorTest {
         )
         val missing = withoutRate.homeTotal as HomeTotalSummary.MissingExchangeRates
         assertEquals(listOf(eur), missing.missingCurrencies)
+    }
+
+    @Test
+    fun `blotter totals breakdown aggregates matched transactions by currency and converts to home currency`() {
+        val novMid = Instant.parse("2026-11-15T12:00:00Z")
+        val unscopedBudget = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(10),
+                title = "All Groceries",
+                amount = 500_00L,
+                startDate = novStart,
+                endDate = novEnd,
+            ),
+            categoryIds = setOf(groceries.id),
+            projectIds = emptySet(),
+        )
+        val txs = listOf(
+            BudgetTransactionSlice(
+                id = TransactionId(1),
+                fromAccountId = checkingUsd.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -40_00L,
+                toAmount = 0L,
+                datetime = novMid,
+            ),
+            BudgetTransactionSlice(
+                id = TransactionId(2),
+                fromAccountId = euroCard.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -30_00L,
+                toAmount = 0L,
+                datetime = novMid,
+            ),
+            BudgetTransactionSlice(
+                id = TransactionId(3),
+                fromAccountId = euroCard.id,
+                toAccountId = null,
+                categoryId = groceries.id,
+                projectId = null,
+                fromAmount = -20_00L,
+                toAmount = 0L,
+                datetime = novMid,
+            ),
+        )
+        val accountsById = accounts.associateBy { it.id }
+        val currenciesById = currencies.associateBy { it.id }
+
+        val breakdown = BudgetCalculator.calculateBlotterTotalsBreakdown(
+            item = unscopedBudget,
+            transactions = txs,
+            accountsById = accountsById,
+            currencies = currenciesById,
+            allCategories = categories,
+            exchangeRates = listOf(
+                CurrencyExchangeRate(
+                    fromCurrencyId = eur.id,
+                    toCurrencyId = usd.id,
+                    rateDate = LocalDate(2026, 11, 1),
+                    rate = 1.1,
+                ),
+            ),
+        )
+
+        assertEquals(2, breakdown.entries.size)
+        val usdEntry = breakdown.entries.single { it.currency.id == usd.id }
+        assertEquals(-40_00L, usdEntry.amount)
+        assertEquals(1, usdEntry.itemCount)
+        assertEquals(-40_00L, usdEntry.convertedAmount)
+
+        val eurEntry = breakdown.entries.single { it.currency.id == eur.id }
+        assertEquals(-50_00L, eurEntry.amount)
+        assertEquals(2, eurEntry.itemCount)
+        assertEquals(-55_00L, eurEntry.convertedAmount)
+
+        val homeTotal = breakdown.homeTotal as HomeTotalSummary.Value
+        assertEquals(-95_00L, homeTotal.amount)
+        assertEquals(usd.id, homeTotal.currency.id)
+
+        // Without exchange rate -> MissingExchangeRates
+        val missingRateBreakdown = BudgetCalculator.calculateBlotterTotalsBreakdown(
+            item = unscopedBudget,
+            transactions = txs,
+            accountsById = accountsById,
+            currencies = currenciesById,
+            allCategories = categories,
+            exchangeRates = emptyList(),
+        )
+        val missing = missingRateBreakdown.homeTotal as HomeTotalSummary.MissingExchangeRates
+        assertEquals(listOf(eur), missing.missingCurrencies)
+
+        // Empty matches -> EMPTY breakdown
+        val emptyBreakdown = BudgetCalculator.calculateBlotterTotalsBreakdown(
+            item = unscopedBudget,
+            transactions = emptyList(),
+            accountsById = accountsById,
+            currencies = currenciesById,
+            allCategories = categories,
+            exchangeRates = emptyList(),
+        )
+        assertEquals(CurrencyTotalsBreakdown.EMPTY, emptyBreakdown)
     }
 }

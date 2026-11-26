@@ -77,6 +77,7 @@ internal fun BudgetBlotterScreen(
     onNavigateBack: () -> Unit,
     onTransactionClick: (TransactionId) -> Unit,
     onNewTransactionClick: (AccountId?) -> Unit,
+    onTotalClick: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,6 +88,7 @@ internal fun BudgetBlotterScreen(
         onNavigateBack = onNavigateBack,
         onTransactionClick = onTransactionClick,
         onNewTransactionClick = { onNewTransactionClick(uiState.preselectedAccountId) },
+        onTotalClick = { onTotalClick(uiState.budget?.title ?: initialTitle) },
         modifier = modifier,
     )
 }
@@ -99,6 +101,7 @@ internal fun BudgetBlotterScreenContent(
     onNavigateBack: () -> Unit,
     onTransactionClick: (TransactionId) -> Unit,
     onNewTransactionClick: () -> Unit,
+    onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -162,7 +165,7 @@ internal fun BudgetBlotterScreenContent(
                         valueText = budget.formattedSpentAmount,
                         valueColor = amountColor(budget.spentSign),
                         contentDescription = stringResource(R.string.budget_blotter_total_content_description),
-                        onClick = {},
+                        onClick = onTotalClick,
                         modifier = Modifier.padding(end = 12.dp),
                     )
                 }
@@ -523,6 +526,7 @@ private fun BudgetBlotterScreenPreview() {
                 onNavigateBack = {},
                 onTransactionClick = {},
                 onNewTransactionClick = {},
+                onTotalClick = {},
             )
         }
     }
