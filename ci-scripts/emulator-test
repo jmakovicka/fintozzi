@@ -13,20 +13,80 @@ ADB="$ANDROID_HOME"/platform-tools/adb
 EMUPORT=5554
 SYSTEM_IMAGE="system-images;android-${API_LEVEL};default;x86_64"
 
+EMU_PID=""
+CHILD_PID=""
+
+# Stops the running foreground job, the emulator and the adb server.
+# $1: "graceful" (try `adb emu kill` first) or "force" (SIGKILL immediately)
+stop_emulator() {
+    set +e
+    if [ -n "$CHILD_PID" ]; then
+        kill "$CHILD_PID" 2>/dev/null
+        CHILD_PID=""
+    fi
+    if [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
+        if [ "$1" = graceful ]; then
+            # GitHub sends SIGTERM 7.5s after SIGINT, so keep this short
+            timeout 3 "${ADB}" -s emulator-$EMUPORT emu kill
+            i=0
+            while [ $i -lt 3 ] && kill -0 "$EMU_PID" 2>/dev/null; do
+                sleep 1
+                i=$((i + 1))
+            done
+        fi
+        pkill -KILL -P "$EMU_PID" 2>/dev/null
+        kill -KILL "$EMU_PID" 2>/dev/null
+    fi
+    EMU_PID=""
+    timeout 2 "${ADB}" kill-server
+}
+
+on_exit() {
+    status=$?
+    trap - EXIT
+    stop_emulator graceful
+    exit $status
+}
+
+on_int() {
+    # keep the TERM trap so a following SIGTERM still force-kills the emulator
+    trap - EXIT INT
+    stop_emulator graceful
+    exit 130
+}
+
+on_term() {
+    trap - EXIT INT TERM
+    stop_emulator force
+    exit 143
+}
+
+trap on_exit EXIT
+trap on_int INT
+trap on_term TERM
+
+# Runs a command in the background and waits for it, so that signal traps
+# fire immediately instead of after the command finishes.
+run() {
+    "$@" &
+    CHILD_PID=$!
+    wait "$CHILD_PID"
+    CHILD_PID=""
+}
+
 mkdir -p "$HOME/.android/avd"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
-"${ANDROIDCLI}" sdk install "${SYSTEM_IMAGE}" > /dev/null
-"${ANDROIDCLI}" emulator create medium_phone
+run "${ANDROIDCLI}" sdk install "${SYSTEM_IMAGE}" > /dev/null
+run "${ANDROIDCLI}" emulator create medium_phone
 
 "${EMULATOR}" -port $EMUPORT -avd medium_phone $EMULATOR_OPTIONS &
+EMU_PID=$!
 
-./gradlew --console plain packageDebugAndroidTest
+run ./gradlew --console plain packageDebugAndroidTest
 
-"${ADB}" -s emulator-$EMUPORT wait-for-device shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 1; done; input keyevent 82'
+run "${ADB}" -s emulator-$EMUPORT wait-for-device shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 1; done; input keyevent 82'
 "${ADB}" -s emulator-$EMUPORT shell settings put global window_animation_scale 0.0
 "${ADB}" -s emulator-$EMUPORT shell settings put global transition_animation_scale 0.0
 "${ADB}" -s emulator-$EMUPORT shell settings put global global animator_duration_scale 0.0
 
-./gradlew --console plain connectedCheck
-
-"${ADB}" -s emulator-$EMUPORT emu kill
+run ./gradlew --console plain connectedCheck

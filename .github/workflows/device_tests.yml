@@ -32,4 +32,5 @@ jobs:
         run: ./ci-scripts/emulator-setup
 
       - name: Run instrumentation tests
-        run: ./ci-scripts/emulator-test
+        # exec so that cancellation signals reach the script directly
+        run: exec ./ci-scripts/emulator-test
