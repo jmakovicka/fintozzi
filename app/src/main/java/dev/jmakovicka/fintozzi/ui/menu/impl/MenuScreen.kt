@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import dev.jmakovicka.fintozzi.ui.common.BlockingProgressDialog
 import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
@@ -157,7 +158,8 @@ internal fun MenuScreen(
     }
 
     val backupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/gzip"),
+        // Use application/octet-stream so DocumentsProvider preserves `.backup` without appending `.gz`.
+        contract = ActivityResultContracts.CreateDocument(BackupRepository.BACKUP_MIME_TYPE),
     ) { uri ->
         if (uri != null) {
             viewModel.backupDatabase(uri)

@@ -167,7 +167,7 @@ class BackupRepository @Inject constructor(
         )
         // Use application/octet-stream so DocumentsProvider preserves the `.backup` extension
         // instead of appending `.gz`.
-        val newDocument = folder.createFile(AUTO_BACKUP_MIME_TYPE, fileName)
+        val newDocument = folder.createFile(BACKUP_MIME_TYPE, fileName)
             ?: throw IOException("Unable to create backup file in selected folder.")
 
         try {
@@ -277,7 +277,7 @@ class BackupRepository @Inject constructor(
         )
     }
 
-    private companion object {
-        const val AUTO_BACKUP_MIME_TYPE = "application/octet-stream"
+    companion object {
+        const val BACKUP_MIME_TYPE = "application/octet-stream"
     }
 }
