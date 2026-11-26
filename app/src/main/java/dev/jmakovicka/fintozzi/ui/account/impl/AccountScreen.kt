@@ -658,7 +658,7 @@ internal fun AccountType.labelRes(): Int = when (this) {
     AccountType.OTHER -> R.string.account_type_other
 }
 
-private val previewAccountsState = AccountListUiState(
+internal val previewAccountsState = AccountListUiState(
     isLoading = false,
     accounts = listOf(
         AccountListItemUiModel(

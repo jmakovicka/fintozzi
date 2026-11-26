@@ -738,63 +738,63 @@ private fun EmptyReportState(
     }
 }
 
+internal val previewBarReportState = BarReportUiState(
+    kind = BarReportKind.BY_CATEGORY,
+    mode = ReportIncomeExpenseMode.BOTH,
+    data = BarReportData(
+        kind = BarReportKind.BY_CATEGORY,
+        mode = ReportIncomeExpenseMode.BOTH,
+        currency = Currency(
+            id = CurrencyId(1L),
+            name = "EUR",
+            title = "Euro",
+            symbol = "€",
+            isDefault = true,
+        ),
+        items = listOf(
+            ReportBarItem(
+                key = "category:1",
+                entityId = 1L,
+                label = "Groceries",
+                income = 0L,
+                expense = -48_500L,
+                hasSubCategories = true,
+                transactionCount = 14,
+            ),
+            ReportBarItem(
+                key = "category:2",
+                entityId = 2L,
+                label = "Salary",
+                income = 320_000L,
+                expense = 0L,
+                hasSubCategories = false,
+                transactionCount = 1,
+            ),
+            ReportBarItem(
+                key = "category:3",
+                entityId = 3L,
+                label = "Housing",
+                income = 15_000L,
+                expense = -125_000L,
+                hasSubCategories = true,
+                transactionCount = 4,
+            ),
+        ),
+        totalIncome = 335_000L,
+        totalExpense = -173_500L,
+        showTotals = true,
+        hasMissingExchangeRates = false,
+    ),
+    isLoading = false,
+)
+
 @Preview(showBackground = true)
 @Composable
 private fun BarReportScreenPreview() {
-    val eur = Currency(
-        id = CurrencyId(1L),
-        name = "EUR",
-        title = "Euro",
-        symbol = "€",
-        isDefault = true,
-    )
-    val sampleItems = listOf(
-        ReportBarItem(
-            key = "category:1",
-            entityId = 1L,
-            label = "Groceries",
-            income = 0L,
-            expense = -48_500L,
-            hasSubCategories = true,
-            transactionCount = 14,
-        ),
-        ReportBarItem(
-            key = "category:2",
-            entityId = 2L,
-            label = "Salary",
-            income = 320_000L,
-            expense = 0L,
-            hasSubCategories = false,
-            transactionCount = 1,
-        ),
-        ReportBarItem(
-            key = "category:3",
-            entityId = 3L,
-            label = "Housing",
-            income = 15_000L,
-            expense = -125_000L,
-            hasSubCategories = true,
-            transactionCount = 4,
-        ),
-    )
     FintozziTheme {
         Surface {
             BarReportScreenContent(
-                uiState = BarReportUiState(
-                    kind = BarReportKind.BY_CATEGORY,
-                    mode = ReportIncomeExpenseMode.BOTH,
-                    data = BarReportData(
-                        kind = BarReportKind.BY_CATEGORY,
-                        mode = ReportIncomeExpenseMode.BOTH,
-                        currency = eur,
-                        items = sampleItems,
-                        totalIncome = 335_000L,
-                        totalExpense = -173_500L,
-                        showTotals = true,
-                        hasMissingExchangeRates = false,
-                    ),
-                    isLoading = false,
-                ),
+                uiState = previewBarReportState,
                 filterOptions = BlotterFilterOptions(),
                 onNavigateBack = {},
                 onSelectMode = {},

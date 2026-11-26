@@ -61,7 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
-private val TOP_LEVEL_ROUTES: List<TopNavKey> = listOf(
+internal val TOP_LEVEL_ROUTES: List<TopNavKey> = listOf(
     AccountNavKey,
     BlotterNavKey,
     BudgetsNavKey,

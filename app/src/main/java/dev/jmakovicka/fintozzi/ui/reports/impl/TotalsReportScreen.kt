@@ -535,9 +535,7 @@ private fun EmptyChartPlaceholder() {
 
 private val PREVIEW_EPOCH_INSTANT: Instant = Instant.fromEpochMilliseconds(0)
 
-@Preview(showBackground = true)
-@Composable
-private fun TotalsReportScreenPreview() {
+internal val previewTotalsReportState: TotalsReportUiState = run {
     val eur = Currency(
         id = CurrencyId(1L),
         name = "EUR",
@@ -568,32 +566,37 @@ private fun TotalsReportScreenPreview() {
         BalancePoint(LocalDate(2026, 9, 1), 4_480_000L),
         BalancePoint(LocalDate(2026, 11, 23), 4_650_000L),
     )
+    TotalsReportUiState(
+        isLoading = false,
+        selection = TotalsSeriesSelection.TotalNetWorth,
+        range = TotalsTimeRange.ONE_YEAR,
+        chartData = TotalsChartData(
+            selection = TotalsSeriesSelection.TotalNetWorth,
+            range = TotalsTimeRange.ONE_YEAR,
+            currency = eur,
+            points = samplePoints,
+            currentAmount = 4_650_000L,
+            startAmount = 3_800_000L,
+            hasMissingExchangeRates = false,
+            includedAccountCount = 2,
+        ),
+        netWorthAmount = 4_650_000L,
+        netWorthCurrency = eur,
+        includedActiveAccountCount = 2,
+        accounts = listOf(
+            TotalsAccountOption(bank, eur, includedInNetWorth = true),
+            TotalsAccountOption(savings, eur, includedInNetWorth = true),
+        ),
+    )
+}
 
+@Preview(showBackground = true)
+@Composable
+private fun TotalsReportScreenPreview() {
     FintozziTheme {
         Surface {
             TotalsReportScreenContent(
-                uiState = TotalsReportUiState(
-                    isLoading = false,
-                    selection = TotalsSeriesSelection.TotalNetWorth,
-                    range = TotalsTimeRange.ONE_YEAR,
-                    chartData = TotalsChartData(
-                        selection = TotalsSeriesSelection.TotalNetWorth,
-                        range = TotalsTimeRange.ONE_YEAR,
-                        currency = eur,
-                        points = samplePoints,
-                        currentAmount = 4_650_000L,
-                        startAmount = 3_800_000L,
-                        hasMissingExchangeRates = false,
-                        includedAccountCount = 2,
-                    ),
-                    netWorthAmount = 4_650_000L,
-                    netWorthCurrency = eur,
-                    includedActiveAccountCount = 2,
-                    accounts = listOf(
-                        TotalsAccountOption(bank, eur, includedInNetWorth = true),
-                        TotalsAccountOption(savings, eur, includedInNetWorth = true),
-                    ),
-                ),
+                uiState = previewTotalsReportState,
                 onNavigateBack = {},
                 onSelectRange = {},
                 onSelectTotalNetWorth = {},

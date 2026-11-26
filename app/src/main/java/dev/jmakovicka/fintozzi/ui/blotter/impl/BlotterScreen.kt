@@ -1583,9 +1583,9 @@ internal fun formatBlotterDateTime(instant: Instant, formatter: DateTimeFormatte
     return formatter.format(javaInstant)
 }
 
-private val previewNow = Instant.fromEpochMilliseconds(1_763_700_000_000L)
+internal val previewNow = Instant.fromEpochMilliseconds(1_763_700_000_000L)
 
-private val previewBlotterItems = listOf(
+internal val previewBlotterItems = listOf(
     BlotterListItemUiModel(
         id = TransactionId(1),
         accountTitle = "Main Checking",
@@ -1654,7 +1654,7 @@ private val previewBlotterItems = listOf(
     ),
 )
 
-private val previewBlotterTotal = BlotterTotalUiModel.Value(
+internal val previewBlotterTotal = BlotterTotalUiModel.Value(
     formattedAmount = "4,715.50 €",
     tone = BlotterAmountTone.POSITIVE,
 )
