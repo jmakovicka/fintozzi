@@ -155,4 +155,36 @@ class PayeeRepositoryTest {
         assertNull(reloaded1!!.payeeId)
         assertNull(reloaded2!!.payeeId)
     }
+
+    @Test
+    fun deleteOrphanPayeesRemovesOnlyPayeesWithoutTransactions() = runBlocking {
+        val usedActiveId = payeeRepository.createPayee(title = "Used Active", isActive = true, now = t0)
+        val usedInactiveId = payeeRepository.createPayee(title = "Used Inactive", isActive = false, now = t0)
+        val orphanActiveId = payeeRepository.createPayee(title = "Orphan Active", isActive = true, now = t0)
+        val orphanInactiveId = payeeRepository.createPayee(title = "Orphan Inactive", isActive = false, now = t0)
+
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Wallet", creationDatetime = t0, currencyId = currencyId),
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = usedActiveId, fromAmount = -1000L, datetime = t0),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = usedInactiveId, fromAmount = -500L, datetime = t1),
+        )
+
+        val deletedCount = payeeRepository.deleteOrphanPayees()
+        assertEquals(2, deletedCount)
+
+        assertNotNull(payeeRepository.getPayee(usedActiveId))
+        assertNotNull(payeeRepository.getPayee(usedInactiveId))
+        assertNull(payeeRepository.getPayee(orphanActiveId))
+        assertNull(payeeRepository.getPayee(orphanInactiveId))
+
+        // Running cleanup again with no orphans remaining deletes nothing
+        assertEquals(0, payeeRepository.deleteOrphanPayees())
+    }
 }

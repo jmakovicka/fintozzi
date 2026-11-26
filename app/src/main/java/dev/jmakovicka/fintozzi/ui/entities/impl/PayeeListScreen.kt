@@ -34,6 +34,11 @@ private val PayeeListConfig = SimpleEntityListConfig(
     actionActivateRes = R.string.payee_action_activate,
     actionDeactivateRes = R.string.payee_action_deactivate,
     actionDeleteRes = R.string.payee_action_delete,
+    cleanupConfig = SimpleEntityCleanupConfig(
+        actionContentDescriptionRes = R.string.payee_cleanup_unused,
+        confirmTitleRes = R.string.payee_cleanup_confirm_title,
+        confirmMessagePluralRes = R.plurals.payee_cleanup_confirm_message,
+    ),
 )
 
 @Composable
@@ -73,6 +78,7 @@ private fun PayeeListScreenPreview() {
                     items = PREVIEW_PAYEES,
                     totalCount = PREVIEW_PAYEES.size,
                     inactiveCount = 1,
+                    unusedCount = 1,
                     showInactive = true,
                 ),
                 config = PayeeListConfig,
@@ -84,6 +90,7 @@ private fun PayeeListScreenPreview() {
                 onViewTransactions = { _, _ -> },
                 onSetActive = { _, _ -> },
                 onDelete = {},
+                onCleanupUnused = {},
             )
         }
     }

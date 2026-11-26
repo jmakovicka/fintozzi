@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
@@ -97,8 +98,16 @@ internal data class SimpleEntityListUiState(
     val items: List<SimpleEntityListItem> = emptyList(),
     val totalCount: Int = 0,
     val inactiveCount: Int = 0,
+    val unusedCount: Int = 0,
     val showInactive: Boolean = false,
     val searchQuery: String = "",
+)
+
+@Immutable
+internal data class SimpleEntityCleanupConfig(
+    @param:StringRes val actionContentDescriptionRes: Int,
+    @param:StringRes val confirmTitleRes: Int,
+    @param:PluralsRes val confirmMessagePluralRes: Int,
 )
 
 @Immutable
@@ -126,12 +135,14 @@ internal data class SimpleEntityListConfig(
     @param:StringRes val actionActivateRes: Int,
     @param:StringRes val actionDeactivateRes: Int,
     @param:StringRes val actionDeleteRes: Int,
+    val cleanupConfig: SimpleEntityCleanupConfig? = null,
 )
 
 internal abstract class BaseSimpleEntityListViewModel(
     itemsFlow: Flow<List<SimpleEntityListItem>>,
     private val setItemActive: suspend (id: Long, isActive: Boolean) -> Unit,
     private val deleteItem: suspend (id: Long) -> Unit,
+    private val deleteUnusedItems: (suspend () -> Unit)? = null,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -143,6 +154,7 @@ internal abstract class BaseSimpleEntityListViewModel(
         showInactive,
     ) { allItems, query, includeInactive ->
         val inactiveCount = allItems.count { !it.isActive }
+        val unusedCount = allItems.count { it.transactionCount == 0 && it.budgetCount == 0 }
         val visibleByStatus = if (includeInactive) {
             allItems
         } else {
@@ -158,6 +170,7 @@ internal abstract class BaseSimpleEntityListViewModel(
             items = filtered,
             totalCount = allItems.size,
             inactiveCount = inactiveCount,
+            unusedCount = unusedCount,
             showInactive = includeInactive,
             searchQuery = query,
         )
@@ -186,6 +199,13 @@ internal abstract class BaseSimpleEntityListViewModel(
             deleteItem(id)
         }
     }
+
+    fun deleteUnused() {
+        val action = deleteUnusedItems ?: return
+        viewModelScope.launch {
+            action()
+        }
+    }
 }
 
 @Composable
@@ -211,6 +231,7 @@ internal fun SimpleEntityListScreen(
         onViewTransactions = onViewTransactions,
         onSetActive = viewModel::setActive,
         onDelete = viewModel::delete,
+        onCleanupUnused = if (config.cleanupConfig != null) viewModel::deleteUnused else null,
         modifier = modifier,
     )
 }
@@ -229,12 +250,14 @@ internal fun SimpleEntityListScreenContent(
     onSetActive: (Long, Boolean) -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onCleanupUnused: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val bottomBarVisibility = rememberScrollAwareVisibilityState(listState = listState)
 
     var selectedForSheet by remember { mutableStateOf<SimpleEntityListItem?>(null) }
     var pendingDelete by remember { mutableStateOf<SimpleEntityListItem?>(null) }
+    var pendingCleanup by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -252,6 +275,17 @@ internal fun SimpleEntityListScreenContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            },
+            actions = {
+                val cleanupConfig = config.cleanupConfig
+                if (cleanupConfig != null && onCleanupUnused != null && !uiState.isLoading && uiState.unusedCount > 0) {
+                    IconButton(onClick = { pendingCleanup = true }) {
+                        Icon(
+                            imageVector = Icons.Default.CleaningServices,
+                            contentDescription = stringResource(cleanupConfig.actionContentDescriptionRes),
+                        )
+                    }
+                }
             },
             windowInsets = WindowInsets(0),
         )
@@ -463,6 +497,41 @@ internal fun SimpleEntityListScreenContent(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    val cleanupConfig = config.cleanupConfig
+    if (pendingCleanup && cleanupConfig != null && onCleanupUnused != null && uiState.unusedCount > 0) {
+        AlertDialog(
+            onDismissRequest = { pendingCleanup = false },
+            title = { Text(stringResource(cleanupConfig.confirmTitleRes)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        cleanupConfig.confirmMessagePluralRes,
+                        uiState.unusedCount,
+                        uiState.unusedCount,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingCleanup = false
+                        onCleanupUnused()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCleanup = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

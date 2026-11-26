@@ -30,4 +30,7 @@ internal class PayeeListViewModel @Inject constructor(
     deleteItem = { id ->
         payeeRepository.deletePayee(PayeeId(id))
     },
+    deleteUnusedItems = {
+        payeeRepository.deleteOrphanPayees()
+    },
 )

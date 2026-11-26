@@ -760,6 +760,12 @@
     <string name="payee_delete_confirm_title">Delete payee?</string>
     <string name="payee_delete_confirm_message">Delete \"%1$s\"?</string>
     <string name="payee_delete_confirm_message_used">Delete \"%1$s\"? The payee will be cleared from %2$s.</string>
+    <string name="payee_cleanup_unused">Clean up unused payees</string>
+    <string name="payee_cleanup_confirm_title">Clean up unused payees?</string>
+    <plurals name="payee_cleanup_confirm_message">
+        <item quantity="one">Delete %d unused payee with no associated transactions?</item>
+        <item quantity="other">Delete %d unused payees with no associated transactions?</item>
+    </plurals>
     <string name="payee_edit_new_title">New payee</string>
     <string name="payee_edit_title">Edit payee</string>
     <string name="payee_edit_save">Save</string>

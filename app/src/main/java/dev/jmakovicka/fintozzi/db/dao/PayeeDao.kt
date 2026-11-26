@@ -71,4 +71,13 @@ interface PayeeDao {
 
     @Query("DELETE FROM Payee WHERE id = :payeeId")
     suspend fun deleteById(payeeId: PayeeId): Int
+
+    @Query(
+        """
+        DELETE FROM Payee
+        WHERE id > 0
+          AND NOT EXISTS (SELECT 1 FROM `Transaction` t WHERE t.payeeId = Payee.id)
+        """,
+    )
+    suspend fun deleteOrphans(): Int
 }

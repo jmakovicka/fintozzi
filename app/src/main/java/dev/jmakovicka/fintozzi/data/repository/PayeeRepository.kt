@@ -90,6 +90,18 @@ class PayeeRepository @Inject constructor(
             }
         }
 
+    /**
+     * Deletes all payees that have no associated transactions.
+     *
+     * @return The number of deleted payees.
+     */
+    suspend fun deleteOrphanPayees(): Int =
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                payeeDao.deleteOrphans()
+            }
+        }
+
     companion object {
         const val MAX_TITLE_LENGTH: Int = 100
     }
