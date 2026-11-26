@@ -24,11 +24,17 @@ android.apply {
     }
 
     defaultConfig {
+        val appVersionName = libs.versions.appVersion.get()
+        val appVersionMatch = Regex("""^(\d{4})\.(\d{2})\.(\d{2})$""").matchEntire(appVersionName)
+            ?: error("appVersion in libs.versions.toml must match YYYY.MM.DD (was '$appVersionName')")
+        val (year, month, day) = appVersionMatch.destructured
+        val appVersionCode = "$year$month$day".toInt()
+
         applicationId = "dev.jmakovicka.fintozzi"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "dev.jmakovicka.fintozzi.HiltTestRunner"
     }
