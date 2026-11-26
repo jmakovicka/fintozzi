@@ -243,8 +243,8 @@ internal fun BlotterScreen(
     }
 
     BlotterScreenContent(
-        itemCount = pagingItems.itemCount,
-        itemKey = pagingItems.itemKey { it.id.value },
+        itemCount = { pagingItems.itemCount },
+        itemKey = remember(pagingItems) { pagingItems.itemKey { it.id.value } },
         itemAt = { index -> pagingItems[index] },
         isInitialLoading = isInitialLoading,
         total = total,
@@ -606,7 +606,7 @@ private fun SaveAsTemplateDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BlotterScreenContent(
-    itemCount: Int,
+    itemCount: () -> Int,
     itemKey: (Int) -> Any,
     itemAt: (Int) -> BlotterListItemUiModel?,
     isInitialLoading: Boolean,
@@ -659,8 +659,9 @@ internal fun BlotterScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
 
-    val selectedCount = if (isMassOperationsMode) selection.selectedCount(itemCount) else 0
-    val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(itemCount)
+    val currentItemCount = itemCount()
+    val selectedCount = if (isMassOperationsMode) selection.selectedCount(currentItemCount) else 0
+    val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(currentItemCount)
 
     val selectedAccountTitle = remember(accountTitle, filter.accountId, filterOptions.accounts) {
         accountTitle ?: filter.accountId?.let { id ->
@@ -708,7 +709,7 @@ internal fun BlotterScreenContent(
             },
             actions = {
                 if (isMassOperationsMode) {
-                    if (itemCount > 0) {
+                    if (currentItemCount > 0) {
                         IconButton(
                             onClick = {
                                 if (allEffectivelySelected) {
@@ -809,7 +810,7 @@ internal fun BlotterScreenContent(
 
         val needsSetup = !isInitialLoading &&
             !isSetupLoading &&
-            itemCount == 0 &&
+            currentItemCount == 0 &&
             !isMassOperationsMode &&
             !showActiveFilterChips &&
             !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
@@ -830,7 +831,7 @@ internal fun BlotterScreenContent(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                !isInitialLoading && !isSetupLoading && itemCount == 0 -> {
+                !isInitialLoading && !isSetupLoading && currentItemCount == 0 -> {
                     EmptyBlotterState(
                         isFiltered = showActiveFilterChips,
                         onClearFilters = onClearFilters,
@@ -846,8 +847,9 @@ internal fun BlotterScreenContent(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = if (isMassOperationsMode) 16.dp else 96.dp),
                     ) {
+                        val lazyItemCount = itemCount()
                         items(
-                            count = itemCount,
+                            count = lazyItemCount,
                             key = itemKey,
                         ) { index ->
                             val item = itemAt(index)
@@ -870,7 +872,7 @@ internal fun BlotterScreenContent(
                             } else {
                                 BlotterPlaceholderRow(showSelectionCheckbox = isMassOperationsMode)
                             }
-                            if (index < itemCount - 1) {
+                            if (index < lazyItemCount - 1) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(
                                         start = if (isMassOperationsMode) 60.dp else 26.dp,
@@ -1585,7 +1587,7 @@ private fun BlotterScreenLightPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = previewBlotterItems.size,
+                itemCount = { previewBlotterItems.size },
                 itemKey = { previewBlotterItems[it].id.value },
                 itemAt = { previewBlotterItems[it] },
                 isInitialLoading = false,
@@ -1626,7 +1628,7 @@ private fun BlotterScreenFilteredPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = previewBlotterItems.size,
+                itemCount = { previewBlotterItems.size },
                 itemKey = { previewBlotterItems[it].id.value },
                 itemAt = { previewBlotterItems[it] },
                 isInitialLoading = false,
@@ -1655,7 +1657,7 @@ private fun BlotterScreenDarkPreview() {
     FintozziTheme(darkTheme = true, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = previewBlotterItems.size,
+                itemCount = { previewBlotterItems.size },
                 itemKey = { previewBlotterItems[it].id.value },
                 itemAt = { previewBlotterItems[it] },
                 isInitialLoading = false,
@@ -1684,7 +1686,7 @@ private fun BlotterScreenEmptyPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = 0,
+                itemCount = { 0 },
                 itemKey = { it },
                 itemAt = { null },
                 isInitialLoading = false,
@@ -1713,7 +1715,7 @@ private fun AccountBlotterScreenPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = previewBlotterItems.size,
+                itemCount = { previewBlotterItems.size },
                 itemKey = { previewBlotterItems[it].id.value },
                 itemAt = { previewBlotterItems[it] },
                 isInitialLoading = false,
@@ -1744,7 +1746,7 @@ private fun AccountBlotterScreenEmptyPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = 0,
+                itemCount = { 0 },
                 itemKey = { it },
                 itemAt = { null },
                 isInitialLoading = false,
@@ -1775,7 +1777,7 @@ private fun BlotterMassOperationsPreview() {
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = previewBlotterItems.size,
+                itemCount = { previewBlotterItems.size },
                 itemKey = { previewBlotterItems[it].id.value },
                 itemAt = { previewBlotterItems[it] },
                 isInitialLoading = false,
