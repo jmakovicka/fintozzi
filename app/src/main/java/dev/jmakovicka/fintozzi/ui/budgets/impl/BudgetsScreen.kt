@@ -407,57 +407,68 @@ private fun BudgetListRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 12.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                    .padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (dateCaption != null) {
                     Text(
                         text = dateCaption,
                         style = MaterialTheme.typography.labelSmall.increaseFontSize(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.increaseFontSize(),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = scopeLine,
-                    style = MaterialTheme.typography.bodySmall.increaseFontSize(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    text = item.formattedBalanceAmount,
-                    style = MaterialTheme.typography.titleSmall.increaseFontSize().copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = amountColor(item.balanceSign),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Text(
-                    text = "${item.formattedSpentAmount} / ${item.formattedTargetAmount}",
-                    style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.increaseFontSize(),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = scopeLine,
+                            style = MaterialTheme.typography.bodySmall.increaseFontSize(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        Text(
+                            text = item.formattedBalanceAmount,
+                            style = MaterialTheme.typography.titleSmall.increaseFontSize().copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = amountColor(item.balanceSign),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(
+                            text = "${item.formattedSpentAmount} / ${item.formattedTargetAmount}",
+                            style = MaterialTheme.typography.bodySmall.increaseFontSize().copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
             }
 
             IconButton(
