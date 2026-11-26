@@ -65,6 +65,13 @@ fun AmountInputRow(
     val effectiveDecimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
     val focusManager = LocalFocusManager.current
     var showCalculatorSheet by remember { mutableStateOf(false) }
+    val amountTextStyle = MaterialTheme.typography.bodyLarge.let { base ->
+        base.copy(
+            fontSize = base.fontSize * 1.5f,
+            lineHeight = base.lineHeight * 1.5f,
+            fontFeatureSettings = "tnum",
+        )
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -83,7 +90,7 @@ fun AmountInputRow(
                     contentColor = signTint,
                 ),
                 modifier = Modifier
-                    .padding(top = 8.dp)
+                    .padding(top = 14.dp)
                     .size(48.dp),
             ) {
                 Icon(
@@ -101,13 +108,13 @@ fun AmountInputRow(
             value = amountText,
             onValueChange = onAmountChanged,
             label = { Text(label) },
-            placeholder = { Text(placeholder) },
+            placeholder = { Text(text = placeholder, style = amountTextStyle) },
             suffix = if (currencySymbol.isNotEmpty()) {
-                { Text(currencySymbol) }
+                { Text(text = currencySymbol, style = amountTextStyle) }
             } else {
                 null
             },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            textStyle = amountTextStyle,
             singleLine = true,
             isError = isError,
             supportingText = supportingText?.let { text -> { Text(text) } },
@@ -125,7 +132,7 @@ fun AmountInputRow(
                     showCalculatorSheet = true
                 },
                 modifier = Modifier
-                    .padding(top = 8.dp)
+                    .padding(top = 14.dp)
                     .size(48.dp),
             ) {
                 Icon(
