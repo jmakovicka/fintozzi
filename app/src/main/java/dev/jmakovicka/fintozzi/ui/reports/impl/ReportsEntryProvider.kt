@@ -9,7 +9,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
+import dev.jmakovicka.fintozzi.ui.account.api.AccountEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
+import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.reports.api.BarReportNavKey
@@ -26,6 +30,19 @@ internal fun EntryProviderScope<NavKey>.reportsEntryBuilder(
             },
             onOpenReport = { kind ->
                 navigator.navigate(BarReportNavKey.from(kind = kind))
+            },
+            onSetupCurrencies = {
+                navigator.navigate(CurrencyListNavKey)
+            },
+            onSetupAccounts = {
+                navigator.navigate(AccountEditNavKey(accountId = null))
+            },
+            onCreateTransaction = {
+                navigator.navigate(
+                    TransactionEditNavKey(
+                        initialMode = TransactionEditorMode.TRANSACTION,
+                    ),
+                )
             },
         )
     }

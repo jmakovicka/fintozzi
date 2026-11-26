@@ -17,14 +17,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 private sealed interface ReportHubDestination {
@@ -86,13 +94,48 @@ internal fun BarReportKind.titleRes(): Int = when (this) {
     BarReportKind.BY_PROJECT -> R.string.report_by_project_title
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReportsScreen(
     onOpenTotalsReport: () -> Unit,
     onOpenReport: (BarReportKind) -> Unit,
+    onSetupCurrencies: () -> Unit,
+    onSetupAccounts: () -> Unit,
+    onCreateTransaction: () -> Unit,
     modifier: Modifier = Modifier,
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
+
+    ReportsScreenContent(
+        onOpenTotalsReport = onOpenTotalsReport,
+        onOpenReport = onOpenReport,
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onSetupAccounts = onSetupAccounts,
+        onCreateTransaction = onCreateTransaction,
+        onRestoreBackup = onRestoreBackup,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReportsScreenContent(
+    onOpenTotalsReport: () -> Unit,
+    onOpenReport: (BarReportKind) -> Unit,
+    modifier: Modifier = Modifier,
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onSetupAccounts: () -> Unit = {},
+    onCreateTransaction: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
+) {
+    val needsSetup = !isSetupLoading &&
+        !setupSnapshot.isSatisfied(SetupRequirement.TRANSACTIONS)
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = {
@@ -105,23 +148,40 @@ internal fun ReportsScreen(
             windowInsets = WindowInsets(0),
         )
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            itemsIndexed(
-                items = REPORT_HUB_ENTRIES,
-                key = { _, entry -> entry.key },
-            ) { index, entry ->
-                NavigationMenuRow(
-                    title = stringResource(entry.titleRes),
-                    description = stringResource(entry.descriptionRes),
-                    icon = entry.icon,
-                    onClick = {
-                        when (val dest = entry.destination) {
-                            ReportHubDestination.Totals -> onOpenTotalsReport()
-                            is ReportHubDestination.BarReport -> onOpenReport(dest.kind)
-                        }
-                    },
-                    showDivider = index < REPORT_HUB_ENTRIES.lastIndex,
+        when {
+            needsSetup -> {
+                SetupBootstrapGuide(
+                    requirement = SetupRequirement.TRANSACTIONS,
+                    snapshot = setupSnapshot,
+                    onSetupCurrencies = onSetupCurrencies,
+                    onRestoreBackup = onRestoreBackup,
+                    onSetupAccounts = onSetupAccounts,
+                    onCreateTransaction = onCreateTransaction,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize(),
                 )
+            }
+            !isSetupLoading -> {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    itemsIndexed(
+                        items = REPORT_HUB_ENTRIES,
+                        key = { _, entry -> entry.key },
+                    ) { index, entry ->
+                        NavigationMenuRow(
+                            title = stringResource(entry.titleRes),
+                            description = stringResource(entry.descriptionRes),
+                            icon = entry.icon,
+                            onClick = {
+                                when (val dest = entry.destination) {
+                                    ReportHubDestination.Totals -> onOpenTotalsReport()
+                                    is ReportHubDestination.BarReport -> onOpenReport(dest.kind)
+                                }
+                            },
+                            showDivider = index < REPORT_HUB_ENTRIES.lastIndex,
+                        )
+                    }
+                }
             }
         }
     }
@@ -132,7 +192,7 @@ internal fun ReportsScreen(
 private fun ReportsScreenPreview() {
     FintozziTheme {
         Surface {
-            ReportsScreen(
+            ReportsScreenContent(
                 onOpenTotalsReport = {},
                 onOpenReport = {},
             )

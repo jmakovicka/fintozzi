@@ -62,11 +62,16 @@ import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriodPreset
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -81,10 +86,15 @@ internal fun PlannerScreen(
     onNavigateBack: () -> Unit,
     onOpenTransaction: (TransactionId) -> Unit,
     onOpenTotals: (PlannerPeriod) -> Unit,
+    onSetupCurrencies: () -> Unit,
+    onSetupAccounts: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlannerViewModel = hiltViewModel(),
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
 
     PlannerScreenContent(
         uiState = uiState,
@@ -92,6 +102,11 @@ internal fun PlannerScreen(
         onSelectPeriod = viewModel::selectPeriod,
         onRowClick = onOpenTransaction,
         onTotalClick = { onOpenTotals(uiState.period) },
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onSetupAccounts = onSetupAccounts,
+        onRestoreBackup = onRestoreBackup,
         modifier = modifier,
     )
 }
@@ -105,6 +120,11 @@ internal fun PlannerScreenContent(
     onRowClick: (TransactionId) -> Unit,
     onTotalClick: () -> Unit,
     modifier: Modifier = Modifier,
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onSetupAccounts: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     var showPeriodSheet by remember { mutableStateOf(false) }
 
@@ -176,52 +196,59 @@ internal fun PlannerScreenContent(
             )
         },
     ) { innerPadding ->
+        val needsSetup = !uiState.isLoading &&
+            !isSetupLoading &&
+            uiState.items.isEmpty() &&
+            !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Compact clickable period banner
-            Surface(
-                onClick = { showPeriodSheet = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(
-                    width = Dp.Hairline,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            ) {
-                Row(
+            if (!needsSetup) {
+                // Compact clickable period banner
+                Surface(
+                    onClick = { showPeriodSheet = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        width = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = periodBannerText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = periodBannerText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 
@@ -231,7 +258,7 @@ internal fun PlannerScreenContent(
             )
 
             when {
-                uiState.isLoading -> {
+                uiState.isLoading || (isSetupLoading && uiState.items.isEmpty()) -> {
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -240,6 +267,18 @@ internal fun PlannerScreenContent(
                     ) {
                         CircularProgressIndicator()
                     }
+                }
+                needsSetup -> {
+                    SetupBootstrapGuide(
+                        requirement = SetupRequirement.ACCOUNTS,
+                        snapshot = setupSnapshot,
+                        onSetupCurrencies = onSetupCurrencies,
+                        onRestoreBackup = onRestoreBackup,
+                        onSetupAccounts = onSetupAccounts,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
                 }
                 uiState.items.isEmpty() -> {
                     EmptyStatePlaceholder(

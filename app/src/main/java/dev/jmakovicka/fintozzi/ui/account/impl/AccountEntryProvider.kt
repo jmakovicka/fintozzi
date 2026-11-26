@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -69,6 +70,9 @@ internal fun EntryProviderScope<NavKey>.accountEntryBuilder(
             },
             onTotalClick = {
                 navigator.navigate(AccountTotalsNavKey)
+            },
+            onSetupCurrencies = {
+                navigator.navigate(CurrencyListNavKey)
             },
         )
     }

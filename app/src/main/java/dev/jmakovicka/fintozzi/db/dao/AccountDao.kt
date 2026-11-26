@@ -99,6 +99,9 @@ interface AccountDao {
     @Query("SELECT * FROM Account")
     fun observeAll(): Flow<List<Account>>
 
+    @Query("SELECT COUNT(*) FROM Account")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT totalAmount FROM Account WHERE id = :accountId")
     suspend fun getTotalAmountForAccount(accountId: AccountId): Long
 

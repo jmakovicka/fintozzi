@@ -16,8 +16,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.ui.account.api.AccountEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.planner.api.PlannerNavKey
@@ -36,6 +38,12 @@ internal fun EntryProviderScope<NavKey>.plannerEntryBuilder(
             },
             onOpenTotals = { period ->
                 navigator.navigate(PlannerTotalsNavKey.from(period))
+            },
+            onSetupCurrencies = {
+                navigator.navigate(CurrencyListNavKey)
+            },
+            onSetupAccounts = {
+                navigator.navigate(AccountEditNavKey(accountId = null))
             },
         )
     }

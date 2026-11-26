@@ -72,15 +72,20 @@ import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceShort
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -99,10 +104,15 @@ internal fun ScheduledListScreen(
     onNewScheduledTransaction: () -> Unit,
     onNewScheduledTransfer: () -> Unit,
     onEditScheduledTransaction: (TransactionId) -> Unit,
+    onSetupCurrencies: () -> Unit,
+    onSetupAccounts: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ScheduledListViewModel = hiltViewModel(),
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
@@ -135,6 +145,11 @@ internal fun ScheduledListScreen(
         },
         onPostNow = viewModel::postTransactionNow,
         onDeleteScheduledTransaction = viewModel::deleteScheduledTransaction,
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onSetupAccounts = onSetupAccounts,
+        onRestoreBackup = onRestoreBackup,
         modifier = modifier,
     )
 }
@@ -155,6 +170,11 @@ internal fun ScheduledListScreenContent(
     onPostNow: (TransactionId) -> Unit,
     onDeleteScheduledTransaction: (TransactionId) -> Unit,
     modifier: Modifier = Modifier,
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onSetupAccounts: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val scrollVisibility = rememberScrollAwareVisibilityState(listState)
@@ -231,14 +251,29 @@ internal fun ScheduledListScreenContent(
                     )
                 }
 
+                val needsSetup = !uiState.isLoading &&
+                    !isSetupLoading &&
+                    uiState.items.isEmpty() &&
+                    !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
+
                 when {
-                    uiState.isLoading -> {
+                    uiState.isLoading || (isSetupLoading && uiState.items.isEmpty()) -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator()
                         }
+                    }
+                    needsSetup -> {
+                        SetupBootstrapGuide(
+                            requirement = SetupRequirement.ACCOUNTS,
+                            snapshot = setupSnapshot,
+                            onSetupCurrencies = onSetupCurrencies,
+                            onRestoreBackup = onRestoreBackup,
+                            onSetupAccounts = onSetupAccounts,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     uiState.items.isEmpty() -> {
                         EmptyStatePlaceholder(
@@ -293,38 +328,42 @@ internal fun ScheduledListScreenContent(
                 }
             }
 
+            val showFab = uiState.items.isNotEmpty() ||
+                (!isSetupLoading && setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS))
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(),
             ) {
                 SnackbarHost(hostState = snackbarHostState)
-                FloatingBottomBar(
-                    visible = scrollVisibility.isVisible,
-                    trailingContent = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SmallFloatingActionButton(
-                                onClick = onNewScheduledTransfer,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                if (showFab) {
+                    FloatingBottomBar(
+                        visible = scrollVisibility.isVisible,
+                        trailingContent = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.SwapHoriz,
-                                    contentDescription = stringResource(R.string.scheduled_new_transfer),
-                                )
+                                SmallFloatingActionButton(
+                                    onClick = onNewScheduledTransfer,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.SwapHoriz,
+                                        contentDescription = stringResource(R.string.scheduled_new_transfer),
+                                    )
+                                }
+                                FloatingActionButton(onClick = onNewScheduledTransaction) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = stringResource(R.string.scheduled_new_transaction),
+                                    )
+                                }
                             }
-                            FloatingActionButton(onClick = onNewScheduledTransaction) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = stringResource(R.string.scheduled_new_transaction),
-                                )
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
     }

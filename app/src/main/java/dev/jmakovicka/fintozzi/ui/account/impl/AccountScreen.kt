@@ -72,11 +72,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -94,10 +99,14 @@ internal fun AccountScreen(
     onNewTransferClick: (AccountId) -> Unit,
     onUpdateBalanceClick: (AccountId) -> Unit,
     onTotalClick: () -> Unit,
+    onSetupCurrencies: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = hiltViewModel(),
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
 
     AccountScreenContent(
         uiState = uiState,
@@ -110,6 +119,10 @@ internal fun AccountScreen(
         onSetAccountActiveClick = viewModel::setAccountActive,
         onDeleteAccountClick = viewModel::deleteAccount,
         onTotalClick = onTotalClick,
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onRestoreBackup = onRestoreBackup,
         modifier = modifier,
     )
 }
@@ -128,6 +141,10 @@ internal fun AccountScreenContent(
     onUpdateBalanceClick: (AccountId) -> Unit = {},
     onSetAccountActiveClick: (AccountId, Boolean) -> Unit = { _, _ -> },
     onDeleteAccountClick: (AccountId) -> Unit = {},
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
@@ -184,59 +201,78 @@ internal fun AccountScreenContent(
             )
         }
 
+        val needsCurrencySetup = !uiState.isLoading &&
+            !isSetupLoading &&
+            uiState.accounts.isEmpty() &&
+            !setupSnapshot.isSatisfied(SetupRequirement.CURRENCIES)
+
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (!uiState.isLoading && uiState.accounts.isEmpty()) {
-                EmptyAccountsState(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 32.dp)
-                        .padding(bottom = 88.dp),
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                ) {
-                    itemsIndexed(
-                        items = uiState.accounts,
-                        key = { _, item -> item.id.value },
-                    ) { index, item ->
-                        AccountListRow(
-                            item = item,
-                            formattedDate = formatAccountDate(item.displayDate, dateFormatter),
-                            onClick = { onAccountClick(item.id, item.title) },
-                            onActionsClick = { actionsAccount = item },
-                        )
-                        if (index < uiState.accounts.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                                thickness = Dp.Hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant,
+            when {
+                needsCurrencySetup -> {
+                    SetupBootstrapGuide(
+                        requirement = SetupRequirement.CURRENCIES,
+                        snapshot = setupSnapshot,
+                        onSetupCurrencies = onSetupCurrencies,
+                        onRestoreBackup = onRestoreBackup,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                !uiState.isLoading && !isSetupLoading && uiState.accounts.isEmpty() -> {
+                    EmptyAccountsState(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp)
+                            .padding(bottom = 88.dp),
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 96.dp),
+                    ) {
+                        itemsIndexed(
+                            items = uiState.accounts,
+                            key = { _, item -> item.id.value },
+                        ) { index, item ->
+                            AccountListRow(
+                                item = item,
+                                formattedDate = formatAccountDate(item.displayDate, dateFormatter),
+                                onClick = { onAccountClick(item.id, item.title) },
+                                onActionsClick = { actionsAccount = item },
                             )
+                            if (index < uiState.accounts.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                                    thickness = Dp.Hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            FloatingBottomBar(
-                visible = scrollVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    FloatingActionButton(
-                        onClick = onCreateAccountClick,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.account_create),
-                        )
-                    }
-                },
-            )
+            if (!needsCurrencySetup) {
+                FloatingBottomBar(
+                    visible = scrollVisibility.isVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    trailingContent = {
+                        FloatingActionButton(
+                            onClick = onCreateAccountClick,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.account_create),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 

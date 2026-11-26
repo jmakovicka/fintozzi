@@ -1117,4 +1117,20 @@
     <string name="about_source_code_label">Source code</string>
     <string name="about_repository_url">https://github.com/jmakovicka/fintozzi</string>
     <string name="about_license_summary">GNU General Public License v2.0</string>
+
+    <!-- Initial setup guide -->
+    <string name="setup_guide_currencies_title">Set up currencies first</string>
+    <string name="setup_guide_currencies_subtitle">Add at least one currency to start creating accounts, or restore an existing backup.</string>
+    <string name="setup_guide_accounts_title">Set up an account</string>
+    <string name="setup_guide_accounts_subtitle">Create at least one account to record transactions, track budgets, and view forecasts.</string>
+    <string name="setup_guide_transactions_title">Record your first transaction</string>
+    <string name="setup_guide_transactions_subtitle">Reports summarize your balances, spending, and income once you record transactions.</string>
+    <string name="setup_guide_step_currencies">Set up currencies</string>
+    <string name="setup_guide_step_accounts">Set up accounts</string>
+    <string name="setup_guide_step_transactions">Record a transaction</string>
+    <string name="setup_guide_action_currencies">Set up currencies</string>
+    <string name="setup_guide_action_restore">Restore from backup</string>
+    <string name="setup_guide_action_accounts">Set up accounts</string>
+    <string name="setup_guide_action_transaction">Record a transaction</string>
+    <string name="setup_guide_step_completed_cd">Completed</string>
 </resources>

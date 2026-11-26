@@ -72,11 +72,16 @@ import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.budget.BudgetSortOrder
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -92,10 +97,15 @@ internal fun BudgetsScreen(
     onCreateBudgetClick: () -> Unit,
     onEditBudgetClick: (BudgetId) -> Unit,
     onTotalClick: (BlotterPeriod?) -> Unit,
+    onSetupCurrencies: () -> Unit,
+    onSetupAccounts: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BudgetsViewModel = hiltViewModel(),
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
 
     BudgetsScreenContent(
         uiState = uiState,
@@ -107,6 +117,11 @@ internal fun BudgetsScreen(
         onSelectSortOrder = viewModel::setSortOrder,
         onDeleteOneEntry = viewModel::deleteBudgetOneEntry,
         onDeleteAllEntries = viewModel::deleteBudgetAllEntries,
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onSetupAccounts = onSetupAccounts,
+        onRestoreBackup = onRestoreBackup,
         modifier = modifier,
     )
 }
@@ -124,6 +139,11 @@ internal fun BudgetsScreenContent(
     onDeleteOneEntry: (BudgetId) -> Unit,
     onDeleteAllEntries: (BudgetId) -> Unit,
     modifier: Modifier = Modifier,
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onSetupAccounts: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) {
@@ -199,7 +219,13 @@ internal fun BudgetsScreenContent(
             windowInsets = WindowInsets(0),
         )
 
-        if (uiState.period != null) {
+        val needsSetup = !uiState.isLoading &&
+            !isSetupLoading &&
+            uiState.budgets.isEmpty() &&
+            !uiState.hasAnyBudgetsInDatabase &&
+            !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
+
+        if (uiState.period != null && !needsSetup) {
             BudgetPeriodChipRow(
                 period = uiState.period,
                 dateFormatter = utcDateFormatter,
@@ -208,7 +234,7 @@ internal fun BudgetsScreenContent(
             )
         }
 
-        if (isScrolled || hasActiveFilter) {
+        if (isScrolled || (hasActiveFilter && !needsSetup)) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -220,60 +246,75 @@ internal fun BudgetsScreenContent(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (!uiState.isLoading && uiState.budgets.isEmpty()) {
-                EmptyBudgetsState(
-                    isFiltered = uiState.hasAnyBudgetsInDatabase && uiState.period != null,
-                    onClearFilter = { onSelectPeriod(null) },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 32.dp)
-                        .padding(bottom = 88.dp),
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                ) {
-                    itemsIndexed(
-                        items = uiState.budgets,
-                        key = { _, item -> item.id.value },
-                    ) { index, item ->
-                        BudgetListRow(
-                            item = item,
-                            formattedDateRange = formatBudgetDateRange(
-                                startDate = item.startDate,
-                                endDate = item.endDate,
-                                formatter = dateFormatter,
-                            ),
-                            onClick = { onBudgetClick(item.id, item.title) },
-                            onActionsClick = { actionsBudget = item },
-                        )
-                        if (index < uiState.budgets.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                                thickness = Dp.Hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant,
+            when {
+                needsSetup -> {
+                    SetupBootstrapGuide(
+                        requirement = SetupRequirement.ACCOUNTS,
+                        snapshot = setupSnapshot,
+                        onSetupCurrencies = onSetupCurrencies,
+                        onRestoreBackup = onRestoreBackup,
+                        onSetupAccounts = onSetupAccounts,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                !uiState.isLoading && !isSetupLoading && uiState.budgets.isEmpty() -> {
+                    EmptyBudgetsState(
+                        isFiltered = uiState.hasAnyBudgetsInDatabase && uiState.period != null,
+                        onClearFilter = { onSelectPeriod(null) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp)
+                            .padding(bottom = 88.dp),
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 96.dp),
+                    ) {
+                        itemsIndexed(
+                            items = uiState.budgets,
+                            key = { _, item -> item.id.value },
+                        ) { index, item ->
+                            BudgetListRow(
+                                item = item,
+                                formattedDateRange = formatBudgetDateRange(
+                                    startDate = item.startDate,
+                                    endDate = item.endDate,
+                                    formatter = dateFormatter,
+                                ),
+                                onClick = { onBudgetClick(item.id, item.title) },
+                                onActionsClick = { actionsBudget = item },
                             )
+                            if (index < uiState.budgets.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                                    thickness = Dp.Hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            FloatingBottomBar(
-                visible = scrollVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    FloatingActionButton(
-                        onClick = onCreateBudgetClick,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.budget_create),
-                        )
-                    }
-                },
-            )
+            if (!needsSetup) {
+                FloatingBottomBar(
+                    visible = scrollVisibility.isVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    trailingContent = {
+                        FloatingActionButton(
+                            onClick = onCreateBudgetClick,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.budget_create),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 

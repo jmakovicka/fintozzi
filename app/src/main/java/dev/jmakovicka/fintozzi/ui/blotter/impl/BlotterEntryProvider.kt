@@ -16,6 +16,7 @@ import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.ui.account.api.AccountEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.BlotterTotalsNavKey
@@ -24,6 +25,7 @@ import dev.jmakovicka.fintozzi.ui.blotter.api.MassOperationsNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
+import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -173,6 +175,12 @@ private fun BlotterDestination(
                     isAccountBlotter = fixedAccountId != null,
                 ),
             )
+        },
+        onSetupCurrencies = {
+            navigator.navigate(CurrencyListNavKey)
+        },
+        onSetupAccounts = {
+            navigator.navigate(AccountEditNavKey(accountId = null))
         },
     )
 }

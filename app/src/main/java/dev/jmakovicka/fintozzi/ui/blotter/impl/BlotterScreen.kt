@@ -112,9 +112,15 @@ import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
+import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
+import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -133,13 +139,18 @@ internal fun BlotterScreen(
     onNewTransferClick: (AccountId?) -> Unit,
     onNewTemplateClick: (AccountId?) -> Unit,
     onTotalClick: (BlotterFilterCriteria, String?) -> Unit,
+    onSetupCurrencies: () -> Unit,
+    onSetupAccounts: () -> Unit,
     modifier: Modifier = Modifier,
     initialAccountTitle: String? = null,
     isFilterEnabled: Boolean = viewModel.isFilterEditable,
     isMassOperationsMode: Boolean = viewModel.isMassOperationsMode,
     onNavigateBack: (() -> Unit)? = null,
+    setupViewModel: SetupBootstrapViewModel = hiltViewModel(),
 ) {
     val pagingItems = viewModel.items.collectAsLazyPagingItems()
+    val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
+    val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val total by viewModel.total.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsStateWithLifecycle()
@@ -273,6 +284,11 @@ internal fun BlotterScreen(
         onNewTransactionClick = { onNewTransactionClick(filter.accountId) },
         onNewTransferClick = { onNewTransferClick(filter.accountId) },
         onNewFromTemplateClick = { showTemplatePicker = true },
+        setupSnapshot = setupUiState.snapshot,
+        isSetupLoading = setupUiState.isLoading,
+        onSetupCurrencies = onSetupCurrencies,
+        onSetupAccounts = onSetupAccounts,
+        onRestoreBackup = onRestoreBackup,
         modifier = modifier,
     )
 
@@ -620,6 +636,11 @@ internal fun BlotterScreenContent(
     onMassOperationClick: (BlotterMassOperation) -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
+    isSetupLoading: Boolean = false,
+    onSetupCurrencies: () -> Unit = {},
+    onSetupAccounts: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     val dateTimeFormatter = remember(locale) {
@@ -786,69 +807,89 @@ internal fun BlotterScreenContent(
             )
         }
 
+        val needsSetup = !isInitialLoading &&
+            !isSetupLoading &&
+            itemCount == 0 &&
+            !isMassOperationsMode &&
+            !showActiveFilterChips &&
+            !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
+
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (!isInitialLoading && itemCount == 0) {
-                EmptyBlotterState(
-                    isFiltered = showActiveFilterChips,
-                    onClearFilters = onClearFilters,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 32.dp)
-                        .padding(bottom = if (isMassOperationsMode) 24.dp else 88.dp),
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = if (isMassOperationsMode) 16.dp else 96.dp),
-                ) {
-                    items(
-                        count = itemCount,
-                        key = itemKey,
-                    ) { index ->
-                        val item = itemAt(index)
-                        if (item != null) {
-                            val isSelected = isMassOperationsMode && selection.isSelected(item.id)
-                            BlotterListRow(
-                                item = item,
-                                formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
-                                isFuture = item.datetime > now,
-                                onClick = {
-                                    if (isMassOperationsMode) {
-                                        onToggleSelection(item.id)
-                                    } else {
-                                        onTransactionClick(item)
-                                    }
-                                },
-                                showSelectionCheckbox = isMassOperationsMode,
-                                isSelected = isSelected,
-                            )
-                        } else {
-                            BlotterPlaceholderRow(showSelectionCheckbox = isMassOperationsMode)
-                        }
-                        if (index < itemCount - 1) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(
-                                    start = if (isMassOperationsMode) 60.dp else 26.dp,
-                                    end = 16.dp,
-                                ),
-                                thickness = Dp.Hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                            )
+            when {
+                needsSetup -> {
+                    SetupBootstrapGuide(
+                        requirement = SetupRequirement.ACCOUNTS,
+                        snapshot = setupSnapshot,
+                        onSetupCurrencies = onSetupCurrencies,
+                        onRestoreBackup = onRestoreBackup,
+                        onSetupAccounts = onSetupAccounts,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                !isInitialLoading && !isSetupLoading && itemCount == 0 -> {
+                    EmptyBlotterState(
+                        isFiltered = showActiveFilterChips,
+                        onClearFilters = onClearFilters,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp)
+                            .padding(bottom = if (isMassOperationsMode) 24.dp else 88.dp),
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = if (isMassOperationsMode) 16.dp else 96.dp),
+                    ) {
+                        items(
+                            count = itemCount,
+                            key = itemKey,
+                        ) { index ->
+                            val item = itemAt(index)
+                            if (item != null) {
+                                val isSelected = isMassOperationsMode && selection.isSelected(item.id)
+                                BlotterListRow(
+                                    item = item,
+                                    formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
+                                    isFuture = item.datetime > now,
+                                    onClick = {
+                                        if (isMassOperationsMode) {
+                                            onToggleSelection(item.id)
+                                        } else {
+                                            onTransactionClick(item)
+                                        }
+                                    },
+                                    showSelectionCheckbox = isMassOperationsMode,
+                                    isSelected = isSelected,
+                                )
+                            } else {
+                                BlotterPlaceholderRow(showSelectionCheckbox = isMassOperationsMode)
+                            }
+                            if (index < itemCount - 1) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(
+                                        start = if (isMassOperationsMode) 60.dp else 26.dp,
+                                        end = 16.dp,
+                                    ),
+                                    thickness = Dp.Hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                         }
                     }
-                }
 
-                LazyColumnFastScrollbar(
-                    listState = listState,
-                    onDraggingChanged = { dragging ->
-                        if (dragging && !isMassOperationsMode) scrollVisibility.hide()
-                    },
-                )
+                    LazyColumnFastScrollbar(
+                        listState = listState,
+                        onDraggingChanged = { dragging ->
+                            if (dragging && !isMassOperationsMode) scrollVisibility.hide()
+                        },
+                    )
+                }
             }
 
             if (isMassOperationsMode) {
@@ -863,16 +904,18 @@ internal fun BlotterScreenContent(
                         .fillMaxWidth(),
                 ) {
                     SnackbarHost(hostState = snackbarHostState)
-                    FloatingBottomBar(
-                        visible = scrollVisibility.isVisible,
-                        trailingContent = {
-                            BlotterFloatingActions(
-                                onNewTransactionClick = onNewTransactionClick,
-                                onNewTransferClick = onNewTransferClick,
-                                onNewFromTemplateClick = onNewFromTemplateClick,
-                            )
-                        },
-                    )
+                    if (!needsSetup) {
+                        FloatingBottomBar(
+                            visible = scrollVisibility.isVisible,
+                            trailingContent = {
+                                BlotterFloatingActions(
+                                    onNewTransactionClick = onNewTransactionClick,
+                                    onNewTransferClick = onNewTransferClick,
+                                    onNewFromTemplateClick = onNewFromTemplateClick,
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

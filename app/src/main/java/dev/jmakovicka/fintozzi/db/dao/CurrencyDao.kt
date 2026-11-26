@@ -40,6 +40,9 @@ interface CurrencyDao {
     @Query("SELECT COUNT(*) FROM Currency")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM Currency")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM Currency WHERE isDefault != 0")
     suspend fun countDefault(): Int
 
