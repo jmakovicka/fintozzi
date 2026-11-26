@@ -3,29 +3,34 @@ package dev.jmakovicka.fintozzi.ui.entities.impl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -36,10 +41,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,7 +61,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
-import dev.jmakovicka.fintozzi.data.attribute.AttributeValueCodec
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
@@ -74,7 +85,11 @@ internal fun AttributeEditScreen(
         onSaveClick = viewModel::save,
         onTitleChanged = viewModel::onTitleChanged,
         onTypeSelected = viewModel::onTypeSelected,
-        onListValuesTextChanged = viewModel::onListValuesTextChanged,
+        onListEntryValueChanged = viewModel::onListEntryValueChanged,
+        onListEntryDefaultToggled = viewModel::onListEntryDefaultToggled,
+        onClearDefaultListEntry = viewModel::onClearDefaultListEntry,
+        onAddListEntry = viewModel::onAddListEntry,
+        onRemoveListEntry = viewModel::onRemoveListEntry,
         onCheckboxCheckedLabelChanged = viewModel::onCheckboxCheckedLabelChanged,
         onCheckboxUncheckedLabelChanged = viewModel::onCheckboxUncheckedLabelChanged,
         onDefaultValueTextChanged = viewModel::onDefaultValueTextChanged,
@@ -83,7 +98,7 @@ internal fun AttributeEditScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AttributeEditScreenContent(
     uiState: AttributeEditUiState,
@@ -91,7 +106,11 @@ internal fun AttributeEditScreenContent(
     onSaveClick: () -> Unit,
     onTitleChanged: (String) -> Unit,
     onTypeSelected: (AttributeType) -> Unit,
-    onListValuesTextChanged: (String) -> Unit,
+    onListEntryValueChanged: (Long, String) -> Unit,
+    onListEntryDefaultToggled: (Long) -> Unit,
+    onClearDefaultListEntry: () -> Unit,
+    onAddListEntry: () -> Unit,
+    onRemoveListEntry: (Long) -> Unit,
     onCheckboxCheckedLabelChanged: (String) -> Unit,
     onCheckboxUncheckedLabelChanged: (String) -> Unit,
     onDefaultValueTextChanged: (String) -> Unit,
@@ -208,22 +227,14 @@ internal fun AttributeEditScreenContent(
                 // Type-specific values section
                 when (uiState.type) {
                     AttributeType.LIST -> {
-                        OutlinedTextField(
-                            value = uiState.listValuesText,
-                            onValueChange = onListValuesTextChanged,
-                            label = { Text(stringResource(R.string.attribute_edit_values_label)) },
-                            placeholder = {
-                                Text(stringResource(R.string.attribute_edit_values_placeholder))
-                            },
-                            supportingText = {
-                                Text(stringResource(R.string.attribute_edit_values_supporting))
-                            },
-                            maxLines = 3,
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Sentences,
-                                imeAction = ImeAction.Done,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
+                        AttributeListEntriesEditor(
+                            entries = uiState.listEntries,
+                            defaultEntryId = uiState.defaultListEntryId,
+                            onValueChanged = onListEntryValueChanged,
+                            onDefaultToggled = onListEntryDefaultToggled,
+                            onClearDefault = onClearDefaultListEntry,
+                            onAddEntry = onAddListEntry,
+                            onRemoveEntry = onRemoveListEntry,
                         )
                     }
                     AttributeType.CHECKBOX -> {
@@ -342,55 +353,7 @@ internal fun AttributeEditScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    AttributeType.LIST -> {
-                        val parsedOptions = remember(uiState.listValuesText) {
-                            AttributeValueCodec.parseListOptions(uiState.listValuesText).distinct()
-                        }
-                        val currentDefault = uiState.defaultValueText.trim()
-                        val displayOptions = remember(parsedOptions, currentDefault) {
-                            if (currentDefault.isNotEmpty() && currentDefault !in parsedOptions) {
-                                parsedOptions + currentDefault
-                            } else {
-                                parsedOptions
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.attribute_edit_default_value_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (displayOptions.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.attribute_edit_default_list_empty),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = currentDefault.isEmpty(),
-                                        onClick = { onDefaultValueTextChanged("") },
-                                        label = {
-                                            Text(stringResource(R.string.attribute_edit_default_none))
-                                        },
-                                    )
-                                    displayOptions.forEach { option ->
-                                        FilterChip(
-                                            selected = currentDefault == option,
-                                            onClick = { onDefaultValueTextChanged(option) },
-                                            label = { Text(option) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    AttributeType.LIST -> Unit
                     AttributeType.CHECKBOX -> {
                         val yesLabel = stringResource(R.string.attribute_checkbox_yes)
                         val noLabel = stringResource(R.string.attribute_checkbox_no)
@@ -437,6 +400,127 @@ internal fun AttributeEditScreenContent(
     }
 }
 
+@Composable
+private fun AttributeListEntriesEditor(
+    entries: List<AttributeListEntryItem>,
+    defaultEntryId: Long?,
+    onValueChanged: (Long, String) -> Unit,
+    onDefaultToggled: (Long) -> Unit,
+    onClearDefault: () -> Unit,
+    onAddEntry: () -> Unit,
+    onRemoveEntry: (Long) -> Unit,
+) {
+    val defaultRadioDescription = stringResource(R.string.attribute_edit_set_default_value)
+    val lastEntryFocusRequester = remember { FocusRequester() }
+    var focusLastEntry by remember { mutableStateOf(false) }
+
+    LaunchedEffect(entries.size, focusLastEntry) {
+        if (focusLastEntry && entries.isNotEmpty()) {
+            focusLastEntry = false
+            lastEntryFocusRequester.requestFocus()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.attribute_edit_values_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (defaultEntryId != null) {
+                TextButton(
+                    onClick = onClearDefault,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(text = stringResource(R.string.attribute_edit_clear_default))
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.attribute_edit_list_values_supporting),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        entries.forEachIndexed { index, entry ->
+            key(entry.id) {
+                val isSelected = defaultEntryId == entry.id
+                val isLast = index == entries.lastIndex
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        enabled = entry.value.isNotBlank() || isSelected,
+                        onClick = { onDefaultToggled(entry.id) },
+                        modifier = Modifier.semantics {
+                            contentDescription = defaultRadioDescription
+                        },
+                    )
+                    OutlinedTextField(
+                        value = entry.value,
+                        onValueChange = { onValueChanged(entry.id, it) },
+                        placeholder = {
+                            Text(
+                                stringResource(
+                                    R.string.attribute_edit_list_entry_placeholder,
+                                    index + 1,
+                                ),
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (isLast) {
+                                    Modifier.focusRequester(lastEntryFocusRequester)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    IconButton(onClick = { onRemoveEntry(entry.id) }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.attribute_edit_remove_value),
+                        )
+                    }
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = {
+                focusLastEntry = true
+                onAddEntry()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = stringResource(R.string.attribute_edit_add_value))
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun AttributeEditListPreview() {
@@ -448,14 +532,22 @@ private fun AttributeEditListPreview() {
                     isEditing = true,
                     title = "Fuel type",
                     type = AttributeType.LIST,
-                    listValuesText = "Petrol; Diesel; EV",
-                    defaultValueText = "Petrol",
+                    listEntries = listOf(
+                        AttributeListEntryItem(id = 1L, value = "Petrol"),
+                        AttributeListEntryItem(id = 2L, value = "Diesel"),
+                        AttributeListEntryItem(id = 3L, value = "EV"),
+                    ),
+                    defaultListEntryId = 1L,
                 ),
                 onNavigateBack = {},
                 onSaveClick = {},
                 onTitleChanged = {},
                 onTypeSelected = {},
-                onListValuesTextChanged = {},
+                onListEntryValueChanged = { _, _ -> },
+                onListEntryDefaultToggled = {},
+                onClearDefaultListEntry = {},
+                onAddListEntry = {},
+                onRemoveListEntry = {},
                 onCheckboxCheckedLabelChanged = {},
                 onCheckboxUncheckedLabelChanged = {},
                 onDefaultValueTextChanged = {},
@@ -484,7 +576,11 @@ private fun AttributeEditCheckboxPreview() {
                 onSaveClick = {},
                 onTitleChanged = {},
                 onTypeSelected = {},
-                onListValuesTextChanged = {},
+                onListEntryValueChanged = { _, _ -> },
+                onListEntryDefaultToggled = {},
+                onClearDefaultListEntry = {},
+                onAddListEntry = {},
+                onRemoveListEntry = {},
                 onCheckboxCheckedLabelChanged = {},
                 onCheckboxUncheckedLabelChanged = {},
                 onDefaultValueTextChanged = {},

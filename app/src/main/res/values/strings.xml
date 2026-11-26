@@ -673,16 +673,18 @@
     <string name="attribute_edit_name_error">Enter an attribute name</string>
     <string name="attribute_edit_type_label">Type</string>
     <string name="attribute_edit_values_label">List values</string>
-    <string name="attribute_edit_values_placeholder">e.g. Cash; Card; Bank</string>
-    <string name="attribute_edit_values_supporting">Separate values with semicolons (;)</string>
+    <string name="attribute_edit_list_values_supporting">Select a radio button to set the default value (optional)</string>
+    <string name="attribute_edit_list_entry_placeholder">Value %1$d</string>
+    <string name="attribute_edit_add_value">Add value</string>
+    <string name="attribute_edit_remove_value">Remove value</string>
+    <string name="attribute_edit_set_default_value">Set as default value</string>
+    <string name="attribute_edit_clear_default">Clear default</string>
     <string name="attribute_edit_checkbox_labels_header">Custom labels (optional)</string>
     <string name="attribute_edit_checkbox_checked_label">Checked label</string>
     <string name="attribute_edit_checkbox_unchecked_label">Unchecked label</string>
     <string name="attribute_edit_checkbox_labels_supporting">Leave both empty for Yes / No, or fill both</string>
     <string name="attribute_edit_checkbox_labels_error">Enter both checked and unchecked labels, or leave both empty</string>
     <string name="attribute_edit_default_value_label">Default value</string>
-    <string name="attribute_edit_default_none">None</string>
-    <string name="attribute_edit_default_list_empty">Add list values above to pick a default.</string>
     <string name="attribute_edit_default_checkbox_checked">Checked by default (%1$s)</string>
     <string name="attribute_edit_default_checkbox_unchecked">Unchecked by default (%1$s)</string>
 

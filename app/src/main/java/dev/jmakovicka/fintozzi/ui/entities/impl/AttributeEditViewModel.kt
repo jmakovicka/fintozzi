@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -17,7 +18,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
+@Immutable
+internal data class AttributeListEntryItem(
+    val id: Long,
+    val value: String,
+)
+
+@Immutable
 internal data class AttributeEditUiState(
     val isLoading: Boolean = true,
     val isEditing: Boolean = false,
@@ -25,7 +34,8 @@ internal data class AttributeEditUiState(
     val isSaved: Boolean = false,
     val title: String = "",
     val type: AttributeType = AttributeType.TEXT,
-    val listValuesText: String = "",
+    val listEntries: List<AttributeListEntryItem> = emptyList(),
+    val defaultListEntryId: Long? = null,
     val checkboxCheckedLabel: String = "",
     val checkboxUncheckedLabel: String = "",
     val defaultValueText: String = "",
@@ -45,6 +55,8 @@ internal class AttributeEditViewModel @AssistedInject constructor(
         fun create(attributeId: Long?): AttributeEditViewModel
     }
 
+    private val nextEntryId = AtomicLong(1L)
+
     private val _uiState = MutableStateFlow(AttributeEditUiState(isEditing = attributeId != null))
     val uiState: StateFlow<AttributeEditUiState> = _uiState.asStateFlow()
 
@@ -58,17 +70,23 @@ internal class AttributeEditViewModel @AssistedInject constructor(
                     } else {
                         "" to ""
                     }
-                    val listText = if (existing.type == AttributeType.LIST) {
-                        existing.listValues.orEmpty()
+                    val (listEntries, defaultListEntryId) = if (existing.type == AttributeType.LIST) {
+                        buildInitialListEntries(
+                            rawListValues = existing.listValues,
+                            rawDefaultValue = existing.defaultValue,
+                        )
                     } else {
-                        ""
+                        listOf(newListEntry()) to null
                     }
                     val defaultChecked = if (existing.type == AttributeType.CHECKBOX) {
                         AttributeValueCodec.parseCheckboxDefault(existing.defaultValue)
                     } else {
                         false
                     }
-                    val defaultText = if (existing.type != AttributeType.CHECKBOX) {
+                    val defaultText = if (
+                        existing.type == AttributeType.TEXT ||
+                        existing.type == AttributeType.NUMBER
+                    ) {
                         existing.defaultValue.orEmpty()
                     } else {
                         ""
@@ -79,7 +97,8 @@ internal class AttributeEditViewModel @AssistedInject constructor(
                             isEditing = true,
                             title = existing.title.orEmpty(),
                             type = existing.type,
-                            listValuesText = listText,
+                            listEntries = listEntries,
+                            defaultListEntryId = defaultListEntryId,
                             checkboxCheckedLabel = checkedLabel,
                             checkboxUncheckedLabel = uncheckedLabel,
                             defaultValueText = defaultText,
@@ -87,12 +106,49 @@ internal class AttributeEditViewModel @AssistedInject constructor(
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(isLoading = false, isEditing = false) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isEditing = false,
+                            listEntries = listOf(newListEntry()),
+                        )
+                    }
                 }
             } else {
-                _uiState.update { it.copy(isLoading = false, isEditing = false) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isEditing = false,
+                        listEntries = listOf(newListEntry()),
+                    )
+                }
             }
         }
+    }
+
+    private fun newListEntry(value: String = ""): AttributeListEntryItem =
+        AttributeListEntryItem(id = nextEntryId.getAndIncrement(), value = value)
+
+    private fun buildInitialListEntries(
+        rawListValues: String?,
+        rawDefaultValue: String?,
+    ): Pair<List<AttributeListEntryItem>, Long?> {
+        val parsed = AttributeValueCodec.parseListOptions(rawListValues)
+        val existingDefault = rawDefaultValue?.trim()?.takeIf(String::isNotEmpty)
+        val initialValues = if (existingDefault != null && existingDefault !in parsed) {
+            parsed + existingDefault
+        } else {
+            parsed
+        }
+        val entries = if (initialValues.isEmpty()) {
+            listOf(newListEntry())
+        } else {
+            initialValues.map(::newListEntry)
+        }
+        val defaultEntryId = existingDefault?.let { target ->
+            entries.firstOrNull { it.value == target }?.id
+        }
+        return entries to defaultEntryId
     }
 
     fun onTitleChanged(value: String) {
@@ -101,16 +157,63 @@ internal class AttributeEditViewModel @AssistedInject constructor(
     }
 
     fun onTypeSelected(type: AttributeType) {
-        _uiState.update {
-            it.copy(
+        _uiState.update { current ->
+            val ensuredEntries = if (type == AttributeType.LIST && current.listEntries.isEmpty()) {
+                listOf(newListEntry())
+            } else {
+                current.listEntries
+            }
+            current.copy(
                 type = type,
+                listEntries = ensuredEntries,
                 showCheckboxLabelsError = false,
             )
         }
     }
 
-    fun onListValuesTextChanged(value: String) {
-        _uiState.update { it.copy(listValuesText = value) }
+    fun onListEntryValueChanged(entryId: Long, value: String) {
+        val cleaned = value.replace(AttributeValueCodec.VALUE_DELIMITER.toString(), "")
+        _uiState.update { current ->
+            current.copy(
+                listEntries = current.listEntries.map { entry ->
+                    if (entry.id == entryId) entry.copy(value = cleaned) else entry
+                },
+            )
+        }
+    }
+
+    fun onListEntryDefaultToggled(entryId: Long) {
+        _uiState.update { current ->
+            if (current.defaultListEntryId == entryId) {
+                current.copy(defaultListEntryId = null)
+            } else {
+                val target = current.listEntries.firstOrNull { it.id == entryId }
+                if (target != null && target.value.isNotBlank()) {
+                    current.copy(defaultListEntryId = entryId)
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
+    fun onClearDefaultListEntry() {
+        _uiState.update { it.copy(defaultListEntryId = null) }
+    }
+
+    fun onAddListEntry() {
+        _uiState.update { current ->
+            current.copy(listEntries = current.listEntries + newListEntry())
+        }
+    }
+
+    fun onRemoveListEntry(entryId: Long) {
+        _uiState.update { current ->
+            current.copy(
+                listEntries = current.listEntries.filterNot { it.id == entryId },
+                defaultListEntryId = current.defaultListEntryId.takeUnless { it == entryId },
+            )
+        }
     }
 
     fun onCheckboxCheckedLabelChanged(value: String) {
@@ -162,7 +265,9 @@ internal class AttributeEditViewModel @AssistedInject constructor(
         }
 
         val listValues = when (current.type) {
-            AttributeType.LIST -> current.listValuesText
+            AttributeType.LIST -> AttributeValueCodec.encodeListOptions(
+                current.listEntries.map(AttributeListEntryItem::value),
+            )
             AttributeType.CHECKBOX -> AttributeValueCodec.encodeCheckboxLabels(
                 checkedLabel = current.checkboxCheckedLabel,
                 uncheckedLabel = current.checkboxUncheckedLabel,
@@ -174,9 +279,12 @@ internal class AttributeEditViewModel @AssistedInject constructor(
 
         val defaultValue = when (current.type) {
             AttributeType.CHECKBOX -> current.defaultValueChecked.toString()
+            AttributeType.LIST -> current.defaultListEntryId
+                ?.let { id -> current.listEntries.firstOrNull { it.id == id }?.value }
+                ?.let(AttributeValueCodec::sanitizeListOption)
+                ?.takeIf(String::isNotEmpty)
             AttributeType.TEXT,
             AttributeType.NUMBER,
-            AttributeType.LIST,
             -> current.defaultValueText
         }
 

@@ -32,6 +32,23 @@ object AttributeValueCodec {
             ?.joinToString(VALUE_DELIMITER.toString())
 
     /**
+     * Joins trimmed, non-empty list [options] with [VALUE_DELIMITER] (stripping embedded
+     * delimiters), or returns `null` if no non-empty options remain.
+     */
+    fun encodeListOptions(options: List<String>): String? =
+        options
+            .map { sanitizeListOption(it) }
+            .filter(String::isNotEmpty)
+            .takeIf(List<String>::isNotEmpty)
+            ?.joinToString(VALUE_DELIMITER.toString())
+
+    /**
+     * Removes [VALUE_DELIMITER] characters from a single list option and trims whitespace.
+     */
+    fun sanitizeListOption(value: String): String =
+        value.replace(VALUE_DELIMITER.toString(), "").trim()
+
+    /**
      * Splits a checkbox attribute's `listValues` into `(checkedLabel, uncheckedLabel)`.
      */
     fun parseCheckboxLabels(raw: String?): Pair<String, String> {

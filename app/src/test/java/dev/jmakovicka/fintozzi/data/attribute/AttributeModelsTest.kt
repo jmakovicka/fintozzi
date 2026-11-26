@@ -27,6 +27,17 @@ class AttributeModelsTest {
     }
 
     @Test
+    fun encodeListOptionsTrimsStripsDelimitersAndDropsBlankEntries() {
+        assertNull(AttributeValueCodec.encodeListOptions(emptyList()))
+        assertNull(AttributeValueCodec.encodeListOptions(listOf("", "   ", ";")))
+        assertEquals(
+            "Petrol;Diesel;EV",
+            AttributeValueCodec.encodeListOptions(listOf(" Petrol ", "", "Die;sel", "  ", "EV;")),
+        )
+        assertEquals("Cash", AttributeValueCodec.sanitizeListOption("  Ca;sh  "))
+    }
+
+    @Test
     fun checkboxLabelsParseEncodeAndValidatePartialInput() {
         assertEquals("" to "", AttributeValueCodec.parseCheckboxLabels(null))
         assertEquals("Attached" to "Missing", AttributeValueCodec.parseCheckboxLabels(" Attached ; Missing "))
