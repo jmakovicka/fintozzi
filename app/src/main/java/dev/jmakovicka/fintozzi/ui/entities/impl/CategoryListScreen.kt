@@ -152,6 +152,7 @@ internal fun CategoryListScreenContent(
 
     var selectedForSheet by remember { mutableStateOf<CategoryHierarchyNode?>(null) }
     var pendingDelete by remember { mutableStateOf<CategoryHierarchyNode?>(null) }
+    var pendingSortAll by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -190,7 +191,7 @@ internal fun CategoryListScreenContent(
                     }
                 }
                 if (uiState.allCategories.size >= 2) {
-                    IconButton(onClick = onSortAllByTitle) {
+                    IconButton(onClick = { pendingSortAll = true }) {
                         Icon(
                             imageVector = Icons.Default.SortByAlpha,
                             contentDescription = stringResource(R.string.category_sort_all_by_title),
@@ -342,6 +343,29 @@ internal fun CategoryListScreenContent(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (pendingSortAll) {
+        AlertDialog(
+            onDismissRequest = { pendingSortAll = false },
+            title = { Text(stringResource(R.string.category_sort_all_confirm_title)) },
+            text = { Text(stringResource(R.string.category_sort_all_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingSortAll = false
+                        onSortAllByTitle()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_sort))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSortAll = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

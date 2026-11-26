@@ -280,6 +280,7 @@
     <string name="action_close">Close</string>
     <string name="action_back">Back</string>
     <string name="action_delete">Delete</string>
+    <string name="action_sort">Sort</string>
 
     <!-- Calculator bottom sheet -->
     <string name="calculator_clear">Clear</string>
@@ -711,6 +712,8 @@
     <string name="category_delete_confirm_title">Delete category?</string>
     <string name="category_delete_confirm_message">Delete \"%1$s\"? Transactions using it will become uncategorized.</string>
     <string name="category_delete_confirm_message_with_children">Delete \"%1$s\" and its %2$s? Transactions using them will become uncategorized.</string>
+    <string name="category_sort_all_confirm_title">Sort all categories by title?</string>
+    <string name="category_sort_all_confirm_message">Sort all categories and subcategories alphabetically by title? Custom ordering will be overwritten.</string>
     <string name="category_edit_new_title">New category</string>
     <string name="category_edit_title">Edit category</string>
     <string name="category_edit_save">Save</string>
