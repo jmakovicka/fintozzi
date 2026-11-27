@@ -19,7 +19,7 @@ enum class ExchangeRateProvider(
     ),
 
     /**
-     * Free ECB-backed Frankfurter API (`https://api.frankfurter.dev/v1/...`).
+     * Free central-bank-backed Frankfurter v2 API (`https://api.frankfurter.dev/v2/...`).
      */
     FRANKFURTER(
         storageKey = "frankfurter",

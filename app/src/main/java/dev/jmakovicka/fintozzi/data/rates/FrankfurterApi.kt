@@ -6,34 +6,39 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 @Serializable
-data class FrankfurterRatesResponse(
-    val amount: Double = 1.0,
-    val base: String = "",
+data class FrankfurterRate(
     val date: String = "",
-    val rates: Map<String, Double> = emptyMap(),
+    val base: String = "",
+    val quote: String = "",
+    val rate: Double = 0.0,
 )
 
 /**
- * Retrofit client for the ECB-backed Frankfurter API (`https://api.frankfurter.dev/`).
+ * Retrofit client for the Frankfurter v2 API (`https://api.frankfurter.dev/v2/openapi.json`),
+ * which blends exchange rates published by multiple central banks.
  *
- * Example latest request:
- * `GET v1/latest?base=EUR&symbols=CZK,USD`
+ * Example single-pair latest request:
+ * `GET v2/rate/DOP/CZK`
  *
- * Example historical request:
- * `GET v1/2025-01-15?base=EUR&symbols=CZK`
+ * Example single-pair historical request:
+ * `GET v2/rate/DOP/CZK?date=2025-01-15`
+ *
+ * Example batched latest request:
+ * `GET v2/rates?base=EUR&quotes=CZK,DOP`
  */
 interface FrankfurterApi {
 
-    @GET("v1/latest")
-    suspend fun getLatestRates(
-        @Query("base") base: String,
-        @Query("symbols") symbols: String,
-    ): FrankfurterRatesResponse
+    @GET("v2/rate/{base}/{quote}")
+    suspend fun getRate(
+        @Path("base") base: String,
+        @Path("quote") quote: String,
+        @Query("date") date: String? = null,
+    ): FrankfurterRate
 
-    @GET("v1/{date}")
-    suspend fun getHistoricalRates(
-        @Path("date") dateIso: String,
+    @GET("v2/rates")
+    suspend fun getRates(
         @Query("base") base: String,
-        @Query("symbols") symbols: String,
-    ): FrankfurterRatesResponse
+        @Query("quotes") quotes: String? = null,
+        @Query("date") date: String? = null,
+    ): List<FrankfurterRate>
 }

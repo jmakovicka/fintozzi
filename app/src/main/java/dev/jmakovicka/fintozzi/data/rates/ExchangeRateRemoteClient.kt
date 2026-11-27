@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import retrofit2.HttpException
@@ -184,24 +185,16 @@ class FrankfurterRemoteClient @Inject constructor(
         }
 
         return try {
-            val response = if (date < today) {
-                api.getHistoricalRates(
-                    dateIso = date.toString(),
-                    base = fromCode,
-                    symbols = toCode,
-                )
-            } else {
-                api.getLatestRates(
-                    base = fromCode,
-                    symbols = toCode,
-                )
-            }
-            val effectiveDate = parseResponseDate(response.date, fallback = date)
-            extractTargetRate(response, fromCurrency, toCurrency, toCode, effectiveDate)
+            val response = api.getRate(
+                base = fromCode,
+                quote = toCode,
+                date = if (date < today) date.toString() else null,
+            )
+            extractSingleRate(response, fromCurrency, toCurrency, fromCode, toCode, date)
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            failure(fromCurrency, toCurrency, date, formatError(e, fromCode))
+            failure(fromCurrency, toCurrency, date, formatError(e, fromCode, toCode))
         }
     }
 
@@ -229,30 +222,29 @@ class FrankfurterRemoteClient @Inject constructor(
             }
 
             val validTargets = targets.map { it to normalizeCode(it.name) }
-            val querySymbols = validTargets
+            val queryQuotes = validTargets
                 .map { it.second }
                 .filter { it.isNotEmpty() }
                 .distinct()
                 .joinToString(",")
 
-            if (querySymbols.isEmpty()) {
+            if (queryQuotes.isEmpty()) {
                 targets.forEach { target ->
                     results += failure(from, target, today, "Invalid currency code")
                 }
                 continue
             }
 
-            // Try a single batched call (symbols=CZK,USD); if any target is unsupported and the
-            // API returns an HTTP error (e.g. 404), fall back to per-pair calls so valid pairs
-            // still succeed.
+            // Try a single batched call (quotes=CZK,DOP); if any target is unsupported and the
+            // API returns an HTTP error (e.g. 422 or 404), fall back to per-pair calls so valid
+            // pairs still succeed.
             try {
-                val response = api.getLatestRates(base = fromCode, symbols = querySymbols)
-                val effectiveDate = parseResponseDate(response.date, fallback = today)
+                val rates = api.getRates(base = fromCode, quotes = queryQuotes)
                 for ((target, targetCode) in validTargets) {
                     if (targetCode.isEmpty()) {
-                        results += failure(from, target, effectiveDate, "Invalid currency code")
+                        results += failure(from, target, today, "Invalid currency code")
                     } else {
-                        results += extractTargetRate(response, from, target, targetCode, effectiveDate)
+                        results += extractTargetRate(rates, from, target, fromCode, targetCode, today)
                     }
                 }
             } catch (ce: CancellationException) {
@@ -262,9 +254,9 @@ class FrankfurterRemoteClient @Inject constructor(
                     results += fetchRate(from, target, today, today)
                 }
             } catch (e: Exception) {
-                val message = formatError(e, fromCode)
                 targets.forEach { target ->
-                    results += failure(from, target, today, message)
+                    val targetCode = normalizeCode(target.name)
+                    results += failure(from, target, today, formatError(e, fromCode, targetCode))
                 }
             }
         }
@@ -272,37 +264,95 @@ class FrankfurterRemoteClient @Inject constructor(
         return results
     }
 
-    private fun extractTargetRate(
-        response: FrankfurterRatesResponse,
+    private fun extractSingleRate(
+        rateRecord: FrankfurterRate,
         fromCurrency: Currency,
         toCurrency: Currency,
+        fromCode: String,
         toCode: String,
-        rateDate: LocalDate,
+        fallbackDate: LocalDate,
     ): DownloadedRate {
-        val rate = response.rates[toCode]
-            ?: response.rates.entries.firstOrNull { it.key.equals(toCode, ignoreCase = true) }?.value
-        return if (rate != null && ExchangeRatePairHelper.isValidRate(rate)) {
+        val effectiveDate = parseResponseDate(rateRecord.date, fallback = fallbackDate)
+        return if (ExchangeRatePairHelper.isValidRate(rateRecord.rate)) {
             DownloadedRate(
                 fromCurrency = fromCurrency,
                 toCurrency = toCurrency,
-                rateDate = rateDate,
-                rate = rate,
+                rateDate = effectiveDate,
+                rate = rateRecord.rate,
             )
         } else {
-            failure(fromCurrency, toCurrency, rateDate, "Currency $toCode is not supported")
+            failure(fromCurrency, toCurrency, effectiveDate, "No rate available for $fromCode/$toCode")
         }
+    }
+
+    private fun extractTargetRate(
+        rates: List<FrankfurterRate>,
+        fromCurrency: Currency,
+        toCurrency: Currency,
+        fromCode: String,
+        toCode: String,
+        fallbackDate: LocalDate,
+    ): DownloadedRate {
+        val matching = rates.firstOrNull {
+            it.quote.equals(toCode, ignoreCase = true) &&
+                (it.base.isEmpty() || it.base.equals(fromCode, ignoreCase = true))
+        }
+        return matching?.let {
+            extractSingleRate(it, fromCurrency, toCurrency, fromCode, toCode, fallbackDate)
+        } ?: failure(fromCurrency, toCurrency, fallbackDate, "No rate available for $fromCode/$toCode")
     }
 
     private fun parseResponseDate(raw: String, fallback: LocalDate): LocalDate =
         runCatching { LocalDate.parse(raw.trim()) }.getOrDefault(fallback)
 
-    private fun formatError(e: Exception, baseCode: String): String = when (e) {
-        is HttpException -> if (e.code() == 404) {
-            "Currency $baseCode is not supported"
-        } else {
-            "HTTP ${e.code()}"
+    private fun formatError(
+        e: Exception,
+        fromCode: String,
+        toCode: String,
+    ): String = when (e) {
+        is HttpException -> {
+            val apiMessage = extractApiErrorMessage(e)
+            when {
+                apiMessage != null -> formatApiMessage(apiMessage, e.code(), fromCode, toCode)
+                e.code() == 404 -> "No rate available for $fromCode/$toCode"
+                else -> "HTTP ${e.code()}"
+            }
         }
         else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
+    }
+
+    private fun extractApiErrorMessage(e: HttpException): String? {
+        val rawBody = runCatching { e.response()?.errorBody()?.string()?.trim() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+        val jsonMessage = runCatching {
+            val obj = Json.parseToJsonElement(rawBody) as? JsonObject
+            (obj?.get("message") as? JsonPrimitive)?.content?.trim()
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return jsonMessage ?: rawBody.takeIf { it.length <= 120 && !it.startsWith("<") }
+    }
+
+    private fun formatApiMessage(
+        apiMessage: String,
+        httpCode: Int,
+        fromCode: String,
+        toCode: String,
+    ): String {
+        if (apiMessage.startsWith("invalid currency:", ignoreCase = true)) {
+            val codes = apiMessage.substringAfter(':').trim()
+            if (codes.isNotEmpty()) {
+                return if (',' !in codes) {
+                    "Currency $codes is not supported"
+                } else {
+                    "Currencies $codes are not supported"
+                }
+            }
+        }
+        if (httpCode == 404 && apiMessage.equals("not found", ignoreCase = true)) {
+            return "No rate available for $fromCode/$toCode"
+        }
+        return apiMessage.takeIf { it.length <= 120 } ?: "HTTP $httpCode"
     }
 }
 

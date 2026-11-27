@@ -641,7 +641,7 @@
     <string name="preferences_provider_free_currency_name">FreeCurrency</string>
     <string name="preferences_provider_free_currency_description">freecurrencyrates.com</string>
     <string name="preferences_provider_frankfurter_name">Frankfurter</string>
-    <string name="preferences_provider_frankfurter_description">ECB rates · api.frankfurter.dev</string>
+    <string name="preferences_provider_frankfurter_description">Central bank rates · api.frankfurter.dev</string>
 
     <!-- Attributes list & editor -->
     <string name="attributes_title">Attributes</string>

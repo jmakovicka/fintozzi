@@ -26,7 +26,8 @@ class ExchangeRateRemoteClientTest {
     private val eur = Currency(id = CurrencyId(1L), name = "EUR", title = "Euro", symbol = "€")
     private val czk = Currency(id = CurrencyId(2L), name = "CZK", title = "Czech koruna", symbol = "Kč")
     private val usd = Currency(id = CurrencyId(3L), name = "USD", title = "US dollar", symbol = "$")
-    private val unknown = Currency(id = CurrencyId(4L), name = "XXX", title = "Unknown", symbol = "X")
+    private val dop = Currency(id = CurrencyId(4L), name = "DOP", title = "Dominican peso", symbol = "RD$")
+    private val unknown = Currency(id = CurrencyId(5L), name = "XXX", title = "Unknown", symbol = "X")
 
     private val today = LocalDate(2026, 11, 24)
     private val pastDate = LocalDate(2025, 1, 15)
@@ -239,70 +240,73 @@ class ExchangeRateRemoteClientTest {
 
     @Test
     fun frankfurterFetchRateRoutesLatestVsHistoricalAndUsesResponseDate() = runBlocking {
-        val latestCalls = mutableListOf<Pair<String, String>>()
-        val historicalCalls = mutableListOf<Triple<String, String, String>>()
+        val calls = mutableListOf<Triple<String, String, String?>>()
         val api = object : FrankfurterApi {
-            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
-                latestCalls += base to symbols
-                return FrankfurterRatesResponse(
-                    amount = 1.0,
-                    base = base,
-                    date = "2026-11-23",
-                    rates = mapOf("CZK" to 24.428),
-                )
+            override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
+                calls += Triple(base, quote, date)
+                return when (Triple(base, quote, date)) {
+                    Triple("DOP", "CZK", null) -> FrankfurterRate(
+                        date = "2026-11-23",
+                        base = "DOP",
+                        quote = "CZK",
+                        rate = 0.3674,
+                    )
+                    Triple("DOP", "CZK", "2025-01-15") -> FrankfurterRate(
+                        date = "2025-01-15",
+                        base = "DOP",
+                        quote = "CZK",
+                        rate = 0.39767,
+                    )
+                    else -> error("Unexpected call: $base/$quote date=$date")
+                }
             }
 
-            override suspend fun getHistoricalRates(
-                dateIso: String,
+            override suspend fun getRates(
                 base: String,
-                symbols: String,
-            ): FrankfurterRatesResponse {
-                historicalCalls += Triple(dateIso, base, symbols)
-                return FrankfurterRatesResponse(
-                    amount = 1.0,
-                    base = base,
-                    date = "2025-01-15",
-                    rates = mapOf("CZK" to 25.218),
-                )
-            }
+                quotes: String?,
+                date: String?,
+            ): List<FrankfurterRate> = error("Not expected")
         }
 
         val client = FrankfurterRemoteClient(api)
 
-        val latest = client.fetchRate(eur, czk, date = today, today = today)
+        val latest = client.fetchRate(dop, czk, date = today, today = today)
         assertTrue(latest.isSuccess)
-        assertEquals(24.428, latest.rate!!, 1e-9)
+        assertEquals(0.3674, latest.rate!!, 1e-9)
         assertEquals(LocalDate(2026, 11, 23), latest.rateDate)
 
-        val historical = client.fetchRate(eur, czk, date = pastDate, today = today)
+        val historical = client.fetchRate(dop, czk, date = pastDate, today = today)
         assertTrue(historical.isSuccess)
-        assertEquals(25.218, historical.rate!!, 1e-9)
+        assertEquals(0.39767, historical.rate!!, 1e-9)
         assertEquals(LocalDate(2025, 1, 15), historical.rateDate)
 
-        assertEquals(listOf("EUR" to "CZK"), latestCalls)
-        assertEquals(listOf(Triple("2025-01-15", "EUR", "CZK")), historicalCalls)
+        assertEquals(
+            listOf(
+                Triple("DOP", "CZK", null),
+                Triple("DOP", "CZK", "2025-01-15"),
+            ),
+            calls,
+        )
     }
 
     @Test
-    fun frankfurterFetchRateHandlesHttp404AndOmittedTarget() = runBlocking {
+    fun frankfurterFetchRateHandlesHttp422InvalidCurrencyAndHttp404NotFound() = runBlocking {
         val api = object : FrankfurterApi {
-            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
+            override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
                 if (base == "XXX") {
-                    throw httpException(404, """{"message":"not found"}""")
+                    throw httpException(422, """{"status":422,"message":"invalid currency: XXX"}""")
                 }
-                return FrankfurterRatesResponse(
-                    amount = 1.0,
-                    base = base,
-                    date = "2026-11-24",
-                    rates = emptyMap(),
-                )
+                if (quote == "XXX") {
+                    throw httpException(422, """{"status":422,"message":"invalid currency: XXX"}""")
+                }
+                throw httpException(404, """{"status":404,"message":"not found"}""")
             }
 
-            override suspend fun getHistoricalRates(
-                dateIso: String,
+            override suspend fun getRates(
                 base: String,
-                symbols: String,
-            ): FrankfurterRatesResponse = error("Not expected")
+                quotes: String?,
+                date: String?,
+            ): List<FrankfurterRate> = error("Not expected")
         }
 
         val client = FrankfurterRemoteClient(api)
@@ -314,20 +318,24 @@ class ExchangeRateRemoteClientTest {
         val unsupportedTarget = client.fetchRate(eur, unknown, today, today)
         assertFalse(unsupportedTarget.isSuccess)
         assertEquals("Currency XXX is not supported", unsupportedTarget.errorMessage)
+
+        val unavailablePair = client.fetchRate(dop, czk, pastDate, today)
+        assertFalse(unavailablePair.isSuccess)
+        assertEquals("No rate available for DOP/CZK", unavailablePair.errorMessage)
     }
 
     @Test
     fun frankfurterFetchRateRethrowsCancellationException() {
         val api = object : FrankfurterApi {
-            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
+            override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
                 throw CancellationException("Cancelled")
             }
 
-            override suspend fun getHistoricalRates(
-                dateIso: String,
+            override suspend fun getRates(
                 base: String,
-                symbols: String,
-            ): FrankfurterRatesResponse = error("Not expected")
+                quotes: String?,
+                date: String?,
+            ): List<FrankfurterRate> = error("Not expected")
         }
 
         assertThrows(CancellationException::class.java) {
@@ -338,40 +346,113 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterFetchAllRatesBatchesSymbolsAndMarksOmittedAsUnsupported() = runBlocking {
-        val calls = mutableListOf<Pair<String, String>>()
+    fun frankfurterFetchAllRatesBatchesQuotesAndMarksOmittedAsUnavailable() = runBlocking {
+        val batchCalls = mutableListOf<Pair<String, String?>>()
+        val singleCalls = mutableListOf<Pair<String, String>>()
         val api = object : FrankfurterApi {
-            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
-                calls += base to symbols
+            override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
+                singleCalls += base to quote
+                return FrankfurterRate(
+                    date = "2026-11-24",
+                    base = base,
+                    quote = quote,
+                    rate = 0.3674,
+                )
+            }
+
+            override suspend fun getRates(
+                base: String,
+                quotes: String?,
+                date: String?,
+            ): List<FrankfurterRate> {
+                batchCalls += base to quotes
                 return when (base) {
-                    "EUR" -> FrankfurterRatesResponse(
-                        amount = 1.0,
-                        base = "EUR",
-                        date = "2026-11-24",
-                        rates = mapOf("CZK" to 24.428),
+                    "EUR" -> listOf(
+                        FrankfurterRate(date = "2026-11-24", base = "EUR", quote = "CZK", rate = 24.45),
+                        FrankfurterRate(date = "2026-11-23", base = "EUR", quote = "DOP", rate = 66.55),
                     )
-                    "CZK" -> FrankfurterRatesResponse(
-                        amount = 1.0,
-                        base = "CZK",
-                        date = "2026-11-24",
-                        rates = emptyMap(),
+                    "CZK" -> listOf(
+                        FrankfurterRate(date = "2026-11-24", base = "CZK", quote = "DOP", rate = 2.7218),
                     )
                     else -> error("Unexpected base $base")
                 }
             }
+        }
 
-            override suspend fun getHistoricalRates(
-                dateIso: String,
+        val results = FrankfurterRemoteClient(api).fetchAllRates(listOf(eur, czk, dop, unknown), today)
+        assertEquals(6, results.size)
+
+        // EUR -> CZK
+        assertTrue(results[0].isSuccess)
+        assertEquals(24.45, results[0].rate!!, 1e-9)
+        assertEquals(LocalDate(2026, 11, 24), results[0].rateDate)
+
+        // EUR -> DOP (with its own per-record date)
+        assertTrue(results[1].isSuccess)
+        assertEquals(66.55, results[1].rate!!, 1e-9)
+        assertEquals(LocalDate(2026, 11, 23), results[1].rateDate)
+
+        // EUR -> XXX (omitted from batch response)
+        assertFalse(results[2].isSuccess)
+        assertEquals("No rate available for EUR/XXX", results[2].errorMessage)
+
+        // CZK -> DOP
+        assertTrue(results[3].isSuccess)
+        assertEquals(2.7218, results[3].rate!!, 1e-9)
+
+        // CZK -> XXX (omitted from batch response)
+        assertFalse(results[4].isSuccess)
+        assertEquals("No rate available for CZK/XXX", results[4].errorMessage)
+
+        // DOP -> XXX (single-target call)
+        assertTrue(results[5].isSuccess)
+
+        assertEquals(
+            listOf(
+                "EUR" to "CZK,DOP,XXX",
+                "CZK" to "DOP,XXX",
+            ),
+            batchCalls,
+        )
+        assertEquals(listOf("DOP" to "XXX"), singleCalls)
+    }
+
+    @Test
+    fun frankfurterFetchAllRatesFallsBackPerTargetOnBatchHttp422() = runBlocking {
+        val batchCalls = mutableListOf<Pair<String, String?>>()
+        val singleCalls = mutableListOf<Pair<String, String>>()
+        val api = object : FrankfurterApi {
+            override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
+                singleCalls += base to quote
+                if (quote == "XXX") {
+                    throw httpException(422, """{"status":422,"message":"invalid currency: XXX"}""")
+                }
+                return FrankfurterRate(
+                    date = "2026-11-24",
+                    base = base,
+                    quote = quote,
+                    rate = 24.45,
+                )
+            }
+
+            override suspend fun getRates(
                 base: String,
-                symbols: String,
-            ): FrankfurterRatesResponse = error("Not expected")
+                quotes: String?,
+                date: String?,
+            ): List<FrankfurterRate> {
+                batchCalls += base to quotes
+                if (quotes != null && "XXX" in quotes.split(",")) {
+                    throw httpException(422, """{"status":422,"message":"invalid currency: XXX"}""")
+                }
+                error("Unexpected batch call: $base -> $quotes")
+            }
         }
 
         val results = FrankfurterRemoteClient(api).fetchAllRates(listOf(eur, czk, unknown), today)
         assertEquals(3, results.size)
 
         assertTrue(results[0].isSuccess)
-        assertEquals(24.428, results[0].rate!!, 1e-9)
+        assertEquals(24.45, results[0].rate!!, 1e-9)
 
         assertFalse(results[1].isSuccess)
         assertEquals("Currency XXX is not supported", results[1].errorMessage)
@@ -379,66 +460,38 @@ class ExchangeRateRemoteClientTest {
         assertFalse(results[2].isSuccess)
         assertEquals("Currency XXX is not supported", results[2].errorMessage)
 
-        assertEquals(listOf("EUR" to "CZK,XXX", "CZK" to "XXX"), calls)
-    }
-
-    @Test
-    fun frankfurterFetchAllRatesFallsBackPerTargetOnBatchHttp404() = runBlocking {
-        val calls = mutableListOf<Pair<String, String>>()
-        val api = object : FrankfurterApi {
-            override suspend fun getLatestRates(base: String, symbols: String): FrankfurterRatesResponse {
-                calls += base to symbols
-                if ("XXX" in symbols.split(",")) {
-                    throw httpException(404, """{"message":"not found"}""")
-                }
-                return FrankfurterRatesResponse(
-                    amount = 1.0,
-                    base = base,
-                    date = "2026-11-24",
-                    rates = mapOf("CZK" to 24.428),
-                )
-            }
-
-            override suspend fun getHistoricalRates(
-                dateIso: String,
-                base: String,
-                symbols: String,
-            ): FrankfurterRatesResponse = error("Not expected")
-        }
-
-        val results = FrankfurterRemoteClient(api).fetchAllRates(listOf(eur, czk, unknown), today)
-        assertEquals(3, results.size)
-
-        assertTrue(results[0].isSuccess)
-        assertEquals(24.428, results[0].rate!!, 1e-9)
-
-        assertFalse(results[1].isSuccess)
-        assertFalse(results[2].isSuccess)
-
+        assertEquals(listOf("EUR" to "CZK,XXX"), batchCalls)
         assertEquals(
             listOf(
-                "EUR" to "CZK,XXX",
                 "EUR" to "CZK",
                 "EUR" to "XXX",
                 "CZK" to "XXX",
             ),
-            calls,
+            singleCalls,
         )
     }
 
     @Test
-    fun frankfurterResponseDeserializesLiveApiPayload() {
+    fun frankfurterV2ResponsesDeserializeLiveApiPayloads() {
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true
         }
-        val payload = """{"amount":1.0,"base":"EUR","date":"2026-11-24","rates":{"CZK":24.428,"USD":1.0963}}"""
-        val decoded = json.decodeFromString<FrankfurterRatesResponse>(payload)
-        assertEquals(1.0, decoded.amount, 0.0)
-        assertEquals("EUR", decoded.base)
-        assertEquals("2026-11-24", decoded.date)
-        assertEquals(24.428, decoded.rates["CZK"]!!, 0.0)
-        assertEquals(1.0963, decoded.rates["USD"]!!, 0.0)
+        val singlePayload = """{"date":"2026-11-27","base":"DOP","quote":"CZK","rate":0.3674}"""
+        val single = json.decodeFromString<FrankfurterRate>(singlePayload)
+        assertEquals("2026-11-27", single.date)
+        assertEquals("DOP", single.base)
+        assertEquals("CZK", single.quote)
+        assertEquals(0.3674, single.rate, 0.0)
+
+        val listPayload =
+            """[{"date":"2026-11-27","base":"EUR","quote":"CZK","rate":24.45},{"date":"2026-11-27","base":"EUR","quote":"DOP","rate":66.55}]"""
+        val list = json.decodeFromString<List<FrankfurterRate>>(listPayload)
+        assertEquals(2, list.size)
+        assertEquals("CZK", list[0].quote)
+        assertEquals(24.45, list[0].rate, 0.0)
+        assertEquals("DOP", list[1].quote)
+        assertEquals(66.55, list[1].rate, 0.0)
     }
 
     // endregion
