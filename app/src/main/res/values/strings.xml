@@ -1128,7 +1128,8 @@
     <string name="about_tab_about">About</string>
     <string name="about_tab_license">License</string>
     <string name="about_version_format">Version %1$s</string>
-    <string name="about_description">A modern Android personal finance tracker rewritten from Financisto, supporting accounts, transfers, split transactions, multi-currency exchange rates, budgets, reports, scheduled transactions, CSV import and export, and database backup and restore.</string>
+    <string name="about_tagline">Financisto, rewritten for the next decade.</string>
+    <string name="about_description">A local-first personal finance tracker for Android inspired by Financisto, keeping its multi-currency bookkeeping depth and no-cloud ownership—rebuilt from scratch for modern Android.\n\nTrack accounts, transfers, split transactions, budgets, and cash-flow forecasts. Explore net worth and spending reports, automate scheduled entries and local backups, and restore Financisto .backup files or import/export CSV.\n\nAll data stays on your device with zero telemetry; network access is used only to fetch exchange rates.</string>
     <string name="about_author_label">Author</string>
     <string name="about_author_name">Jindřich Makovička</string>
     <string name="about_source_code_label">Source code</string>
