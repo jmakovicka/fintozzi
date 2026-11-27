@@ -19,6 +19,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -186,5 +187,51 @@ class PayeeRepositoryTest {
 
         // Running cleanup again with no orphans remaining deletes nothing
         assertEquals(0, payeeRepository.deleteOrphanPayees())
+    }
+
+    @Test
+    fun getMostRecentlyUsedActiveOrdersByLatestRegularTransactionAndRespectsLimit() = runBlocking {
+        val t2 = Instant.fromEpochMilliseconds(1_700_000_120_000L)
+        val t3 = Instant.fromEpochMilliseconds(1_700_000_180_000L)
+
+        val olderId = payeeRepository.createPayee(title = "Older Store", isActive = true, now = t0)
+        val newestId = payeeRepository.createPayee(title = "IKEA", isActive = true, now = t0)
+        val inactiveId = payeeRepository.createPayee(title = "Closed Shop", isActive = false, now = t0)
+        val unusedId = payeeRepository.createPayee(title = "Unused Active", isActive = true, now = t1)
+        val templateOnlyId = payeeRepository.createPayee(title = "Template Payee", isActive = true, now = t0)
+
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "CZK", title = "Czech Koruna", symbol = "Kč")))
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Card", creationDatetime = t0, currencyId = currencyId),
+            ),
+        )
+
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = olderId, fromAmount = -500L, datetime = t1),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = newestId, fromAmount = -165400L, datetime = t2),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = inactiveId, fromAmount = -900L, datetime = t3),
+        )
+        // Template transactions must not elevate recency over regular transactions
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = templateOnlyId,
+                fromAmount = -300L,
+                datetime = t3,
+                type = TransactionType.TEMPLATE,
+                templateName = "Monthly",
+            ),
+        )
+
+        val top2 = payeeDao.getMostRecentlyUsedActive(limit = 2)
+        assertEquals(listOf(newestId, olderId), top2.map { it.id })
+
+        val allActive = payeeDao.getMostRecentlyUsedActive(limit = 10)
+        assertEquals(listOf(newestId, olderId, unusedId, templateOnlyId), allActive.map { it.id })
     }
 }

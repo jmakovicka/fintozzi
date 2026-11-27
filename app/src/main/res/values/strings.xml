@@ -201,6 +201,17 @@
     <string name="transaction_edit_dialog_cancel">Cancel</string>
     <string name="transaction_edit_category_type_expense">Expense</string>
     <string name="transaction_edit_category_type_income">Income</string>
+    <string name="transaction_edit_scan_receipt">Scan receipt or invoice</string>
+    <string name="transaction_edit_scan_receipt_downloading">Downloading on-device AI model…</string>
+    <string name="transaction_edit_scan_receipt_recognizing">Reading text from receipt…</string>
+    <string name="transaction_edit_scan_receipt_extracting">Extracting transaction details…</string>
+    <string name="transaction_edit_scan_receipt_filled">Receipt details filled — review before saving</string>
+    <string name="transaction_edit_scan_receipt_no_fields">Could not identify transaction details from receipt</string>
+    <string name="transaction_edit_scan_receipt_no_text">No readable text found in the scanned image</string>
+    <string name="transaction_edit_scan_receipt_model_unavailable">On-device AI model is unavailable on this device</string>
+    <string name="transaction_edit_scan_receipt_download_failed">Failed to download on-device AI model</string>
+    <string name="transaction_edit_scan_receipt_failed">Failed to scan receipt</string>
+    <string name="transaction_edit_scan_receipt_launch_failed">Could not open document scanner</string>
 
     <!-- Blotter filter -->
     <string name="blotter_filter_title">Filter</string>

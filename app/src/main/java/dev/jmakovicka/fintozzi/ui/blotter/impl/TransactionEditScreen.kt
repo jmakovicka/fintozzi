@@ -1,9 +1,13 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,9 +41,13 @@ import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -91,6 +99,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptScanStage
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
@@ -153,6 +162,51 @@ internal fun TransactionEditScreen(
         },
     )
 
+    val documentScanner = remember {
+        lazy(LazyThreadSafetyMode.NONE) {
+            val options = GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(true)
+                .setPageLimit(1)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE_WITH_FILTER)
+                .build()
+            GmsDocumentScanning.getClient(options)
+        }
+    }
+
+    val documentScannerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+        onResult = { activityResult ->
+            if (activityResult.resultCode == Activity.RESULT_OK) {
+                val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
+                val pageUri = scanResult?.pages?.firstOrNull()?.imageUri
+                if (pageUri != null) {
+                    viewModel.onReceiptImageCaptured(pageUri)
+                }
+            }
+        },
+    )
+
+    fun launchReceiptScanner() {
+        val activity = context.findActivity()
+        if (activity == null) {
+            viewModel.onReceiptScannerLaunchFailed()
+            return
+        }
+        val scanner = runCatching { documentScanner.value }.getOrNull()
+        if (scanner == null) {
+            viewModel.onReceiptScannerLaunchFailed()
+            return
+        }
+        scanner.getStartScanIntent(activity)
+            .addOnSuccessListener { intentSender ->
+                documentScannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            }
+            .addOnFailureListener {
+                viewModel.onReceiptScannerLaunchFailed()
+            }
+    }
+
     fun requestNotificationPermissionIfNeeded(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val granted = ContextCompat.checkSelfPermission(
@@ -171,6 +225,7 @@ internal fun TransactionEditScreen(
             uiState.isLoading ||
             uiState.isSaving ||
             uiState.isDeleting ||
+            uiState.isScanningReceipt ||
             uiState.isSaved ||
             uiState.isDeleted
         ) {
@@ -206,6 +261,21 @@ internal fun TransactionEditScreen(
         }
     }
 
+    LaunchedEffect(uiState.receiptScanFeedback) {
+        val feedback = uiState.receiptScanFeedback ?: return@LaunchedEffect
+        val messageRes = when (feedback) {
+            ReceiptScanFeedback.FILLED -> R.string.transaction_edit_scan_receipt_filled
+            ReceiptScanFeedback.NO_FIELDS_FOUND -> R.string.transaction_edit_scan_receipt_no_fields
+            ReceiptScanFeedback.NO_TEXT_FOUND -> R.string.transaction_edit_scan_receipt_no_text
+            ReceiptScanFeedback.MODEL_UNAVAILABLE -> R.string.transaction_edit_scan_receipt_model_unavailable
+            ReceiptScanFeedback.MODEL_DOWNLOAD_FAILED -> R.string.transaction_edit_scan_receipt_download_failed
+            ReceiptScanFeedback.SCAN_FAILED -> R.string.transaction_edit_scan_receipt_failed
+            ReceiptScanFeedback.SCANNER_LAUNCH_FAILED -> R.string.transaction_edit_scan_receipt_launch_failed
+        }
+        viewModel.consumeReceiptScanFeedback()
+        snackbarHostState.showSnackbar(message = resources.getString(messageRes))
+    }
+
     TransactionEditScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -213,6 +283,8 @@ internal fun TransactionEditScreen(
         onSaveClick = { saveWithOptionalNotificationPrompt(saveAndNew = false) },
         onSaveAndNewClick = { saveWithOptionalNotificationPrompt(saveAndNew = true) },
         onDeleteClick = viewModel::deleteTemplate,
+        onScanReceiptClick = ::launchReceiptScanner,
+        onCancelReceiptScan = viewModel::cancelReceiptScan,
         onModeSelected = viewModel::onModeSelected,
         onStatusSelected = viewModel::onStatusSelected,
         onDatetimeChanged = viewModel::onDatetimeChanged,
@@ -258,6 +330,12 @@ internal fun TransactionEditScreen(
     )
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionEditScreenContent(
@@ -267,6 +345,8 @@ internal fun TransactionEditScreenContent(
     onSaveClick: () -> Unit,
     onSaveAndNewClick: () -> Unit,
     onDeleteClick: () -> Unit = {},
+    onScanReceiptClick: () -> Unit = {},
+    onCancelReceiptScan: () -> Unit = {},
     onModeSelected: (TransactionEditorMode) -> Unit,
     onStatusSelected: (TransactionStatus) -> Unit,
     onDatetimeChanged: (Instant) -> Unit,
@@ -335,7 +415,11 @@ internal fun TransactionEditScreenContent(
         uiState.isEditMode -> R.string.transaction_edit_title
         else -> R.string.transaction_edit_new_transaction_title
     }
-    val actionsEnabled = !uiState.isLoading && !uiState.isSaving && !uiState.isDeleting && !uiState.transactionNotFound
+    val actionsEnabled = !uiState.isLoading &&
+        !uiState.isSaving &&
+        !uiState.isDeleting &&
+        !uiState.isScanningReceipt &&
+        !uiState.transactionNotFound
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -359,6 +443,17 @@ internal fun TransactionEditScreenContent(
                     }
                 },
                 actions = {
+                    if (uiState.canScanReceipt) {
+                        IconButton(
+                            onClick = onScanReceiptClick,
+                            enabled = actionsEnabled,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = stringResource(R.string.transaction_edit_scan_receipt),
+                            )
+                        }
+                    }
                     if (uiState.canDeleteInEditor && !uiState.isLoading && !uiState.transactionNotFound) {
                         IconButton(
                             onClick = { showDeleteConfirm = true },
@@ -867,6 +962,32 @@ internal fun TransactionEditScreenContent(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
                     Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    uiState.receiptScanStage?.let { stage ->
+        val progressMessageRes = when (stage) {
+            ReceiptScanStage.DOWNLOADING_MODEL -> R.string.transaction_edit_scan_receipt_downloading
+            ReceiptScanStage.RECOGNIZING_TEXT -> R.string.transaction_edit_scan_receipt_recognizing
+            ReceiptScanStage.EXTRACTING_DETAILS -> R.string.transaction_edit_scan_receipt_extracting
+        }
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = onCancelReceiptScan) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(text = stringResource(progressMessageRes))
                 }
             },
         )

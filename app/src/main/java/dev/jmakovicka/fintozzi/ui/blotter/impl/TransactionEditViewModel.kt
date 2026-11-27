@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -10,6 +11,13 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptAutofillMapper
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptExtractionOutcome
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptPromptBuilder
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptScanStage
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptScannerAvailability
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptScannerSession
+import dev.jmakovicka.fintozzi.data.receipt.ReceiptScannerSessionFactory
 import dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
@@ -47,14 +55,17 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -111,6 +122,16 @@ internal data class PreservedScheduledFields(
     val notificationOptions: String? = null,
     val lastRecurrence: Long? = null,
 )
+
+internal enum class ReceiptScanFeedback {
+    FILLED,
+    NO_FIELDS_FOUND,
+    NO_TEXT_FOUND,
+    MODEL_UNAVAILABLE,
+    MODEL_DOWNLOAD_FAILED,
+    SCAN_FAILED,
+    SCANNER_LAUNCH_FAILED,
+}
 
 internal data class TransactionEditUiState(
     val isEditMode: Boolean = false,
@@ -171,7 +192,23 @@ internal data class TransactionEditUiState(
     val secondaryAmountError: Boolean = false,
     val splitsEmptyError: Boolean = false,
     val unsplitAmountError: Boolean = false,
+    // Receipt scanning (ML Kit Text Recognition + Gemini Nano V3+)
+    val isReceiptScanSupported: Boolean = false,
+    val receiptScanStage: ReceiptScanStage? = null,
+    val receiptScanFeedback: ReceiptScanFeedback? = null,
 ) {
+    val isScanningReceipt: Boolean
+        get() = receiptScanStage != null
+
+    val canScanReceipt: Boolean
+        get() = isReceiptScanSupported &&
+            !isLoading &&
+            !transactionNotFound &&
+            !isUpdateBalanceMode &&
+            !isTemplate &&
+            !isScheduled &&
+            mode == TransactionEditorMode.TRANSACTION
+
     val isTemplate: Boolean
         get() = transactionType == TransactionType.TEMPLATE
 
@@ -562,6 +599,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     private val projectDao: ProjectDao,
     private val attributeDao: AttributeDao,
     private val categoryAttributeDao: CategoryAttributeDao,
+    receiptScannerSessionFactory: ReceiptScannerSessionFactory,
     @Assisted("transactionId") private val editingTransactionId: Long?,
     @Assisted private val initialMode: TransactionEditorMode,
     @Assisted private val initialType: TransactionType,
@@ -580,6 +618,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         ): TransactionEditViewModel
     }
 
+    private val receiptScannerSession: ReceiptScannerSession = receiptScannerSessionFactory.create()
+    private var receiptScanJob: Job? = null
     private var nextLocalSplitId: Long = -1L
 
     private val effectiveUpdateBalanceMode: Boolean = editingTransactionId == null && isUpdateBalanceMode
@@ -597,6 +637,232 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             loadInitialData()
+        }
+        viewModelScope.launch {
+            checkReceiptScanAvailability()
+        }
+    }
+
+    override fun onCleared() {
+        receiptScanJob?.cancel()
+        receiptScannerSession.close()
+    }
+
+    private suspend fun checkReceiptScanAvailability() {
+        val availability = receiptScannerSession.checkAvailability()
+        _uiState.update {
+            it.copy(isReceiptScanSupported = availability != ReceiptScannerAvailability.UNSUPPORTED)
+        }
+    }
+
+    fun onReceiptScannerLaunchFailed() {
+        _uiState.update { it.copy(receiptScanFeedback = ReceiptScanFeedback.SCANNER_LAUNCH_FAILED) }
+    }
+
+    fun consumeReceiptScanFeedback() {
+        _uiState.update { it.copy(receiptScanFeedback = null) }
+    }
+
+    fun cancelReceiptScan() {
+        receiptScanJob?.cancel()
+        receiptScanJob = null
+        _uiState.update { it.copy(receiptScanStage = null) }
+    }
+
+    fun onReceiptImageCaptured(imageUri: Uri) {
+        val snapshot = _uiState.value
+        if (!snapshot.canScanReceipt || snapshot.isScanningReceipt || snapshot.isSaving || snapshot.isDeleting) {
+            return
+        }
+
+        receiptScanJob?.cancel()
+        receiptScanJob = viewModelScope.launch {
+            try {
+                _uiState.update {
+                    it.copy(
+                        receiptScanStage = ReceiptScanStage.RECOGNIZING_TEXT,
+                        receiptScanFeedback = null,
+                    )
+                }
+
+                val recentPayees = payeeDao.getMostRecentlyUsedActive(
+                    limit = ReceiptPromptBuilder.DEFAULT_RECENT_PAYEES_LIMIT,
+                )
+                val timeZone = TimeZone.currentSystemDefault()
+                val today = Clock.System.now().toLocalDateTime(timeZone).date
+                val currentState = _uiState.value
+                val promptContext = ReceiptAutofillMapper.buildPromptContext(
+                    categories = currentState.categories,
+                    recentPayees = recentPayees,
+                    currencies = currentState.currencies,
+                    today = today,
+                )
+
+                val outcome = receiptScannerSession.scanAndExtract(
+                    imageUri = imageUri,
+                    context = promptContext,
+                    onStageChanged = { stage ->
+                        _uiState.update { it.copy(receiptScanStage = stage) }
+                    },
+                )
+
+                when (outcome) {
+                    is ReceiptExtractionOutcome.Success -> {
+                        val latestState = _uiState.value
+                        val autofill = ReceiptAutofillMapper.map(
+                            extracted = outcome.data,
+                            categories = latestState.categories,
+                            allActivePayees = latestState.payees.filter { it.isActive },
+                            recentPayees = recentPayees,
+                            currencies = latestState.currencies,
+                            fromAccountCurrency = latestState.fromAccountCurrency,
+                            fallbackDatetime = latestState.datetime,
+                            timeZone = timeZone,
+                        )
+                        if (!autofill.hasAnyField) {
+                            _uiState.update {
+                                it.copy(
+                                    receiptScanStage = null,
+                                    receiptScanFeedback = ReceiptScanFeedback.NO_FIELDS_FOUND,
+                                )
+                            }
+                            return@launch
+                        }
+
+                        var shouldFetchRate = false
+                        _uiState.update { state ->
+                            val nextDatetime = if (state.isDateTimeEnabled && autofill.datetime != null) {
+                                autofill.datetime
+                            } else {
+                                state.datetime
+                            }
+                            val nextPayeeId = autofill.payeeId ?: state.payeeId
+                            val nextCategoryId = if (!state.isSplitMode && autofill.categoryId != null) {
+                                autofill.categoryId
+                            } else {
+                                state.categoryId
+                            }
+                            val nextAttrs = if (!state.isSplitMode && autofill.categoryId != null) {
+                                initializeAttributeValues(
+                                    categoryId = nextCategoryId,
+                                    existingValues = state.attributeValues,
+                                    categories = state.categories,
+                                    categoryAttributes = state.categoryAttributes,
+                                    attributes = state.attributes,
+                                )
+                            } else {
+                                state.attributeValues
+                            }
+
+                            var nextOriginalCurrencyId = state.originalCurrencyId
+                            var nextSecondaryText = state.secondaryAmountText
+                            var nextRateText = state.rateText
+                            if (autofill.currencyMatched) {
+                                val targetOrigCurrency = autofill.originalCurrencyId
+                                if (targetOrigCurrency != state.originalCurrencyId) {
+                                    nextOriginalCurrencyId = targetOrigCurrency
+                                    nextSecondaryText = ""
+                                    nextRateText = ""
+                                }
+                                if (targetOrigCurrency != null) {
+                                    shouldFetchRate = true
+                                }
+                            }
+
+                            val nextPrimaryText = autofill.primaryAmountText ?: state.primaryAmountText
+                            val nextIsExpense = autofill.isExpense ?: state.isExpense
+                            val nextNote = autofill.note ?: state.note
+
+                            if (nextOriginalCurrencyId != null && nextPrimaryText.isNotBlank()) {
+                                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(nextPrimaryText)
+                                    ?.takeIf { it > 0L }
+                                val parsedRate = ExchangeRateMath.parseRate(nextRateText)
+                                if (parsedPrimary != null && parsedRate != null) {
+                                    val computed = ExchangeRateMath.calculateTargetAmount(
+                                        fromAmount = parsedPrimary,
+                                        rate = parsedRate,
+                                        targetSign = 1,
+                                    )
+                                    nextSecondaryText = MoneyFormatter.formatEditableAmount(
+                                        computed,
+                                        state.fromAccountCurrency,
+                                    )
+                                } else {
+                                    shouldFetchRate = true
+                                }
+                            }
+
+                            state.copy(
+                                datetime = nextDatetime,
+                                payeeId = nextPayeeId,
+                                categoryId = nextCategoryId,
+                                attributeValues = nextAttrs,
+                                originalCurrencyId = nextOriginalCurrencyId,
+                                primaryAmountText = nextPrimaryText,
+                                isExpense = nextIsExpense,
+                                secondaryAmountText = nextSecondaryText,
+                                rateText = nextRateText,
+                                note = nextNote,
+                                primaryAmountError = if (autofill.primaryAmountText != null) {
+                                    false
+                                } else {
+                                    state.primaryAmountError
+                                },
+                                secondaryAmountError = false,
+                                unsplitAmountError = false,
+                                receiptScanStage = null,
+                                receiptScanFeedback = ReceiptScanFeedback.FILLED,
+                            )
+                        }
+                        if (shouldFetchRate) {
+                            maybeFetchExchangeRateForMain()
+                        }
+                    }
+                    ReceiptExtractionOutcome.NoTextRecognized -> {
+                        _uiState.update {
+                            it.copy(
+                                receiptScanStage = null,
+                                receiptScanFeedback = ReceiptScanFeedback.NO_TEXT_FOUND,
+                            )
+                        }
+                    }
+                    ReceiptExtractionOutcome.ModelUnavailable -> {
+                        _uiState.update {
+                            it.copy(
+                                isReceiptScanSupported = false,
+                                receiptScanStage = null,
+                                receiptScanFeedback = ReceiptScanFeedback.MODEL_UNAVAILABLE,
+                            )
+                        }
+                    }
+                    ReceiptExtractionOutcome.ModelDownloadFailed -> {
+                        _uiState.update {
+                            it.copy(
+                                receiptScanStage = null,
+                                receiptScanFeedback = ReceiptScanFeedback.MODEL_DOWNLOAD_FAILED,
+                            )
+                        }
+                    }
+                    is ReceiptExtractionOutcome.ExtractionFailed -> {
+                        _uiState.update {
+                            it.copy(
+                                receiptScanStage = null,
+                                receiptScanFeedback = ReceiptScanFeedback.SCAN_FAILED,
+                            )
+                        }
+                    }
+                }
+            } catch (ce: CancellationException) {
+                _uiState.update { it.copy(receiptScanStage = null) }
+                throw ce
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        receiptScanStage = null,
+                        receiptScanFeedback = ReceiptScanFeedback.SCAN_FAILED,
+                    )
+                }
+            }
         }
     }
 

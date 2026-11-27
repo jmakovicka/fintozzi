@@ -48,6 +48,32 @@ interface PayeeDao {
 
     @Query(
         """
+        SELECT p.*
+        FROM Payee p
+        LEFT JOIN (
+            SELECT payeeId, MAX(datetime) AS lastUsed
+            FROM `Transaction`
+            WHERE payeeId IS NOT NULL AND type = 0
+            GROUP BY payeeId
+        ) recent ON recent.payeeId = p.id
+        WHERE p.id > 0
+          AND p.isActive = 1
+          AND p.title IS NOT NULL
+          AND TRIM(p.title) != ''
+        ORDER BY
+            recent.lastUsed IS NULL ASC,
+            recent.lastUsed DESC,
+            p.updateDatetime IS NULL ASC,
+            p.updateDatetime DESC,
+            p.title COLLATE NOCASE ASC,
+            p.id ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getMostRecentlyUsedActive(limit: Int): List<Payee>
+
+    @Query(
+        """
         UPDATE Payee SET
             title = :title,
             isActive = :isActive,

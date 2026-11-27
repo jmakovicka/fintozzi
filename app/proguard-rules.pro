@@ -19,3 +19,13 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep ML Kit GenAI Structured Output (@Generable) models for deserialization in release builds.
+-keep class dev.jmakovicka.fintozzi.data.receipt.ExtractedReceiptData { *; }
+
+# firebase-components 16.1.0 (pulled in by ML Kit) ships a consumer rule without <init>(),
+# causing R8 full mode to strip the no-arg constructors of ML Kit ComponentRegistrar classes
+# (e.g., CommonComponentRegistrar, TextRegistrar, VisionCommonRegistrar).
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}
