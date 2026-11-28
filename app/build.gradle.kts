@@ -155,6 +155,12 @@ dependencies {
     implementation(libs.play.services.mlkit.text.recognition)
     implementation(libs.play.services.mlkit.document.scanner)
 
+    constraints {
+        implementation(libs.androidx.appcompat) {
+            because("Upgrade transitive appcompat from ML Kit (1.6.1) to drop its SearchView R8 keep rule")
+        }
+    }
+
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 
