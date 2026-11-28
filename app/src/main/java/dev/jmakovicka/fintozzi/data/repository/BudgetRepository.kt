@@ -6,6 +6,7 @@ import dev.jmakovicka.fintozzi.data.budget.BudgetCalculator
 import dev.jmakovicka.fintozzi.data.budget.BudgetComputedItem
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
 import dev.jmakovicka.fintozzi.data.budget.BudgetWithRelations
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
@@ -89,6 +90,7 @@ data class BudgetBlotterTransactionItem(
 data class BudgetBlotterData(
     val computed: BudgetComputedItem,
     val transactions: List<BudgetBlotterTransactionItem>,
+    val categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 )
 
 @Singleton
@@ -170,6 +172,7 @@ class BudgetRepository @Inject constructor(
             val accountsById = workspace.accounts.associateBy { it.id }
             val currenciesById = workspace.currencies.associateBy { it.id }
             val categoriesById = workspace.categories.associateBy { it.id }
+            val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(workspace.categories)
             val projectsById = workspace.projects.associateBy { it.id }
 
             val computed = BudgetCalculator.computeBudget(
@@ -180,6 +183,7 @@ class BudgetRepository @Inject constructor(
                 allCategories = workspace.categories,
                 categoriesById = categoriesById,
                 projectsById = projectsById,
+                categoryDisplayNames = categoryDisplayNames,
             )
 
             val matches = BudgetCalculator.matchTransactions(
@@ -217,6 +221,7 @@ class BudgetRepository @Inject constructor(
             BudgetBlotterData(
                 computed = computed,
                 transactions = items,
+                categoryDisplayNames = categoryDisplayNames,
             )
         }
 

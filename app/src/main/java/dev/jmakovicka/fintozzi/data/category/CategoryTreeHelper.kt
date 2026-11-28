@@ -7,6 +7,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
+import java.util.Locale
 
 enum class CategoryMoveDirection {
     TOP,
@@ -201,6 +202,7 @@ object CategoryTreeHelper {
         } else {
             emptySet()
         }
+        val disambiguatedNames = buildDisambiguatedNames(categories)
         val childrenByParent = groupChildrenByParent(categories)
         val result = ArrayList<CategoryTreeNode>(categories.size)
         val visited = HashSet<CategoryId>(categories.size)
@@ -208,12 +210,105 @@ object CategoryTreeHelper {
         fun visit(parentId: CategoryId?, depth: Int) {
             for (child in childrenByParent[parentId].orEmpty()) {
                 if (child.id in excluded || !visited.add(child.id)) continue
-                result.add(CategoryTreeNode(category = child, depth = depth))
+                result.add(
+                    CategoryTreeNode(
+                        category = child,
+                        depth = depth,
+                        displayTitle = disambiguatedNames[child.id] ?: child.title,
+                    ),
+                )
                 visit(child.id, depth + 1)
             }
         }
 
         visit(parentId = null, depth = 0)
+        return result
+    }
+
+    /**
+     * Computes the shortest disambiguated display label for every category in [categories],
+     * including the minimum number of ancestor titles (joined with [separator], e.g.,
+     * `"Living › Travel"`) needed to distinguish categories that share the same title.
+     *
+     * Categories whose titles are already unique render as their plain title. If two categories
+     * have identical ancestor chains (e.g., duplicate siblings under the same parent), expansion
+     * stops once the root is reached. Cycle-safe.
+     */
+    fun buildDisambiguatedNames(
+        categories: List<Category>,
+        separator: String = " › ",
+    ): Map<CategoryId, String> {
+        if (categories.isEmpty()) return emptyMap()
+
+        val byId = LinkedHashMap<CategoryId, Category>(categories.size)
+        for (category in categories) {
+            byId[category.id] = category
+        }
+
+        val chains = HashMap<CategoryId, List<String>>(byId.size)
+        val normalizedChains = HashMap<CategoryId, List<String>>(byId.size)
+        for ((id, category) in byId) {
+            val segments = ArrayList<String>()
+            val visited = HashSet<CategoryId>()
+            var current: Category? = category
+            while (current != null && visited.add(current.id)) {
+                segments.add(current.title)
+                current = current.parentId?.let { byId[it] }
+            }
+            val rootToLeaf = segments.asReversed()
+            chains[id] = rootToLeaf
+            normalizedChains[id] = rootToLeaf.map { it.trim().lowercase(Locale.ROOT) }
+        }
+
+        val distinctIds = byId.keys.toList()
+        val segmentCounts = HashMap<CategoryId, Int>(distinctIds.size)
+        for (id in distinctIds) {
+            segmentCounts[id] = 1
+        }
+
+        val normalizedSeparator = separator.lowercase(Locale.ROOT)
+        fun collisionKey(id: CategoryId): String {
+            val norm = normalizedChains.getValue(id)
+            val count = segmentCounts.getValue(id)
+            return if (count == 1) {
+                norm.last()
+            } else {
+                norm.subList(norm.size - count, norm.size).joinToString(normalizedSeparator)
+            }
+        }
+
+        while (true) {
+            val groups = HashMap<String, MutableList<CategoryId>>(distinctIds.size)
+            for (id in distinctIds) {
+                val key = collisionKey(id)
+                groups.getOrPut(key) { ArrayList(2) }.add(id)
+            }
+
+            var expandedAny = false
+            for (ids in groups.values) {
+                if (ids.size <= 1) continue
+                for (id in ids) {
+                    val currentCount = segmentCounts.getValue(id)
+                    val maxCount = chains.getValue(id).size
+                    if (currentCount < maxCount) {
+                        segmentCounts[id] = currentCount + 1
+                        expandedAny = true
+                    }
+                }
+            }
+            if (!expandedAny) break
+        }
+
+        val result = LinkedHashMap<CategoryId, String>(distinctIds.size)
+        for (id in distinctIds) {
+            val chain = chains.getValue(id)
+            val count = segmentCounts.getValue(id)
+            result[id] = if (count == 1) {
+                chain.last()
+            } else {
+                chain.subList(chain.size - count, chain.size).joinToString(separator)
+            }
+        }
         return result
     }
 

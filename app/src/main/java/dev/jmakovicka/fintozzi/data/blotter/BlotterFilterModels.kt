@@ -161,6 +161,7 @@ data class BlotterFilterCriteria(
 data class CategoryTreeNode(
     val category: Category,
     val depth: Int,
+    val displayTitle: String = category.title,
 )
 
 object BlotterFilterUtils {
@@ -207,6 +208,7 @@ object BlotterFilterUtils {
         if (categories.isEmpty()) return emptyList()
 
         val byId = categories.associateBy { it.id }
+        val disambiguatedNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
         val comparator = compareBy<Category> { it.type.ordinal }
             .thenBy { it.sortOrder }
             .thenBy { it.title.lowercase() }
@@ -223,7 +225,13 @@ object BlotterFilterUtils {
             val children = childrenByParent[parentId].orEmpty().sortedWith(comparator)
             for (child in children) {
                 if (visited.add(child.id)) {
-                    result.add(CategoryTreeNode(category = child, depth = depth))
+                    result.add(
+                        CategoryTreeNode(
+                            category = child,
+                            depth = depth,
+                            displayTitle = disambiguatedNames[child.id] ?: child.title,
+                        ),
+                    )
                     visit(child.id, depth + 1)
                 }
             }
@@ -235,7 +243,13 @@ object BlotterFilterUtils {
         categories.filter { it.id !in visited }
             .sortedWith(comparator)
             .forEach { orphan ->
-                result.add(CategoryTreeNode(category = orphan, depth = 0))
+                result.add(
+                    CategoryTreeNode(
+                        category = orphan,
+                        depth = 0,
+                        displayTitle = disambiguatedNames[orphan.id] ?: orphan.title,
+                    ),
+                )
             }
 
         return result

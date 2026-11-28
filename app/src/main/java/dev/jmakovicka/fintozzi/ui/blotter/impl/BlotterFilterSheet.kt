@@ -327,7 +327,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
         options.currencies.firstOrNull { it.id == id }?.let { "${it.name} — ${it.title}" }
     }
     val categoriesSummary = formatMultiSelectSummary(
-        options.categories.filter { it.id in draft.categoryIds }.map { it.title },
+        options.categories.filter { it.id in draft.categoryIds }.map { it.displayTitle },
     )
     val payeesSummary = formatMultiSelectSummary(
         options.payees.filter { it.id in draft.payeeIds }.map { it.title },
@@ -794,6 +794,7 @@ private fun CategoryMultiPickerPage(
             items = categories,
             query = query,
             primaryText = { it.title },
+            secondaryText = { option -> option.displayTitle.takeIf { it != option.title } },
         )
     }
 
@@ -862,7 +863,7 @@ private fun CategoryMultiPickerPage(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = option.title,
+                        text = if (isSearching) option.displayTitle else option.title,
                         style = MaterialTheme.typography.bodyLarge,
                         color = if (option.isActive) {
                             MaterialTheme.colorScheme.onSurface

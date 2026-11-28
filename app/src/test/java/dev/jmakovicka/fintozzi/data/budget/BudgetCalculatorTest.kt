@@ -464,4 +464,49 @@ class BudgetCalculatorTest {
         )
         assertEquals(CurrencyTotalsBreakdown.EMPTY, emptyBreakdown)
     }
+
+    @Test
+    fun `computeBudgets disambiguates duplicate subcategory titles`() {
+        val living = Category(id = CategoryId(100), title = "Living", type = CategoryType.EXPENSE)
+        val livingTravel = Category(
+            id = CategoryId(101),
+            title = "Travel",
+            parentId = living.id,
+            type = CategoryType.EXPENSE,
+        )
+        val funRoot = Category(id = CategoryId(102), title = "Fun", type = CategoryType.EXPENSE)
+        val funTravel = Category(
+            id = CategoryId(103),
+            title = "Travel",
+            parentId = funRoot.id,
+            type = CategoryType.EXPENSE,
+        )
+        val budget = BudgetWithRelations(
+            budget = Budget(
+                id = BudgetId(99),
+                title = "Commute",
+                budgetCurrencyId = usd.id,
+                currencyId = usd.id,
+                amount = 200_00L,
+                startDate = novStart,
+                endDate = novEnd,
+            ),
+            categoryIds = setOf(livingTravel.id, groceries.id),
+            projectIds = emptySet(),
+        )
+
+        val computed = BudgetCalculator.computeBudgets(
+            budgets = listOf(budget),
+            transactions = emptyList(),
+            accounts = accounts,
+            currencies = currencies,
+            categories = categories + listOf(living, livingTravel, funRoot, funTravel),
+            projects = projects,
+            period = null,
+            sortOrder = BudgetSortOrder.NAME,
+            today = LocalDate(2026, 11, 15),
+        )
+
+        assertEquals(listOf("Groceries", "Living › Travel"), computed.single().categoryTitles)
+    }
 }

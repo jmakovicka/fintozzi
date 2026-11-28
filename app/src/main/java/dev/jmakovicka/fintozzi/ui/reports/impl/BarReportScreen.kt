@@ -126,7 +126,13 @@ internal fun BarReportScreen(
                     baseFilter = uiState.filter,
                     item = item,
                 )
-                onOpenFilteredBlotter(drillDownFilter, resolvedLabel)
+                val drillDownTitle = if (uiState.kind == BarReportKind.BY_CATEGORY && item.entityId != null) {
+                    filterOptions.categories.firstOrNull { it.id == CategoryId(item.entityId) }?.displayTitle
+                        ?: resolvedLabel
+                } else {
+                    resolvedLabel
+                }
+                onOpenFilteredBlotter(drillDownFilter, drillDownTitle)
             }
         },
         modifier = modifier,

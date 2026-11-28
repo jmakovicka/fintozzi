@@ -249,7 +249,7 @@ internal fun BudgetEditScreenContent(
                     } else {
                         uiState.categoryTree
                             .filter { it.category.id in uiState.selectedCategoryIds }
-                            .map { it.category.title }
+                            .map { it.displayTitle }
                     }
                 }
                 val categoriesDisplayValue = if (selectedCategoryNames.isEmpty()) {

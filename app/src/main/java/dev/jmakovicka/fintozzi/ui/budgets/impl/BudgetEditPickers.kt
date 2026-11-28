@@ -330,6 +330,7 @@ internal fun BudgetCategoryMultiPickerSheet(
                 items = categoryTree,
                 query = query,
                 primaryText = { it.category.title },
+                secondaryText = { node -> node.displayTitle.takeIf { it != node.category.title } },
             )
         }
     }
@@ -444,7 +445,7 @@ internal fun BudgetCategoryMultiPickerSheet(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         ) {
                             Text(
-                                text = node.category.title,
+                                text = if (query.isBlank()) node.category.title else node.displayTitle,
                                 fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

@@ -249,6 +249,12 @@ internal data class TransactionEditUiState(
     val categoriesById: Map<CategoryId, Category>
         get() = categories.associateBy { it.id }
 
+    val categoryDisplayNames: Map<CategoryId, String>
+        get() = categoryTree.associate { it.category.id to it.displayTitle }
+
+    fun categoryDisplayName(categoryId: CategoryId): String? =
+        categoryDisplayNames[categoryId] ?: categoriesById[categoryId]?.title
+
     val fromAccount: Account?
         get() = fromAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
 

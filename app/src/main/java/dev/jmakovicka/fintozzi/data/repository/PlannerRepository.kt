@@ -1,12 +1,15 @@
 package dev.jmakovicka.fintozzi.data.repository
 
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.planner.PlannedTransaction
 import dev.jmakovicka.fintozzi.data.planner.PlannerCalculator
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
 import dev.jmakovicka.fintozzi.data.planner.PlannerWindow
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +24,7 @@ data class PlannerForecast(
     val plannedTransactions: List<PlannedTransaction>,
     val currenciesById: Map<CurrencyId, Currency>,
     val totalsBreakdown: CurrencyTotalsBreakdown,
+    val categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 )
 
 @Singleton
@@ -28,6 +32,7 @@ class PlannerRepository @Inject constructor(
     private val blotterRepository: BlotterRepository,
     private val currencyDao: CurrencyDao,
     private val currencyExchangeRateDao: CurrencyExchangeRateDao,
+    private val categoryDao: CategoryDao,
 ) {
     fun observeForecast(
         period: PlannerPeriod,
@@ -43,8 +48,10 @@ class PlannerRepository @Inject constructor(
             blotterRepository.observeScheduledTransactions(),
             currencyDao.observeAll(),
             currencyExchangeRateDao.observeAll(),
-        ) { regularEntries, scheduledEntries, currencies, _ ->
+            categoryDao.observeAll(),
+        ) { regularEntries, scheduledEntries, currencies, _, categories ->
             val currenciesById = currencies.associateBy { it.id }
+            val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
             val planned = PlannerCalculator.buildPlannedTransactions(
                 regularTransactions = regularEntries,
                 scheduledTransactions = scheduledEntries,
@@ -62,6 +69,7 @@ class PlannerRepository @Inject constructor(
                 plannedTransactions = planned,
                 currenciesById = currenciesById,
                 totalsBreakdown = breakdown,
+                categoryDisplayNames = categoryDisplayNames,
             )
         }
     }

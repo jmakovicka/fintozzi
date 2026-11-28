@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.data.repository.BudgetBlotterTransactionItem
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -75,7 +76,9 @@ internal class BudgetBlotterViewModel @AssistedInject constructor(
                     notFound = false,
                     budget = data.computed.toUiModel(),
                     preselectedAccountId = data.computed.targetAccount?.id,
-                    transactions = data.transactions.map { it.toRowUiModel(currency) },
+                    transactions = data.transactions.map {
+                        it.toRowUiModel(currency, data.categoryDisplayNames)
+                    },
                 )
             }
         }
@@ -89,6 +92,7 @@ internal class BudgetBlotterViewModel @AssistedInject constructor(
 
 private fun BudgetBlotterTransactionItem.toRowUiModel(
     currency: Currency?,
+    categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 ): BudgetBlotterRowUiModel {
     val tx = entry.transaction
     val isTransfer = tx.toAccountId != null
@@ -97,7 +101,8 @@ private fun BudgetBlotterTransactionItem.toRowUiModel(
     } else {
         entry.fromAccount.title
     }
-    val categoryTitle = entry.category?.title?.trim()?.takeIf(String::isNotEmpty)
+    val resolvedCategory = tx.categoryId?.let { categoryDisplayNames[it] } ?: entry.category?.title
+    val categoryTitle = resolvedCategory?.trim()?.takeIf(String::isNotEmpty)
     val payeeTitle = entry.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
     val note = tx.note?.trim()?.takeIf(String::isNotEmpty)
     val projectTitle = entry.projectTitle?.trim()?.takeIf(String::isNotEmpty)

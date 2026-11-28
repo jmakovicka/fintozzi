@@ -1127,7 +1127,7 @@ internal fun ActiveFilterChipRow(
         }
         if (filter.categoryIds.isNotEmpty()) {
             val label = formatMultiSelectSummary(
-                options.categories.filter { it.id in filter.categoryIds }.map { it.title },
+                options.categories.filter { it.id in filter.categoryIds }.map { it.displayTitle },
             ) ?: stringResource(R.string.blotter_filter_categories)
             add(
                 ActiveFilterChipModel(

@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -389,5 +390,75 @@ class BlotterPagingSourceTest {
         assertEquals("Travel Card » Wallet", splitInfo.splits[1].label)
         assertEquals("40.00 €", splitInfo.splits[1].formattedAmount)
         assertEquals(BlotterAmountTone.TRANSFER, splitInfo.splits[1].amountTone)
+    }
+
+    @Test
+    fun `blotter UI mappers prefer disambiguated category names when provided`() {
+        val eur = Currency(id = CurrencyId(1), name = "EUR", title = "Euro", symbol = "€")
+        val currencies = mapOf(eur.id to eur)
+        val timestamp = Instant.fromEpochMilliseconds(1_735_000_000_000L)
+        val livingTravelId = CategoryId(11)
+        val funTravelId = CategoryId(13)
+        val displayNames = mapOf(
+            livingTravelId to "Living › Travel",
+            funTravelId to "Fun › Travel",
+        )
+
+        val commuteEntry = BlotterEntry(
+            transaction = Transaction(
+                id = TransactionId(30),
+                fromAccountId = AccountId(1),
+                fromAmount = -350,
+                categoryId = livingTravelId,
+                datetime = timestamp,
+                status = TransactionStatus.CLEARED,
+                note = "Bus pass",
+            ),
+            fromAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
+            toAccount = null,
+            category = BlotterEntry.Companion.Category("Travel", CategoryId(10), CategoryType.EXPENSE),
+            projectTitle = null,
+            payeeTitle = null,
+            fromAccountBalance = 9_650,
+            toAccountBalance = null,
+        )
+
+        val listUi = commuteEntry.toBlotterListItemUiModel(
+            currencies = currencies,
+            locale = Locale.US,
+            categoryDisplayNames = displayNames,
+        )
+        assertEquals("Living › Travel (Bus pass)", listUi.title)
+
+        val templateUi = commuteEntry.toBlotterTemplateUiModel(
+            currencies = currencies,
+            locale = Locale.US,
+            categoryDisplayNames = displayNames,
+        )
+        assertEquals("Living › Travel (Bus pass)", templateUi.name)
+        assertEquals("Wallet · Living › Travel · Bus pass", templateUi.subtitle)
+
+        val vacationSplit = commuteEntry.copy(
+            transaction = Transaction(
+                id = TransactionId(31),
+                parentId = TransactionId(30),
+                fromAccountId = AccountId(1),
+                fromAmount = -15_000,
+                categoryId = funTravelId,
+                datetime = timestamp,
+            ),
+            category = BlotterEntry.Companion.Category("Travel", CategoryId(12), CategoryType.EXPENSE),
+        )
+        val detailsUi = BlotterTransactionDetails(
+            entry = commuteEntry,
+            splits = listOf(vacationSplit),
+            attributes = emptyList(),
+        ).toTransactionInfoUiModel(
+            currencies = currencies,
+            locale = Locale.US,
+            categoryDisplayNames = displayNames,
+        )
+        assertEquals("Living › Travel", detailsUi.headerTitle)
+        assertEquals("Fun › Travel", detailsUi.splits.single().label)
     }
 }

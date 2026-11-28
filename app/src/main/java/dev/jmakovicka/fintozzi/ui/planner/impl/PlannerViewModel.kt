@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.data.planner.PlannerFilterStore
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
 import dev.jmakovicka.fintozzi.data.repository.PlannerRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -115,7 +116,9 @@ internal class PlannerViewModel @Inject constructor(
                     isLoading = false,
                     period = period,
                     dateRange = forecast.window.dateRange,
-                    items = forecast.plannedTransactions.map { it.toUiModel(forecast.currenciesById) },
+                    items = forecast.plannedTransactions.map {
+                        it.toUiModel(forecast.currenciesById, forecast.categoryDisplayNames)
+                    },
                     total = totalUiModel,
                 )
             }
@@ -134,6 +137,7 @@ internal class PlannerViewModel @Inject constructor(
 
 private fun PlannedTransaction.toUiModel(
     currenciesById: Map<CurrencyId, Currency>,
+    categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 ): PlannerItemUiModel {
     val tx = entry.transaction
     val isTransfer = entry.toAccount != null
@@ -141,12 +145,13 @@ private fun PlannedTransaction.toUiModel(
     val fromCurrency = currenciesById[entry.fromAccount.currencyId]
     val toCurrency = entry.toAccount?.let { currenciesById[it.currencyId] }
     val origCurrency = tx.originalCurrencyId?.let { currenciesById[it] }
+    val resolvedCategoryTitle = tx.categoryId?.let { categoryDisplayNames[it] } ?: entry.category?.title
 
     val title = when {
         isTransfer -> BlotterFormatting.formatTransferTitle(entry.fromAccount.title, entry.toAccount.title)
         isSplit -> BlotterFormatting.formatSplitTitle(payeeTitle = entry.payeeTitle, note = tx.note)
         else -> BlotterFormatting.formatRegularTitle(
-            categoryTitle = entry.category?.title,
+            categoryTitle = resolvedCategoryTitle,
             payeeTitle = entry.payeeTitle,
             note = tx.note,
         )

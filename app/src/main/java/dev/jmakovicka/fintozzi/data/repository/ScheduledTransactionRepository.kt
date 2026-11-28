@@ -3,13 +3,16 @@ package dev.jmakovicka.fintozzi.data.repository
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionCalculator
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -69,6 +72,7 @@ class ScheduledTransactionRepository @Inject constructor(
     private val transactionAttributeDao: TransactionAttributeDao,
     private val blotterDao: BlotterDao,
     private val currencyDao: CurrencyDao,
+    private val categoryDao: CategoryDao,
 ) {
     /**
      * Evaluates all scheduled transactions against [now], posts any due occurrences inside a
@@ -176,6 +180,7 @@ class ScheduledTransactionRepository @Inject constructor(
         }
 
         val currenciesById = currencyDao.getAll().associateBy { it.id }
+        val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categoryDao.getAll())
         val entriesById = normalNotifiableIds
             .chunked(SQLITE_BIND_CHUNK_SIZE)
             .flatMap { chunk -> blotterDao.getBlotterEntriesByIds(chunk) }
@@ -184,7 +189,7 @@ class ScheduledTransactionRepository @Inject constructor(
         val enriched = rawPosted.map { item ->
             if (!item.isRestored && item.notifyEnabled) {
                 val entry = entriesById[item.createdTransactionId]
-                item.copy(summary = entry?.toPostedSummary(currenciesById))
+                item.copy(summary = entry?.toPostedSummary(currenciesById, categoryDisplayNames))
             } else {
                 item
             }
@@ -198,6 +203,7 @@ class ScheduledTransactionRepository @Inject constructor(
 
     private fun BlotterEntry.toPostedSummary(
         currenciesById: Map<CurrencyId, Currency>,
+        categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
     ): ScheduledPostedSummary {
         val tx = transaction
         val isTransfer = toAccount != null
@@ -227,7 +233,7 @@ class ScheduledTransactionRepository @Inject constructor(
             isSplit = isSplit,
             fromAccountTitle = fromAccount.title,
             toAccountTitle = toAccount?.title,
-            categoryTitle = category?.title,
+            categoryTitle = tx.categoryId?.let { categoryDisplayNames[it] } ?: category?.title,
             payeeTitle = payeeTitle,
             note = tx.note?.takeIf(String::isNotBlank),
             formattedAmount = formattedAmount,

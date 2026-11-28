@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
@@ -11,7 +12,9 @@ import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationOptions
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
+import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -105,6 +108,7 @@ internal class ScheduledListViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val currencyDao: CurrencyDao,
+    private val categoryDao: CategoryDao,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -117,14 +121,19 @@ internal class ScheduledListViewModel @Inject constructor(
 
     val uiState: StateFlow<ScheduledListUiState> = combine(
         blotterRepository.observeScheduledTransactions(),
-        currencyDao.observeAll(),
+        combine(currencyDao.observeAll(), categoryDao.observeAll()) { currencies, categories ->
+            currencies to categories
+        },
         searchQuery,
         isSearchVisible,
         combine(selectedDetails, isMutating) { details, mutating -> details to mutating },
-    ) { entries, currencies, query, searchOpen, (details, mutating) ->
+    ) { entries, (currencies, categories), query, searchOpen, (details, mutating) ->
         val currencyMap = currencies.associateBy { it.id }
+        val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
         val now = Clock.System.now()
-        val mapped = entries.map { entry -> entry.toScheduledListItem(currencyMap, now) }
+        val mapped = entries.map { entry ->
+            entry.toScheduledListItem(currencyMap, now, categoryDisplayNames)
+        }
             .sortedWith(
                 compareBy<ScheduledListItemUiModel> { !it.isUpcoming }
                     .thenBy { if (it.isUpcoming) it.nextOccurrence else Instant.DISTANT_FUTURE }
@@ -163,8 +172,9 @@ internal class ScheduledListViewModel @Inject constructor(
             try {
                 val details = blotterRepository.getTransactionDetails(transactionId) ?: return@launch
                 val currencyMap = currencyDao.getAll().associateBy { it.id }
+                val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categoryDao.getAll())
                 val now = Clock.System.now()
-                selectedDetails.value = details.toDetailsUiModel(currencyMap, now)
+                selectedDetails.value = details.toDetailsUiModel(currencyMap, now, categoryDisplayNames)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
@@ -225,6 +235,7 @@ internal class ScheduledListViewModel @Inject constructor(
 private fun BlotterEntry.toScheduledListItem(
     currenciesById: Map<CurrencyId, Currency>,
     now: Instant,
+    categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 ): ScheduledListItemUiModel {
     val tx = transaction
     val isTransfer = toAccount != null
@@ -232,6 +243,7 @@ private fun BlotterEntry.toScheduledListItem(
     val fromCurrency = currenciesById[fromAccount.currencyId]
     val toCurrency = toAccount?.let { currenciesById[it.currencyId] }
     val origCurrency = tx.originalCurrencyId?.let { currenciesById[it] }
+    val resolvedCategoryTitle = tx.categoryId?.let { categoryDisplayNames[it] } ?: category?.title
 
     val kind = TransactionEntryKind.of(
         isTransfer = isTransfer,
@@ -244,7 +256,7 @@ private fun BlotterEntry.toScheduledListItem(
         isTransfer -> BlotterFormatting.formatTransferTitle(fromAccount.title, toAccount.title)
         isSplit -> BlotterFormatting.formatSplitTitle(payeeTitle = payeeTitle, note = tx.note)
         else -> BlotterFormatting.formatRegularTitle(
-            categoryTitle = category?.title,
+            categoryTitle = resolvedCategoryTitle,
             payeeTitle = payeeTitle,
             note = tx.note,
         )
@@ -278,7 +290,7 @@ private fun BlotterEntry.toScheduledListItem(
     val searchMetadata = listOfNotNull(
         fromAccount.title,
         toAccount?.title,
-        category?.title,
+        resolvedCategoryTitle,
         payeeTitle,
         projectTitle,
         tx.note,
@@ -305,6 +317,7 @@ private fun BlotterEntry.toScheduledListItem(
 private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.toDetailsUiModel(
     currenciesById: Map<CurrencyId, Currency>,
     now: Instant,
+    categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
 ): ScheduledTransactionDetailsUiModel {
     val tx = entry.transaction
     val isTransfer = entry.toAccount != null
@@ -312,6 +325,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
     val fromCurrency = currenciesById[entry.fromAccount.currencyId]
     val toCurrency = entry.toAccount?.let { currenciesById[it.currencyId] }
     val origCurrency = tx.originalCurrencyId?.let { currenciesById[it] }
+    val resolvedCategoryTitle = tx.categoryId?.let { categoryDisplayNames[it] } ?: entry.category?.title
 
     val kind = TransactionEntryKind.of(
         isTransfer = isTransfer,
@@ -323,7 +337,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
     val headerTitle = when {
         isTransfer -> BlotterFormatting.formatTransferTitle(entry.fromAccount.title, entry.toAccount.title)
         isSplit -> BlotterFormatting.formatSplitTitle(payeeTitle = entry.payeeTitle, note = tx.note)
-        else -> entry.category?.title ?: entry.payeeTitle ?: tx.note
+        else -> resolvedCategoryTitle ?: entry.payeeTitle ?: tx.note
     }
 
     val formattedPrimaryAmount = if (isTransfer) {
@@ -355,11 +369,13 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
         val splitIsTransfer = splitEntry.toAccount != null
         val splitFromCurrency = currenciesById[splitEntry.fromAccount.currencyId]
         val splitToCurrency = splitEntry.toAccount?.let { currenciesById[it.currencyId] }
+        val resolvedSplitCategoryTitle = splitTx.categoryId?.let { categoryDisplayNames[it] }
+            ?: splitEntry.category?.title
         val splitTitle = if (splitIsTransfer) {
             BlotterFormatting.formatTransferTitle(splitEntry.fromAccount.title, splitEntry.toAccount.title)
         } else {
             BlotterFormatting.formatRegularTitle(
-                categoryTitle = splitEntry.category?.title,
+                categoryTitle = resolvedSplitCategoryTitle,
                 payeeTitle = null,
                 note = splitTx.note,
             )
@@ -417,7 +433,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
         } else {
             null
         },
-        categoryTitle = if (isSplit) null else entry.category?.title,
+        categoryTitle = if (isSplit) null else resolvedCategoryTitle,
         payeeTitle = entry.payeeTitle,
         projectTitle = entry.projectTitle,
         note = tx.note?.takeIf(String::isNotBlank),

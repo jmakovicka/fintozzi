@@ -432,6 +432,7 @@ private fun ParentCategoryPickerSheet(
             items = categories,
             query = query,
             primaryText = { it.category.title },
+            secondaryText = { node -> node.displayTitle.takeIf { it != node.category.title } },
         )
     }
 
@@ -543,7 +544,7 @@ private fun ParentCategoryPickerSheet(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         ) {
                             Text(
-                                text = node.category.title,
+                                text = if (query.isBlank()) node.category.title else node.displayTitle,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

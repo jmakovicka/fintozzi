@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportFilterStore
@@ -177,10 +178,10 @@ internal class BarReportViewModel @AssistedInject constructor(
                 val reportMode = savedState.mode
                 val timeZone = TimeZone.currentSystemDefault()
                 val today = Clock.System.now().toLocalDateTime(timeZone).date
-                val resolvedParentTitle = parentCategoryTitle
-                    ?: parentCategoryId?.let { id ->
-                        refs.categories.firstOrNull { it.id == id }?.title
-                    }
+                val resolvedParentTitle = parentCategoryId?.let { id ->
+                    CategoryTreeHelper.buildDisambiguatedNames(refs.categories)[id]
+                        ?: refs.categories.firstOrNull { it.id == id }?.title
+                } ?: parentCategoryTitle
 
                 val data = reportRepository.getBarReport(
                     kind = kind,

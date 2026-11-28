@@ -304,6 +304,10 @@ internal fun CategoryListScreenContent(
     }
 
     pendingDelete?.let { node ->
+        val displayTitle = remember(node.category.id, uiState.allCategories) {
+            CategoryTreeHelper.buildDisambiguatedNames(uiState.allCategories)[node.category.id]
+                ?: node.category.title
+        }
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.category_delete_confirm_title)) },
@@ -317,13 +321,13 @@ internal fun CategoryListScreenContent(
                         )
                         stringResource(
                             R.string.category_delete_confirm_message_with_children,
-                            node.category.title,
+                            displayTitle,
                             subCountText,
                         )
                     } else {
                         stringResource(
                             R.string.category_delete_confirm_message,
-                            node.category.title,
+                            displayTitle,
                         )
                     },
                 )

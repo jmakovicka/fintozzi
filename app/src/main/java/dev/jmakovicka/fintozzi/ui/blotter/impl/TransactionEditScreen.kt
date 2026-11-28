@@ -1161,7 +1161,7 @@ private fun TransactionModeFields(
     val selectedCategory = uiState.categoryId?.let { id -> uiState.categories.firstOrNull { it.id == id } }
     val categoryDisplayValue = when {
         uiState.isSplitMode -> stringResource(R.string.transaction_edit_split_option)
-        selectedCategory != null -> selectedCategory.title
+        selectedCategory != null -> uiState.categoryDisplayName(selectedCategory.id) ?: selectedCategory.title
         else -> stringResource(R.string.blotter_no_category)
     }
     EntitySelectorField(
@@ -1467,7 +1467,8 @@ private fun TransferModeFields(
     val selectedCategory = uiState.categoryId?.let { id -> uiState.categories.firstOrNull { it.id == id } }
     EntitySelectorField(
         label = stringResource(R.string.transaction_edit_category_label),
-        value = selectedCategory?.title ?: stringResource(R.string.blotter_no_category),
+        value = selectedCategory?.let { uiState.categoryDisplayName(it.id) ?: it.title }
+            ?: stringResource(R.string.blotter_no_category),
         leadingIcon = Icons.Default.Category,
         isPlaceholder = selectedCategory == null,
         onClick = onCategoryClick,
@@ -1490,7 +1491,6 @@ private fun SplitsSection(
     val primaryCurrency = uiState.primaryCurrency
     val currenciesById = uiState.currenciesById
     val accountsById = uiState.accountsById
-    val categoriesById = uiState.categoriesById
     val unsplitAmount = uiState.unsplitAmountMinorUnits
 
     Surface(
@@ -1580,7 +1580,7 @@ private fun SplitsSection(
                     val toTitle = split.toAccountId?.let { accountsById[it]?.title }.orEmpty()
                     BlotterFormatting.formatTransferTitle(fromTitle, toTitle)
                 } else {
-                    val catTitle = split.categoryId?.let { categoriesById[it]?.title }
+                    val catTitle = split.categoryId?.let { uiState.categoryDisplayName(it) }
                         ?: stringResource(R.string.blotter_no_category)
                     if (split.note.isNotBlank()) "$catTitle (${split.note})" else catTitle
                 }

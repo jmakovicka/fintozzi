@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.budget
 
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
@@ -194,6 +195,7 @@ object BudgetCalculator {
         categoriesById: Map<CategoryId, Category>,
         projectsById: Map<ProjectId, Project>,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        categoryDisplayNames: Map<CategoryId, String> = CategoryTreeHelper.buildDisambiguatedNames(allCategories),
     ): BudgetComputedItem {
         val budget = item.budget
         val matches = matchTransactions(
@@ -236,7 +238,11 @@ object BudgetCalculator {
             ).isRecurring
 
         val categoryTitles = item.categoryIds
-            .mapNotNull { categoriesById[it]?.title?.trim()?.takeIf(String::isNotEmpty) }
+            .mapNotNull { id ->
+                (categoryDisplayNames[id] ?: categoriesById[id]?.title)
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty)
+            }
             .sortedBy { it.lowercase() }
         val projectTitles = item.projectIds
             .mapNotNull { projectsById[it]?.title?.trim()?.takeIf(String::isNotEmpty) }
@@ -279,6 +285,7 @@ object BudgetCalculator {
         val accountsById = accounts.associateBy { it.id }
         val currenciesById = currencies.associateBy { it.id }
         val categoriesById = categories.associateBy { it.id }
+        val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
         val projectsById = projects.associateBy { it.id }
 
         val computed = filtered.map { item ->
@@ -291,6 +298,7 @@ object BudgetCalculator {
                 categoriesById = categoriesById,
                 projectsById = projectsById,
                 timeZone = timeZone,
+                categoryDisplayNames = categoryDisplayNames,
             )
         }
         return sortBudgets(computed, sortOrder)

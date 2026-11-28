@@ -209,4 +209,137 @@ class CategoryTreeHelperTest {
         // Child of Groceries: Organic (0)
         assertEquals(0, updates[organic.id])
     }
+
+    @Test
+    fun buildDisambiguatedNamesReturnsPlainTitlesWhenAllNamesAreUnique() {
+        assertTrue(CategoryTreeHelper.buildDisambiguatedNames(emptyList()).isEmpty())
+
+        val names = CategoryTreeHelper.buildDisambiguatedNames(all)
+        assertEquals("Food", names[food.id])
+        assertEquals("Groceries", names[groceries.id])
+        assertEquals("Organic", names[organic.id])
+        assertEquals("Dining", names[dining.id])
+        assertEquals("Salary", names[salary.id])
+        assertEquals("Transport", names[transport.id])
+    }
+
+    @Test
+    fun buildDisambiguatedNamesAddsImmediateParentForDuplicateSubcategories() {
+        val living = Category(id = CategoryId(10), title = "Living")
+        val livingTravel = Category(id = CategoryId(11), title = "Travel", parentId = living.id)
+        val funRoot = Category(id = CategoryId(12), title = "Fun")
+        val funTravel = Category(id = CategoryId(13), title = "Travel", parentId = funRoot.id)
+        val groceriesOnly = Category(id = CategoryId(14), title = "Groceries", parentId = living.id)
+
+        val names = CategoryTreeHelper.buildDisambiguatedNames(
+            listOf(living, livingTravel, funRoot, funTravel, groceriesOnly),
+        )
+        assertEquals("Living", names[living.id])
+        assertEquals("Living › Travel", names[livingTravel.id])
+        assertEquals("Fun", names[funRoot.id])
+        assertEquals("Fun › Travel", names[funTravel.id])
+        assertEquals("Groceries", names[groceriesOnly.id])
+    }
+
+    @Test
+    fun buildDisambiguatedNamesUsesMinimumAncestorsForMultiLevelAndPartialCollisions() {
+        val personal = Category(id = CategoryId(20), title = "Personal")
+        val personalTransport = Category(id = CategoryId(21), title = "Transport", parentId = personal.id)
+        val personalFuel = Category(id = CategoryId(22), title = "Fuel", parentId = personalTransport.id)
+
+        val business = Category(id = CategoryId(23), title = "Business")
+        val businessTransport = Category(id = CategoryId(24), title = "Transport", parentId = business.id)
+        val businessFuel = Category(id = CategoryId(25), title = "Fuel", parentId = businessTransport.id)
+
+        val living = Category(id = CategoryId(26), title = "Living")
+        val livingHome = Category(id = CategoryId(27), title = "Home", parentId = living.id)
+        val homeFuel = Category(id = CategoryId(28), title = "Fuel", parentId = livingHome.id)
+
+        val names = CategoryTreeHelper.buildDisambiguatedNames(
+            listOf(
+                personal,
+                personalTransport,
+                personalFuel,
+                business,
+                businessTransport,
+                businessFuel,
+                living,
+                livingHome,
+                homeFuel,
+            ),
+        )
+
+        // Personal & Business Transport collide at 1 level -> need 1 parent
+        assertEquals("Personal › Transport", names[personalTransport.id])
+        assertEquals("Business › Transport", names[businessTransport.id])
+
+        // Personal & Business Fuel collide at 2 levels ("Transport › Fuel") -> need 2 parents
+        assertEquals("Personal › Transport › Fuel", names[personalFuel.id])
+        assertEquals("Business › Transport › Fuel", names[businessFuel.id])
+
+        // Home Fuel is already unique at 1 parent -> must NOT include "Living"
+        assertEquals("Home › Fuel", names[homeFuel.id])
+        assertEquals("Home", names[livingHome.id])
+    }
+
+    @Test
+    fun buildDisambiguatedNamesHandlesRootVsChildCaseSensitivityShorterPathsDuplicateSiblingsAndCycles() {
+        // Root vs child with case/whitespace differences
+        val rootTravel = Category(id = CategoryId(30), title = "Travel")
+        val funRoot = Category(id = CategoryId(31), title = "Fun")
+        val childTravel = Category(id = CategoryId(32), title = " travel ", parentId = funRoot.id)
+
+        val rootVsChild = CategoryTreeHelper.buildDisambiguatedNames(listOf(rootTravel, funRoot, childTravel))
+        assertEquals("Travel", rootVsChild[rootTravel.id])
+        assertEquals("Fun ›  travel ", rootVsChild[childTravel.id])
+
+        // Shorter path colliding with deeper path
+        val shortTransport = Category(id = CategoryId(40), title = "Transport")
+        val shortFuel = Category(id = CategoryId(41), title = "Fuel", parentId = shortTransport.id)
+        val work = Category(id = CategoryId(42), title = "Work")
+        val workTransport = Category(id = CategoryId(43), title = "Transport", parentId = work.id)
+        val workFuel = Category(id = CategoryId(44), title = "Fuel", parentId = workTransport.id)
+
+        val shortVsDeep = CategoryTreeHelper.buildDisambiguatedNames(
+            listOf(shortTransport, shortFuel, work, workTransport, workFuel),
+        )
+        assertEquals("Transport › Fuel", shortVsDeep[shortFuel.id])
+        assertEquals("Work › Transport › Fuel", shortVsDeep[workFuel.id])
+
+        // Unresolvable identical siblings terminate safely
+        val dup1 = Category(id = CategoryId(50), title = "Travel", parentId = funRoot.id)
+        val dup2 = Category(id = CategoryId(51), title = "Travel", parentId = funRoot.id)
+        val dupNames = CategoryTreeHelper.buildDisambiguatedNames(listOf(funRoot, dup1, dup2))
+        assertEquals("Fun › Travel", dupNames[dup1.id])
+        assertEquals("Fun › Travel", dupNames[dup2.id])
+
+        // Cycles terminate safely
+        val cycleA = Category(id = CategoryId(60), title = "Loop", parentId = CategoryId(61))
+        val cycleB = Category(id = CategoryId(61), title = "Loop", parentId = CategoryId(60))
+        val cycleNames = CategoryTreeHelper.buildDisambiguatedNames(listOf(cycleA, cycleB))
+        assertEquals("Loop › Loop", cycleNames[cycleA.id])
+        assertEquals("Loop › Loop", cycleNames[cycleB.id])
+    }
+
+    @Test
+    fun selectableParentsPopulatesDisambiguatedDisplayTitles() {
+        val living = Category(id = CategoryId(10), title = "Living", sortOrder = 0)
+        val livingTravel = Category(id = CategoryId(11), title = "Travel", parentId = living.id, sortOrder = 0)
+        val funRoot = Category(id = CategoryId(12), title = "Fun", sortOrder = 1)
+        val funTravel = Category(id = CategoryId(13), title = "Travel", parentId = funRoot.id, sortOrder = 0)
+
+        val selectable = CategoryTreeHelper.selectableParents(
+            categories = listOf(living, livingTravel, funRoot, funTravel),
+            editingCategoryId = null,
+        )
+        assertEquals(
+            mapOf(
+                living.id to "Living",
+                livingTravel.id to "Living › Travel",
+                funRoot.id to "Fun",
+                funTravel.id to "Fun › Travel",
+            ),
+            selectable.associate { it.category.id to it.displayTitle },
+        )
+    }
 }

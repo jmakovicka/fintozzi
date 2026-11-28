@@ -516,6 +516,7 @@ internal fun CategoryPickerSheet(
             items = categoryTree,
             query = query,
             primaryText = { it.category.title },
+            secondaryText = { node -> node.displayTitle.takeIf { it != node.category.title } },
         )
     }
 
@@ -658,7 +659,7 @@ internal fun CategoryPickerSheet(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
                         Text(
-                            text = node.category.title,
+                            text = if (query.isBlank()) node.category.title else node.displayTitle,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1194,7 +1195,8 @@ internal fun SplitEditorBottomSheet(
                     }
                     EntitySelectorField(
                         label = stringResource(R.string.transaction_edit_category_label),
-                        value = selectedCategory?.title ?: stringResource(R.string.blotter_no_category),
+                        value = selectedCategory?.let { parentState.categoryDisplayName(it.id) ?: it.title }
+                            ?: stringResource(R.string.blotter_no_category),
                         leadingIcon = Icons.Default.Category,
                         isPlaceholder = selectedCategory == null,
                         onClick = { showCategoryPicker = true },

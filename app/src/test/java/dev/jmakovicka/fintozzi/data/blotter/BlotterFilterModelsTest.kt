@@ -141,6 +141,31 @@ class BlotterFilterModelsTest {
             ),
             flattened.map { it.category.title to it.depth },
         )
+        assertEquals(
+            listOf("Food", "Bakery", "Supermarket", "Salary"),
+            flattened.map { it.displayTitle },
+        )
+    }
+
+    @Test
+    fun `flattenCategoryTree populates disambiguated displayTitle for duplicate subcategories`() {
+        val categories = listOf(
+            Category(id = CategoryId(1), title = "Living", parentId = null, type = CategoryType.EXPENSE),
+            Category(id = CategoryId(2), title = "Travel", parentId = CategoryId(1), type = CategoryType.EXPENSE),
+            Category(id = CategoryId(3), title = "Fun", parentId = null, type = CategoryType.EXPENSE),
+            Category(id = CategoryId(4), title = "Travel", parentId = CategoryId(3), type = CategoryType.EXPENSE),
+        )
+
+        val flattened = BlotterFilterUtils.flattenCategoryTree(categories)
+        assertEquals(
+            mapOf(
+                CategoryId(1) to "Living",
+                CategoryId(2) to "Living › Travel",
+                CategoryId(3) to "Fun",
+                CategoryId(4) to "Fun › Travel",
+            ),
+            flattened.associate { it.category.id to it.displayTitle },
+        )
     }
 
     @Test
