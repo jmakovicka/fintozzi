@@ -51,6 +51,9 @@ android.apply {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo {
+                include = false
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -70,6 +73,24 @@ android.apply {
 
     buildFeatures {
         compose = true
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/DebugProbesKt.bin",
+                "/kotlin/**/*.kotlin_builtins",
+                "/META-INF/*.version",
+                "/META-INF/androidx/**/LICENSE.txt",
+                "/*.properties",
+                "/okhttp3/internal/publicsuffix/publicsuffixes.gz",
+            )
+        }
     }
 
     testOptions {
