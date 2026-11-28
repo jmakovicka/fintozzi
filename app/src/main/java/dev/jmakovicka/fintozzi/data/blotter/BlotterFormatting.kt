@@ -1,16 +1,32 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import java.util.Locale
 import kotlin.math.abs
 
 object BlotterFormatting {
 
-    const val TRANSFER_DELIMITER = " \u00BB "
+    const val TRANSFER_ARROW = "\u00BB"
+    const val TRANSFER_DELIMITER = " $TRANSFER_ARROW "
 
     fun formatTransferTitle(fromAccountTitle: String, toAccountTitle: String): String =
         "$fromAccountTitle$TRANSFER_DELIMITER$toAccountTitle"
+
+    fun formatTransferTitle(
+        fromAccountId: AccountId,
+        fromAccountTitle: String,
+        toAccountId: AccountId,
+        toAccountTitle: String,
+        viewedAccountId: AccountId?,
+    ): String = when {
+        viewedAccountId == null || fromAccountId == toAccountId ->
+            formatTransferTitle(fromAccountTitle, toAccountTitle)
+        viewedAccountId == fromAccountId -> "$TRANSFER_ARROW $toAccountTitle"
+        viewedAccountId == toAccountId -> "$fromAccountTitle $TRANSFER_ARROW"
+        else -> formatTransferTitle(fromAccountTitle, toAccountTitle)
+    }
 
     fun formatRegularTitle(
         categoryTitle: String?,

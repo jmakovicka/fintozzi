@@ -486,6 +486,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 entry.toBlotterListItemUiModel(
                                     currencies = currencies,
                                     categoryDisplayNames = displayNames,
+                                    viewedAccountId = lockedAccountId,
                                 )
                             }
                         },
@@ -793,11 +794,13 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
     currencies: Map<CurrencyId, Currency>,
     locale: Locale = Locale.getDefault(),
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    viewedAccountId: AccountId? = null,
 ): BlotterListItemUiModel {
     val tx = transaction
     val fromCurrency = currencies[fromAccount.currencyId]
+    val toAccountId = tx.toAccountId
     val toAccountRef = toAccount
-    val isTransfer = tx.toAccountId != null && toAccountRef != null
+    val isTransfer = toAccountId != null && toAccountRef != null
 
     if (isTransfer) {
         val toCurrency = currencies[toAccountRef.currencyId]
@@ -805,8 +808,11 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
             id = tx.id,
             accountTitle = null,
             title = BlotterFormatting.formatTransferTitle(
+                fromAccountId = tx.fromAccountId,
                 fromAccountTitle = fromAccount.title,
+                toAccountId = toAccountId,
                 toAccountTitle = toAccountRef.title,
+                viewedAccountId = viewedAccountId,
             ),
             kind = TransactionEntryKind.TRANSFER,
             status = tx.status,

@@ -218,6 +218,20 @@ class BlotterPagingSourceTest {
         assertEquals("200.00 €", transferUi.formattedAmount)
         assertEquals(BlotterAmountTone.TRANSFER, transferUi.amountTone)
         assertEquals("800.00 € » 1,200.00 €", transferUi.formattedBalance)
+
+        val outgoingAccountTransferUi = transferEntry.toBlotterListItemUiModel(
+            currencies = currencies,
+            locale = Locale.US,
+            viewedAccountId = AccountId(1),
+        )
+        assertEquals("» Savings", outgoingAccountTransferUi.title)
+
+        val incomingAccountTransferUi = transferEntry.toBlotterListItemUiModel(
+            currencies = currencies,
+            locale = Locale.US,
+            viewedAccountId = AccountId(2),
+        )
+        assertEquals("Checking »", incomingAccountTransferUi.title)
     }
 
     @Test

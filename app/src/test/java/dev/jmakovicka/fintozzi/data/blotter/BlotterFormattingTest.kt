@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
+import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -112,6 +113,34 @@ class BlotterFormattingTest {
         assertEquals(
             "Checking » Savings",
             BlotterFormatting.formatTransferTitle("Checking", "Savings"),
+        )
+    }
+
+    @Test
+    fun `formatTransferTitle omits viewed account on account blotter`() {
+        val bank = AccountId(1)
+        val wallet = AccountId(2)
+        val savings = AccountId(3)
+
+        assertEquals(
+            "Bank » Wallet",
+            BlotterFormatting.formatTransferTitle(bank, "Bank", wallet, "Wallet", viewedAccountId = null),
+        )
+        assertEquals(
+            "Bank »",
+            BlotterFormatting.formatTransferTitle(bank, "Bank", wallet, "Wallet", viewedAccountId = wallet),
+        )
+        assertEquals(
+            "» Wallet",
+            BlotterFormatting.formatTransferTitle(bank, "Bank", wallet, "Wallet", viewedAccountId = bank),
+        )
+        assertEquals(
+            "Bank » Wallet",
+            BlotterFormatting.formatTransferTitle(bank, "Bank", wallet, "Wallet", viewedAccountId = savings),
+        )
+        assertEquals(
+            "Bank » Bank",
+            BlotterFormatting.formatTransferTitle(bank, "Bank", bank, "Bank", viewedAccountId = bank),
         )
     }
 

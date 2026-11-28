@@ -1790,12 +1790,21 @@ private fun BlotterScreenEmptyPreview() {
 @Preview(name = "Account Blotter", showBackground = true)
 @Composable
 private fun AccountBlotterScreenPreview() {
+    val accountItems = remember {
+        previewBlotterItems.map { item ->
+            if (item.kind == TransactionEntryKind.TRANSFER) {
+                item.copy(title = "${BlotterFormatting.TRANSFER_ARROW} Travel Credit Card")
+            } else {
+                item
+            }
+        }
+    }
     FintozziTheme(darkTheme = false, dynamicColor = false) {
         Surface {
             BlotterScreenContent(
-                itemCount = { previewBlotterItems.size },
-                itemKey = { previewBlotterItems[it].id.value },
-                itemAt = { previewBlotterItems[it] },
+                itemCount = { accountItems.size },
+                itemKey = { accountItems[it].id.value },
+                itemAt = { accountItems[it] },
                 isInitialLoading = false,
                 total = previewBlotterTotal,
                 filter = BlotterFilterCriteria(accountId = AccountId(1)),
