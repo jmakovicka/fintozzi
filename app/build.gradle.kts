@@ -39,6 +39,10 @@ android.apply {
         testInstrumentationRunner = "dev.jmakovicka.fintozzi.HiltTestRunner"
     }
 
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
