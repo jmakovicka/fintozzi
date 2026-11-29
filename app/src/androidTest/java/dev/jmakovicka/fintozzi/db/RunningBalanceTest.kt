@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
@@ -76,6 +77,71 @@ class RunningBalanceTest {
     private suspend fun assertAccountFinalBalance(accountName: String, expectedBalance: Long) {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
         assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
+        assertEquals(expectedBalance, accountDao.getTotalAmountForAccount(accountId))
+    }
+
+    /**
+     * Verifies both ledgers for [accountName] agree completely:
+     * 1. Every regular transaction affecting the account has exactly one `RunningBalance` row
+     *    in `(datetime, transactionId)` order with the exact cumulative sum.
+     * 2. No extra/orphaned `RunningBalance` rows exist for the account.
+     * 3. `Account.totalAmount`, the last `RunningBalance` row, and `Account.lastTransactionDatetime`
+     *    all match the recomputed ledger.
+     */
+    private suspend fun assertAccountBooksAgree(accountName: String, expectedTotal: Long) {
+        val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
+
+        val expectedEntries = transactionDao.getAll()
+            .asSequence()
+            .filter { it.type == TransactionType.REGULAR }
+            .mapNotNull { tx ->
+                when {
+                    tx.parentId == null && tx.fromAccountId == accountId && tx.toAccountId == accountId ->
+                        Triple(tx.id, tx.datetime, tx.fromAmount + tx.toAmount)
+                    tx.parentId == null && tx.fromAccountId == accountId ->
+                        Triple(tx.id, tx.datetime, tx.fromAmount)
+                    tx.toAccountId == accountId ->
+                        Triple(tx.id, tx.datetime, tx.toAmount)
+                    else -> null
+                }
+            }
+            .sortedWith(compareBy<Triple<TransactionId, Instant, Long>> { it.second }.thenBy { it.first.value })
+            .toList()
+
+        val actualRows = runningBalanceDao.getAll()
+            .filter { it.accountId == accountId }
+            .sortedWith(compareBy({ it.datetime }, { it.transactionId.value }))
+
+        assertEquals(
+            "$accountName: RunningBalance row count should match affecting transactions",
+            expectedEntries.size,
+            actualRows.size,
+        )
+
+        var runningSum = 0L
+        for (i in expectedEntries.indices) {
+            val (txId, dt, delta) = expectedEntries[i]
+            val row = actualRows[i]
+            runningSum += delta
+            assertEquals("$accountName: row $i transactionId", txId, row.transactionId)
+            assertEquals("$accountName: row $i datetime", dt, row.datetime)
+            assertEquals("$accountName: row $i running balance", runningSum, row.balance)
+        }
+
+        assertEquals("$accountName: recomputed total", expectedTotal, runningSum)
+        assertEquals("$accountName: Account.totalAmount", expectedTotal, accountDao.getTotalAmountForAccount(accountId))
+        if (expectedEntries.isNotEmpty()) {
+            assertEquals(
+                "$accountName: last RunningBalance row",
+                expectedTotal,
+                runningBalanceDao.getLastAccountRunningBalance(accountId),
+            )
+            assertEquals(
+                "$accountName: lastTransactionDatetime",
+                expectedEntries.last().second,
+                accountDao.getLastTransactionDatetimeForAccount(accountId),
+            )
+        }
     }
 
     private suspend fun assertLastTransactionDatetime(accountName: String, expectedDatetime: Instant) {
@@ -1225,5 +1291,175 @@ class RunningBalanceTest {
         val accountId = accountIds["Cash1"]!!
         assertNull(accountDao.getLastTransactionDatetimeForAccount(accountId))
         assertNull(runningBalanceDao.getLastAccountTransactionDatetime(accountId))
+    }
+
+    @Test
+    fun `should keep books in sync when deleting earlier of two same-timestamp transactions`() = runBlocking {
+        val dt = Instant.parse("2025-01-01T12:00:00Z")
+        val first = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -50_000, datetime = dt),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -30_000, datetime = dt),
+        )
+        assertAccountBooksAgree("Cash1", -80_000)
+
+        transactionDao.deleteTransaction(first)
+
+        assertAccountBooksAgree("Cash1", -30_000)
+    }
+
+    @Test
+    fun `should keep books in sync when deleting later of two same-timestamp transactions`() = runBlocking {
+        val dt = Instant.parse("2025-01-01T12:00:00Z")
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -50_000, datetime = dt),
+        )
+        val second = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -30_000, datetime = dt),
+        )
+        assertAccountBooksAgree("Cash1", -80_000)
+
+        transactionDao.deleteTransaction(second)
+
+        assertAccountBooksAgree("Cash1", -50_000)
+    }
+
+    @Test
+    fun `should keep books in sync when moving older transaction onto newer transaction timestamp`() = runBlocking {
+        val t1 = Instant.parse("2025-01-01T12:00:00Z")
+        val t2 = Instant.parse("2025-01-01T12:01:00Z")
+        val older = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -50_000, datetime = t1),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash1"]!!, fromAmount = -30_000, datetime = t2),
+        )
+
+        // older has smaller id than newer, so after moving onto t2 it sorts BEFORE newer
+        transactionDao.upsertTransaction(older.copy(datetime = t2))
+
+        assertAccountBooksAgree("Cash1", -80_000)
+    }
+
+    @Test
+    fun `should keep books in sync when swapping transfer accounts from A to B into B to A`() = runBlocking {
+        val t0 = Instant.parse("2025-01-01T11:59:00Z")
+        val t1 = Instant.parse("2025-01-01T12:00:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = -10_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = -20_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = c, fromAmount = -30_000, datetime = t0))
+
+        val transfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = a,
+                toAccountId = b,
+                fromAmount = -500,
+                toAmount = 500,
+                datetime = t1,
+            ),
+        )
+
+        transactionDao.upsertTransaction(transfer.copy(fromAccountId = b, toAccountId = a))
+
+        assertAccountBooksAgree("Cash1", -10_000 + 500)
+        assertAccountBooksAgree("Cash2", -20_000 - 500)
+        assertAccountBooksAgree("Cash3", -30_000)
+    }
+
+    @Test
+    fun `should keep books in sync when transfer receiving account becomes sending account`() = runBlocking {
+        val t0 = Instant.parse("2025-01-01T11:59:00Z")
+        val t1 = Instant.parse("2025-01-01T12:00:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = -10_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = -20_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = c, fromAmount = -30_000, datetime = t0))
+
+        val transfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = a,
+                toAccountId = b,
+                fromAmount = -500,
+                toAmount = 500,
+                datetime = t1,
+            ),
+        )
+
+        // A -> B edited into B -> C
+        transactionDao.upsertTransaction(transfer.copy(fromAccountId = b, toAccountId = c))
+
+        assertAccountBooksAgree("Cash1", -10_000)
+        assertAccountBooksAgree("Cash2", -20_000 - 500)
+        assertAccountBooksAgree("Cash3", -30_000 + 500)
+    }
+
+    @Test
+    fun `should keep books in sync when transfer sending account becomes receiving account`() = runBlocking {
+        val t0 = Instant.parse("2025-01-01T11:59:00Z")
+        val t1 = Instant.parse("2025-01-01T12:00:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = -10_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = -20_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = c, fromAmount = -30_000, datetime = t0))
+
+        val transfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = a,
+                toAccountId = b,
+                fromAmount = -500,
+                toAmount = 500,
+                datetime = t1,
+            ),
+        )
+
+        // A -> B edited into C -> A
+        transactionDao.upsertTransaction(transfer.copy(fromAccountId = c, toAccountId = a))
+
+        assertAccountBooksAgree("Cash1", -10_000 + 500)
+        assertAccountBooksAgree("Cash2", -20_000)
+        assertAccountBooksAgree("Cash3", -30_000 - 500)
+    }
+
+    @Test
+    fun `should keep books in sync when swapping transfer accounts with later transactions`() = runBlocking {
+        val t0 = Instant.parse("2025-01-01T11:59:00Z")
+        val t1 = Instant.parse("2025-01-01T12:00:00Z")
+        val t2 = Instant.parse("2025-01-01T12:01:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = -10_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = -20_000, datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = c, fromAmount = -30_000, datetime = t0))
+
+        val transfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = a,
+                toAccountId = b,
+                fromAmount = -500,
+                toAmount = 500,
+                datetime = t1,
+            ),
+        )
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = -100, datetime = t2))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = -200, datetime = t2))
+
+        transactionDao.upsertTransaction(transfer.copy(fromAccountId = b, toAccountId = a))
+
+        assertAccountBooksAgree("Cash1", -10_000 + 500 - 100)
+        assertAccountBooksAgree("Cash2", -20_000 - 500 - 200)
+        assertAccountBooksAgree("Cash3", -30_000)
     }
 }
