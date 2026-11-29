@@ -23,6 +23,7 @@ import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -569,5 +570,191 @@ class TransactionEditValidationTest {
         val result = validateTransactionEditState(state)
         assertTrue(result is TransactionValidationResult.Invalid)
         assertTrue((result as TransactionValidationResult.Invalid).sameAccountError)
+    }
+
+    @Test
+    fun `editing expense transaction converts to transfer and preserves foreign currency amount on matching destination`() {
+        val editingExpense = baseState().copy(
+            isEditMode = true,
+            editingTransactionId = TransactionId(42),
+            mode = TransactionEditorMode.TRANSACTION,
+            fromAccountId = checkingUsd.id,
+            originalCurrencyId = eur.id,
+            primaryAmountText = "90.00",
+            secondaryAmountText = "100.00",
+            rateText = "1.111111",
+            isExpense = true,
+            categoryId = groceries.id,
+            payeeId = PayeeId(7),
+            note = "Cash withdrawal",
+            tagIds = setOf(TagId(1)),
+            attributeValues = mapOf(attrTax.id to "true"),
+        )
+
+        val asTransfer = applyModeSelection(editingExpense, TransactionEditorMode.TRANSFER)
+        assertEquals(TransactionEditorMode.TRANSFER, asTransfer.mode)
+        assertEquals(checkingUsd.id.value, asTransfer.fromAccountId?.value)
+        assertNull(asTransfer.toAccountId)
+        assertNull(asTransfer.originalCurrencyId)
+        assertEquals("100.00", asTransfer.primaryAmountText)
+        assertEquals("", asTransfer.secondaryAmountText)
+        assertEquals(groceries.id.value, asTransfer.categoryId?.value)
+        assertEquals("Cash withdrawal", asTransfer.note)
+        assertEquals(setOf(TagId(1)), asTransfer.tagIds)
+        assertEquals(mapOf(attrTax.id to "true"), asTransfer.attributeValues)
+
+        // Selecting a EUR destination account applies the preserved 90.00 EUR original amount and rate
+        val withEurDest = applyToAccountSelection(asTransfer, cardEur.id)
+        assertEquals(cardEur.id.value, withEurDest.toAccountId?.value)
+        assertEquals("100.00", withEurDest.primaryAmountText)
+        assertEquals("90.00", withEurDest.secondaryAmountText)
+        assertEquals("0.9", withEurDest.rateText)
+
+        val valid = validateTransactionEditState(withEurDest) as TransactionValidationResult.Valid
+        assertEquals(TransactionId(42), valid.draft.existingId)
+        assertEquals(checkingUsd.id, valid.draft.fromAccountId)
+        assertEquals(cardEur.id.value, valid.draft.toAccountId?.value)
+        assertEquals(Amount(-100_00L), valid.draft.fromAmount)
+        assertEquals(Amount(90_00L), valid.draft.toAmount)
+        assertNull(valid.draft.originalCurrencyId)
+        assertNull(valid.draft.payeeId) // default showPayeeInTransfer=false drops payee on save
+        assertEquals(groceries.id.value, valid.draft.categoryId?.value)
+        assertEquals(mapOf(attrTax.id to "true"), valid.draft.attributes)
+    }
+
+    @Test
+    fun `editing income transaction converts to incoming transfer and restores cleanly if toggled back`() {
+        val editingIncome = baseState().copy(
+            isEditMode = true,
+            editingTransactionId = TransactionId(55),
+            mode = TransactionEditorMode.TRANSACTION,
+            fromAccountId = checkingUsd.id,
+            originalCurrencyId = eur.id,
+            primaryAmountText = "90.00",
+            secondaryAmountText = "100.00",
+            rateText = "1.111111",
+            isExpense = false,
+        )
+
+        val asTransfer = applyModeSelection(editingIncome, TransactionEditorMode.TRANSFER)
+        assertEquals(TransactionEditorMode.TRANSFER, asTransfer.mode)
+        assertNull(asTransfer.fromAccountId)
+        assertEquals(checkingUsd.id.value, asTransfer.toAccountId?.value)
+        assertEquals("100.00", asTransfer.primaryAmountText)
+        assertEquals(usd, asTransfer.primaryCurrency)
+
+        // Toggling back before picking source account restores the multi-currency income losslessly
+        val toggledBack = applyModeSelection(asTransfer, TransactionEditorMode.TRANSACTION)
+        assertEquals(TransactionEditorMode.TRANSACTION, toggledBack.mode)
+        assertEquals(checkingUsd.id.value, toggledBack.fromAccountId?.value)
+        assertNull(toggledBack.toAccountId)
+        assertFalse(toggledBack.isExpense)
+        assertEquals(eur.id.value, toggledBack.originalCurrencyId?.value)
+        assertEquals("90.00", toggledBack.primaryAmountText)
+        assertEquals("100.00", toggledBack.secondaryAmountText)
+
+        // Selecting a EUR source account populates primary (90.00 EUR) and moves 100.00 USD to secondary
+        val withEurSource = applyFromAccountSelection(asTransfer, cardEur.id)
+        assertEquals(cardEur.id.value, withEurSource.fromAccountId?.value)
+        assertEquals(checkingUsd.id.value, withEurSource.toAccountId?.value)
+        assertEquals("90.00", withEurSource.primaryAmountText)
+        assertEquals("100.00", withEurSource.secondaryAmountText)
+        assertEquals(100.0 / 90.0, ExchangeRateMath.parseRate(withEurSource.rateText)!!, 1e-4)
+
+        val valid = validateTransactionEditState(withEurSource) as TransactionValidationResult.Valid
+        assertEquals(cardEur.id, valid.draft.fromAccountId)
+        assertEquals(checkingUsd.id.value, valid.draft.toAccountId?.value)
+        assertEquals(Amount(-90_00L), valid.draft.fromAmount)
+        assertEquals(Amount(100_00L), valid.draft.toAmount)
+
+        // Selecting a same-currency source account (USD) keeps single-currency transfer Savings -> Checking
+        val withUsdSource = applyFromAccountSelection(asTransfer, savingsUsd.id)
+        assertEquals(savingsUsd.id.value, withUsdSource.fromAccountId?.value)
+        assertEquals(checkingUsd.id.value, withUsdSource.toAccountId?.value)
+        assertEquals("100.00", withUsdSource.primaryAmountText)
+        assertEquals("", withUsdSource.secondaryAmountText)
+        assertFalse(withUsdSource.isMultiCurrency)
+    }
+
+    @Test
+    fun `editing multi-currency transfer converts to transaction staying on active blotter account and round-trips`() {
+        val editingTransfer = baseState().copy(
+            isEditMode = true,
+            editingTransactionId = TransactionId(77),
+            mode = TransactionEditorMode.TRANSFER,
+            fromAccountId = checkingUsd.id,
+            toAccountId = cardEur.id,
+            primaryAmountText = "100.00",
+            secondaryAmountText = "90.00",
+            rateText = "0.9",
+        )
+
+        // 1. From global blotter (contextAccountId = null): expense on Checking (USD), original EUR 90.00
+        val fromSideTx = applyModeSelection(editingTransfer, TransactionEditorMode.TRANSACTION)
+        assertEquals(TransactionEditorMode.TRANSACTION, fromSideTx.mode)
+        assertEquals(checkingUsd.id.value, fromSideTx.fromAccountId?.value)
+        assertNull(fromSideTx.toAccountId)
+        assertTrue(fromSideTx.isExpense)
+        assertEquals(eur.id.value, fromSideTx.originalCurrencyId?.value)
+        assertEquals("90.00", fromSideTx.primaryAmountText)
+        assertEquals("100.00", fromSideTx.secondaryAmountText)
+        assertEquals(100.0 / 90.0, ExchangeRateMath.parseRate(fromSideTx.rateText)!!, 1e-4)
+
+        val fromValid = validateTransactionEditState(fromSideTx) as TransactionValidationResult.Valid
+        assertEquals(TransactionId(77), fromValid.draft.existingId)
+        assertEquals(checkingUsd.id, fromValid.draft.fromAccountId)
+        assertNull(fromValid.draft.toAccountId)
+        assertEquals(Amount(-100_00L), fromValid.draft.fromAmount)
+        assertEquals(eur.id.value, fromValid.draft.originalCurrencyId?.value)
+        assertEquals(Amount(-90_00L), fromValid.draft.originalFromAmount)
+
+        // Toggling back to Transfer restores Euro Card and exact amounts
+        val roundTripped = applyModeSelection(fromSideTx, TransactionEditorMode.TRANSFER)
+        assertEquals(TransactionEditorMode.TRANSFER, roundTripped.mode)
+        assertEquals(checkingUsd.id.value, roundTripped.fromAccountId?.value)
+        assertEquals(cardEur.id.value, roundTripped.toAccountId?.value)
+        assertEquals("100.00", roundTripped.primaryAmountText)
+        assertEquals("90.00", roundTripped.secondaryAmountText)
+        assertEquals("0.9", roundTripped.rateText)
+
+        // 2. From destination account blotter (contextAccountId = cardEur): income on Euro Card (EUR), original USD 100.00
+        val toSideTx = applyModeSelection(
+            state = editingTransfer,
+            targetMode = TransactionEditorMode.TRANSACTION,
+            contextAccountId = cardEur.id,
+        )
+        assertEquals(TransactionEditorMode.TRANSACTION, toSideTx.mode)
+        assertEquals(cardEur.id.value, toSideTx.fromAccountId?.value)
+        assertNull(toSideTx.toAccountId)
+        assertFalse(toSideTx.isExpense)
+        assertEquals(usd.id.value, toSideTx.originalCurrencyId?.value)
+        assertEquals("100.00", toSideTx.primaryAmountText)
+        assertEquals("90.00", toSideTx.secondaryAmountText)
+        assertEquals("0.9", toSideTx.rateText)
+
+        val toValid = validateTransactionEditState(toSideTx) as TransactionValidationResult.Valid
+        assertEquals(cardEur.id, toValid.draft.fromAccountId)
+        assertNull(toValid.draft.toAccountId)
+        assertEquals(Amount(90_00L), toValid.draft.fromAmount)
+        assertEquals(usd.id.value, toValid.draft.originalCurrencyId?.value)
+        assertEquals(Amount(100_00L), toValid.draft.originalFromAmount)
+
+        // Toggling back to Transfer from destination-side income restores Checking -> Euro Card
+        val toRoundTripped = applyModeSelection(toSideTx, TransactionEditorMode.TRANSFER)
+        assertEquals(TransactionEditorMode.TRANSFER, toRoundTripped.mode)
+        assertEquals(checkingUsd.id.value, toRoundTripped.fromAccountId?.value)
+        assertEquals(cardEur.id.value, toRoundTripped.toAccountId?.value)
+        assertEquals("100.00", toRoundTripped.primaryAmountText)
+        assertEquals("90.00", toRoundTripped.secondaryAmountText)
+        assertEquals("0.9", toRoundTripped.rateText)
+    }
+
+    @Test
+    fun `update balance mode ignores mode switches`() {
+        val updateBalance = baseState().copy(
+            isUpdateBalanceMode = true,
+            mode = TransactionEditorMode.TRANSACTION,
+        )
+        assertEquals(updateBalance, applyModeSelection(updateBalance, TransactionEditorMode.TRANSFER))
     }
 }

@@ -150,7 +150,12 @@ private fun BlotterDestination(
         isMassOperationsMode = isMassOperationsMode,
         onNavigateBack = onNavigateBack,
         onEditTransactionClick = { txId ->
-            navigator.navigate(TransactionEditNavKey(transactionId = txId.value))
+            navigator.navigate(
+                TransactionEditNavKey(
+                    transactionId = txId.value,
+                    preselectedAccountId = fixedAccountId,
+                ),
+            )
         },
         onNewTransactionClick = { accountId ->
             navigator.navigate(

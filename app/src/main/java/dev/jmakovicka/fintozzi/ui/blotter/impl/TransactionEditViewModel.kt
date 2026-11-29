@@ -146,6 +146,17 @@ internal enum class ReceiptScanFeedback {
     SCANNER_LAUNCH_FAILED,
 }
 
+/**
+ * Transient context carried across Transaction <-> Transfer mode switches within an editing
+ * session so foreign-currency amounts and prior counterpart accounts are preserved without
+ * forcing an immediate account guess.
+ */
+internal data class TransferConversionHint(
+    val foreignCurrencyId: CurrencyId? = null,
+    val foreignAmountText: String = "",
+    val counterpartAccountId: AccountId? = null,
+)
+
 internal data class TransactionEditUiState(
     val isEditMode: Boolean = false,
     val isUpdateBalanceMode: Boolean = false,
@@ -209,6 +220,7 @@ internal data class TransactionEditUiState(
     val isReceiptScanSupported: Boolean = false,
     val receiptScanStage: ReceiptScanStage? = null,
     val receiptScanFeedback: ReceiptScanFeedback? = null,
+    val conversionTransferHint: TransferConversionHint? = null,
 ) {
     val isScanningReceipt: Boolean
         get() = receiptScanStage != null
@@ -308,7 +320,7 @@ internal data class TransactionEditUiState(
     val primaryCurrency: Currency?
         get() = when (mode) {
             TransactionEditorMode.TRANSACTION -> if (isMultiCurrency) selectedOriginalCurrency else fromAccountCurrency
-            TransactionEditorMode.TRANSFER -> fromAccountCurrency
+            TransactionEditorMode.TRANSFER -> fromAccountCurrency ?: toAccountCurrency
         }
 
     /**
@@ -1218,34 +1230,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onModeSelected(mode: TransactionEditorMode) {
-        if (_uiState.value.isEditMode || _uiState.value.isUpdateBalanceMode || _uiState.value.mode == mode) return
-        _uiState.update { state ->
-            when (mode) {
-                TransactionEditorMode.TRANSFER -> state.copy(
-                    mode = TransactionEditorMode.TRANSFER,
-                    isSplitMode = false,
-                    splits = emptyList(),
-                    originalCurrencyId = null,
-                    secondaryAmountText = "",
-                    rateText = "",
-                    isExpense = true,
-                    toAccountError = false,
-                    sameAccountError = false,
-                    secondaryAmountError = false,
-                    splitsEmptyError = false,
-                    unsplitAmountError = false,
-                )
-                TransactionEditorMode.TRANSACTION -> state.copy(
-                    mode = TransactionEditorMode.TRANSACTION,
-                    toAccountId = null,
-                    secondaryAmountText = "",
-                    rateText = "",
-                    toAccountError = false,
-                    sameAccountError = false,
-                    secondaryAmountError = false,
-                )
-            }
-        }
+        if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode == mode) return
+        val contextAccountId = preselectedAccountId?.let(::AccountId)
+        _uiState.update { state -> applyModeSelection(state, mode, contextAccountId) }
         maybeFetchExchangeRateForMain()
     }
 
@@ -1290,22 +1277,15 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onToAccountSelected(accountId: AccountId) {
-        val prevToCurrencyId = _uiState.value.toAccountCurrency?.id
-        val newToAccount = _uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
-
+        var didChange = false
         _uiState.update { state ->
-            val fromCurrencyId = state.fromAccountCurrency?.id
-            val sameCurrency = fromCurrencyId == newToAccount.currencyId
-            state.copy(
-                toAccountId = accountId,
-                secondaryAmountText = if (sameCurrency) "" else state.secondaryAmountText,
-                rateText = if (sameCurrency || prevToCurrencyId != newToAccount.currencyId) "" else state.rateText,
-                toAccountError = false,
-                sameAccountError = false,
-                secondaryAmountError = false,
-            )
+            val updated = applyToAccountSelection(state, accountId)
+            if (updated !== state) didChange = true
+            updated
         }
-        maybeFetchExchangeRateForMain()
+        if (didChange) {
+            maybeFetchExchangeRateForMain()
+        }
     }
 
     fun onPayeeSelected(payeeId: PayeeId?) {
@@ -1419,6 +1399,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 primaryAmountError = false,
                 secondaryAmountError = false,
                 unsplitAmountError = false,
+                conversionTransferHint = if (state.mode == TransactionEditorMode.TRANSFER) {
+                    null
+                } else {
+                    state.conversionTransferHint
+                },
             )
         }
     }
@@ -1460,6 +1445,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 secondaryAmountText = cleaned,
                 rateText = nextRate,
                 secondaryAmountError = false,
+                conversionTransferHint = if (state.mode == TransactionEditorMode.TRANSFER) {
+                    null
+                } else {
+                    state.conversionTransferHint
+                },
             )
         }
     }
@@ -1492,6 +1482,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 rateText = cleaned,
                 secondaryAmountText = nextSecondary,
                 secondaryAmountError = false,
+                conversionTransferHint = if (state.mode == TransactionEditorMode.TRANSFER) {
+                    null
+                } else {
+                    state.conversionTransferHint
+                },
             )
         }
     }
@@ -2126,6 +2121,27 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     current.primaryAmountText,
                     fromCurrency,
                 )?.takeIf { it.isPositive }
+                val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(
+                    current.secondaryAmountText,
+                    toCurrency,
+                )?.takeIf { it.isPositive }
+                val nextPrimary = if (parsedPrimary == null && parsedSecondary != null && current.primaryAmountText.isBlank()) {
+                    val inverseRate = (1.0 / latestRate).takeIf { it.isFinite() && it > 0.0 }
+                    if (inverseRate != null) {
+                        val computed = ExchangeRateMath.calculateTargetAmount(
+                            fromAmount = parsedSecondary,
+                            rate = inverseRate,
+                            targetSign = 1,
+                            fromCurrency = toCurrency,
+                            toCurrency = fromCurrency,
+                        )
+                        MoneyFormatter.formatEditableAmount(computed, fromCurrency)
+                    } else {
+                        current.primaryAmountText
+                    }
+                } else {
+                    current.primaryAmountText
+                }
                 val nextSecondary = if (parsedPrimary != null && current.secondaryAmountText.isBlank()) {
                     val computed = ExchangeRateMath.calculateTargetAmount(
                         fromAmount = parsedPrimary,
@@ -2140,6 +2156,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 }
                 current.copy(
                     rateText = formattedRate,
+                    primaryAmountText = nextPrimary,
                     secondaryAmountText = nextSecondary,
                 )
             }
@@ -2342,23 +2359,347 @@ private fun stripSignCharacters(rawText: String): String = buildString(rawText.l
     }
 }
 
+internal fun applyModeSelection(
+    state: TransactionEditUiState,
+    targetMode: TransactionEditorMode,
+    contextAccountId: AccountId? = null,
+): TransactionEditUiState {
+    if (state.isUpdateBalanceMode || state.mode == targetMode) return state
+
+    fun computeRateText(
+        fromAmountText: String,
+        toAmountText: String,
+        fromCurrency: Currency?,
+        toCurrency: Currency?,
+        fallbackInverseOfRateText: String? = null,
+    ): String {
+        val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(fromAmountText, fromCurrency)
+            ?.takeIf { it.isPositive }
+        val parsedTo = MoneyFormatter.parseAmountToMinorUnits(toAmountText, toCurrency)
+            ?.takeIf { it.isPositive }
+        if (parsedFrom != null && parsedTo != null) {
+            return ExchangeRateMath.calculateRate(
+                fromAmount = parsedFrom,
+                toAmount = parsedTo,
+                fromCurrency = fromCurrency,
+                toCurrency = toCurrency,
+            )?.let(ExchangeRateMath::formatRateForInput)
+                .orEmpty()
+        }
+        val inverse = fallbackInverseOfRateText
+            ?.let(ExchangeRateMath::parseRate)
+            ?.let { rate -> (1.0 / rate).takeIf { it.isFinite() && it > 0.0 } }
+        return inverse?.let(ExchangeRateMath::formatRateForInput).orEmpty()
+    }
+
+    return when (targetMode) {
+        TransactionEditorMode.TRANSFER -> {
+            val accountId = state.fromAccountId
+            val accountCurrency = state.fromAccountCurrency
+            val wasMultiCurrency = state.isMultiCurrency
+            val accountAmountText = if (wasMultiCurrency) {
+                state.secondaryAmountText.ifBlank { state.primaryAmountText }
+            } else {
+                state.primaryAmountText
+            }
+            val foreignAmountText = if (wasMultiCurrency && state.secondaryAmountText.isNotBlank()) {
+                state.primaryAmountText
+            } else {
+                ""
+            }
+            val foreignCurrencyId = if (foreignAmountText.isNotBlank()) {
+                state.originalCurrencyId
+            } else {
+                null
+            }
+            val hasEnteredAmount =
+                !(MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText, state.primaryCurrency) ?: Amount.ZERO).isZero ||
+                    !(MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText, state.secondaryCurrency) ?: Amount.ZERO).isZero
+            val isIncoming = !state.isExpense && accountId != null && (hasEnteredAmount || state.isEditMode)
+            val restoredCounterpart = state.conversionTransferHint?.counterpartAccountId
+                ?.takeIf { id -> id != accountId && state.accounts.any { it.id == id } }
+
+            val nextFromAccountId: AccountId?
+            val nextToAccountId: AccountId?
+            val nextPrimaryText: String
+            val nextSecondaryText: String
+            val nextRateText: String
+            val nextHint: TransferConversionHint?
+
+            if (isIncoming) {
+                nextFromAccountId = restoredCounterpart
+                nextToAccountId = accountId
+                if (nextFromAccountId == null) {
+                    nextPrimaryText = accountAmountText
+                    nextSecondaryText = ""
+                    nextRateText = ""
+                    nextHint = if (foreignCurrencyId != null && foreignAmountText.isNotBlank()) {
+                        TransferConversionHint(
+                            foreignCurrencyId = foreignCurrencyId,
+                            foreignAmountText = foreignAmountText,
+                        )
+                    } else {
+                        null
+                    }
+                } else {
+                    val fromCurrency = state.accounts.firstOrNull { it.id == nextFromAccountId }
+                        ?.currencyId
+                        ?.let { state.currenciesById[it] }
+                    when {
+                        fromCurrency?.id == accountCurrency?.id -> {
+                            nextPrimaryText = accountAmountText
+                            nextSecondaryText = ""
+                            nextRateText = ""
+                        }
+                        fromCurrency != null && fromCurrency.id == foreignCurrencyId && foreignAmountText.isNotBlank() -> {
+                            nextPrimaryText = foreignAmountText
+                            nextSecondaryText = accountAmountText
+                            nextRateText = computeRateText(
+                                fromAmountText = foreignAmountText,
+                                toAmountText = accountAmountText,
+                                fromCurrency = fromCurrency,
+                                toCurrency = accountCurrency,
+                            ).ifBlank { state.rateText }
+                        }
+                        else -> {
+                            nextPrimaryText = ""
+                            nextSecondaryText = accountAmountText
+                            nextRateText = ""
+                        }
+                    }
+                    nextHint = null
+                }
+            } else {
+                nextFromAccountId = accountId
+                nextToAccountId = restoredCounterpart
+                if (nextToAccountId == null) {
+                    nextPrimaryText = accountAmountText
+                    nextSecondaryText = ""
+                    nextRateText = ""
+                    nextHint = if (foreignCurrencyId != null && foreignAmountText.isNotBlank()) {
+                        TransferConversionHint(
+                            foreignCurrencyId = foreignCurrencyId,
+                            foreignAmountText = foreignAmountText,
+                        )
+                    } else {
+                        null
+                    }
+                } else {
+                    val toCurrency = state.accounts.firstOrNull { it.id == nextToAccountId }
+                        ?.currencyId
+                        ?.let { state.currenciesById[it] }
+                    when {
+                        toCurrency?.id == accountCurrency?.id -> {
+                            nextPrimaryText = accountAmountText
+                            nextSecondaryText = ""
+                            nextRateText = ""
+                        }
+                        toCurrency != null && toCurrency.id == foreignCurrencyId && foreignAmountText.isNotBlank() -> {
+                            nextPrimaryText = accountAmountText
+                            nextSecondaryText = foreignAmountText
+                            nextRateText = computeRateText(
+                                fromAmountText = accountAmountText,
+                                toAmountText = foreignAmountText,
+                                fromCurrency = accountCurrency,
+                                toCurrency = toCurrency,
+                                fallbackInverseOfRateText = state.rateText,
+                            )
+                        }
+                        else -> {
+                            nextPrimaryText = accountAmountText
+                            nextSecondaryText = ""
+                            nextRateText = ""
+                        }
+                    }
+                    nextHint = null
+                }
+            }
+
+            state.copy(
+                mode = TransactionEditorMode.TRANSFER,
+                isSplitMode = false,
+                splits = emptyList(),
+                fromAccountId = nextFromAccountId,
+                toAccountId = nextToAccountId,
+                originalCurrencyId = null,
+                primaryAmountText = nextPrimaryText,
+                secondaryAmountText = nextSecondaryText,
+                rateText = nextRateText,
+                isExpense = true,
+                fromAccountError = false,
+                toAccountError = false,
+                sameAccountError = false,
+                secondaryAmountError = false,
+                splitsEmptyError = false,
+                unsplitAmountError = false,
+                conversionTransferHint = nextHint,
+            )
+        }
+        TransactionEditorMode.TRANSACTION -> {
+            // Case 1: Income transaction was toggled to Transfer (fromAccountId == null, toAccountId != null)
+            // and toggled back before selecting a source account.
+            if (state.fromAccountId == null && state.toAccountId != null) {
+                val toCurrency = state.toAccountCurrency
+                val hint = state.conversionTransferHint
+                val restoreForeign = hint?.foreignCurrencyId != null &&
+                    hint.foreignCurrencyId != toCurrency?.id &&
+                    hint.foreignAmountText.isNotBlank()
+                if (restoreForeign) {
+                    val origCurrency = state.currenciesById[hint.foreignCurrencyId]
+                    val nextRate = computeRateText(
+                        fromAmountText = hint.foreignAmountText,
+                        toAmountText = state.primaryAmountText,
+                        fromCurrency = origCurrency,
+                        toCurrency = toCurrency,
+                    )
+                    state.copy(
+                        mode = TransactionEditorMode.TRANSACTION,
+                        fromAccountId = state.toAccountId,
+                        toAccountId = null,
+                        originalCurrencyId = hint.foreignCurrencyId,
+                        primaryAmountText = hint.foreignAmountText,
+                        secondaryAmountText = state.primaryAmountText,
+                        rateText = nextRate,
+                        isExpense = false,
+                        fromAccountError = false,
+                        toAccountError = false,
+                        sameAccountError = false,
+                        secondaryAmountError = false,
+                        conversionTransferHint = null,
+                    )
+                } else {
+                    state.copy(
+                        mode = TransactionEditorMode.TRANSACTION,
+                        fromAccountId = state.toAccountId,
+                        toAccountId = null,
+                        originalCurrencyId = null,
+                        primaryAmountText = state.primaryAmountText,
+                        secondaryAmountText = "",
+                        rateText = "",
+                        isExpense = false,
+                        fromAccountError = false,
+                        toAccountError = false,
+                        sameAccountError = false,
+                        secondaryAmountError = false,
+                        conversionTransferHint = null,
+                    )
+                }
+            } else if (
+                contextAccountId != null &&
+                state.toAccountId == contextAccountId &&
+                state.fromAccountId != contextAccountId
+            ) {
+                // Case 2: Opened from the destination account's blotter — keep the transaction on
+                // that account as income and retain the source currency as foreign original currency.
+                val fromCurrency = state.fromAccountCurrency
+                val toCurrency = state.toAccountCurrency
+                val keepMultiCurrency = state.isMultiCurrency &&
+                    fromCurrency != null &&
+                    state.primaryAmountText.isNotBlank() &&
+                    state.secondaryAmountText.isNotBlank()
+                val nextOriginalCurrencyId = if (keepMultiCurrency) fromCurrency.id else null
+                val nextPrimaryText = if (keepMultiCurrency) {
+                    state.primaryAmountText
+                } else if (state.isMultiCurrency) {
+                    state.secondaryAmountText.ifBlank { state.primaryAmountText }
+                } else {
+                    state.primaryAmountText
+                }
+                val nextSecondaryText = if (keepMultiCurrency) state.secondaryAmountText else ""
+                val nextRateText = if (keepMultiCurrency) {
+                    state.rateText.ifBlank {
+                        computeRateText(
+                            fromAmountText = state.primaryAmountText,
+                            toAmountText = state.secondaryAmountText,
+                            fromCurrency = fromCurrency,
+                            toCurrency = toCurrency,
+                        )
+                    }
+                } else {
+                    ""
+                }
+                state.copy(
+                    mode = TransactionEditorMode.TRANSACTION,
+                    fromAccountId = state.toAccountId,
+                    toAccountId = null,
+                    originalCurrencyId = nextOriginalCurrencyId,
+                    primaryAmountText = nextPrimaryText,
+                    secondaryAmountText = nextSecondaryText,
+                    rateText = nextRateText,
+                    isExpense = false,
+                    fromAccountError = false,
+                    toAccountError = false,
+                    sameAccountError = false,
+                    secondaryAmountError = false,
+                    conversionTransferHint = state.fromAccountId?.let {
+                        TransferConversionHint(counterpartAccountId = it)
+                    },
+                )
+            } else {
+                // Case 3: Default — keep the transaction on fromAccount as expense and retain
+                // the destination currency as foreign original currency when multi-currency.
+                val fromCurrency = state.fromAccountCurrency
+                val toCurrency = state.toAccountCurrency
+                val keepMultiCurrency = state.isMultiCurrency &&
+                    toCurrency != null &&
+                    state.primaryAmountText.isNotBlank() &&
+                    state.secondaryAmountText.isNotBlank()
+                val nextOriginalCurrencyId = if (keepMultiCurrency) toCurrency.id else null
+                val nextPrimaryText = if (keepMultiCurrency) {
+                    state.secondaryAmountText
+                } else {
+                    state.primaryAmountText
+                }
+                val nextSecondaryText = if (keepMultiCurrency) state.primaryAmountText else ""
+                val nextRateText = if (keepMultiCurrency) {
+                    computeRateText(
+                        fromAmountText = state.secondaryAmountText,
+                        toAmountText = state.primaryAmountText,
+                        fromCurrency = toCurrency,
+                        toCurrency = fromCurrency,
+                        fallbackInverseOfRateText = state.rateText,
+                    )
+                } else {
+                    ""
+                }
+                state.copy(
+                    mode = TransactionEditorMode.TRANSACTION,
+                    toAccountId = null,
+                    originalCurrencyId = nextOriginalCurrencyId,
+                    primaryAmountText = nextPrimaryText,
+                    secondaryAmountText = nextSecondaryText,
+                    rateText = nextRateText,
+                    isExpense = true,
+                    toAccountError = false,
+                    sameAccountError = false,
+                    secondaryAmountError = false,
+                    conversionTransferHint = state.toAccountId?.let {
+                        TransferConversionHint(counterpartAccountId = it)
+                    },
+                )
+            }
+        }
+    }
+}
+
 internal fun applyFromAccountSelection(
     state: TransactionEditUiState,
     accountId: AccountId,
 ): TransactionEditUiState {
+    val prevFromAccountId = state.fromAccountId
     val prevAccountCurrencyId = state.fromAccountCurrency?.id
     val newAccount = state.accounts.firstOrNull { it.id == accountId } ?: return state
     val newAccountCurrencyId = newAccount.currencyId
+    val newAccountCurrency = state.currencies.firstOrNull { it.id == newAccountCurrencyId }
 
     if (state.isUpdateBalanceMode) {
-        val newCurrency = state.currencies.firstOrNull { it.id == newAccountCurrencyId }
         val nextBalance = newAccount.totalAmount
         return state.copy(
             fromAccountId = accountId,
             currentBalance = nextBalance,
             originalCurrencyId = null,
             primaryAmountText = if (!nextBalance.isZero) {
-                MoneyFormatter.formatEditableAmount(nextBalance.abs(), newCurrency)
+                MoneyFormatter.formatEditableAmount(nextBalance.abs(), newAccountCurrency)
             } else {
                 ""
             },
@@ -2373,8 +2714,10 @@ internal fun applyFromAccountSelection(
     }
 
     var nextOriginalCurrencyId = state.originalCurrencyId
+    var nextPrimaryText = state.primaryAmountText
     var nextSecondaryText = state.secondaryAmountText
     var nextRateText = state.rateText
+    var nextHint = state.conversionTransferHint
 
     if (state.mode == TransactionEditorMode.TRANSACTION) {
         if (nextOriginalCurrencyId != null && nextOriginalCurrencyId == newAccountCurrencyId) {
@@ -2389,23 +2732,115 @@ internal fun applyFromAccountSelection(
             nextRateText = ""
         }
     } else {
-        val toCurrencyId = state.toAccountCurrency?.id
-        if (toCurrencyId == newAccountCurrencyId) {
+        val toCurrency = state.toAccountCurrency
+        val toCurrencyId = toCurrency?.id
+        if (prevFromAccountId == null && state.toAccountId != null) {
+            // Choosing the source account for an incoming transfer converted from an income
+            // transaction: primaryAmountText currently holds the destination account's amount.
+            if (toCurrencyId == newAccountCurrencyId) {
+                nextSecondaryText = ""
+                nextRateText = ""
+            } else {
+                val destAmountText = state.primaryAmountText
+                nextSecondaryText = destAmountText
+                val hint = state.conversionTransferHint
+                if (hint?.foreignCurrencyId == newAccountCurrencyId && hint.foreignAmountText.isNotBlank()) {
+                    nextPrimaryText = hint.foreignAmountText
+                    val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(hint.foreignAmountText, newAccountCurrency)
+                        ?.takeIf { it.isPositive }
+                    val parsedTo = MoneyFormatter.parseAmountToMinorUnits(destAmountText, toCurrency)
+                        ?.takeIf { it.isPositive }
+                    nextRateText = if (parsedFrom != null && parsedTo != null) {
+                        ExchangeRateMath.calculateRate(
+                            fromAmount = parsedFrom,
+                            toAmount = parsedTo,
+                            fromCurrency = newAccountCurrency,
+                            toCurrency = toCurrency,
+                        )?.let(ExchangeRateMath::formatRateForInput)
+                            .orEmpty()
+                    } else {
+                        ""
+                    }
+                } else {
+                    nextPrimaryText = ""
+                    nextRateText = ""
+                }
+            }
+            nextHint = null
+        } else if (toCurrencyId == newAccountCurrencyId) {
             nextSecondaryText = ""
             nextRateText = ""
+            nextHint = null
         } else if (prevAccountCurrencyId != newAccountCurrencyId) {
             nextRateText = ""
+            nextHint = null
         }
     }
 
     return state.copy(
         fromAccountId = accountId,
         originalCurrencyId = nextOriginalCurrencyId,
+        primaryAmountText = nextPrimaryText,
         secondaryAmountText = nextSecondaryText,
         rateText = nextRateText,
         fromAccountError = false,
         sameAccountError = false,
         secondaryAmountError = false,
+        conversionTransferHint = nextHint,
+    )
+}
+
+internal fun applyToAccountSelection(
+    state: TransactionEditUiState,
+    accountId: AccountId,
+): TransactionEditUiState {
+    val prevToCurrencyId = state.toAccountCurrency?.id
+    val newToAccount = state.accounts.firstOrNull { it.id == accountId } ?: return state
+    val newToCurrency = state.currencies.firstOrNull { it.id == newToAccount.currencyId }
+    val fromCurrency = state.fromAccountCurrency
+    val fromCurrencyId = fromCurrency?.id
+    val sameCurrency = fromCurrencyId == newToAccount.currencyId
+    val hint = state.conversionTransferHint
+
+    val nextSecondaryText: String
+    val nextRateText: String
+    when {
+        sameCurrency -> {
+            nextSecondaryText = ""
+            nextRateText = ""
+        }
+        hint?.foreignCurrencyId == newToAccount.currencyId && hint.foreignAmountText.isNotBlank() -> {
+            nextSecondaryText = hint.foreignAmountText
+            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText, fromCurrency)
+                ?.takeIf { it.isPositive }
+            val parsedTo = MoneyFormatter.parseAmountToMinorUnits(hint.foreignAmountText, newToCurrency)
+                ?.takeIf { it.isPositive }
+            nextRateText = if (parsedFrom != null && parsedTo != null) {
+                ExchangeRateMath.calculateRate(
+                    fromAmount = parsedFrom,
+                    toAmount = parsedTo,
+                    fromCurrency = fromCurrency,
+                    toCurrency = newToCurrency,
+                )?.let(ExchangeRateMath::formatRateForInput)
+                    .orEmpty()
+            } else {
+                ""
+            }
+        }
+        else -> {
+            nextSecondaryText = state.secondaryAmountText
+            nextRateText = if (prevToCurrencyId != newToAccount.currencyId) "" else state.rateText
+        }
+    }
+
+    return state.copy(
+        toAccountId = accountId,
+        secondaryAmountText = nextSecondaryText,
+        rateText = nextRateText,
+        toAccountError = false,
+        sameAccountError = false,
+        secondaryAmountError = false,
+        conversionTransferHint = null,
     )
 }
 

@@ -570,14 +570,14 @@ internal fun TransactionEditScreenContent(
                     }
                 }
                 else -> {
-                    // Fixed header: Mode toggle (create mode) + Status / Date / Time bar
+                    // Fixed header: Mode toggle (Transaction / Transfer) + Status / Date / Time bar
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (!uiState.isEditMode && !uiState.isUpdateBalanceMode) {
+                        if (!uiState.isUpdateBalanceMode) {
                             SingleChoiceSegmentedButtonRow(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

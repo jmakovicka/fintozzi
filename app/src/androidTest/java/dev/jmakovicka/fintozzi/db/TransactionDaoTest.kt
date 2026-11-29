@@ -901,4 +901,110 @@ class TransactionDaoTest {
             1e-6,
         )
     }
+
+    @Test
+    fun saveTransaction_convertsExistingTransactionToTransferAndBackWithAccurateBalances() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "US Dollar", name = "USD", symbol = "$", decimals = 2),
+                Currency(title = "Euro", name = "EUR", symbol = "€", decimals = 2),
+            ),
+        )
+        val usd = currencyIds["USD"]!!
+        val eur = currencyIds["EUR"]!!
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Checking" to "USD", "Euro Card" to "EUR"),
+            currencyIds,
+        )
+        val checking = accountIds["Checking"]!!
+        val euroCard = accountIds["Euro Card"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+        val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Ref")).single())
+        val tagId = TagId(tagDao.insert(Tag(title = "Travel")))
+
+        val t1 = Instant.fromEpochMilliseconds(1_000L)
+        val t2 = Instant.fromEpochMilliseconds(2_000L)
+
+        // 1. Save a multi-currency expense transaction on Checking (-100 USD, original -90 EUR)
+        val txId = transactionRepository.saveTransaction(
+            dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave(
+                fromAccountId = checking,
+                categoryId = categoryIds["A"],
+                tagIds = setOf(tagId),
+                note = "ATM",
+                fromAmount = Amount(-10_000L),
+                originalCurrencyId = eur,
+                originalFromAmount = Amount(-9_000L),
+                datetime = t1,
+                attributes = mapOf(attrId to "REF-1"),
+            ),
+            now = t1,
+        )
+        // Add a later transaction on Euro Card to verify running balances propagate on conversion
+        val laterEurId = transactionRepository.saveTransaction(
+            dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave(
+                fromAccountId = euroCard,
+                categoryId = categoryIds["A"],
+                fromAmount = Amount(-1_000L),
+                datetime = t2,
+            ),
+            now = t2,
+        )
+        assertEquals(Amount(-10_000L), accountDao.getTotalAmountForAccount(checking))
+        assertEquals(Amount(-1_000L), accountDao.getTotalAmountForAccount(euroCard))
+        assertEquals(Amount(-1_000L), transactionDao.getAccountRunningBalance(euroCard, t2, laterEurId))
+
+        // 2. Convert the existing transaction in-place into a Transfer Checking (-100 USD) -> Euro Card (+90 EUR)
+        val savedTransferId = transactionRepository.saveTransaction(
+            dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave(
+                existingId = txId,
+                fromAccountId = checking,
+                toAccountId = euroCard,
+                categoryId = categoryIds["A"],
+                tagIds = setOf(tagId),
+                note = "ATM",
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(9_000L),
+                datetime = t1,
+                attributes = mapOf(attrId to "REF-1"),
+            ),
+            now = t2,
+        )
+        assertEquals(txId, savedTransferId)
+        assertEquals(Amount(-10_000L), accountDao.getTotalAmountForAccount(checking))
+        assertEquals(Amount(8_000L), accountDao.getTotalAmountForAccount(euroCard))
+        assertEquals(Amount(8_000L), transactionDao.getAccountRunningBalance(euroCard, t2, laterEurId))
+
+        val loadedTransfer = transactionRepository.loadTransactionForEdit(txId)!!
+        assertEquals(euroCard.value, loadedTransfer.transaction.toAccountId?.value)
+        assertEquals(Amount(9_000L), loadedTransfer.transaction.toAmount)
+        assertNull(loadedTransfer.transaction.originalCurrencyId)
+        assertEquals(setOf(tagId), loadedTransfer.tagIds)
+        assertEquals(mapOf(attrId to "REF-1"), loadedTransfer.attributes)
+
+        // 3. Convert the transfer back in-place into a destination-side income Transaction on Euro Card (+90 EUR, original +100 USD)
+        transactionRepository.saveTransaction(
+            dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave(
+                existingId = txId,
+                fromAccountId = euroCard,
+                toAccountId = null,
+                categoryId = categoryIds["A"],
+                tagIds = setOf(tagId),
+                note = "ATM",
+                fromAmount = Amount(9_000L),
+                toAmount = Amount.ZERO,
+                originalCurrencyId = usd,
+                originalFromAmount = Amount(10_000L),
+                datetime = t1,
+                attributes = mapOf(attrId to "REF-1"),
+            ),
+            now = t2,
+        )
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(checking))
+        assertEquals(Amount(8_000L), accountDao.getTotalAmountForAccount(euroCard))
+        assertEquals(Amount(8_000L), transactionDao.getAccountRunningBalance(euroCard, t2, laterEurId))
+        assertEquals(Amount.ZERO, transactionDao.getAccountRunningBalance(checking, t2, laterEurId))
+    }
 }
