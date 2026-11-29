@@ -37,6 +37,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -1017,6 +1020,7 @@ internal fun SplitEditorBottomSheet(
     parentState: TransactionEditUiState,
     editor: SplitEditorDialogState,
     onCategorySelected: (CategoryId?) -> Unit,
+    onTransferDirectionChanged: (Boolean) -> Unit = {},
     onToAccountSelected: (AccountId) -> Unit,
     onFromAmountChanged: (String) -> Unit,
     onExpenseSignChanged: (Boolean) -> Unit,
@@ -1047,7 +1051,7 @@ internal fun SplitEditorBottomSheet(
         ?.let { mag ->
             when {
                 mag.isZero -> Amount.ZERO
-                editor.isTransfer -> -mag
+                editor.isTransfer -> if (editor.isIncomingTransfer) mag else -mag
                 editor.isExpense -> -mag
                 else -> mag
             }
@@ -1133,13 +1137,41 @@ internal fun SplitEditorBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (editor.isTransfer) {
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SegmentedButton(
+                            selected = !editor.isIncomingTransfer,
+                            onClick = { onTransferDirectionChanged(false) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            label = { Text(stringResource(R.string.transaction_edit_split_transfer_out)) },
+                        )
+                        SegmentedButton(
+                            selected = editor.isIncomingTransfer,
+                            onClick = { onTransferDirectionChanged(true) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            label = { Text(stringResource(R.string.transaction_edit_split_transfer_in)) },
+                        )
+                    }
+
+                    val accountLabelRes = if (editor.isIncomingTransfer) {
+                        R.string.transaction_edit_account_from_label
+                    } else {
+                        R.string.transaction_edit_account_to_label
+                    }
                     val toAccountErrorText = when {
                         editor.sameAccountError -> stringResource(R.string.transaction_edit_same_account_error)
-                        editor.toAccountError -> stringResource(R.string.transaction_edit_account_to_error)
+                        editor.toAccountError -> stringResource(
+                            if (editor.isIncomingTransfer) {
+                                R.string.transaction_edit_account_from_error
+                            } else {
+                                R.string.transaction_edit_account_to_error
+                            },
+                        )
                         else -> null
                     }
                     EntitySelectorField(
-                        label = stringResource(R.string.transaction_edit_account_to_label),
+                        label = stringResource(accountLabelRes),
                         value = toAccount?.title ?: stringResource(R.string.transaction_edit_account_select),
                         leadingIcon = Icons.Default.AccountBalanceWallet,
                         isPlaceholder = toAccount == null,
@@ -1149,7 +1181,14 @@ internal fun SplitEditorBottomSheet(
                     )
 
                     val fromLabel = if (isSplitMultiCurrency) {
-                        stringResource(R.string.transaction_edit_amount_from_label, primaryCurrency.name)
+                        stringResource(
+                            if (editor.isIncomingTransfer) {
+                                R.string.transaction_edit_amount_to_label
+                            } else {
+                                R.string.transaction_edit_amount_from_label
+                            },
+                            primaryCurrency.name,
+                        )
                     } else if (primaryCurrency != null) {
                         stringResource(R.string.transaction_edit_amount_with_currency_label, primaryCurrency.name)
                     } else {
@@ -1170,8 +1209,16 @@ internal fun SplitEditorBottomSheet(
                     )
 
                     if (isSplitMultiCurrency) {
+                        val counterpartyAmountLabel = stringResource(
+                            if (editor.isIncomingTransfer) {
+                                R.string.transaction_edit_amount_from_label
+                            } else {
+                                R.string.transaction_edit_amount_to_label
+                            },
+                            toCurrency.name,
+                        )
                         AmountInputRow(
-                            label = stringResource(R.string.transaction_edit_amount_to_label, toCurrency.name),
+                            label = counterpartyAmountLabel,
                             amountText = editor.toAmountText,
                             currency = toCurrency,
                             isError = editor.toAmountError,
@@ -1311,7 +1358,13 @@ internal fun SplitEditorBottomSheet(
 
     if (showToAccountPicker) {
         AccountPickerSheet(
-            title = stringResource(R.string.transaction_edit_account_to_label),
+            title = stringResource(
+                if (editor.isIncomingTransfer) {
+                    R.string.transaction_edit_account_from_label
+                } else {
+                    R.string.transaction_edit_account_to_label
+                },
+            ),
             accounts = parentState.accounts.filter { it.id != parentState.fromAccountId },
             currenciesById = currenciesById,
             selectedAccountId = editor.toAccountId,

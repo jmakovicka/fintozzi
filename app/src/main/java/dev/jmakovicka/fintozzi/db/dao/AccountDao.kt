@@ -145,6 +145,14 @@ interface AccountDao {
         SET
             toAccountId = NULL,
             toAmount = 0,
+            parentId = CASE
+                WHEN parentId IN (
+                    SELECT id FROM `Transaction`
+                    WHERE fromAccountId = :accountId AND parentId IS NULL
+                )
+                THEN NULL
+                ELSE parentId
+            END,
             updateDatetime = :updateDatetime
         WHERE toAccountId = :accountId AND fromAccountId != :accountId
         """
@@ -162,7 +170,14 @@ interface AccountDao {
             fromAmount = toAmount,
             toAccountId = NULL,
             toAmount = 0,
-            parentId = NULL,
+            parentId = CASE
+                WHEN parentId IN (
+                    SELECT id FROM `Transaction`
+                    WHERE fromAccountId = :accountId AND parentId IS NULL
+                )
+                THEN NULL
+                ELSE parentId
+            END,
             originalCurrencyId = NULL,
             originalFromAmount = 0,
             updateDatetime = :updateDatetime

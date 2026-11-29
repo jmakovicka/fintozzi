@@ -361,4 +361,70 @@ class CurrencyAmountRescalerTest {
         )
         assertEquals(CurrencyRescaleResult.Overflow, sumOverflow)
     }
+
+    @Test
+    fun `downscaling reconciles transfer-in split toAmount and equal-opposite fromAmount and rebuilds balances`() {
+        val eurAccount = account(id = 1, currencyId = eurId)
+        val eurAccount2 = account(id = 2, currencyId = eurId)
+        // At 3 decimals: parent on eurAccount = +1.000 EUR (1000)
+        //   child 1 (category): +0.333 EUR (333)
+        //   child 2 (category): +0.333 EUR (333)
+        //   child 3 (transfer-in eurAccount2 -> eurAccount): fromAmount = -334, toAmount = +334
+        // Downscaling 3 -> 2 decimals:
+        //   parent: 1000 -> 100
+        //   child 1: 333 -> 33, child 2: 333 -> 33, child 3: 334 -> 33 (sum = 99, diff = +1)
+        //   last child (id=33, transfer-in) must adjust toAmount: 33 -> 34 and equal-opposite fromAmount: -33 -> -34
+        val parent = Transaction(
+            id = TransactionId(30),
+            fromAccountId = eurAccount.id,
+            fromAmount = Amount(1_000L),
+            isSplitParent = true,
+            datetime = t1,
+        )
+        val child1 = Transaction(
+            id = TransactionId(31),
+            fromAccountId = eurAccount.id,
+            fromAmount = Amount(333L),
+            parentId = parent.id,
+            datetime = t1,
+        )
+        val child2 = Transaction(
+            id = TransactionId(32),
+            fromAccountId = eurAccount.id,
+            fromAmount = Amount(333L),
+            parentId = parent.id,
+            datetime = t1,
+        )
+        val transferInChild = Transaction(
+            id = TransactionId(33),
+            fromAccountId = eurAccount2.id,
+            toAccountId = eurAccount.id,
+            fromAmount = Amount(-334L),
+            toAmount = Amount(334L),
+            parentId = parent.id,
+            datetime = t1,
+        )
+
+        val result = CurrencyAmountRescaler.rescaleForCurrencyEdit(
+            currencyId = eurId,
+            fromDecimals = 3,
+            toDecimals = 2,
+            accounts = listOf(eurAccount, eurAccount2),
+            transactions = listOf(parent, child1, child2, transferInChild),
+            budgets = emptyList(),
+        )
+        assertTrue(result is CurrencyRescaleResult.Success)
+        val success = result as CurrencyRescaleResult.Success
+        val txById = success.updatedTransactions.associateBy { it.id }
+
+        assertEquals(Amount(100L), txById[parent.id]!!.fromAmount)
+        assertEquals(Amount(33L), txById[child1.id]!!.fromAmount)
+        assertEquals(Amount(33L), txById[child2.id]!!.fromAmount)
+        assertEquals(Amount(-34L), txById[transferInChild.id]!!.fromAmount)
+        assertEquals(Amount(34L), txById[transferInChild.id]!!.toAmount)
+
+        val accountsById = success.updatedAccounts.associateBy { it.id }
+        assertEquals(Amount(100L), accountsById[eurAccount.id]!!.totalAmount)
+        assertEquals(Amount(-34L), accountsById[eurAccount2.id]!!.totalAmount)
+    }
 }

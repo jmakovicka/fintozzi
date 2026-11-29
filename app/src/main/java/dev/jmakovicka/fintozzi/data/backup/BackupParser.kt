@@ -24,6 +24,7 @@ import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
@@ -575,6 +576,9 @@ class BackupParser(
         val validChildren = parsed.mapNotNull { tx ->
             val parentId = tx.parentId ?: return@mapNotNull null
             val parent = parentById[parentId] ?: return@mapNotNull null
+            if (!SplitTransactionRules.isValidSplitAccounts(tx, parent.fromAccountId)) {
+                return@mapNotNull null
+            }
             // Legacy 20110903_0129_alter_template_splits.sql fix: inherit parent's TEMPLATE/SCHEDULED type
             val normalizedType = if (parent.type != TransactionType.REGULAR) parent.type else tx.type
             if (tx.type != normalizedType || tx.isSplitParent) {

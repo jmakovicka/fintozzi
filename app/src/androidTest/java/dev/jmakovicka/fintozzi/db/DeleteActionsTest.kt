@@ -308,4 +308,109 @@ class DeleteActionsTest {
         // Deleting a non-existent transaction returns false
         assertFalse(transactionRepository.deleteTransaction(splitParent.id))
     }
+
+    @Test
+    fun deleteAccount_handlesTransferInSplitsWhenDeletingParentOrSourceAccount() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("AccountA" to "EUR", "AccountB" to "EUR", "AccountC" to "EUR"),
+            currencyIds,
+        )
+        val accountA = accountIds["AccountA"]!!
+        val accountB = accountIds["AccountB"]!!
+        val accountC = accountIds["AccountC"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+
+        // Case 1: Split on AccountA (+1500) with transfer-in from AccountB (-500 -> +500), then delete AccountA
+        val splitOnA = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = accountA,
+                fromAmount = Amount(1_500L),
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountA,
+                    categoryId = categoryIds["A"],
+                    fromAmount = Amount(1_000L),
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                ),
+                Transaction(
+                    fromAccountId = accountB,
+                    toAccountId = accountA,
+                    fromAmount = Amount(-500L),
+                    toAmount = Amount(500L),
+                    datetime = Instant.fromEpochMilliseconds(2_000L),
+                ),
+            ),
+        )
+        val transferInBToA = transactionDao.getSplitsForTransaction(splitOnA.id)
+            .single { it.toAccountId == accountA }
+
+        // Case 2: Split on AccountC (+1200) with transfer-in from AccountB (-300 -> +300), then delete AccountB
+        val splitOnC = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = accountC,
+                fromAmount = Amount(1_200L),
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountC,
+                    categoryId = categoryIds["A"],
+                    fromAmount = Amount(900L),
+                    datetime = Instant.fromEpochMilliseconds(3_000L),
+                ),
+                Transaction(
+                    fromAccountId = accountB,
+                    toAccountId = accountC,
+                    fromAmount = Amount(-300L),
+                    toAmount = Amount(300L),
+                    datetime = Instant.fromEpochMilliseconds(3_000L),
+                ),
+            ),
+        )
+        val transferInBToC = transactionDao.getSplitsForTransaction(splitOnC.id)
+            .single { it.toAccountId == accountC }
+
+        assertEquals(Amount(1_500L), accountDao.getTotalAmountForAccount(accountA))
+        assertEquals(Amount(-800L), accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(Amount(1_200L), accountDao.getTotalAmountForAccount(accountC))
+
+        // Delete AccountA (parent account of transfer-in B -> A)
+        assertTrue(accountRepository.deleteAccount(accountA))
+        assertNull(accountDao.getById(accountA))
+        assertNull(transactionDao.getTransaction(splitOnA.id))
+
+        // Transfer-in B -> A must become standalone -500 on AccountB (parentId cleared, no FK failure)
+        val orphanedOnB = transactionDao.getTransaction(transferInBToA.id)!!
+        assertEquals(accountB, orphanedOnB.fromAccountId)
+        assertEquals(Amount(-500L), orphanedOnB.fromAmount)
+        assertNull(orphanedOnB.toAccountId)
+        assertEquals(Amount.ZERO, orphanedOnB.toAmount)
+        assertNull(orphanedOnB.parentId)
+        assertEquals(Amount(-800L), accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(2, blotterDao.getTransactionsForAccount(accountB).size)
+
+        // Now delete AccountB (source account of transfer-in B -> C)
+        assertTrue(accountRepository.deleteAccount(accountB))
+        assertNull(accountDao.getById(accountB))
+
+        // Transfer-in B -> C must remain a split child of splitOnC on AccountC with +300 (no double-count!)
+        val convertedChildOnC = transactionDao.getTransaction(transferInBToC.id)!!
+        assertEquals(accountC, convertedChildOnC.fromAccountId)
+        assertEquals(Amount(300L), convertedChildOnC.fromAmount)
+        assertNull(convertedChildOnC.toAccountId)
+        assertEquals(Amount.ZERO, convertedChildOnC.toAmount)
+        assertEquals(splitOnC.id, convertedChildOnC.parentId!!)
+
+        assertEquals(Amount(1_200L), accountDao.getTotalAmountForAccount(accountC))
+        val blotterC = blotterDao.getTransactionsForAccount(accountC)
+        assertEquals(1, blotterC.size)
+        assertEquals(splitOnC.id, blotterC.single().transaction.id)
+    }
 }

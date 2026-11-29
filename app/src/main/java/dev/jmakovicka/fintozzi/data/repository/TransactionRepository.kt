@@ -40,6 +40,12 @@ data class LoadedTransactionForEdit(
 data class SplitDraftForSave(
     val existingId: TransactionId = TransactionId(0),
     val categoryId: CategoryId? = null,
+    /**
+     * Source account for this split. When `null`, defaults to the parent transaction's
+     * `fromAccountId` (category split or transfer-out split). For a transfer-in split
+     * (`other -> parent`), set this to the source account and [toAccountId] to the parent account.
+     */
+    val fromAccountId: AccountId? = null,
     val toAccountId: AccountId? = null,
     val projectId: ProjectId? = null,
     val note: String? = null,
@@ -183,9 +189,10 @@ class TransactionRepository @Inject constructor(
         )
 
         val splitEntities = draft.splits.map { split ->
+            val effectiveFromAccountId = split.fromAccountId ?: draft.fromAccountId
             Transaction(
                 id = split.existingId,
-                fromAccountId = draft.fromAccountId,
+                fromAccountId = effectiveFromAccountId,
                 toAccountId = split.toAccountId,
                 categoryId = if (split.toAccountId != null) null else split.categoryId,
                 projectId = split.projectId,

@@ -147,4 +147,74 @@ class AccountBalanceRebuilderTest {
             bankBalances,
         )
     }
+
+    @Test
+    fun `rebuilds balances for transfer-in splits without double-counting parent or omitting source`() {
+        val t1 = Instant.fromEpochMilliseconds(10_000)
+        val t2 = Instant.fromEpochMilliseconds(20_000)
+
+        val transactions = listOf(
+            // Opening balances: Cash +1000, Bank +5000
+            Transaction(
+                id = TransactionId(1),
+                fromAccountId = cash.id,
+                fromAmount = Amount(1_000),
+                datetime = t1,
+            ),
+            Transaction(
+                id = TransactionId(2),
+                fromAccountId = bank.id,
+                fromAmount = Amount(5_000),
+                datetime = t1,
+            ),
+            // Split parent on Cash (+1500) = +1000 category income + +500 transfer-in from Bank (-500)
+            Transaction(
+                id = TransactionId(3),
+                fromAccountId = cash.id,
+                fromAmount = Amount(1_500),
+                isSplitParent = true,
+                datetime = t2,
+            ),
+            Transaction(
+                id = TransactionId(4),
+                fromAccountId = cash.id,
+                fromAmount = Amount(1_000),
+                parentId = TransactionId(3),
+                datetime = t2,
+            ),
+            // Transfer-in split child: fromAccountId = Bank, toAccountId = Cash (parent's account)
+            Transaction(
+                id = TransactionId(5),
+                fromAccountId = bank.id,
+                toAccountId = cash.id,
+                fromAmount = Amount(-500),
+                toAmount = Amount(500),
+                parentId = TransactionId(3),
+                datetime = t2,
+            ),
+        )
+
+        val rebuilt = AccountBalanceRebuilder.rebuild(listOf(cash, bank), transactions)
+        val byId = rebuilt.accounts.associateBy { it.id }
+
+        // Cash: 1000 + 1500 = 2500 (NOT 3000!)
+        assertEquals(Amount(2_500L), byId[cash.id]?.totalAmount)
+        // Bank: 5000 - 500 = 4500 (source leg applied!)
+        assertEquals(Amount(4_500L), byId[bank.id]?.totalAmount)
+
+        assertEquals(
+            listOf(
+                RunningBalance(cash.id, TransactionId(1), t1, Amount(1_000)),
+                RunningBalance(cash.id, TransactionId(3), t2, Amount(2_500)),
+            ),
+            rebuilt.runningBalances.filter { it.accountId == cash.id },
+        )
+        assertEquals(
+            listOf(
+                RunningBalance(bank.id, TransactionId(2), t1, Amount(5_000)),
+                RunningBalance(bank.id, TransactionId(5), t2, Amount(4_500)),
+            ),
+            rebuilt.runningBalances.filter { it.accountId == bank.id },
+        )
+    }
 }

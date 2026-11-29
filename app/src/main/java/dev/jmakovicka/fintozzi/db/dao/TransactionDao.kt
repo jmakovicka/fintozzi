@@ -8,6 +8,7 @@ import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Update
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -61,10 +62,16 @@ abstract class TransactionDao : TransactionSummaryDao() {
             "Parent transaction for splits cannot have a toAccountId"
         }
 
-        // All splits must have the same 'fromAccountId' as the parent transaction.
-        val mismatchedSplitAccountId = splits.find { it.fromAccountId != transaction.fromAccountId }
-        require(mismatchedSplitAccountId == null) {
-            "Split with fromAccountId (${mismatchedSplitAccountId?.fromAccountId}) does not match parent transaction's fromAccountId (${transaction.fromAccountId})."
+        // Each split must belong to the parent's account on exactly one side:
+        // - category split: fromAccountId == parent.fromAccountId, toAccountId == null
+        // - transfer-out split: fromAccountId == parent.fromAccountId, toAccountId != parent.fromAccountId
+        // - transfer-in split: toAccountId == parent.fromAccountId, fromAccountId != parent.fromAccountId
+        val mismatchedSplit = splits.find {
+            !SplitTransactionRules.isValidSplitAccounts(it, transaction.fromAccountId)
+        }
+        require(mismatchedSplit == null) {
+            "Split with fromAccountId=${mismatchedSplit?.fromAccountId}, toAccountId=${mismatchedSplit?.toAccountId} " +
+                "is not valid for parent transaction's fromAccountId (${transaction.fromAccountId})."
         }
 
         // All splits must have the same 'datetime' as the parent transaction.
@@ -73,24 +80,33 @@ abstract class TransactionDao : TransactionSummaryDao() {
             "Split with datetime (${mismatchedSplitDatetime?.datetime}) does not match parent transaction's datetime (${transaction.datetime})."
         }
 
-        // The sum of split amounts must equal the parent transaction's amount.
-        val fromAmountTotal = splits.sumOfAmount { it.fromAmount }
-        require(fromAmountTotal == transaction.fromAmount) {
-            "Total of split amounts ($fromAmountTotal) does not match parent transaction amount (${transaction.fromAmount})."
+        // The sum of split contributions to the parent's account must equal the parent transaction's amount.
+        val parentAccountTotal = splits.sumOfAmount {
+            SplitTransactionRules.parentAccountAmount(it, transaction.fromAccountId)
+        }
+        require(parentAccountTotal == transaction.fromAmount) {
+            "Total of split amounts ($parentAccountTotal) does not match parent transaction amount (${transaction.fromAmount})."
         }
     }
 
     private suspend fun upsertSplits(
         parentId: TransactionId,
         parentType: TransactionType,
-        newSplits: List<Transaction>
+        oldParentFromAccountId: AccountId?,
+        newParentFromAccountId: AccountId,
+        newSplits: List<Transaction>,
     ): List<Transaction> {
         val oldSplits = getSplitsForTransaction(parentId)
 
         // Delete old splits that are no longer present
         val oldSplitsToDelete = oldSplits.filter { old -> newSplits.none { new -> new.id == old.id } }
         for (splitToDelete in oldSplitsToDelete) {
-            updateAccountBalance(splitToDelete, null)
+            updateAccountBalance(
+                oldTransaction = splitToDelete,
+                newTransaction = null,
+                oldParentFromAccountId = oldParentFromAccountId,
+                newParentFromAccountId = null,
+            )
             delete(splitToDelete)
         }
 
@@ -103,7 +119,12 @@ abstract class TransactionDao : TransactionSummaryDao() {
             val newId = TransactionId(upsert(splitWithParent))
             val newSplit = if (splitWithParent.id == TransactionId(0)) splitWithParent.copy(id = newId) else splitWithParent
 
-            updateAccountBalance(oldSplit, newSplit)
+            updateAccountBalance(
+                oldTransaction = oldSplit,
+                newTransaction = newSplit,
+                oldParentFromAccountId = oldParentFromAccountId,
+                newParentFromAccountId = newParentFromAccountId,
+            )
             persistedSplits.add(newSplit)
         }
         return persistedSplits
@@ -113,7 +134,13 @@ abstract class TransactionDao : TransactionSummaryDao() {
     open suspend fun deleteTransaction(transaction: Transaction): Int {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
         updateAccountBalance(oldTransaction, null)
-        upsertSplits(transaction.id, oldTransaction.type, emptyList())
+        upsertSplits(
+            parentId = transaction.id,
+            parentType = oldTransaction.type,
+            oldParentFromAccountId = oldTransaction.fromAccountId,
+            newParentFromAccountId = oldTransaction.fromAccountId,
+            newSplits = emptyList(),
+        )
         delete(oldTransaction)
         return 1
     }
@@ -129,7 +156,13 @@ abstract class TransactionDao : TransactionSummaryDao() {
         val parentId = TransactionId(insert(transactionToInsert))
         updateAccountBalance(null, transactionToInsert.copy(id = parentId))
 
-        upsertSplits(parentId, transactionToInsert.type, splits)
+        upsertSplits(
+            parentId = parentId,
+            parentType = transactionToInsert.type,
+            oldParentFromAccountId = null,
+            newParentFromAccountId = transactionToInsert.fromAccountId,
+            newSplits = splits,
+        )
         return transactionToInsert.copy(id = parentId)
     }
 
@@ -154,18 +187,26 @@ abstract class TransactionDao : TransactionSummaryDao() {
             isSplitParent = splits.isNotEmpty()
         ) else transaction.copy(isSplitParent = splits.isNotEmpty())
         updateAccountBalance(oldTransaction, finalTransaction)
-        val persistedSplits = upsertSplits(finalTransaction.id, finalTransaction.type, splits)
+        val persistedSplits = upsertSplits(
+            parentId = finalTransaction.id,
+            parentType = finalTransaction.type,
+            oldParentFromAccountId = oldTransaction?.fromAccountId,
+            newParentFromAccountId = finalTransaction.fromAccountId,
+            newSplits = splits,
+        )
         return finalTransaction to persistedSplits
     }
 
     private suspend fun updateAccountBalance(
         oldTransaction: Transaction?,
-        newTransaction: Transaction?
+        newTransaction: Transaction?,
+        oldParentFromAccountId: AccountId? = null,
+        newParentFromAccountId: AccountId? = null,
     ) {
         // DELETE & UPDATE
-        oldTransaction?.let { onTransactionDeleted(it) }
+        oldTransaction?.let { onTransactionDeleted(it, oldParentFromAccountId) }
         // CREATE & UPDATE
-        newTransaction?.let { onTransactionCreated(it) }
+        newTransaction?.let { onTransactionCreated(it, newParentFromAccountId) }
     }
 
     @Query("SELECT * FROM `Transaction` WHERE id = :transactionId")

@@ -317,6 +317,7 @@ internal fun TransactionEditScreen(
         onAdjustSplitsEvenly = viewModel::onAdjustSplitsEvenly,
         onAdjustLastSplit = viewModel::onAdjustLastSplit,
         onSplitCategorySelected = viewModel::onSplitCategorySelected,
+        onSplitTransferDirectionChanged = viewModel::onSplitTransferDirectionChanged,
         onSplitToAccountSelected = viewModel::onSplitToAccountSelected,
         onSplitFromAmountChanged = viewModel::onSplitFromAmountChanged,
         onSplitExpenseSignChanged = viewModel::onSplitExpenseSignChanged,
@@ -374,6 +375,7 @@ internal fun TransactionEditScreenContent(
     onAdjustSplitsEvenly: () -> Unit,
     onAdjustLastSplit: () -> Unit,
     onSplitCategorySelected: (CategoryId?) -> Unit,
+    onSplitTransferDirectionChanged: (Boolean) -> Unit = {},
     onSplitToAccountSelected: (AccountId) -> Unit,
     onSplitFromAmountChanged: (String) -> Unit,
     onSplitExpenseSignChanged: (Boolean) -> Unit,
@@ -894,6 +896,7 @@ internal fun TransactionEditScreenContent(
             parentState = uiState,
             editor = editor,
             onCategorySelected = onSplitCategorySelected,
+            onTransferDirectionChanged = onSplitTransferDirectionChanged,
             onToAccountSelected = onSplitToAccountSelected,
             onFromAmountChanged = onSplitFromAmountChanged,
             onExpenseSignChanged = onSplitExpenseSignChanged,
@@ -1577,9 +1580,13 @@ private fun SplitsSection(
 
             uiState.splits.forEach { split ->
                 val title = if (split.isTransfer) {
-                    val fromTitle = uiState.fromAccount?.title.orEmpty()
-                    val toTitle = split.toAccountId?.let { accountsById[it]?.title }.orEmpty()
-                    BlotterFormatting.formatTransferTitle(fromTitle, toTitle)
+                    val parentTitle = uiState.fromAccount?.title.orEmpty()
+                    val otherTitle = split.toAccountId?.let { accountsById[it]?.title }.orEmpty()
+                    if (split.isIncomingTransfer) {
+                        BlotterFormatting.formatTransferTitle(otherTitle, parentTitle)
+                    } else {
+                        BlotterFormatting.formatTransferTitle(parentTitle, otherTitle)
+                    }
                 } else {
                     val catTitle = split.categoryId?.let { uiState.categoryDisplayName(it) }
                         ?: stringResource(R.string.blotter_no_category)
@@ -1587,14 +1594,24 @@ private fun SplitsSection(
                 }
 
                 val amountText = if (split.isTransfer) {
-                    val toCurrency = split.toAccountId?.let { accountsById[it]?.currencyId }?.let { currenciesById[it] }
-                    BlotterFormatting.formatTransferAmount(
-                        fromAmount = split.fromAmount,
-                        fromCurrency = primaryCurrency,
-                        toAmount = split.toAmount,
-                        toCurrency = toCurrency,
-                        locale = locale,
-                    )
+                    val otherCurrency = split.toAccountId?.let { accountsById[it]?.currencyId }?.let { currenciesById[it] }
+                    if (split.isIncomingTransfer) {
+                        BlotterFormatting.formatTransferAmount(
+                            fromAmount = split.toAmount,
+                            fromCurrency = otherCurrency,
+                            toAmount = split.fromAmount,
+                            toCurrency = primaryCurrency,
+                            locale = locale,
+                        )
+                    } else {
+                        BlotterFormatting.formatTransferAmount(
+                            fromAmount = split.fromAmount,
+                            fromCurrency = primaryCurrency,
+                            toAmount = split.toAmount,
+                            toCurrency = otherCurrency,
+                            locale = locale,
+                        )
+                    }
                 } else {
                     MoneyFormatter.formatAmount(
                         amount = split.fromAmount,
@@ -1671,6 +1688,12 @@ private fun SplitsSection(
             if (uiState.splitsEmptyError) {
                 Text(
                     text = stringResource(R.string.transaction_edit_splits_empty_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else if (uiState.sameAccountError) {
+                Text(
+                    text = stringResource(R.string.transaction_edit_same_account_error),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

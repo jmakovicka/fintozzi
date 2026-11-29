@@ -154,6 +154,7 @@
     <string name="transaction_edit_account_to_label">Account to</string>
     <string name="transaction_edit_account_select">Select account</string>
     <string name="transaction_edit_account_error">Please select an account</string>
+    <string name="transaction_edit_account_from_error">Please select a source account</string>
     <string name="transaction_edit_account_to_error">Please select a destination account</string>
     <string name="transaction_edit_same_account_error">Destination account must differ from source account</string>
     <string name="transaction_edit_payee_label">Payee</string>
@@ -194,6 +195,8 @@
     <string name="transaction_edit_split_edit_title">Edit split</string>
     <string name="transaction_edit_split_transfer_new_title">New split transfer</string>
     <string name="transaction_edit_split_transfer_edit_title">Edit split transfer</string>
+    <string name="transaction_edit_split_transfer_out">Transfer out</string>
+    <string name="transaction_edit_split_transfer_in">Transfer in</string>
     <string name="transaction_edit_attributes_header">Attributes</string>
     <string name="transaction_edit_attribute_select">Select value</string>
     <string name="transaction_edit_attribute_clear">None</string>

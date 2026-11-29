@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -51,9 +52,11 @@ internal object TransactionCopyHelper {
             updateDatetime = updateDatetime,
         )
         val copiedSplits = originalSplits.map { split ->
+            val isTransferIn = SplitTransactionRules.isTransferInSplit(split, parent.fromAccountId)
             split.copy(
                 id = TransactionId(0),
-                fromAccountId = parent.fromAccountId,
+                fromAccountId = if (isTransferIn) split.fromAccountId else parent.fromAccountId,
+                toAccountId = if (isTransferIn) parent.fromAccountId else split.toAccountId,
                 datetime = datetime,
                 type = targetType,
                 isSplitParent = false,

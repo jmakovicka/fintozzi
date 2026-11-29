@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -32,24 +33,30 @@ internal object AccountBalanceRebuilder {
         transactions: List<Transaction>,
     ): RebuiltAccountSummaries {
         val entriesByAccount = HashMap<AccountId, MutableList<LedgerEntry>>(accounts.size)
+        val parentFromAccountById = HashMap<TransactionId, AccountId>()
+        for (transaction in transactions) {
+            if (transaction.parentId == null) {
+                parentFromAccountById[transaction.id] = transaction.fromAccountId
+            }
+        }
 
         for (transaction in transactions) {
             if (transaction.type != TransactionType.REGULAR) continue
 
-            if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
-                entriesByAccount
-                    .getOrPut(transaction.fromAccountId) { mutableListOf() }
-                    .add(
-                        LedgerEntry(
-                            transactionId = transaction.id,
-                            datetime = transaction.datetime,
-                            delta = transaction.fromAmount + transaction.toAmount,
-                        )
-                    )
-                continue
-            }
-
             if (transaction.parentId == null) {
+                if (transaction.fromAccountId == transaction.toAccountId) {
+                    entriesByAccount
+                        .getOrPut(transaction.fromAccountId) { mutableListOf() }
+                        .add(
+                            LedgerEntry(
+                                transactionId = transaction.id,
+                                datetime = transaction.datetime,
+                                delta = transaction.fromAmount + transaction.toAmount,
+                            )
+                        )
+                    continue
+                }
+
                 entriesByAccount
                     .getOrPut(transaction.fromAccountId) { mutableListOf() }
                     .add(
@@ -59,19 +66,50 @@ internal object AccountBalanceRebuilder {
                             delta = transaction.fromAmount,
                         )
                     )
+
+                val toAccountId = transaction.toAccountId
+                if (toAccountId != null) {
+                    entriesByAccount
+                        .getOrPut(toAccountId) { mutableListOf() }
+                        .add(
+                            LedgerEntry(
+                                transactionId = transaction.id,
+                                datetime = transaction.datetime,
+                                delta = transaction.toAmount,
+                            )
+                        )
+                }
+                continue
             }
 
-            val toAccountId = transaction.toAccountId
-            if (toAccountId != null) {
+            // Split child: the parent row already accounts for parentFromAccountId.
+            // Transfer-in splits (other -> parent) apply only the source leg (fromAccountId);
+            // all other splits apply only toAccountId if present.
+            val parentFromAccountId = parentFromAccountById[transaction.parentId]
+                ?: transaction.fromAccountId
+            if (SplitTransactionRules.isTransferInSplit(transaction, parentFromAccountId)) {
                 entriesByAccount
-                    .getOrPut(toAccountId) { mutableListOf() }
+                    .getOrPut(transaction.fromAccountId) { mutableListOf() }
                     .add(
                         LedgerEntry(
                             transactionId = transaction.id,
                             datetime = transaction.datetime,
-                            delta = transaction.toAmount,
+                            delta = transaction.fromAmount,
                         )
                     )
+            } else {
+                val toAccountId = transaction.toAccountId
+                if (toAccountId != null) {
+                    entriesByAccount
+                        .getOrPut(toAccountId) { mutableListOf() }
+                        .add(
+                            LedgerEntry(
+                                transactionId = transaction.id,
+                                datetime = transaction.datetime,
+                                delta = transaction.toAmount,
+                            )
+                        )
+                }
             }
         }
 

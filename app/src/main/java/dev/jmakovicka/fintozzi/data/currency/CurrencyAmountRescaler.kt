@@ -8,6 +8,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -260,34 +261,60 @@ internal object CurrencyAmountRescaler {
 
             val origParent = transactions[parentIndex]
 
-            // Reconcile fromAmount when the parent's account currency was downscaled.
-            val fromCurrencyId = accountCurrencyById[rescaledParent.fromAccountId]
+            // Reconcile parent-account amounts when the parent's account currency was downscaled.
+            val parentAccountId = rescaledParent.fromAccountId
+            val fromCurrencyId = accountCurrencyById[parentAccountId]
             val fromChange = fromCurrencyId?.let(activeChanges::get)
             if (fromChange != null && fromChange.isDownscale) {
-                val origChildSum = sumExact(childIndices.map { transactions[it].fromAmount })
+                val origChildSum = sumExact(
+                    childIndices.map {
+                        SplitTransactionRules.parentAccountAmount(transactions[it], parentAccountId)
+                    },
+                )
                 if (origChildSum == origParent.fromAmount) {
-                    val rescaledChildSum = sumExact(childIndices.map { mutable[it].fromAmount })
-                        ?: return null
+                    val rescaledChildSum = sumExact(
+                        childIndices.map {
+                            SplitTransactionRules.parentAccountAmount(mutable[it], parentAccountId)
+                        },
+                    ) ?: return null
                     val diff = subtractExact(rescaledParent.fromAmount, rescaledChildSum)
                         ?: return null
                     if (!diff.isZero) {
                         val targetIndex = childIndices.maxBy { mutable[it].id.value }
                         val targetOrig = transactions[targetIndex]
                         val targetRescaled = mutable[targetIndex]
-                        val adjustedFrom = addExact(targetRescaled.fromAmount, diff) ?: return null
+                        val isTransferIn = SplitTransactionRules.isTransferInSplit(
+                            targetRescaled,
+                            parentAccountId,
+                        )
                         val isSameCurrencyEqualOppositeTransfer =
                             targetOrig.toAccountId != null &&
+                                accountCurrencyById[targetOrig.fromAccountId] == fromCurrencyId &&
                                 accountCurrencyById[targetOrig.toAccountId] == fromCurrencyId &&
                                 targetOrig.toAmount.value == negateExactOrNull(targetOrig.fromAmount.value)
-                        val adjustedTo = if (isSameCurrencyEqualOppositeTransfer) {
-                            Amount(negateExactOrNull(adjustedFrom.value) ?: return null)
+                        mutable[targetIndex] = if (isTransferIn) {
+                            val adjustedTo = addExact(targetRescaled.toAmount, diff) ?: return null
+                            val adjustedFrom = if (isSameCurrencyEqualOppositeTransfer) {
+                                Amount(negateExactOrNull(adjustedTo.value) ?: return null)
+                            } else {
+                                targetRescaled.fromAmount
+                            }
+                            targetRescaled.copy(
+                                fromAmount = adjustedFrom,
+                                toAmount = adjustedTo,
+                            )
                         } else {
-                            targetRescaled.toAmount
+                            val adjustedFrom = addExact(targetRescaled.fromAmount, diff) ?: return null
+                            val adjustedTo = if (isSameCurrencyEqualOppositeTransfer) {
+                                Amount(negateExactOrNull(adjustedFrom.value) ?: return null)
+                            } else {
+                                targetRescaled.toAmount
+                            }
+                            targetRescaled.copy(
+                                fromAmount = adjustedFrom,
+                                toAmount = adjustedTo,
+                            )
                         }
-                        mutable[targetIndex] = targetRescaled.copy(
-                            fromAmount = adjustedFrom,
-                            toAmount = adjustedTo,
-                        )
                     }
                 }
             }
@@ -332,31 +359,57 @@ internal object CurrencyAmountRescaler {
     ): Boolean {
         if (affectedAccountIds.isEmpty()) return false
         val entriesByAccount = HashMap<AccountId, MutableList<Pair<Transaction, Amount>>>()
+        val parentFromAccountById = HashMap<TransactionId, AccountId>()
+        for (transaction in transactions) {
+            if (transaction.parentId == null) {
+                parentFromAccountById[transaction.id] = transaction.fromAccountId
+            }
+        }
 
         for (transaction in transactions) {
             if (transaction.type != TransactionType.REGULAR) continue
 
-            if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
+            if (transaction.parentId == null) {
+                if (transaction.fromAccountId == transaction.toAccountId) {
+                    if (transaction.fromAccountId in affectedAccountIds) {
+                        val delta = addExact(transaction.fromAmount, transaction.toAmount) ?: return true
+                        entriesByAccount
+                            .getOrPut(transaction.fromAccountId) { mutableListOf() }
+                            .add(transaction to delta)
+                    }
+                    continue
+                }
+
                 if (transaction.fromAccountId in affectedAccountIds) {
-                    val delta = addExact(transaction.fromAmount, transaction.toAmount) ?: return true
                     entriesByAccount
                         .getOrPut(transaction.fromAccountId) { mutableListOf() }
-                        .add(transaction to delta)
+                        .add(transaction to transaction.fromAmount)
+                }
+
+                val toAccountId = transaction.toAccountId
+                if (toAccountId != null && toAccountId in affectedAccountIds) {
+                    entriesByAccount
+                        .getOrPut(toAccountId) { mutableListOf() }
+                        .add(transaction to transaction.toAmount)
                 }
                 continue
             }
 
-            if (transaction.parentId == null && transaction.fromAccountId in affectedAccountIds) {
-                entriesByAccount
-                    .getOrPut(transaction.fromAccountId) { mutableListOf() }
-                    .add(transaction to transaction.fromAmount)
-            }
-
-            val toAccountId = transaction.toAccountId
-            if (toAccountId != null && toAccountId in affectedAccountIds) {
-                entriesByAccount
-                    .getOrPut(toAccountId) { mutableListOf() }
-                    .add(transaction to transaction.toAmount)
+            val parentFromAccountId = parentFromAccountById[transaction.parentId]
+                ?: transaction.fromAccountId
+            if (SplitTransactionRules.isTransferInSplit(transaction, parentFromAccountId)) {
+                if (transaction.fromAccountId in affectedAccountIds) {
+                    entriesByAccount
+                        .getOrPut(transaction.fromAccountId) { mutableListOf() }
+                        .add(transaction to transaction.fromAmount)
+                }
+            } else {
+                val toAccountId = transaction.toAccountId
+                if (toAccountId != null && toAccountId in affectedAccountIds) {
+                    entriesByAccount
+                        .getOrPut(toAccountId) { mutableListOf() }
+                        .add(transaction to transaction.toAmount)
+                }
             }
         }
 

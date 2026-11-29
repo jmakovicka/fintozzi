@@ -599,6 +599,99 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `preserves transfer-in split children from legacy holo backups while dropping unrelated splits`() {
+        val backupText = """
+            PACKAGE:ru.orangesoftware.financisto
+            VERSION_CODE:105
+            VERSION_NAME:1.6.11
+            DATABASE_VERSION:217
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Checking
+            currency_id:1
+            type:BANK
+            creation_date:1600000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:2
+            title:Savings
+            currency_id:1
+            type:BANK
+            creation_date:1600000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:3
+            title:Cash
+            currency_id:1
+            type:CASH
+            creation_date:1600000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:10
+            from_account_id:1
+            category_id:-1
+            from_amount:1500
+            datetime:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:11
+            parent_id:10
+            from_account_id:1
+            from_amount:1000
+            datetime:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:12
+            parent_id:10
+            from_account_id:2
+            to_account_id:1
+            from_amount:-500
+            to_amount:500
+            datetime:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:13
+            parent_id:10
+            from_account_id:2
+            to_account_id:3
+            from_amount:-100
+            to_amount:100
+            datetime:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:14
+            parent_id:10
+            from_account_id:2
+            from_amount:-100
+            datetime:1700000000000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(backupText.toByteArray(StandardCharsets.UTF_8)))
+        val txById = parsed.snapshot.transactions.associateBy { it.id }
+
+        assertTrue(txById[TransactionId(10)]!!.isSplitParent)
+        assertTrue(TransactionId(11) in txById)
+        val transferIn = txById[TransactionId(12)]!!
+        assertEquals(AccountId(2), transferIn.fromAccountId)
+        assertEquals(AccountId(1), transferIn.toAccountId)
+        assertEquals(Amount(-500), transferIn.fromAmount)
+        assertEquals(Amount(500), transferIn.toAmount)
+        assertEquals(TransactionId(10), transferIn.parentId)
+        assertNull(txById[TransactionId(13)])
+        assertNull(txById[TransactionId(14)])
+    }
+
+    @Test
     fun `discards legacy Fintozzi location entities and location references on import`() {
         val backupText = """
             PACKAGE:dev.jmakovicka.fintozzi

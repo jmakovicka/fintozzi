@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -109,6 +110,7 @@ abstract class TransactionSummaryDao {
 
     private suspend fun forEachAffectedBalanceEntry(
         transaction: Transaction,
+        parentFromAccountId: AccountId? = null,
         action: suspend (
             accountId: AccountId,
             transactionId: TransactionId,
@@ -119,39 +121,66 @@ abstract class TransactionSummaryDao {
         if (transaction.type != TransactionType.REGULAR) {
             return
         }
-        if (transaction.parentId == null && transaction.fromAccountId == transaction.toAccountId) {
-            // Combine fromAmount and toAmount to avoid (accountId, transactionId) PK collision in RunningBalance
-            action(
-                transaction.fromAccountId,
-                transaction.id,
-                transaction.datetime,
-                transaction.fromAmount + transaction.toAmount,
-            )
-            return
-        }
         if (transaction.parentId == null) {
+            if (transaction.fromAccountId == transaction.toAccountId) {
+                // Combine fromAmount and toAmount to avoid (accountId, transactionId) PK collision in RunningBalance
+                action(
+                    transaction.fromAccountId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.fromAmount + transaction.toAmount,
+                )
+                return
+            }
             action(
                 transaction.fromAccountId,
                 transaction.id,
                 transaction.datetime,
                 transaction.fromAmount,
             )
+            transaction.toAccountId?.let { toId ->
+                action(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount,
+                )
+            }
+            return
         }
-        transaction.toAccountId?.let { toId ->
+
+        // Split child: the parent row already accounts for parentFromAccountId.
+        // Transfer-in splits (other -> parent) apply only the source leg (fromAccountId);
+        // all other splits apply only toAccountId if present.
+        val effectiveParentAccountId = parentFromAccountId ?: transaction.fromAccountId
+        if (SplitTransactionRules.isTransferInSplit(transaction, effectiveParentAccountId)) {
             action(
-                toId,
+                transaction.fromAccountId,
                 transaction.id,
                 transaction.datetime,
-                transaction.toAmount,
+                transaction.fromAmount,
             )
+        } else {
+            transaction.toAccountId?.let { toId ->
+                action(
+                    toId,
+                    transaction.id,
+                    transaction.datetime,
+                    transaction.toAmount,
+                )
+            }
         }
     }
 
-    protected suspend fun onTransactionCreated(transaction: Transaction) =
-        forEachAffectedBalanceEntry(transaction, ::applyBalanceEntry)
+    protected suspend fun onTransactionCreated(
+        transaction: Transaction,
+        parentFromAccountId: AccountId? = null,
+    ) = forEachAffectedBalanceEntry(transaction, parentFromAccountId, ::applyBalanceEntry)
 
-    protected suspend fun onTransactionDeleted(transaction: Transaction) =
-        forEachAffectedBalanceEntry(transaction, ::revertBalanceEntry)
+    protected suspend fun onTransactionDeleted(
+        transaction: Transaction,
+        parentFromAccountId: AccountId? = null,
+    ) = forEachAffectedBalanceEntry(transaction, parentFromAccountId, ::revertBalanceEntry)
 
     // Queries for running_balance
 

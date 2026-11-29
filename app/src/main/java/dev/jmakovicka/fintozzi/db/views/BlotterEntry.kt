@@ -79,14 +79,23 @@ data class BlotterEntry(
 
         const val V_BLOTTER_ENTRY_COMMON_JOINS = """
     INNER JOIN Account as a1 ON a1.id=`Transaction`.fromAccountId
+    LEFT OUTER JOIN `Transaction` as parent_tx ON parent_tx.id=`Transaction`.parentId
     LEFT OUTER JOIN Category as cat ON cat.id=`Transaction`.categoryId
     LEFT OUTER JOIN RunningBalance as frb ON frb.transactionId=(
         CASE
-            WHEN `Transaction`.parentId IS NULL
-            THEN `Transaction`.id
-            ELSE `Transaction`.parentId END
+            WHEN `Transaction`.parentId IS NOT NULL
+                AND `Transaction`.fromAccountId = parent_tx.fromAccountId
+            THEN `Transaction`.parentId
+            ELSE `Transaction`.id END
         ) AND frb.accountId=`Transaction`.fromAccountId
-    LEFT OUTER JOIN RunningBalance as trb ON trb.transactionId=`Transaction`.id AND trb.accountId=`Transaction`.toAccountId
+    LEFT OUTER JOIN RunningBalance as trb ON trb.transactionId=(
+        CASE
+            WHEN `Transaction`.parentId IS NOT NULL
+                AND `Transaction`.toAccountId = parent_tx.fromAccountId
+                AND `Transaction`.fromAccountId != parent_tx.fromAccountId
+            THEN `Transaction`.parentId
+            ELSE `Transaction`.id END
+        ) AND trb.accountId=`Transaction`.toAccountId
     LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
     LEFT OUTER JOIN Project as p ON p.id=`Transaction`.projectId
     LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId

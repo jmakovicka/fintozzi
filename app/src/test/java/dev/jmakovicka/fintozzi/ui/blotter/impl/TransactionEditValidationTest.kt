@@ -504,4 +504,69 @@ class TransactionEditValidationTest {
         assertFalse(preservedRefund.splitEditor!!.isExpense)
         assertEquals(groceries.id.value, preservedRefund.splitEditor.categoryId?.value)
     }
+
+    @Test
+    fun `split transaction with transfer-in split maps source and parent accounts cleanly`() {
+        val state = baseState().copy(
+            fromAccountId = checkingUsd.id,
+            isSplitMode = true,
+            isExpense = false,
+            primaryAmountText = "150.00",
+            splits = listOf(
+                SplitItemDraft(
+                    localId = -1L,
+                    categoryId = salary.id,
+                    fromAmount = Amount(100_00L),
+                ),
+                SplitItemDraft(
+                    localId = -2L,
+                    isTransfer = true,
+                    isIncomingTransfer = true,
+                    toAccountId = cardEur.id,
+                    fromAmount = Amount(50_00L), // +50.00 USD into parent Checking
+                    toAmount = Amount(45_00L), // 45.00 EUR out of source Euro Card
+                    note = "Funding top-up",
+                ),
+            ),
+        )
+
+        val result = validateTransactionEditState(state)
+        assertTrue(result is TransactionValidationResult.Valid)
+        val draft = (result as TransactionValidationResult.Valid).draft
+        assertEquals(checkingUsd.id, draft.fromAccountId)
+        assertEquals(Amount(150_00L), draft.fromAmount)
+        assertEquals(2, draft.splits.size)
+
+        val transferIn = draft.splits[1]
+        assertEquals(cardEur.id, transferIn.fromAccountId)
+        assertEquals(checkingUsd.id, transferIn.toAccountId)
+        assertEquals(Amount(-45_00L), transferIn.fromAmount)
+        assertEquals(Amount(50_00L), transferIn.toAmount)
+        assertNull(transferIn.categoryId)
+        assertEquals("Funding top-up", transferIn.note)
+    }
+
+    @Test
+    fun `split transaction rejects transfer split whose counterparty matches parent account`() {
+        val state = baseState().copy(
+            fromAccountId = checkingUsd.id,
+            isSplitMode = true,
+            isExpense = false,
+            primaryAmountText = "50.00",
+            splits = listOf(
+                SplitItemDraft(
+                    localId = -1L,
+                    isTransfer = true,
+                    isIncomingTransfer = true,
+                    toAccountId = checkingUsd.id,
+                    fromAmount = Amount(50_00L),
+                    toAmount = Amount(50_00L),
+                ),
+            ),
+        )
+
+        val result = validateTransactionEditState(state)
+        assertTrue(result is TransactionValidationResult.Invalid)
+        assertTrue((result as TransactionValidationResult.Invalid).sameAccountError)
+    }
 }

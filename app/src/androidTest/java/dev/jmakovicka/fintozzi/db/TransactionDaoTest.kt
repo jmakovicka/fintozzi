@@ -646,4 +646,70 @@ class TransactionDaoTest {
         assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(savings))
         assertEquals(2, transactionDao.getSplitsForTransaction(createdParent.id).size)
     }
+
+    @Test
+    fun saveAndDuplicate_preservesTransferInSplitDirectionAndBalances() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "Euro", name = "EUR", symbol = "€"),
+                Currency(title = "US Dollar", name = "USD", symbol = "$"),
+            ),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Cash" to "EUR", "Savings" to "USD"),
+            currencyIds,
+        )
+        val cash = accountIds["Cash"]!!
+        val savings = accountIds["Savings"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+
+        val t1 = Instant.fromEpochMilliseconds(2_000L)
+        val parentId = transactionRepository.saveTransaction(
+            dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave(
+                fromAccountId = cash,
+                fromAmount = Amount(1_500L),
+                datetime = t1,
+                splits = listOf(
+                    dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave(
+                        categoryId = categoryIds["A"],
+                        fromAmount = Amount(1_000L),
+                        note = "Bonus",
+                    ),
+                    dev.jmakovicka.fintozzi.data.repository.SplitDraftForSave(
+                        fromAccountId = savings,
+                        toAccountId = cash,
+                        fromAmount = Amount(-550L),
+                        toAmount = Amount(500L),
+                        note = "Transfer in from Savings",
+                    ),
+                ),
+            ),
+            now = t1,
+        )
+
+        assertEquals(Amount(1_500L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(-550L), accountDao.getTotalAmountForAccount(savings))
+
+        val originalSplits = transactionDao.getSplitsForTransaction(parentId)
+        val originalTransferIn = originalSplits.single { it.toAccountId == cash }
+        assertEquals(savings, originalTransferIn.fromAccountId)
+        assertEquals(Amount(-550L), originalTransferIn.fromAmount)
+        assertEquals(Amount(500L), originalTransferIn.toAmount)
+
+        // Duplicate via the transfer-in child ID -> redirects to parent and preserves direction
+        val t2 = Instant.fromEpochMilliseconds(5_000L)
+        val dupParentId = transactionRepository.duplicateTransaction(originalTransferIn.id, now = t2)!!
+        val dupSplits = transactionDao.getSplitsForTransaction(dupParentId)
+        val dupTransferIn = dupSplits.single { it.toAccountId == cash }
+        assertEquals(savings, dupTransferIn.fromAccountId)
+        assertEquals(Amount(-550L), dupTransferIn.fromAmount)
+        assertEquals(Amount(500L), dupTransferIn.toAmount)
+
+        assertEquals(Amount(3_000L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(-1_100L), accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount(3_000L), transactionDao.getAccountRunningBalance(cash, t2, dupParentId))
+        assertEquals(Amount(-1_100L), transactionDao.getAccountRunningBalance(savings, t2, dupTransferIn.id))
+    }
 }

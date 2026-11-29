@@ -5,6 +5,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
@@ -50,6 +51,8 @@ class RunningBalanceTest {
     lateinit var runningBalanceDao: RunningBalanceDao
     @Inject
     lateinit var transactionDao: TransactionDao
+    @Inject
+    lateinit var blotterDao: BlotterDao
 
     private lateinit var accountIds: Map<String, AccountId>
     private lateinit var currencyIds: Map<String, CurrencyId>
@@ -93,18 +96,31 @@ class RunningBalanceTest {
         val accountId = requireNotNull(accountIds[accountName]) { "Account $accountName not found" }
         val expectedAmount = Amount(expectedTotal)
 
-        val expectedEntries = transactionDao.getAll()
+        val allTransactions = transactionDao.getAll()
+        val parentFromAccountById = allTransactions
+            .filter { it.parentId == null }
+            .associate { it.id to it.fromAccountId }
+        val expectedEntries = allTransactions
             .asSequence()
             .filter { it.type == TransactionType.REGULAR }
             .mapNotNull { tx ->
-                when {
-                    tx.parentId == null && tx.fromAccountId == accountId && tx.toAccountId == accountId ->
-                        Triple(tx.id, tx.datetime, tx.fromAmount + tx.toAmount)
-                    tx.parentId == null && tx.fromAccountId == accountId ->
-                        Triple(tx.id, tx.datetime, tx.fromAmount)
-                    tx.toAccountId == accountId ->
-                        Triple(tx.id, tx.datetime, tx.toAmount)
-                    else -> null
+                if (tx.parentId == null) {
+                    when {
+                        tx.fromAccountId == accountId && tx.toAccountId == accountId ->
+                            Triple(tx.id, tx.datetime, tx.fromAmount + tx.toAmount)
+                        tx.fromAccountId == accountId ->
+                            Triple(tx.id, tx.datetime, tx.fromAmount)
+                        tx.toAccountId == accountId ->
+                            Triple(tx.id, tx.datetime, tx.toAmount)
+                        else -> null
+                    }
+                } else {
+                    val parentAccountId = parentFromAccountById[tx.parentId] ?: tx.fromAccountId
+                    if (dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules.isTransferInSplit(tx, parentAccountId)) {
+                        if (tx.fromAccountId == accountId) Triple(tx.id, tx.datetime, tx.fromAmount) else null
+                    } else {
+                        if (tx.toAccountId == accountId) Triple(tx.id, tx.datetime, tx.toAmount) else null
+                    }
                 }
             }
             .sortedWith(compareBy<Triple<TransactionId, Instant, Amount>> { it.second }.thenBy { it.first.value })
@@ -1463,5 +1479,154 @@ class RunningBalanceTest {
         assertAccountBooksAgree("Cash1", -10_000 + 500 - 100)
         assertAccountBooksAgree("Cash2", -20_000 - 500 - 200)
         assertAccountBooksAgree("Cash3", -30_000)
+    }
+
+    @Test
+    fun `should maintain running balances and blotter views for transfer in splits across insert reparent and delete`() = runBlocking {
+        val t0 = Instant.parse("2025-02-01T10:00:00Z")
+        val t1 = Instant.parse("2025-02-01T11:00:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        transactionDao.insertTransaction(Transaction(fromAccountId = a, fromAmount = Amount(1_000), datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = b, fromAmount = Amount(5_000), datetime = t0))
+        transactionDao.insertTransaction(Transaction(fromAccountId = c, fromAmount = Amount(2_000), datetime = t0))
+
+        // Insert split on Cash1 (+1500) = +1000 category income + +500 transfer-in from Cash2 (-500)
+        val parent = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = a,
+                fromAmount = Amount(1_500),
+                datetime = t1,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = a,
+                    categoryId = categoryIds["A"],
+                    fromAmount = Amount(1_000),
+                    datetime = t1,
+                ),
+                Transaction(
+                    fromAccountId = b,
+                    toAccountId = a,
+                    fromAmount = Amount(-500),
+                    toAmount = Amount(500),
+                    datetime = t1,
+                ),
+            ),
+        )
+
+        assertAccountBooksAgree("Cash1", 2_500)
+        assertAccountBooksAgree("Cash2", 4_500)
+        assertAccountBooksAgree("Cash3", 2_000)
+
+        // Cash1 blotter shows opening tx + parent split once (NOT transfer-in child)
+        val blotterCash1 = blotterDao.getTransactionsForAccount(a)
+        assertEquals(2, blotterCash1.size)
+        val parentBlotterEntry = blotterCash1.single { it.transaction.id == parent.id }
+        assertEquals(Amount(2_500), parentBlotterEntry.fromAccountBalance)
+
+        // Cash2 blotter shows opening tx + transfer-in split child once with both running balances resolved
+        val splits = transactionDao.getSplitsForTransaction(parent.id)
+        val transferInChild = splits.single { it.toAccountId == a }
+        val blotterCash2 = blotterDao.getTransactionsForAccount(b)
+        assertEquals(2, blotterCash2.size)
+        val childBlotterEntry = blotterCash2.single { it.transaction.id == transferInChild.id }
+        assertEquals(Amount(4_500), childBlotterEntry.fromAccountBalance)
+        assertEquals(Amount(2_500), childBlotterEntry.toAccountBalance)
+
+        // Search on collapsed global blotter matches the transfer-in source account ("Cash2")
+        val searchHits = blotterDao.getFilteredBlotterPage(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = listOf(CategoryId(-1)),
+            hasPayeeFilter = false,
+            payeeIds = listOf(dev.jmakovicka.fintozzi.db.entities.PayeeId(-1)),
+            hasProjectFilter = false,
+            projectIds = listOf(dev.jmakovicka.fintozzi.db.entities.ProjectId(-1)),
+            notePattern = null,
+            status = null,
+            expandSplits = false,
+            limit = 50,
+            offset = 0,
+            searchPattern = "%cash2%",
+        )
+        assertEquals(setOf(parent.id), searchHits.filter { it.transaction.datetime == t1 }.map { it.transaction.id }.toSet())
+
+        // Reparent the split transaction from Cash1 -> Cash3 (keeping transfer-in from Cash2, updating amount to 700)
+        val categoryChild = splits.single { it.toAccountId == null }
+        transactionDao.upsertTransaction(
+            transaction = parent.copy(fromAccountId = c, fromAmount = Amount(1_700)),
+            splits = listOf(
+                categoryChild.copy(fromAccountId = c, fromAmount = Amount(1_000)),
+                transferInChild.copy(
+                    fromAccountId = b,
+                    toAccountId = c,
+                    fromAmount = Amount(-700),
+                    toAmount = Amount(700),
+                ),
+            ),
+        )
+
+        assertAccountBooksAgree("Cash1", 1_000)
+        assertAccountBooksAgree("Cash2", 4_300)
+        assertAccountBooksAgree("Cash3", 3_700)
+
+        // Delete the split transaction -> all 3 accounts revert cleanly
+        transactionDao.deleteTransaction(parent)
+        assertAccountBooksAgree("Cash1", 1_000)
+        assertAccountBooksAgree("Cash2", 5_000)
+        assertAccountBooksAgree("Cash3", 2_000)
+    }
+
+    @Test
+    fun `should reject invalid split account combinations that do not touch parent account`() = runBlocking {
+        val t1 = Instant.parse("2025-02-02T10:00:00Z")
+        val a = accountIds["Cash1"]!!
+        val b = accountIds["Cash2"]!!
+        val c = accountIds["Cash3"]!!
+
+        // Unrelated transfer B -> C under parent on A
+        var rejectedUnrelated = false
+        try {
+            transactionDao.insertTransaction(
+                transaction = Transaction(fromAccountId = a, fromAmount = Amount(500), datetime = t1),
+                splits = listOf(
+                    Transaction(
+                        fromAccountId = b,
+                        toAccountId = c,
+                        fromAmount = Amount(-500),
+                        toAmount = Amount(500),
+                        datetime = t1,
+                    ),
+                ),
+            )
+        } catch (_: IllegalArgumentException) {
+            rejectedUnrelated = true
+        }
+        assertEquals(true, rejectedUnrelated)
+
+        // Category split on wrong account B under parent on A
+        var rejectedWrongCategoryAccount = false
+        try {
+            transactionDao.insertTransaction(
+                transaction = Transaction(fromAccountId = a, fromAmount = Amount(-500), datetime = t1),
+                splits = listOf(
+                    Transaction(
+                        fromAccountId = b,
+                        categoryId = categoryIds["A"],
+                        fromAmount = Amount(-500),
+                        datetime = t1,
+                    ),
+                ),
+            )
+        } catch (_: IllegalArgumentException) {
+            rejectedWrongCategoryAccount = true
+        }
+        assertEquals(true, rejectedWrongCategoryAccount)
     }
 }

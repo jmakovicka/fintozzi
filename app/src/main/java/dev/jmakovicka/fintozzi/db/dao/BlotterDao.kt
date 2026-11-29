@@ -52,12 +52,17 @@ data class ReportTransactionRow(
 @Dao
 interface BlotterDao {
     companion object {
-        // Split amounts with fromAccountId = :accountId are already included in the parent transaction
+        // Split amounts on parent_tx.fromAccountId are already included in the parent transaction;
+        // only the counterparty leg (toAccountId for transfer-out, fromAccountId for transfer-in)
+        // appears separately on that counterparty account's blotter.
         private const val V_ACCOUNT_FILTER = """
-            (`Transaction`.fromAccountId = :accountId AND `Transaction`.parentId IS NULL) OR
-            (`Transaction`.toAccountId = :accountId AND
-                (`Transaction`.parentId IS NULL OR `Transaction`.fromAccountId != :accountId)
-            )
+            (`Transaction`.parentId IS NULL AND (
+                `Transaction`.fromAccountId = :accountId OR `Transaction`.toAccountId = :accountId
+            )) OR
+            (`Transaction`.parentId IS NOT NULL AND (
+                (`Transaction`.fromAccountId = :accountId AND `Transaction`.fromAccountId != parent_tx.fromAccountId) OR
+                (`Transaction`.toAccountId = :accountId AND `Transaction`.toAccountId != parent_tx.fromAccountId)
+            ))
         """
 
         private const val V_BLOTTER_FILTER = """
@@ -132,11 +137,13 @@ interface BlotterDao {
                     SELECT 1
                     FROM `Transaction` AS split_tx
                     LEFT OUTER JOIN Category AS split_cat ON split_cat.id = split_tx.categoryId
+                    LEFT OUTER JOIN Account AS split_a1 ON split_a1.id = split_tx.fromAccountId
                     LEFT OUTER JOIN Account AS split_a2 ON split_a2.id = split_tx.toAccountId
                     LEFT OUTER JOIN Project AS split_p ON split_p.id = split_tx.projectId
                     WHERE split_tx.parentId = `Transaction`.id AND
                         LOWER(
                             COALESCE(split_cat.title, '') || ' ' ||
+                            COALESCE(split_a1.title, '') || ' ' ||
                             COALESCE(split_a2.title, '') || ' ' ||
                             COALESCE(split_p.title, '') || ' ' ||
                             COALESCE(split_tx.note, '')
@@ -195,7 +202,6 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
-        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         WHERE
             $V_FILTERED_BLOTTER_PAGE_WHERE AND
@@ -284,7 +290,6 @@ interface BlotterDao {
     @Query(
         """
         $V_BLOTTER
-        LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         WHERE
             $V_FILTERED_BLOTTER_COMMON AND
@@ -413,7 +418,7 @@ interface BlotterDao {
         """
         SELECT
             a1.currencyId AS currencyId,
-            COALESCE(SUM(fromAmount), 0) AS total
+            COALESCE(SUM(`Transaction`.fromAmount), 0) AS total
         FROM
             `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
@@ -436,7 +441,7 @@ interface BlotterDao {
         """
         SELECT
             a2.currencyId AS currencyId,
-            COALESCE(SUM(toAmount), 0) AS total
+            COALESCE(SUM(`Transaction`.toAmount), 0) AS total
         FROM
             `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}

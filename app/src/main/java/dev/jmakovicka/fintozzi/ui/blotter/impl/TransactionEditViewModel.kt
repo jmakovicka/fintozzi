@@ -51,6 +51,7 @@ import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -76,15 +77,25 @@ internal data class SplitItemDraft(
     val localId: Long,
     val existingId: TransactionId = TransactionId(0),
     val isTransfer: Boolean = false,
+    /**
+     * When [isTransfer] is true: `false` means transfer out (`parent -> counterparty`),
+     * `true` means transfer in (`counterparty -> parent`).
+     */
+    val isIncomingTransfer: Boolean = false,
     val categoryId: CategoryId? = null,
+    /**
+     * Counterparty account when [isTransfer] is true (destination for transfer-out,
+     * source for transfer-in).
+     */
     val toAccountId: AccountId? = null,
     /**
      * Signed amount in the parent transaction's active currency (original currency when parent is
-     * multi-currency, otherwise fromAccount's currency).
+     * multi-currency, otherwise fromAccount's currency). Negative for transfer-out, positive for
+     * transfer-in.
      */
     val fromAmount: Amount = Amount.ZERO,
     /**
-     * Positive destination amount in `toAccount`'s currency when [isTransfer] is true.
+     * Positive amount magnitude in the counterparty account's currency when [isTransfer] is true.
      */
     val toAmount: Amount = Amount.ZERO,
     val projectId: ProjectId? = null,
@@ -97,6 +108,7 @@ internal data class SplitEditorDialogState(
     val existingId: TransactionId = TransactionId(0),
     val isNew: Boolean = true,
     val isTransfer: Boolean = false,
+    val isIncomingTransfer: Boolean = false,
     val categoryId: CategoryId? = null,
     val toAccountId: AccountId? = null,
     val fromAmountText: String = "",
@@ -373,12 +385,22 @@ internal fun validateTransactionEditState(
     val fromAccountId = state.fromAccountId
     val fromAccountError = fromAccountId == null
 
+    val isSplit = !state.isUpdateBalanceMode &&
+        state.mode == TransactionEditorMode.TRANSACTION &&
+        state.isSplitMode
+
     val toAccountId = if (state.mode == TransactionEditorMode.TRANSFER) state.toAccountId else null
     val toAccountError = state.mode == TransactionEditorMode.TRANSFER && toAccountId == null
-    val sameAccountError = state.mode == TransactionEditorMode.TRANSFER &&
-        fromAccountId != null &&
-        toAccountId != null &&
-        fromAccountId == toAccountId
+    val sameAccountError = (
+        state.mode == TransactionEditorMode.TRANSFER &&
+            fromAccountId != null &&
+            toAccountId != null &&
+            fromAccountId == toAccountId
+        ) || (
+        isSplit &&
+            fromAccountId != null &&
+            state.splits.any { it.isTransfer && it.toAccountId == fromAccountId }
+        )
 
     val primaryMagnitude = MoneyFormatter.parseAmountToMinorUnits(
         state.primaryAmountText,
@@ -396,9 +418,6 @@ internal fun validateTransactionEditState(
     }
     val secondaryAmountError = state.isMultiCurrency && secondaryMagnitude == null
 
-    val isSplit = !state.isUpdateBalanceMode &&
-        state.mode == TransactionEditorMode.TRANSACTION &&
-        state.isSplitMode
     val splitsEmptyError = isSplit && state.splits.isEmpty()
 
     val signedPrimary = if (primaryMagnitude != null) {
@@ -494,61 +513,61 @@ internal fun validateTransactionEditState(
     }
 
     val splitDrafts = if (isSplit) {
-        if (finalOriginalCurrencyId != null) {
-            val convertedAccountAmounts = ExchangeRateMath.distributeMultiCurrencySplitAmounts(
+        val convertedAccountAmounts = if (finalOriginalCurrencyId != null) {
+            ExchangeRateMath.distributeMultiCurrencySplitAmounts(
                 parentOriginalAmount = finalOriginalFromAmount,
                 parentAccountAmount = finalFromAmount,
                 splitOriginalAmounts = state.splits.map { it.fromAmount },
             )
-            state.splits.mapIndexed { index, split ->
-                val splitAttrIds = CategoryAttributeResolver.attributesForCategory(
-                    categoryId = split.categoryId,
-                    categories = state.categories,
-                    categoryAttributes = state.categoryAttributes,
-                    attributes = state.attributes,
-                ).mapTo(HashSet()) { it.id }
-                SplitDraftForSave(
-                    existingId = split.existingId,
-                    categoryId = if (split.isTransfer) null else split.categoryId,
-                    toAccountId = if (split.isTransfer) split.toAccountId else null,
-                    projectId = split.projectId,
-                    note = split.note,
-                    fromAmount = convertedAccountAmounts[index],
-                    toAmount = if (split.isTransfer) split.toAmount else Amount.ZERO,
-                    originalCurrencyId = finalOriginalCurrencyId,
-                    originalFromAmount = split.fromAmount,
-                    attributes = if (split.isTransfer) {
-                        emptyMap()
-                    } else {
-                        split.attributes.filterKeys { it in splitAttrIds }
-                    },
-                )
-            }
         } else {
-            state.splits.map { split ->
-                val splitAttrIds = CategoryAttributeResolver.attributesForCategory(
-                    categoryId = split.categoryId,
-                    categories = state.categories,
-                    categoryAttributes = state.categoryAttributes,
-                    attributes = state.attributes,
-                ).mapTo(HashSet()) { it.id }
-                SplitDraftForSave(
-                    existingId = split.existingId,
-                    categoryId = if (split.isTransfer) null else split.categoryId,
-                    toAccountId = if (split.isTransfer) split.toAccountId else null,
-                    projectId = split.projectId,
-                    note = split.note,
-                    fromAmount = split.fromAmount,
-                    toAmount = if (split.isTransfer) split.toAmount else Amount.ZERO,
-                    originalCurrencyId = null,
-                    originalFromAmount = Amount.ZERO,
-                    attributes = if (split.isTransfer) {
-                        emptyMap()
-                    } else {
-                        split.attributes.filterKeys { it in splitAttrIds }
-                    },
-                )
+            null
+        }
+        state.splits.mapIndexed { index, split ->
+            val splitAttrIds = CategoryAttributeResolver.attributesForCategory(
+                categoryId = split.categoryId,
+                categories = state.categories,
+                categoryAttributes = state.categoryAttributes,
+                attributes = state.attributes,
+            ).mapTo(HashSet()) { it.id }
+            val parentSideAccountAmount = convertedAccountAmounts?.get(index) ?: split.fromAmount
+            val isIncoming = split.isTransfer && split.isIncomingTransfer
+            val splitFromAccountId = if (isIncoming) split.toAccountId else null
+            val splitToAccountId = when {
+                !split.isTransfer -> null
+                isIncoming -> resolvedFromAccountId
+                else -> split.toAccountId
             }
+            val splitFromAmount = if (isIncoming) {
+                if (split.toAmount.isZero) Amount.ZERO else -split.toAmount.abs()
+            } else {
+                parentSideAccountAmount
+            }
+            val splitToAmount = when {
+                !split.isTransfer -> Amount.ZERO
+                isIncoming -> parentSideAccountAmount
+                else -> split.toAmount.abs()
+            }
+            SplitDraftForSave(
+                existingId = split.existingId,
+                categoryId = if (split.isTransfer) null else split.categoryId,
+                fromAccountId = splitFromAccountId,
+                toAccountId = splitToAccountId,
+                projectId = split.projectId,
+                note = split.note,
+                fromAmount = splitFromAmount,
+                toAmount = splitToAmount,
+                originalCurrencyId = if (isIncoming) null else finalOriginalCurrencyId,
+                originalFromAmount = if (isIncoming || finalOriginalCurrencyId == null) {
+                    Amount.ZERO
+                } else {
+                    split.fromAmount
+                },
+                attributes = if (split.isTransfer) {
+                    emptyMap()
+                } else {
+                    split.attributes.filterKeys { it in splitAttrIds }
+                },
+            )
         }
     } else {
         emptyList()
@@ -1027,19 +1046,26 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
             val splitDrafts = existing.splits.map { loadedSplit ->
                 val splitTx = loadedSplit.transaction
-                val splitFromAmount = if (effectiveOriginalCurrencyId != null && splitTx.originalCurrencyId != null) {
+                val isIncomingTransfer = SplitTransactionRules.isTransferInSplit(splitTx, tx.fromAccountId)
+                val isSplitTransfer = splitTx.toAccountId != null
+                val splitFromAmount = if (isIncomingTransfer) {
+                    splitTx.toAmount
+                } else if (effectiveOriginalCurrencyId != null && splitTx.originalCurrencyId != null) {
                     splitTx.originalFromAmount
                 } else {
                     splitTx.fromAmount
                 }
+                val counterpartyAccountId = if (isIncomingTransfer) splitTx.fromAccountId else splitTx.toAccountId
+                val counterpartyAmount = if (isIncomingTransfer) splitTx.fromAmount.abs() else splitTx.toAmount.abs()
                 SplitItemDraft(
                     localId = splitTx.id.value,
                     existingId = splitTx.id,
-                    isTransfer = splitTx.toAccountId != null,
-                    categoryId = splitTx.categoryId,
-                    toAccountId = splitTx.toAccountId,
+                    isTransfer = isSplitTransfer,
+                    isIncomingTransfer = isIncomingTransfer,
+                    categoryId = if (isSplitTransfer) null else splitTx.categoryId,
+                    toAccountId = counterpartyAccountId,
                     fromAmount = splitFromAmount,
-                    toAmount = splitTx.toAmount,
+                    toAmount = counterpartyAmount,
                     projectId = splitTx.projectId,
                     note = splitTx.note.orEmpty(),
                     attributes = loadedSplit.attributes,
@@ -1486,7 +1512,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val unsplit = state.unsplitAmount
         val localId = nextLocalSplitId--
         val primaryCurrency = state.primaryCurrency
-        val initialIsExpense = if (asTransfer) true else !unsplit.isPositive
+        val initialIsIncoming = asTransfer && unsplit.isPositive
+        val initialIsExpense = if (asTransfer) !initialIsIncoming else !unsplit.isPositive
         val initialFromAmountText = if (!unsplit.isZero) {
             MoneyFormatter.formatEditableAmount(unsplit.abs(), primaryCurrency)
         } else {
@@ -1500,6 +1527,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     existingId = TransactionId(0),
                     isNew = true,
                     isTransfer = asTransfer,
+                    isIncomingTransfer = initialIsIncoming,
                     fromAmountText = initialFromAmountText,
                     isExpense = initialIsExpense,
                     baseUnsplitAmount = unsplit,
@@ -1541,6 +1569,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     existingId = split.existingId,
                     isNew = false,
                     isTransfer = split.isTransfer,
+                    isIncomingTransfer = split.isIncomingTransfer,
                     categoryId = split.categoryId,
                     toAccountId = split.toAccountId,
                     fromAmountText = if (!split.fromAmount.isZero) {
@@ -1548,7 +1577,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     } else {
                         ""
                     },
-                    isExpense = !split.fromAmount.isPositive,
+                    isExpense = if (split.isTransfer) !split.isIncomingTransfer else !split.fromAmount.isPositive,
                     toAmountText = if (isSplitMultiCurrency && !split.toAmount.isZero) {
                         MoneyFormatter.formatEditableAmount(split.toAmount.abs(), toCurrency)
                     } else {
@@ -1657,6 +1686,19 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onSplitCategorySelected(categoryId: CategoryId?) {
         _uiState.update { state -> applySplitCategorySelection(state, categoryId) }
+    }
+
+    fun onSplitTransferDirectionChanged(isIncoming: Boolean) {
+        _uiState.update { state ->
+            val editor = state.splitEditor ?: return@update state
+            if (!editor.isTransfer || editor.isIncomingTransfer == isIncoming) return@update state
+            state.copy(
+                splitEditor = editor.copy(
+                    isIncomingTransfer = isIncoming,
+                    isExpense = !isIncoming,
+                ),
+            )
+        }
     }
 
     fun onSplitToAccountSelected(accountId: AccountId) {
@@ -1909,7 +1951,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val resolvedFromMag = fromMag
         val signedFromAmount = when {
             resolvedFromMag.isZero -> Amount.ZERO
-            editor.isTransfer -> -resolvedFromMag
+            editor.isTransfer -> if (editor.isIncomingTransfer) resolvedFromMag else -resolvedFromMag
             editor.isExpense -> -resolvedFromMag
             else -> resolvedFromMag
         }
@@ -1919,6 +1961,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             localId = editor.localId,
             existingId = editor.existingId,
             isTransfer = editor.isTransfer,
+            isIncomingTransfer = editor.isTransfer && editor.isIncomingTransfer,
             categoryId = if (editor.isTransfer) null else editor.categoryId,
             toAccountId = if (editor.isTransfer) editor.toAccountId else null,
             fromAmount = signedFromAmount,
@@ -2184,7 +2227,16 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         newFrom.abs()
                     }
                 }
-                split.copy(fromAmount = newFrom, toAmount = newTo)
+                val newIsIncoming = when {
+                    newFrom.isPositive -> true
+                    newFrom.isNegative -> false
+                    else -> split.isIncomingTransfer
+                }
+                split.copy(
+                    isIncomingTransfer = newIsIncoming,
+                    fromAmount = newFrom,
+                    toAmount = newTo,
+                )
             }
         }
     }
