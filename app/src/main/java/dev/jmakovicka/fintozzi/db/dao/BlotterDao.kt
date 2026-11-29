@@ -24,6 +24,26 @@ data class TotalByCurrency(
     val total: Amount = Amount.ZERO
 )
 
+data class BlotterTotalSummaryRow(
+    val rowCount: Int,
+    val directSum: Amount,
+    val needsConversionCount: Int,
+)
+
+data class BlotterCurrencyTotalSummaryRow(
+    val nativeCurrencyId: CurrencyId?,
+    val itemCount: Int,
+    val nativeSum: Amount,
+    val directConvertedSum: Amount,
+    val needsConversionCount: Int,
+)
+
+data class BlotterTotalConversionRow(
+    val datetime: Instant,
+    val nativeCurrencyId: CurrencyId,
+    val nativeAmount: Amount,
+)
+
 data class ExchangeRateByDate(
     val rateDate: LocalDate,
     val rate: Double
@@ -181,6 +201,74 @@ interface BlotterDao {
                 ))
             )
         """
+
+        private const val V_FILTERED_TOTAL_WHERE = """
+            $V_FILTERED_BLOTTER_COMMON AND
+            $V_REPORTS_ONLY_WHERE AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE AND
+            `Transaction`.isSplitParent = 0 AND
+            (
+                :accountId IS NULL OR
+                `Transaction`.fromAccountId = :accountId OR
+                `Transaction`.toAccountId = :accountId
+            )
+        """
+
+        private const val V_TOTAL_IS_INCLUDED = """
+            (
+                :reportsOnly = 1 OR
+                :accountId IS NOT NULL OR
+                (`Transaction`.toAccountId IS NULL AND a1.isIncludeIntoTotals = 1) OR
+                (`Transaction`.toAccountId IS NOT NULL AND a1.isIncludeIntoTotals != a2.isIncludeIntoTotals)
+            )
+        """
+
+        private const val V_TOTAL_IS_FROM_SIDE = """
+            (
+                :reportsOnly = 1 OR
+                COALESCE(`Transaction`.fromAccountId = :accountId, a1.isIncludeIntoTotals = 1)
+            )
+        """
+
+        private const val V_FILTERED_TOTAL_BASE = """
+            SELECT
+                `Transaction`.datetime AS datetime,
+                CASE WHEN $V_TOTAL_IS_INCLUDED THEN 1 ELSE 0 END AS isIncluded,
+                CASE WHEN $V_TOTAL_IS_FROM_SIDE THEN 1 ELSE 0 END AS isFromSide,
+                a1.currencyId AS fromCurrencyId,
+                `Transaction`.fromAmount AS fromAmount,
+                `Transaction`.toAccountId AS toAccountId,
+                a2.currencyId AS toCurrencyId,
+                `Transaction`.toAmount AS toAmount,
+                `Transaction`.originalCurrencyId AS originalCurrencyId,
+                `Transaction`.originalFromAmount AS originalFromAmount
+            FROM `Transaction`
+            $V_FILTERED_BLOTTER_SEARCH_JOINS
+            WHERE
+                $V_FILTERED_TOTAL_WHERE
+        """
+
+        private const val V_BASE_DIRECT_AMOUNT_IN_TARGET = """
+            CASE
+                WHEN isIncluded = 0 THEN 0
+                WHEN fromCurrencyId = :targetCurrencyId THEN
+                    CASE WHEN isFromSide = 1 THEN fromAmount ELSE -fromAmount END
+                WHEN toAccountId IS NOT NULL AND toCurrencyId = :targetCurrencyId THEN
+                    CASE WHEN isFromSide = 1 THEN -toAmount ELSE toAmount END
+                WHEN originalCurrencyId = :targetCurrencyId THEN
+                    CASE WHEN isFromSide = 1 THEN originalFromAmount ELSE -originalFromAmount END
+                ELSE 0
+            END
+        """
+
+        private const val V_BASE_NEEDS_CONVERSION = """
+            (
+                isIncluded = 1 AND
+                fromCurrencyId != :targetCurrencyId AND
+                (toAccountId IS NULL OR toCurrencyId != :targetCurrencyId) AND
+                (originalCurrencyId IS NULL OR originalCurrencyId != :targetCurrencyId)
+            )
+        """
     }
 
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
@@ -322,21 +410,18 @@ interface BlotterDao {
 
     @Query(
         """
-        $V_BLOTTER
-        LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
-        WHERE
-            $V_FILTERED_BLOTTER_COMMON AND
-            $V_REPORTS_ONLY_WHERE AND
-            $V_FILTERED_BLOTTER_SEARCH_WHERE AND
-            `Transaction`.isSplitParent = 0 AND
-            (
-                :accountId IS NULL OR
-                `Transaction`.fromAccountId = :accountId OR
-                `Transaction`.toAccountId = :accountId
-            )
+        WITH base AS (
+            $V_FILTERED_TOTAL_BASE
+        )
+        SELECT
+            COUNT(*) AS rowCount,
+            COALESCE(SUM($V_BASE_DIRECT_AMOUNT_IN_TARGET), 0) AS directSum,
+            COALESCE(SUM(CASE WHEN $V_BASE_NEEDS_CONVERSION THEN 1 ELSE 0 END), 0) AS needsConversionCount
+        FROM base
         """
     )
-    suspend fun getFilteredTransactionsForTotal(
+    suspend fun getFilteredBlotterTotalSummary(
+        targetCurrencyId: CurrencyId,
         periodStart: Instant?,
         periodEndExclusive: Instant?,
         accountId: AccountId?,
@@ -352,7 +437,90 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
-    ): List<BlotterEntry>
+    ): BlotterTotalSummaryRow
+
+    @Query(
+        """
+        WITH base AS (
+            $V_FILTERED_TOTAL_BASE
+        ),
+        classified AS (
+            SELECT
+                CASE
+                    WHEN isIncluded = 0 THEN NULL
+                    WHEN isFromSide = 1 THEN fromCurrencyId
+                    ELSE toCurrencyId
+                END AS nativeCurrencyId,
+                CASE
+                    WHEN isIncluded = 0 THEN 0
+                    WHEN isFromSide = 1 THEN fromAmount
+                    ELSE toAmount
+                END AS nativeAmount,
+                $V_BASE_DIRECT_AMOUNT_IN_TARGET AS directConvertedAmount,
+                CASE WHEN $V_BASE_NEEDS_CONVERSION THEN 1 ELSE 0 END AS needsConversion
+            FROM base
+        )
+        SELECT
+            nativeCurrencyId,
+            COUNT(*) AS itemCount,
+            COALESCE(SUM(nativeAmount), 0) AS nativeSum,
+            COALESCE(SUM(directConvertedAmount), 0) AS directConvertedSum,
+            COALESCE(SUM(needsConversion), 0) AS needsConversionCount
+        FROM classified
+        GROUP BY nativeCurrencyId
+        """
+    )
+    suspend fun getFilteredBlotterCurrencyTotalSummaries(
+        targetCurrencyId: CurrencyId,
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        searchPattern: String? = null,
+        reportsOnly: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterCurrencyTotalSummaryRow>
+
+    @Query(
+        """
+        WITH base AS (
+            $V_FILTERED_TOTAL_BASE
+        )
+        SELECT
+            datetime,
+            CASE WHEN isFromSide = 1 THEN fromCurrencyId ELSE toCurrencyId END AS nativeCurrencyId,
+            CASE WHEN isFromSide = 1 THEN fromAmount ELSE toAmount END AS nativeAmount
+        FROM base
+        WHERE
+            $V_BASE_NEEDS_CONVERSION
+        """
+    )
+    suspend fun getFilteredBlotterConversionRows(
+        targetCurrencyId: CurrencyId,
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
+        notePattern: String?,
+        status: TransactionStatus?,
+        searchPattern: String? = null,
+        reportsOnly: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterTotalConversionRow>
 
     @Query(
         """

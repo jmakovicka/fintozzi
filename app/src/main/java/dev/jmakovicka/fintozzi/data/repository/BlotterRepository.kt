@@ -9,7 +9,9 @@ import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
+import dev.jmakovicka.fintozzi.db.dao.BlotterCurrencyTotalSummaryRow
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterTotalConversionRow
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -318,22 +320,47 @@ class BlotterRepository @Inject constructor(
             ?: blotterDao.getHomeCurrency()
             ?: return BlotterTotalResult.Empty
 
-        val transactions = fetchFilteredTransactionsForTotal(
-            criteria = criteria,
-            expandedCategoryIds = expandedCategoryIds,
-            today = today,
-            searchQuery = searchQuery,
-        )
-        if (transactions.isEmpty()) return BlotterTotalResult.Empty
-
-        val total = calculateTotalBalance(
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
+        val summary = blotterDao.getFilteredBlotterTotalSummary(
             targetCurrencyId = targetCurrency.id,
-            transactions = transactions,
-            accountId = criteria.accountId,
-            currencies = currencies,
+            periodStart = filter.periodStart,
+            periodEndExclusive = filter.periodEndExclusive,
+            accountId = filter.accountId,
+            currencyId = filter.currencyId,
+            hasCategoryFilter = filter.hasCategoryFilter,
+            categoryIds = filter.categoryIds,
+            hasPayeeFilter = filter.hasPayeeFilter,
+            payeeIds = filter.payeeIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
+            notePattern = filter.notePattern,
+            status = filter.status,
+            searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+        )
+        if (summary.rowCount == 0) return BlotterTotalResult.Empty
+        if (summary.needsConversionCount == 0) {
+            return BlotterTotalResult.Value(amount = summary.directSum, currency = targetCurrency)
+        }
+
+        val conversionRows = fetchConversionRows(
+            filter = filter,
+            reportsOnly = criteria.reportsOnly,
+            targetCurrencyId = targetCurrency.id,
+        )
+        val rowsByPair = conversionRows.groupBy { it.nativeCurrencyId to targetCurrency.id }
+        val rateTable = loadRateTableForConversionRows(rowsByPair, currencies)
+        val convertedSum = convertRowsSum(
+            rows = conversionRows,
+            targetCurrencyId = targetCurrency.id,
+            currencies = currencies,
+            rateGetter = rateTable::findRate,
         ) ?: return BlotterTotalResult.MissingExchangeRate
-        return BlotterTotalResult.Value(amount = total, currency = targetCurrency)
+
+        return BlotterTotalResult.Value(
+            amount = summary.directSum + convertedSum,
+            currency = targetCurrency,
+        )
     }
 
     suspend fun getFilteredBlotterTotalsBreakdown(
@@ -351,20 +378,61 @@ class BlotterRepository @Inject constructor(
             fallbackCurrencyId = fallbackCurrencyId,
         ) ?: return CurrencyTotalsBreakdown.EMPTY
 
-        val transactions = fetchFilteredTransactionsForTotal(
-            criteria = criteria,
-            expandedCategoryIds = expandedCategoryIds,
-            today = today,
-            searchQuery = searchQuery,
+        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
+        val summaries = blotterDao.getFilteredBlotterCurrencyTotalSummaries(
+            targetCurrencyId = homeCurrency.id,
+            periodStart = filter.periodStart,
+            periodEndExclusive = filter.periodEndExclusive,
+            accountId = filter.accountId,
+            currencyId = filter.currencyId,
+            hasCategoryFilter = filter.hasCategoryFilter,
+            categoryIds = filter.categoryIds,
+            hasPayeeFilter = filter.hasPayeeFilter,
+            payeeIds = filter.payeeIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
+            notePattern = filter.notePattern,
+            status = filter.status,
+            searchPattern = filter.searchPattern,
+            reportsOnly = criteria.reportsOnly,
         )
-        if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+        if (summaries.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
 
-        return calculateBreakdownWithRates(
-            transactions = transactions,
+        val includedSummaries = summaries.filter { it.nativeCurrencyId != null }
+        if (includedSummaries.isEmpty()) {
+            return CurrencyTotalsBreakdown(
+                entries = emptyList(),
+                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+            )
+        }
+
+        val conversionRowsByCurrency = if (includedSummaries.any { it.needsConversionCount > 0 }) {
+            fetchConversionRows(
+                filter = filter,
+                reportsOnly = criteria.reportsOnly,
+                targetCurrencyId = homeCurrency.id,
+            ).groupBy { it.nativeCurrencyId }
+        } else {
+            emptyMap()
+        }
+
+        val rateTable = if (conversionRowsByCurrency.isNotEmpty()) {
+            loadRateTableForConversionRows(
+                rowsByPair = conversionRowsByCurrency.mapKeys { (currencyId, _) ->
+                    currencyId to homeCurrency.id
+                },
+                currencies = currencies,
+            )
+        } else {
+            HistoricalRateTable.EMPTY
+        }
+
+        return assembleTotalsBreakdown(
+            summaries = includedSummaries,
+            conversionRowsByCurrency = conversionRowsByCurrency,
             currencies = currencies,
             homeCurrency = homeCurrency,
-            accountId = criteria.accountId,
-            reportsOnly = criteria.reportsOnly,
+            rateGetter = rateTable::findRate,
         )
     }
 
@@ -405,29 +473,42 @@ class BlotterRepository @Inject constructor(
                 fallbackCurrency = fallbackCurrencyId?.let { currencies[it] },
             )
 
-    private suspend fun fetchFilteredTransactionsForTotal(
-        criteria: BlotterFilterCriteria,
-        expandedCategoryIds: Set<CategoryId>,
-        today: LocalDate,
-        searchQuery: String? = null,
-    ): List<BlotterEntry> {
-        val filter = prepareFilter(criteria, expandedCategoryIds, today, searchQuery)
+    private suspend fun fetchConversionRows(
+        filter: PreparedBlotterFilter,
+        reportsOnly: Boolean,
+        targetCurrencyId: CurrencyId,
+    ): List<BlotterTotalConversionRow> = blotterDao.getFilteredBlotterConversionRows(
+        targetCurrencyId = targetCurrencyId,
+        periodStart = filter.periodStart,
+        periodEndExclusive = filter.periodEndExclusive,
+        accountId = filter.accountId,
+        currencyId = filter.currencyId,
+        hasCategoryFilter = filter.hasCategoryFilter,
+        categoryIds = filter.categoryIds,
+        hasPayeeFilter = filter.hasPayeeFilter,
+        payeeIds = filter.payeeIds,
+        hasTagFilter = filter.hasTagFilter,
+        tagIds = filter.tagIds,
+        notePattern = filter.notePattern,
+        status = filter.status,
+        searchPattern = filter.searchPattern,
+        reportsOnly = reportsOnly,
+    )
 
-        return blotterDao.getFilteredTransactionsForTotal(
-            periodStart = filter.periodStart,
-            periodEndExclusive = filter.periodEndExclusive,
-            accountId = filter.accountId,
-            currencyId = filter.currencyId,
-            hasCategoryFilter = filter.hasCategoryFilter,
-            categoryIds = filter.categoryIds,
-            hasPayeeFilter = filter.hasPayeeFilter,
-            payeeIds = filter.payeeIds,
-            hasTagFilter = filter.hasTagFilter,
-            tagIds = filter.tagIds,
-            notePattern = filter.notePattern,
-            status = filter.status,
-            searchPattern = filter.searchPattern,
-            reportsOnly = criteria.reportsOnly,
+    private suspend fun loadRateTableForConversionRows(
+        rowsByPair: Map<Pair<CurrencyId, CurrencyId>, List<BlotterTotalConversionRow>>,
+        currencies: Map<CurrencyId, Currency>,
+    ): HistoricalRateTable {
+        if (rowsByPair.isEmpty()) return HistoricalRateTable.EMPTY
+        val maxDateByPair = rowsByPair.mapValues { (_, rows) ->
+            rows.maxOf { it.datetime }.toLocalDateTime(TimeZone.UTC).date
+        }
+        val homeCurrencyId = TotalsCalculatorUtils.findDefaultCurrency(currencies)?.id
+            ?: blotterDao.getHomeCurrency()?.id
+        return HistoricalRateTable.loadForPairs(
+            maxDateByPair = maxDateByPair,
+            viaCurrencyId = homeCurrencyId,
+            fetchRatesUpTo = blotterDao::getCurrencyExchangeRatesUpTo,
         )
     }
 
@@ -681,6 +762,73 @@ class BlotterRepository @Inject constructor(
                 currencies = currencies,
                 rateGetter = rateGetter,
             )
+        }
+
+        internal fun convertRowsSum(
+            rows: List<BlotterTotalConversionRow>,
+            targetCurrencyId: CurrencyId,
+            currencies: Map<CurrencyId, Currency>,
+            rateGetter: (fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?,
+        ): Amount? {
+            var total = Amount.ZERO
+            for (row in rows) {
+                val transactionDate = row.datetime.toLocalDateTime(TimeZone.UTC).date
+                val rate = rateGetter(row.nativeCurrencyId, targetCurrencyId, transactionDate)
+                    ?: return null
+                total += ExchangeRateMath.convertAmount(
+                    fromAmount = row.nativeAmount,
+                    rate = rate,
+                    fromCurrency = currencies[row.nativeCurrencyId],
+                    toCurrency = currencies[targetCurrencyId],
+                )
+            }
+            return total
+        }
+
+        internal fun assembleTotalsBreakdown(
+            summaries: List<BlotterCurrencyTotalSummaryRow>,
+            conversionRowsByCurrency: Map<CurrencyId, List<BlotterTotalConversionRow>>,
+            currencies: Map<CurrencyId, Currency>,
+            homeCurrency: Currency,
+            rateGetter: (fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?,
+        ): CurrencyTotalsBreakdown {
+            val entries = summaries.mapNotNull { summary ->
+                val currencyId = summary.nativeCurrencyId ?: return@mapNotNull null
+                val currency = currencies[currencyId]
+                    ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
+                val isHome = currencyId == homeCurrency.id
+                if (isHome) {
+                    CurrencyTotalEntry(
+                        currency = currency,
+                        amount = summary.nativeSum,
+                        itemCount = summary.itemCount,
+                        isHomeCurrency = true,
+                        convertedAmount = summary.nativeSum,
+                        exchangeRate = null,
+                    )
+                } else {
+                    val convertedAmount = if (summary.needsConversionCount == 0) {
+                        summary.directConvertedSum
+                    } else {
+                        val rows = conversionRowsByCurrency[currencyId].orEmpty()
+                        convertRowsSum(
+                            rows = rows,
+                            targetCurrencyId = homeCurrency.id,
+                            currencies = currencies,
+                            rateGetter = rateGetter,
+                        )?.let { summary.directConvertedSum + it }
+                    }
+                    CurrencyTotalEntry(
+                        currency = currency,
+                        amount = summary.nativeSum,
+                        itemCount = summary.itemCount,
+                        isHomeCurrency = false,
+                        convertedAmount = convertedAmount,
+                        exchangeRate = null,
+                    )
+                }
+            }
+            return CurrencyTotalsBreakdown.fromEntries(entries, homeCurrency)
         }
 
         private fun performCurrencyConversion(

@@ -4,8 +4,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
+import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
+import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
@@ -51,6 +57,8 @@ class TransactionsTotalCalculatorTest {
     lateinit var categoryDao: CategoryDao
     @Inject
     lateinit var transactionDao: TransactionDao
+    @Inject
+    lateinit var blotterDao: BlotterDao
     @Inject
     lateinit var blotterRepository: BlotterRepository
     @Inject
@@ -430,6 +438,186 @@ class TransactionsTotalCalculatorTest {
                 currencyIds["USD"]!!,
                 accountIds["Cash"]!!
             )
+        )
+    }
+
+    @Test
+    fun `filtered blotter total and breakdown sum same-currency rows in SQL and match row-by-row results`() = runBlocking {
+        val accounts = accountDao.getAll().associateBy { it.id }
+        val currencies = currencyDao.getAll().associateBy { it.id }
+        val usdId = currencyIds["USD"]!!
+        val eurId = currencyIds["EUR"]!!
+        val rubId = currencyIds["RUB"]!!
+        val cashId = accountIds["Cash"]!!
+        val bankId = accountIds["Bank"]!!
+        val today = LocalDate(2012, 1, 31)
+
+        // 1. Global blotter total in home currency (USD): matches getBlotterBalance(USD)
+        val expectedGlobalUsd = blotterRepository.getBlotterBalance(usdId)!!
+        val actualGlobalUsd = blotterRepository.getFilteredBlotterTotal(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            accounts = accounts,
+            currencies = currencies,
+            today = today,
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = expectedGlobalUsd, currency = currencies[usdId]!!),
+            actualGlobalUsd,
+        )
+
+        // Verify SQL hybrid split: only Bank's 2 EUR expenses need USD conversion; all USD rows and transfers sum in SQL
+        val globalSummary = blotterDao.getFilteredBlotterTotalSummary(
+            targetCurrencyId = usdId,
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = BlotterRepository.SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = false,
+            payeeIds = BlotterRepository.SENTINEL_PAYEE_IDS,
+            hasTagFilter = false,
+            tagIds = BlotterRepository.SENTINEL_TAG_IDS,
+            notePattern = null,
+            status = null,
+        )
+        assertEquals(2, globalSummary.needsConversionCount)
+
+        // 2. Single-account Cash blotter in native currency (USD): pure SQL fast path (0 rows needing conversion)
+        val cashSummary = blotterDao.getFilteredBlotterTotalSummary(
+            targetCurrencyId = usdId,
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = cashId,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = BlotterRepository.SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = false,
+            payeeIds = BlotterRepository.SENTINEL_PAYEE_IDS,
+            hasTagFilter = false,
+            tagIds = BlotterRepository.SENTINEL_TAG_IDS,
+            notePattern = null,
+            status = null,
+        )
+        assertEquals(0, cashSummary.needsConversionCount)
+        assertEquals(
+            BlotterTotalResult.Value(
+                amount = blotterRepository.getAccountBalance(usdId, cashId)!!,
+                currency = currencies[usdId]!!,
+            ),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = BlotterFilterCriteria(accountId = cashId),
+                expandedCategoryIds = emptySet(),
+                accounts = accounts,
+                currencies = currencies,
+                today = today,
+            ),
+        )
+
+        // 3. Single-account Bank blotter in native currency (EUR): pure SQL fast path (0 rows needing conversion)
+        assertEquals(
+            BlotterTotalResult.Value(
+                amount = blotterRepository.getAccountBalance(eurId, bankId)!!,
+                currency = currencies[eurId]!!,
+            ),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = BlotterFilterCriteria(accountId = bankId),
+                expandedCategoryIds = emptySet(),
+                accounts = accounts,
+                currencies = currencies,
+                today = today,
+            ),
+        )
+
+        // 4. Global totals breakdown matches row-by-row calculation
+        val globalBreakdown = blotterRepository.getFilteredBlotterTotalsBreakdown(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            accounts = accounts,
+            currencies = currencies,
+            today = today,
+        )
+        val expectedBreakdown = blotterRepository.calculateEntriesTotalsBreakdown(
+            entries = blotterDao.getAllTransactionsExcludeSplits(),
+            currencies = currencies,
+        )
+        assertEquals(expectedBreakdown, globalBreakdown)
+        assertEquals(
+            HomeTotalSummary.Value(amount = expectedGlobalUsd, currency = currencies[usdId]!!),
+            globalBreakdown.homeTotal,
+        )
+        assertEquals(2, globalBreakdown.entries.size)
+        assertEquals(Amount(-500L), globalBreakdown.entries.first { it.currency.id == usdId }.amount)
+        assertEquals(Amount(-350L), globalBreakdown.entries.first { it.currency.id == eurId }.amount)
+
+        // 5. Empty filter returns BlotterTotalResult.Empty and CurrencyTotalsBreakdown.EMPTY
+        val futureFilter = BlotterFilterCriteria(
+            period = BlotterPeriod.Custom(LocalDate(2030, 1, 1), LocalDate(2030, 1, 2)),
+        )
+        assertEquals(
+            BlotterTotalResult.Empty,
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = futureFilter,
+                expandedCategoryIds = emptySet(),
+                accounts = accounts,
+                currencies = currencies,
+                today = today,
+            ),
+        )
+        assertEquals(
+            CurrencyTotalsBreakdown.EMPTY,
+            blotterRepository.getFilteredBlotterTotalsBreakdown(
+                criteria = futureFilter,
+                expandedCategoryIds = emptySet(),
+                accounts = accounts,
+                currencies = currencies,
+                today = today,
+            ),
+        )
+
+        // 6. Missing exchange rate surfaces MissingExchangeRate
+        val rubAccount = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Rubles",
+                    creationDatetime = Instant.parse("2012-01-01T00:00:00Z"),
+                    currencyId = rubId,
+                    isIncludeIntoTotals = true,
+                ),
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = rubAccount,
+                fromAmount = Amount(-500),
+                datetime = Instant.parse("2012-01-19T00:00:00Z"),
+            ),
+        )
+        val updatedAccounts = accountDao.getAll().associateBy { it.id }
+        assertEquals(
+            BlotterTotalResult.MissingExchangeRate,
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = BlotterFilterCriteria.EMPTY,
+                expandedCategoryIds = emptySet(),
+                accounts = updatedAccounts,
+                currencies = currencies,
+                today = today,
+            ),
+        )
+        val missingBreakdown = blotterRepository.getFilteredBlotterTotalsBreakdown(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            accounts = updatedAccounts,
+            currencies = currencies,
+            today = today,
+        )
+        assertEquals(
+            HomeTotalSummary.MissingExchangeRates(
+                homeCurrency = currencies[usdId]!!,
+                missingCurrencies = listOf(currencies[rubId]!!),
+            ),
+            missingBreakdown.homeTotal,
         )
     }
 

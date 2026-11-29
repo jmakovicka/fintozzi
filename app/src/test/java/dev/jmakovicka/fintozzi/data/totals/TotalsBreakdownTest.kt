@@ -4,6 +4,8 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
+import dev.jmakovicka.fintozzi.db.dao.BlotterCurrencyTotalSummaryRow
+import dev.jmakovicka.fintozzi.db.dao.BlotterTotalConversionRow
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -416,6 +418,112 @@ class TotalsBreakdownTest {
         assertEquals(HomeTotalSummary.Value(Amount(-350_00L), eur), breakdown.homeTotal)
         assertEquals(1, breakdown.entries.size)
         assertEquals(2, breakdown.entries.single().itemCount)
+    }
+
+    @Test
+    fun `convertRowsSum rounds per row and returns null on missing rate`() {
+        val t1 = Instant.parse("2025-02-10T10:00:00Z")
+        val t2 = Instant.parse("2025-02-11T10:00:00Z")
+        val rows = listOf(
+            BlotterTotalConversionRow(datetime = t1, nativeCurrencyId = usd.id, nativeAmount = Amount(101L)),
+            BlotterTotalConversionRow(datetime = t2, nativeCurrencyId = usd.id, nativeAmount = Amount(101L)),
+        )
+        val currencies = mapOf(eur.id to eur, usd.id to usd)
+
+        // 101 * 0.5 = 50.5 -> rounds to 51 per row -> 102 (vs (202 * 0.5) = 101 if pre-summed)
+        val converted = BlotterRepository.convertRowsSum(
+            rows = rows,
+            targetCurrencyId = eur.id,
+            currencies = currencies,
+        ) { from, to, _ ->
+            if (from == usd.id && to == eur.id) 0.5 else null
+        }
+        assertEquals(Amount(102L), converted)
+
+        val missing = BlotterRepository.convertRowsSum(
+            rows = rows,
+            targetCurrencyId = eur.id,
+            currencies = currencies,
+        ) { _, _, date ->
+            if (date == LocalDate(2025, 2, 10)) 0.5 else null
+        }
+        assertNull(missing)
+    }
+
+    @Test
+    fun `assembleTotalsBreakdown combines direct SQL sums with converted foreign rows and preserves missing rates`() {
+        val t1 = Instant.parse("2025-02-10T10:00:00Z")
+        val currencies = mapOf(eur.id to eur, usd.id to usd, czk.id to czk)
+        val summaries = listOf(
+            BlotterCurrencyTotalSummaryRow(
+                nativeCurrencyId = eur.id,
+                itemCount = 3,
+                nativeSum = Amount(100_00L),
+                directConvertedSum = Amount(100_00L),
+                needsConversionCount = 0,
+            ),
+            // USD has 1 direct-match row (-20 EUR) + 1 row needing conversion (-50 USD @ 0.8 = -40 EUR)
+            BlotterCurrencyTotalSummaryRow(
+                nativeCurrencyId = usd.id,
+                itemCount = 2,
+                nativeSum = Amount(-75_00L),
+                directConvertedSum = Amount(-20_00L),
+                needsConversionCount = 1,
+            ),
+            // CZK has 1 row needing conversion with missing rate
+            BlotterCurrencyTotalSummaryRow(
+                nativeCurrencyId = czk.id,
+                itemCount = 1,
+                nativeSum = Amount(-500_00L),
+                directConvertedSum = Amount.ZERO,
+                needsConversionCount = 1,
+            ),
+        )
+        val conversionRowsByCurrency = mapOf(
+            usd.id to listOf(
+                BlotterTotalConversionRow(datetime = t1, nativeCurrencyId = usd.id, nativeAmount = Amount(-50_00L)),
+            ),
+            czk.id to listOf(
+                BlotterTotalConversionRow(datetime = t1, nativeCurrencyId = czk.id, nativeAmount = Amount(-500_00L)),
+            ),
+        )
+
+        val missingBreakdown = BlotterRepository.assembleTotalsBreakdown(
+            summaries = summaries,
+            conversionRowsByCurrency = conversionRowsByCurrency,
+            currencies = currencies,
+            homeCurrency = eur,
+        ) { from, to, _ ->
+            if (from == usd.id && to == eur.id) 0.8 else null
+        }
+
+        val usdEntry = missingBreakdown.entries.first { it.currency.id == usd.id }
+        assertEquals(Amount(-75_00L), usdEntry.amount)
+        assertEquals(Amount(-60_00L), usdEntry.convertedAmount)
+        val czkEntry = missingBreakdown.entries.first { it.currency.id == czk.id }
+        assertNull(czkEntry.convertedAmount)
+        assertEquals(
+            HomeTotalSummary.MissingExchangeRates(homeCurrency = eur, missingCurrencies = listOf(czk)),
+            missingBreakdown.homeTotal,
+        )
+
+        val completeBreakdown = BlotterRepository.assembleTotalsBreakdown(
+            summaries = summaries,
+            conversionRowsByCurrency = conversionRowsByCurrency,
+            currencies = currencies,
+            homeCurrency = eur,
+        ) { from, to, _ ->
+            when {
+                from == usd.id && to == eur.id -> 0.8
+                from == czk.id && to == eur.id -> 0.04
+                else -> null
+            }
+        }
+        // EUR 100 + USD (-20 + -40) + CZK (-20) = +20 EUR
+        assertEquals(
+            HomeTotalSummary.Value(amount = Amount(20_00L), currency = eur),
+            completeBreakdown.homeTotal,
+        )
     }
 
     private fun sampleEntry(
