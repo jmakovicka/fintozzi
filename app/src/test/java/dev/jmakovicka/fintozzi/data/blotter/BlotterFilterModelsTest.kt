@@ -55,6 +55,33 @@ class BlotterFilterModelsTest {
             LocalDate(2026, 2, 1)..LocalDate(2026, 3, 31),
             PeriodPreset.THIS_AND_LAST_MONTH.resolveDateRange(refWednesday),
         )
+        assertEquals(
+            LocalDate(2026, 1, 1)..LocalDate(2026, 12, 31),
+            PeriodPreset.THIS_YEAR.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2025, 1, 1)..LocalDate(2025, 12, 31),
+            PeriodPreset.LAST_YEAR.resolveDateRange(refWednesday),
+        )
+        assertEquals(
+            LocalDate(2025, 1, 1)..LocalDate(2026, 12, 31),
+            PeriodPreset.THIS_AND_LAST_YEAR.resolveDateRange(refWednesday),
+        )
+
+        // Leap year boundary check (2024 is leap year)
+        val leapYearDay = LocalDate(2024, 2, 29)
+        assertEquals(
+            LocalDate(2024, 1, 1)..LocalDate(2024, 12, 31),
+            PeriodPreset.THIS_YEAR.resolveDateRange(leapYearDay),
+        )
+        assertEquals(
+            LocalDate(2023, 1, 1)..LocalDate(2023, 12, 31),
+            PeriodPreset.LAST_YEAR.resolveDateRange(leapYearDay),
+        )
+        assertEquals(
+            LocalDate(2023, 1, 1)..LocalDate(2024, 12, 31),
+            PeriodPreset.THIS_AND_LAST_YEAR.resolveDateRange(leapYearDay),
+        )
     }
 
     @Test

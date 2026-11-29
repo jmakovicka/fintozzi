@@ -112,6 +112,9 @@ internal fun BudgetFilterSheetContent(
         PeriodPreset.THIS_WEEK,
         PeriodPreset.LAST_WEEK,
         PeriodPreset.THIS_AND_LAST_WEEK,
+        PeriodPreset.THIS_YEAR,
+        PeriodPreset.LAST_YEAR,
+        PeriodPreset.THIS_AND_LAST_YEAR,
         PeriodPreset.TODAY,
         PeriodPreset.YESTERDAY,
     )

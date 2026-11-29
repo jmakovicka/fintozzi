@@ -63,7 +63,9 @@ class ReportCalculatorTest {
             tx(LocalDate(2026, 4, 14), 5_000L),  // Yesterday
             tx(LocalDate(2026, 4, 8), -2_500L),  // Last week
             tx(LocalDate(2026, 3, 20), -4_000L), // Last month
-            tx(LocalDate(2026, 2, 10), -9_999L), // Outside all 8 presets
+            tx(LocalDate(2026, 2, 10), -1_500L), // Earlier this year
+            tx(LocalDate(2025, 8, 5), -6_000L),  // Last year
+            tx(LocalDate(2024, 2, 10), -9_999L), // Outside all presets
         )
 
         val report = ReportCalculator.buildPeriodReport(
@@ -88,6 +90,9 @@ class ReportCalculatorTest {
                 PeriodPreset.THIS_MONTH,
                 PeriodPreset.LAST_MONTH,
                 PeriodPreset.THIS_AND_LAST_MONTH,
+                PeriodPreset.THIS_YEAR,
+                PeriodPreset.LAST_YEAR,
+                PeriodPreset.THIS_AND_LAST_YEAR,
             ),
             report.items.map { it.periodPreset },
         )
@@ -104,6 +109,14 @@ class ReportCalculatorTest {
         assertEquals(Amount(-4_000L), byPreset[PeriodPreset.LAST_MONTH]?.expense)
         assertEquals(Amount(-7_500L), byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.expense)
         assertEquals(4, byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.transactionCount)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_YEAR]?.income)
+        assertEquals(Amount(-9_000L), byPreset[PeriodPreset.THIS_YEAR]?.expense)
+        assertEquals(5, byPreset[PeriodPreset.THIS_YEAR]?.transactionCount)
+        assertEquals(Amount(-6_000L), byPreset[PeriodPreset.LAST_YEAR]?.expense)
+        assertEquals(1, byPreset[PeriodPreset.LAST_YEAR]?.transactionCount)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.income)
+        assertEquals(Amount(-15_000L), byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.expense)
+        assertEquals(6, byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.transactionCount)
     }
 
     @Test
@@ -172,6 +185,8 @@ class ReportCalculatorTest {
                 PeriodPreset.THIS_AND_LAST_WEEK,
                 PeriodPreset.THIS_MONTH,
                 PeriodPreset.THIS_AND_LAST_MONTH,
+                PeriodPreset.THIS_YEAR,
+                PeriodPreset.THIS_AND_LAST_YEAR,
             ),
             incomeReport.items.map { it.periodPreset },
         )

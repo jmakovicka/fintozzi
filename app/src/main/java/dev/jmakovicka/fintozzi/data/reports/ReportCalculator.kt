@@ -37,6 +37,9 @@ object ReportCalculator {
         PeriodPreset.THIS_MONTH,
         PeriodPreset.LAST_MONTH,
         PeriodPreset.THIS_AND_LAST_MONTH,
+        PeriodPreset.THIS_YEAR,
+        PeriodPreset.LAST_YEAR,
+        PeriodPreset.THIS_AND_LAST_YEAR,
     )
 
     private class BucketAccumulator(

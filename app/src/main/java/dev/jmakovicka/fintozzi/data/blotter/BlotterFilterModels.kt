@@ -24,10 +24,13 @@ enum class PeriodPreset {
     YESTERDAY,
     THIS_WEEK,
     THIS_MONTH,
+    THIS_YEAR,
     LAST_WEEK,
     LAST_MONTH,
+    LAST_YEAR,
     THIS_AND_LAST_WEEK,
     THIS_AND_LAST_MONTH,
+    THIS_AND_LAST_YEAR,
     CUSTOM,
 }
 
@@ -88,6 +91,9 @@ fun PeriodPreset.resolveDateRange(
         val monthEnd = monthStart.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
         monthStart..monthEnd
     }
+    PeriodPreset.THIS_YEAR -> {
+        LocalDate(today.year, 1, 1)..LocalDate(today.year, 12, 31)
+    }
     PeriodPreset.LAST_WEEK -> {
         val lastWeekStart = today.startOfWeek(firstDayOfWeek).minus(7, DateTimeUnit.DAY)
         lastWeekStart..lastWeekStart.plus(6, DateTimeUnit.DAY)
@@ -96,6 +102,10 @@ fun PeriodPreset.resolveDateRange(
         val lastMonthStart = LocalDate(today.year, today.month, 1).minus(1, DateTimeUnit.MONTH)
         val lastMonthEnd = lastMonthStart.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
         lastMonthStart..lastMonthEnd
+    }
+    PeriodPreset.LAST_YEAR -> {
+        val lastYear = today.year - 1
+        LocalDate(lastYear, 1, 1)..LocalDate(lastYear, 12, 31)
     }
     PeriodPreset.THIS_AND_LAST_WEEK -> {
         val weekStart = today.startOfWeek(firstDayOfWeek)
@@ -109,6 +119,9 @@ fun PeriodPreset.resolveDateRange(
             .plus(1, DateTimeUnit.MONTH)
             .minus(1, DateTimeUnit.DAY)
         start..end
+    }
+    PeriodPreset.THIS_AND_LAST_YEAR -> {
+        LocalDate(today.year - 1, 1, 1)..LocalDate(today.year, 12, 31)
     }
     PeriodPreset.CUSTOM -> today..today
 }

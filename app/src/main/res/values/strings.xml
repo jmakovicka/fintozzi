@@ -250,10 +250,13 @@
     <string name="blotter_filter_period_yesterday">Yesterday</string>
     <string name="blotter_filter_period_this_week">This week</string>
     <string name="blotter_filter_period_this_month">This month</string>
+    <string name="blotter_filter_period_this_year">This year</string>
     <string name="blotter_filter_period_last_week">Last week</string>
     <string name="blotter_filter_period_last_month">Last month</string>
+    <string name="blotter_filter_period_last_year">Last year</string>
     <string name="blotter_filter_period_this_and_last_week">This and last week</string>
     <string name="blotter_filter_period_this_and_last_month">This and last month</string>
+    <string name="blotter_filter_period_this_and_last_year">This and last year</string>
     <string name="blotter_filter_period_custom">Custom range</string>
     <string name="blotter_filter_period_from">From</string>
     <string name="blotter_filter_period_to">To</string>

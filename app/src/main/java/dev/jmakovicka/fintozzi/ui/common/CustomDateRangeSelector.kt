@@ -32,10 +32,13 @@ val STANDARD_PERIOD_PRESETS: List<PeriodPreset> = listOf(
     PeriodPreset.YESTERDAY,
     PeriodPreset.THIS_WEEK,
     PeriodPreset.THIS_MONTH,
+    PeriodPreset.THIS_YEAR,
     PeriodPreset.LAST_WEEK,
     PeriodPreset.LAST_MONTH,
+    PeriodPreset.LAST_YEAR,
     PeriodPreset.THIS_AND_LAST_WEEK,
     PeriodPreset.THIS_AND_LAST_MONTH,
+    PeriodPreset.THIS_AND_LAST_YEAR,
 )
 
 /**
