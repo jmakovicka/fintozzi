@@ -62,7 +62,7 @@ interface BlotterDao {
         private const val V_BLOTTER_FILTER = """
             (:periodStart IS NULL OR `Transaction`.datetime BETWEEN :periodStart AND :periodEnd) AND
             (:accountId IS NULL OR ($V_ACCOUNT_FILTER)) AND
-            (:currencyId IS NULL OR a1.currencyId = :currencyId) AND
+            (:currencyId IS NULL OR a1.currencyId = :currencyId OR `Transaction`.originalCurrencyId = :currencyId) AND
             (:categoryIds IS NULL OR cat.id IN (:categoryIds))
         """
 
@@ -78,7 +78,7 @@ interface BlotterDao {
             `Transaction`.type = :type AND
             (:periodStart IS NULL OR `Transaction`.datetime >= :periodStart) AND
             (:periodEndExclusive IS NULL OR `Transaction`.datetime < :periodEndExclusive) AND
-            (:currencyId IS NULL OR a1.currencyId = :currencyId) AND
+            (:currencyId IS NULL OR a1.currencyId = :currencyId OR COALESCE(`Transaction`.originalCurrencyId, parent_tx.originalCurrencyId) = :currencyId) AND
             (:hasCategoryFilter = 0 OR `Transaction`.categoryId IN (:categoryIds)) AND
             (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
             (:hasProjectFilter = 0 OR `Transaction`.projectId IN (:projectIds)) AND

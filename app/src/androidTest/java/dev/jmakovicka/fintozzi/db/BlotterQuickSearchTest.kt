@@ -8,6 +8,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
@@ -50,6 +51,9 @@ class BlotterQuickSearchTest {
 
     @Inject
     lateinit var blotterRepository: BlotterRepository
+
+    @Inject
+    lateinit var blotterDao: BlotterDao
 
     @Inject
     lateinit var currencyDao: CurrencyDao
@@ -230,5 +234,106 @@ class BlotterQuickSearchTest {
             BlotterTotalResult.Value(amount = -3_700L, currency = storedEur),
             groceriesTotal,
         )
+    }
+
+    @Test
+    fun currencyFilterIncludesTransactionsMatchingOriginalCurrency() = runBlocking {
+        val eur = Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)
+        val eurId = CurrencyId(currencyDao.insert(eur))
+        val storedEur = eur.copy(id = eurId)
+
+        val usd = Currency(name = "USD", title = "US Dollar", symbol = "$")
+        val usdId = CurrencyId(currencyDao.insert(usd))
+        val storedUsd = usd.copy(id = usdId)
+
+        val eurCard = Account(title = "EUR Card", creationDatetime = t1, currencyId = eurId)
+        val eurCardId = AccountId(accountDao.insert(eurCard))
+        val usdWallet = Account(title = "USD Wallet", creationDatetime = t1, currencyId = usdId)
+        val usdWalletId = AccountId(accountDao.insert(usdWallet))
+
+        val accountsMap = mapOf(
+            eurCardId to eurCard.copy(id = eurCardId),
+            usdWalletId to usdWallet.copy(id = usdWalletId),
+        )
+        val currenciesMap = mapOf(
+            eurId to storedEur,
+            usdId to storedUsd,
+        )
+
+        val catTravel = CategoryId(categoryDao.insert(Category(title = "Travel")))
+
+        // Pure EUR transaction on EUR card (excluded by USD filter)
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurCardId,
+                categoryId = catTravel,
+                fromAmount = -3_000L,
+                datetime = t1,
+            ),
+        )
+        // USD purchase charged to EUR card (should match USD filter via originalCurrencyId)
+        val txUsdOnEurCard = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurCardId,
+                categoryId = catTravel,
+                fromAmount = -9_200L,
+                originalCurrencyId = usdId,
+                originalFromAmount = -10_000L,
+                datetime = t2,
+            ),
+        )
+        // Native USD transaction on USD wallet (should match USD filter via account currency)
+        val txNativeUsd = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdWalletId,
+                categoryId = catTravel,
+                fromAmount = -2_500L,
+                datetime = t3,
+            ),
+        )
+
+        val usdFilter = BlotterFilterCriteria(currencyId = usdId)
+        val pageIds = blotterRepository.getFilteredBlotterPage(
+            criteria = usdFilter,
+            expandedCategoryIds = emptySet(),
+            today = today,
+            limit = 50,
+            offset = 0,
+        ).map { it.transaction.id }
+        val count = blotterRepository.getFilteredBlotterCount(
+            criteria = usdFilter,
+            expandedCategoryIds = emptySet(),
+            today = today,
+        )
+        assertEquals(listOf(txNativeUsd.id, txUsdOnEurCard.id), pageIds)
+        assertEquals(2, count)
+
+        val total = blotterRepository.getFilteredBlotterTotal(
+            criteria = usdFilter,
+            expandedCategoryIds = emptySet(),
+            accounts = accountsMap,
+            currencies = currenciesMap,
+            today = today,
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = -12_500L, currency = storedUsd),
+            total,
+        )
+
+        val reportRowIds = blotterDao.getFilteredTransactionsForReport(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = usdId,
+            hasCategoryFilter = false,
+            categoryIds = listOf(CategoryId(-1)),
+            hasPayeeFilter = false,
+            payeeIds = listOf(PayeeId(-1)),
+            hasProjectFilter = false,
+            projectIds = listOf(ProjectId(-1)),
+            notePattern = null,
+            status = null,
+        ).map { it.id }.toSet()
+        assertEquals(setOf(txUsdOnEurCard.id, txNativeUsd.id), reportRowIds)
     }
 }
