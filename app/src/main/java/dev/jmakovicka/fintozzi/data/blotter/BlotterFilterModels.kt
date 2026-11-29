@@ -127,6 +127,14 @@ data class BlotterFilterCriteria(
     val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
     val status: TransactionStatus? = null,
+    /**
+     * When `true` (set on blotter drill-downs opened from Reports), restricts results to the same
+     * report account scope: transactions whose `fromAccount` has both `isIncludeIntoTotals` and
+     * `isIncludeIntoReports` enabled, excluding transfers whose target account is also included
+     * in reports (while keeping transfers into report-excluded accounts as expenses of the source
+     * account).
+     */
+    val reportsOnly: Boolean = false,
 ) {
     val normalizedNoteQuery: String?
         get() = noteQuery?.trim()?.takeIf(String::isNotEmpty)

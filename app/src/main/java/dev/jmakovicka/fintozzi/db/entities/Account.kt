@@ -39,6 +39,7 @@ data class Account(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val isIncludeIntoTotals: Boolean = true,
+    val isIncludeIntoReports: Boolean = true,
     val lastCategoryId: CategoryId? = null,
     val totalLimit: Amount = Amount.ZERO,
     val closingDay: Int = 0,

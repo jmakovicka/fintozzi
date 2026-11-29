@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7d81299ba90b81ec0f6e70c620f893a7",
+    "identityHash": "4a65c9f32ad6cb74b54a59acd6b718a6",
     "entities": [
       {
         "tableName": "Account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `isIncludeIntoReports` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -69,6 +69,12 @@
           {
             "fieldPath": "isIncludeIntoTotals",
             "columnName": "isIncludeIntoTotals",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isIncludeIntoReports",
+            "columnName": "isIncludeIntoReports",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1462,7 +1468,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7d81299ba90b81ec0f6e70c620f893a7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4a65c9f32ad6cb74b54a59acd6b718a6')"
     ]
   }
 }

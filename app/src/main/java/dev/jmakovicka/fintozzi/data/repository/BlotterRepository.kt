@@ -179,6 +179,7 @@ class BlotterRepository @Inject constructor(
             limit = limit,
             offset = offset,
             searchPattern = filter.searchPattern,
+            reportsOnly = criteria.reportsOnly,
         )
     }
 
@@ -205,6 +206,7 @@ class BlotterRepository @Inject constructor(
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
+            reportsOnly = criteria.reportsOnly,
         )
     }
 
@@ -231,6 +233,7 @@ class BlotterRepository @Inject constructor(
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
+            reportsOnly = criteria.reportsOnly,
         )
     }
 
@@ -328,6 +331,7 @@ class BlotterRepository @Inject constructor(
             transactions = transactions,
             accountId = criteria.accountId,
             currencies = currencies,
+            reportsOnly = criteria.reportsOnly,
         ) ?: return BlotterTotalResult.MissingExchangeRate
         return BlotterTotalResult.Value(amount = total, currency = targetCurrency)
     }
@@ -360,6 +364,7 @@ class BlotterRepository @Inject constructor(
             currencies = currencies,
             homeCurrency = homeCurrency,
             accountId = criteria.accountId,
+            reportsOnly = criteria.reportsOnly,
         )
     }
 
@@ -368,11 +373,13 @@ class BlotterRepository @Inject constructor(
         currencies: Map<CurrencyId, Currency>,
         homeCurrency: Currency,
         accountId: AccountId?,
+        reportsOnly: Boolean = false,
     ): CurrencyTotalsBreakdown {
         val transactionsNeedingConversion = groupTransactionsNeedingConversion(
             targetCurrencyId = homeCurrency.id,
             transactions = transactions,
             accountId = accountId,
+            reportsOnly = reportsOnly,
         )
         val rateTable = loadRateTable(transactionsNeedingConversion)
 
@@ -381,6 +388,7 @@ class BlotterRepository @Inject constructor(
             currencies = currencies,
             homeCurrency = homeCurrency,
             accountId = accountId,
+            reportsOnly = reportsOnly,
         ) { from, to, date ->
             rateTable.findRate(from, to, date)
         }
@@ -419,6 +427,7 @@ class BlotterRepository @Inject constructor(
             notePattern = filter.notePattern,
             status = filter.status,
             searchPattern = filter.searchPattern,
+            reportsOnly = criteria.reportsOnly,
         )
     }
 
@@ -426,10 +435,11 @@ class BlotterRepository @Inject constructor(
         targetCurrencyId: CurrencyId,
         transactions: List<BlotterEntry>,
         accountId: AccountId?,
+        reportsOnly: Boolean = false,
     ): Map<Pair<CurrencyId, CurrencyId>, List<BlotterEntry>> = transactions
-        .filter { getConvertedAmount(targetCurrencyId, accountId, it) == null }
+        .filter { getConvertedAmount(targetCurrencyId, accountId, it, reportsOnly = reportsOnly) == null }
         .groupBy { entry ->
-            val side = requireNotNull(resolveIncludedSide(entry, accountId))
+            val side = requireNotNull(resolveIncludedSide(entry, accountId, reportsOnly = reportsOnly))
             side.nativeCurrencyId to targetCurrencyId
         }
 
@@ -446,15 +456,19 @@ class BlotterRepository @Inject constructor(
         transactions: List<BlotterEntry>,
         accountId: AccountId? = null,
         currencies: Map<CurrencyId, Currency>? = null,
+        reportsOnly: Boolean = false,
     ): Amount? {
         val transactionsNeedingConversion = groupTransactionsNeedingConversion(
             targetCurrencyId = targetCurrencyId,
             transactions = transactions,
             accountId = accountId,
+            reportsOnly = reportsOnly,
         )
 
         if (transactionsNeedingConversion.isEmpty()) {
-            return transactions.sumOfAmount { getConvertedAmount(targetCurrencyId, accountId, it)!! }
+            return transactions.sumOfAmount {
+                getConvertedAmount(targetCurrencyId, accountId, it, reportsOnly = reportsOnly)!!
+            }
         }
 
         val resolvedCurrencies = currencies
@@ -467,6 +481,7 @@ class BlotterRepository @Inject constructor(
                 accountId = accountId,
                 entry = entry,
                 currencies = resolvedCurrencies,
+                reportsOnly = reportsOnly,
             ) { from, to, date ->
                 rateTable.findRate(from, to, date)
             }
@@ -513,8 +528,22 @@ class BlotterRepository @Inject constructor(
         private fun resolveIncludedSide(
             entry: BlotterEntry,
             accountId: AccountId?,
+            reportsOnly: Boolean = false,
         ): IncludedBlotterSide? {
             val tx = entry.transaction
+            if (reportsOnly) {
+                if (!entry.fromAccount.isIncludeIntoTotals || !entry.fromAccount.isIncludeIntoReports) {
+                    return null
+                }
+                if (tx.toAccountId != null && entry.toAccount!!.isIncludeIntoReports) {
+                    return null
+                }
+                return IncludedBlotterSide(
+                    isFromAccount = true,
+                    nativeCurrencyId = entry.fromAccount.currencyId,
+                    nativeAmount = tx.fromAmount,
+                )
+            }
             if (accountId == null) {
                 // Ignore accounts not included into totals.
                 if (tx.toAccountId == null && !entry.fromAccount.isIncludeIntoTotals) {
@@ -553,13 +582,14 @@ class BlotterRepository @Inject constructor(
             currencies: Map<CurrencyId, Currency>,
             homeCurrency: Currency,
             accountId: AccountId? = null,
+            reportsOnly: Boolean = false,
             rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null,
         ): CurrencyTotalsBreakdown {
             if (transactions.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
 
             val included = ArrayList<IncludedBlotterEntry>(transactions.size)
             for (entry in transactions) {
-                val side = resolveIncludedSide(entry, accountId) ?: continue
+                val side = resolveIncludedSide(entry, accountId, reportsOnly = reportsOnly) ?: continue
                 included.add(IncludedBlotterEntry(entry = entry, side = side))
             }
 
@@ -595,6 +625,7 @@ class BlotterRepository @Inject constructor(
                                 accountId = accountId,
                                 entry = item.entry,
                                 currencies = currencies,
+                                reportsOnly = reportsOnly,
                                 rateGetter = rateGetter,
                             )
                             if (converted == null) {
@@ -622,9 +653,10 @@ class BlotterRepository @Inject constructor(
             accountId: AccountId?,
             entry: BlotterEntry,
             currencies: Map<CurrencyId, Currency> = emptyMap(),
+            reportsOnly: Boolean = false,
             rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null,
         ): Amount? {
-            val side = resolveIncludedSide(entry, accountId) ?: return Amount.ZERO
+            val side = resolveIncludedSide(entry, accountId, reportsOnly = reportsOnly) ?: return Amount.ZERO
             val transaction = entry.transaction
 
             // Handle cases where no conversion is needed

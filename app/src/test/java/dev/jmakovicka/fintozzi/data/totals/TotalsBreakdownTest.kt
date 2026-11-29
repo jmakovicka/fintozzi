@@ -341,6 +341,83 @@ class TotalsBreakdownTest {
         assertEquals("EUR", czkUi.homeCurrencyCode)
     }
 
+    @Test
+    fun `reportsOnly mode excludes non-report accounts and counts transfers into them as expenses`() {
+        val entries = listOf(
+            // Regular expense on normal account -> included (-100)
+            sampleEntry(
+                id = 1L,
+                fromAccountId = 1L,
+                fromCurrencyId = eur.id,
+                fromAmount = -100_00L,
+                fromIncludeIntoTotals = true,
+                fromIncludeIntoReports = true,
+            ),
+            // Regular expense on report-excluded envelope account -> excluded
+            sampleEntry(
+                id = 2L,
+                fromAccountId = 2L,
+                fromCurrencyId = eur.id,
+                fromAmount = -40_00L,
+                fromIncludeIntoTotals = true,
+                fromIncludeIntoReports = false,
+            ),
+            // Transfer from normal account into report-excluded envelope -> included (-250)
+            sampleEntry(
+                id = 3L,
+                fromAccountId = 1L,
+                fromCurrencyId = eur.id,
+                fromAmount = -250_00L,
+                toAccountId = 2L,
+                toCurrencyId = eur.id,
+                toAmount = 250_00L,
+                fromIncludeIntoTotals = true,
+                toIncludeIntoTotals = true,
+                fromIncludeIntoReports = true,
+                toIncludeIntoReports = false,
+            ),
+            // Transfer from report-excluded envelope back to normal account -> excluded
+            sampleEntry(
+                id = 4L,
+                fromAccountId = 2L,
+                fromCurrencyId = eur.id,
+                fromAmount = -50_00L,
+                toAccountId = 1L,
+                toCurrencyId = eur.id,
+                toAmount = 50_00L,
+                fromIncludeIntoTotals = true,
+                toIncludeIntoTotals = true,
+                fromIncludeIntoReports = false,
+                toIncludeIntoReports = true,
+            ),
+            // Normal transfer between two report-included accounts -> excluded
+            sampleEntry(
+                id = 5L,
+                fromAccountId = 1L,
+                fromCurrencyId = eur.id,
+                fromAmount = -300_00L,
+                toAccountId = 3L,
+                toCurrencyId = eur.id,
+                toAmount = 300_00L,
+                fromIncludeIntoTotals = true,
+                toIncludeIntoTotals = true,
+                fromIncludeIntoReports = true,
+                toIncludeIntoReports = true,
+            ),
+        )
+
+        val breakdown = BlotterRepository.calculateTotalsBreakdown(
+            transactions = entries,
+            currencies = mapOf(eur.id to eur),
+            homeCurrency = eur,
+            reportsOnly = true,
+        )
+
+        assertEquals(HomeTotalSummary.Value(Amount(-350_00L), eur), breakdown.homeTotal)
+        assertEquals(1, breakdown.entries.size)
+        assertEquals(2, breakdown.entries.single().itemCount)
+    }
+
     private fun sampleEntry(
         id: Long,
         fromAccountId: Long,
@@ -353,6 +430,8 @@ class TotalsBreakdownTest {
         originalFromAmount: Long = 0L,
         fromIncludeIntoTotals: Boolean = true,
         toIncludeIntoTotals: Boolean = true,
+        fromIncludeIntoReports: Boolean = true,
+        toIncludeIntoReports: Boolean = true,
     ): BlotterEntry = BlotterEntry(
         transaction = Transaction(
             id = TransactionId(id),
@@ -368,12 +447,14 @@ class TotalsBreakdownTest {
             title = "Account $fromAccountId",
             currencyId = fromCurrencyId,
             isIncludeIntoTotals = fromIncludeIntoTotals,
+            isIncludeIntoReports = fromIncludeIntoReports,
         ),
         toAccount = if (toAccountId != null && toCurrencyId != null) {
             BlotterEntry.Companion.Account(
                 title = "Account $toAccountId",
                 currencyId = toCurrencyId,
                 isIncludeIntoTotals = toIncludeIntoTotals,
+                isIncludeIntoReports = toIncludeIntoReports,
             )
         } else {
             null

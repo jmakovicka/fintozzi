@@ -26,6 +26,7 @@ data class AccountEditableFields(
     val creditLimit: Amount,
     val note: String?,
     val isIncludeIntoTotals: Boolean,
+    val isIncludeIntoReports: Boolean = true,
 ) {
     /**
      * Normalized values honoring [type]'s conditional fields (clearing fields hidden for that type,
@@ -74,6 +75,7 @@ class AccountRepository @Inject constructor(
                             sortOrder = 0,
                             isActive = true,
                             isIncludeIntoTotals = normalized.isIncludeIntoTotals,
+                            isIncludeIntoReports = normalized.isIncludeIntoReports,
                             totalLimit = normalized.creditLimit,
                             note = normalized.note,
                             updateDatetime = now,
@@ -113,6 +115,7 @@ class AccountRepository @Inject constructor(
             totalLimit = normalized.creditLimit,
             note = normalized.note,
             isIncludeIntoTotals = normalized.isIncludeIntoTotals,
+            isIncludeIntoReports = normalized.isIncludeIntoReports,
             updateDatetime = now,
         )
     }

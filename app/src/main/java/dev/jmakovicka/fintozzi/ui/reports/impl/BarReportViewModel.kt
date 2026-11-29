@@ -144,7 +144,7 @@ internal class BarReportViewModel @AssistedInject constructor(
         .mapLatest { refs ->
             withContext(Dispatchers.Default) {
                 buildBlotterFilterOptions(
-                    accounts = refs.accounts,
+                    accounts = refs.accounts.filter { it.isIncludeIntoReports },
                     currencies = refs.currencies,
                     categories = refs.categories,
                     payees = refs.payees,

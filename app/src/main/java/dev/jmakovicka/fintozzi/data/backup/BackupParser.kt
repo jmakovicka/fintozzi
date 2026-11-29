@@ -577,6 +577,7 @@ class BackupParser(
             sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
             isIncludeIntoTotals = row.booleanValue("is_include_into_totals", true),
+            isIncludeIntoReports = row.booleanValue("is_include_into_reports", true),
             lastCategoryId = row.positiveLong("last_category_id")
                 ?.let(::CategoryId)?.takeIf { it in categoryIds },
             totalLimit = Amount(row.longValue("total_limit", 0L)),

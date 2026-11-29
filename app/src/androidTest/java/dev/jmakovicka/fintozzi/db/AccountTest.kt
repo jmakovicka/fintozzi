@@ -915,13 +915,34 @@ class AccountTest {
                 creditLimit = Amount.ZERO,
                 note = null,
                 isIncludeIntoTotals = true,
+                isIncludeIntoReports = false,
             ),
             openingAmount = Amount.ZERO,
             openingAmountNote = "",
             now = Instant.fromEpochMilliseconds(14_000L),
         )
-        assertEquals(0, accountDao.getById(newAccountId)!!.sortOrder)
+        val createdAccount = accountDao.getById(newAccountId)!!
+        assertEquals(0, createdAccount.sortOrder)
+        assertEquals(false, createdAccount.isIncludeIntoReports)
         val sortedAfterCreate = accountDao.getAll().sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
         assertEquals(desiredOrder + newAccountId, sortedAfterCreate.map { it.id })
+
+        // Toggling isIncludeIntoReports via updateAccount persists properly
+        accountRepository.updateAccount(
+            accountId = newAccountId,
+            fields = AccountEditableFields(
+                title = createdAccount.title,
+                type = createdAccount.type,
+                currencyId = createdAccount.currencyId,
+                issuer = null,
+                number = null,
+                creditLimit = Amount.ZERO,
+                note = null,
+                isIncludeIntoTotals = true,
+                isIncludeIntoReports = true,
+            ),
+            now = Instant.fromEpochMilliseconds(15_000L),
+        )
+        assertEquals(true, accountDao.getById(newAccountId)!!.isIncludeIntoReports)
     }
 }

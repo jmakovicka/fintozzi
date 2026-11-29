@@ -77,6 +77,7 @@ interface AccountDao {
             totalLimit = :totalLimit,
             note = :note,
             isIncludeIntoTotals = :isIncludeIntoTotals,
+            isIncludeIntoReports = :isIncludeIntoReports,
             updateDatetime = :updateDatetime
         WHERE id = :accountId
         """
@@ -91,6 +92,7 @@ interface AccountDao {
         totalLimit: Amount,
         note: String?,
         isIncludeIntoTotals: Boolean,
+        isIncludeIntoReports: Boolean,
         updateDatetime: Instant,
     )
 

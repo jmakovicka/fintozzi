@@ -104,8 +104,17 @@ interface BlotterDao {
             (:status IS NULL OR `Transaction`.status = :status)
         """
 
+        private const val V_REPORTS_ONLY_WHERE = """
+            (:reportsOnly = 0 OR (
+                a1.isIncludeIntoTotals = 1 AND
+                a1.isIncludeIntoReports = 1 AND
+                (`Transaction`.toAccountId IS NULL OR a2.isIncludeIntoReports = 0)
+            ))
+        """
+
         private const val V_FILTERED_BLOTTER_PAGE_WHERE = """
             $V_FILTERED_BLOTTER_COMMON AND
+            $V_REPORTS_ONLY_WHERE AND
             (
                 (:expandSplits = 0 AND (
                     (:accountId IS NULL AND `Transaction`.parentId IS NULL) OR
@@ -248,6 +257,7 @@ interface BlotterDao {
         limit: Int,
         offset: Int,
         searchPattern: String? = null,
+        reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
@@ -276,6 +286,7 @@ interface BlotterDao {
         status: TransactionStatus?,
         expandSplits: Boolean,
         searchPattern: String? = null,
+        reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 
@@ -305,6 +316,7 @@ interface BlotterDao {
         status: TransactionStatus?,
         expandSplits: Boolean,
         searchPattern: String? = null,
+        reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<TransactionId>
 
@@ -314,6 +326,7 @@ interface BlotterDao {
         LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         WHERE
             $V_FILTERED_BLOTTER_COMMON AND
+            $V_REPORTS_ONLY_WHERE AND
             $V_FILTERED_BLOTTER_SEARCH_WHERE AND
             `Transaction`.isSplitParent = 0 AND
             (
@@ -337,6 +350,7 @@ interface BlotterDao {
         notePattern: String?,
         status: TransactionStatus?,
         searchPattern: String? = null,
+        reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
@@ -361,12 +375,14 @@ interface BlotterDao {
             ) AS tagIdsCsv
         FROM `Transaction`
         INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
+        LEFT OUTER JOIN Account AS a2 ON a2.id = `Transaction`.toAccountId
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
         WHERE
             $V_FILTERED_BLOTTER_COMMON AND
             `Transaction`.isSplitParent = 0 AND
             a1.isIncludeIntoTotals = 1 AND
-            (:includeTransfers = 1 OR `Transaction`.toAccountId IS NULL) AND
+            a1.isIncludeIntoReports = 1 AND
+            (:includeTransfers = 1 OR `Transaction`.toAccountId IS NULL OR a2.isIncludeIntoReports = 0) AND
             (:accountId IS NULL OR `Transaction`.fromAccountId = :accountId)
         """
     )

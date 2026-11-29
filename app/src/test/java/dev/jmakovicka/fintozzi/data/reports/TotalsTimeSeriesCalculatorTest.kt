@@ -55,6 +55,7 @@ class TotalsTimeSeriesCalculatorTest {
         totalAmount: Long = 0L,
         isActive: Boolean = true,
         isIncludeIntoTotals: Boolean = true,
+        isIncludeIntoReports: Boolean = true,
         type: AccountType = AccountType.BANK,
     ) = Account(
         id = AccountId(id),
@@ -65,6 +66,7 @@ class TotalsTimeSeriesCalculatorTest {
         type = type,
         isActive = isActive,
         isIncludeIntoTotals = isIncludeIntoTotals,
+        isIncludeIntoReports = isIncludeIntoReports,
     )
 
     private fun rb(
@@ -118,6 +120,15 @@ class TotalsTimeSeriesCalculatorTest {
             isActive = false,
         )
 
+        val excludedFromReports = account(
+            id = 6L,
+            title = "Envelope",
+            currencyId = czk.id,
+            totalAmount = 77_000L,
+            isIncludeIntoTotals = true,
+            isIncludeIntoReports = false,
+        )
+
         val balances = listOf(
             // Old bank held 100_000 in Jan, transferred to New bank on Feb 15
             rb(1L, 1L, LocalDate(2026, 1, 1), 100_000L),
@@ -128,6 +139,7 @@ class TotalsTimeSeriesCalculatorTest {
             // Excluded & closed non-zero accounts should not affect total
             rb(4L, 4L, LocalDate(2026, 1, 1), 999_999L),
             rb(5L, 5L, LocalDate(2026, 1, 1), 50_000L),
+            rb(6L, 6L, LocalDate(2026, 1, 1), 77_000L),
         )
 
         val rates = listOf(
@@ -137,8 +149,10 @@ class TotalsTimeSeriesCalculatorTest {
             CurrencyExchangeRate(eur.id, czk.id, LocalDate(2026, 3, 15), 26.0),
         )
 
+        assertFalse(TotalsTimeSeriesCalculator.isIncludedInNetWorth(excludedFromReports))
+
         val chart = TotalsTimeSeriesCalculator.buildTotalNetWorthChart(
-            accounts = listOf(oldBank, newBank, eurWallet, excluded, closedNonZero),
+            accounts = listOf(oldBank, newBank, eurWallet, excluded, closedNonZero, excludedFromReports),
             runningBalances = balances,
             currencies = mapOf(czk.id to czk, eur.id to eur),
             exchangeRates = rates,

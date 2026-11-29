@@ -195,5 +195,12 @@ class BlotterFilterModelsTest {
         )
         assertEquals(8, full.activeCount)
         assertTrue(full.shouldExpandSplits)
+
+        val reportDrillDown = BlotterFilterCriteria(
+            categoryIds = setOf(CategoryId(2)),
+            reportsOnly = true,
+        )
+        assertEquals(1, reportDrillDown.activeCount)
+        assertEquals(reportDrillDown, SerializedBlotterFilter.from(reportDrillDown).toFilterCriteria())
     }
 }

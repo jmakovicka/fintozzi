@@ -106,6 +106,7 @@ class BackupSerializer {
         put("sort_order", a.sortOrder)
         putBool("is_active", a.isActive)
         putBool("is_include_into_totals", a.isIncludeIntoTotals)
+        putBool("is_include_into_reports", a.isIncludeIntoReports)
         putOptional("last_category_id", a.lastCategoryId?.value)
         put("total_limit", a.totalLimit.value)
         put("closing_day", a.closingDay)

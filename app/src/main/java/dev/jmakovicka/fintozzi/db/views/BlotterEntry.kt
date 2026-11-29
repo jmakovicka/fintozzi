@@ -52,6 +52,7 @@ data class BlotterEntry(
             val title: String,
             val currencyId: CurrencyId,
             val isIncludeIntoTotals: Boolean,
+            val isIncludeIntoReports: Boolean = true,
         )
 
         data class Category(
@@ -66,10 +67,12 @@ data class BlotterEntry(
     a1.title as from_account_title,
     a1.currencyId as from_account_currencyId,
     a1.isIncludeIntoTotals as from_account_isIncludeIntoTotals,
+    a1.isIncludeIntoReports as from_account_isIncludeIntoReports,
 
     a2.title as to_account_title,
     a2.currencyId as to_account_currencyId,
     a2.isIncludeIntoTotals as to_account_isIncludeIntoTotals,
+    a2.isIncludeIntoReports as to_account_isIncludeIntoReports,
 
     cat.title as category_title,
     cat.parentId as category_parentId,

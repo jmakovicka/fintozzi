@@ -71,6 +71,8 @@
     <string name="account_edit_note_label">Note</string>
     <string name="account_edit_include_in_totals">Include into totals</string>
     <string name="account_edit_include_in_totals_summary">Count this account in the total balance</string>
+    <string name="account_edit_include_in_reports">Include into reports</string>
+    <string name="account_edit_include_in_reports_summary">Include transactions from this account in reports</string>
 
     <!-- Blotter screen -->
     <string name="blotter_search">Search transactions</string>

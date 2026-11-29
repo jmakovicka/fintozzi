@@ -176,7 +176,7 @@ internal fun buildDrillDownFilter(
         val id = item.entityId
         if (id != null) baseFilter.copy(tagIds = setOf(TagId(id))) else baseFilter
     }
-}
+}.copy(reportsOnly = true)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

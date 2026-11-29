@@ -611,7 +611,10 @@ internal class BlotterViewModel @AssistedInject constructor(
 
     fun applyFilter(criteria: BlotterFilterCriteria) {
         if (!isFilterEditable) return
-        _filter.value = criteria.copy(noteQuery = criteria.normalizedNoteQuery)
+        _filter.value = criteria.copy(
+            noteQuery = criteria.normalizedNoteQuery,
+            reportsOnly = _filter.value.reportsOnly,
+        )
         if (isMassOperationsMode) {
             _selection.value = BlotterMassSelectionState.EMPTY
         }
@@ -619,7 +622,7 @@ internal class BlotterViewModel @AssistedInject constructor(
 
     fun clearFilter() {
         if (!isFilterEditable) return
-        _filter.value = BlotterFilterCriteria.EMPTY
+        _filter.value = BlotterFilterCriteria.EMPTY.copy(reportsOnly = _filter.value.reportsOnly)
         if (isMassOperationsMode) {
             _selection.value = BlotterMassSelectionState.EMPTY
         }

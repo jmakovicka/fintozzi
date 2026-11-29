@@ -49,6 +49,7 @@ internal data class AccountEditUiState(
     val isOpeningAmountNegative: Boolean = false,
     val note: String = "",
     val isIncludeIntoTotals: Boolean = true,
+    val isIncludeIntoReports: Boolean = true,
     val titleError: Boolean = false,
     val currencyError: Boolean = false,
     val limitAmountError: Boolean = false,
@@ -123,6 +124,7 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
             creditLimit = parsedLimit,
             note = state.note,
             isIncludeIntoTotals = state.isIncludeIntoTotals,
+            isIncludeIntoReports = state.isIncludeIntoReports,
         ).normalized(),
         openingAmount = openingSigned,
     )
@@ -180,6 +182,7 @@ internal class AccountEditViewModel @AssistedInject constructor(
                             limitAmountText = limitText,
                             note = account.note.orEmpty(),
                             isIncludeIntoTotals = account.isIncludeIntoTotals,
+                            isIncludeIntoReports = account.isIncludeIntoReports,
                         )
                     }
                 }
@@ -271,6 +274,10 @@ internal class AccountEditViewModel @AssistedInject constructor(
 
     fun onIncludeIntoTotalsChanged(included: Boolean) {
         _uiState.update { it.copy(isIncludeIntoTotals = included) }
+    }
+
+    fun onIncludeIntoReportsChanged(included: Boolean) {
+        _uiState.update { it.copy(isIncludeIntoReports = included) }
     }
 
     fun save(openingAmountNoteForTitle: (String) -> String) {

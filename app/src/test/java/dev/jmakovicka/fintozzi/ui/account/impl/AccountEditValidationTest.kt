@@ -66,6 +66,7 @@ class AccountEditValidationTest {
         assertEquals(Amount(-200050L), result.fields.creditLimit)
         assertEquals("Foreign spend", result.fields.note)
         assertTrue(result.fields.isIncludeIntoTotals)
+        assertTrue(result.fields.isIncludeIntoReports)
         assertEquals(Amount(-15025L), result.openingAmount)
     }
 
@@ -83,6 +84,7 @@ class AccountEditValidationTest {
             openingAmountText = "invalid-ignored-in-edit",
             note = "   ",
             isIncludeIntoTotals = false,
+            isIncludeIntoReports = false,
         )
 
         val result = validateAccountEditState(state) as AccountValidationResult.Valid
@@ -91,6 +93,7 @@ class AccountEditValidationTest {
         assertEquals(Amount.ZERO, result.fields.creditLimit)
         assertNull(result.fields.note)
         assertFalse(result.fields.isIncludeIntoTotals)
+        assertFalse(result.fields.isIncludeIntoReports)
         assertEquals(Amount.ZERO, result.openingAmount)
     }
 

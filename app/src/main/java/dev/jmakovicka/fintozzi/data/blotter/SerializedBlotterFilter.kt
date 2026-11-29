@@ -25,6 +25,7 @@ data class SerializedBlotterFilter(
     val tagIds: List<Long> = emptyList(),
     val noteQuery: String? = null,
     val status: TransactionStatus? = null,
+    val reportsOnly: Boolean = false,
 ) {
     fun toFilterCriteria(): BlotterFilterCriteria {
         val period = when {
@@ -53,6 +54,7 @@ data class SerializedBlotterFilter(
             tagIds = tagIds.map(::TagId).toSet(),
             noteQuery = noteQuery,
             status = status,
+            reportsOnly = reportsOnly,
         )
     }
 
@@ -71,6 +73,7 @@ data class SerializedBlotterFilter(
                 tagIds = criteria.tagIds.map { it.value }.sorted(),
                 noteQuery = criteria.normalizedNoteQuery,
                 status = criteria.status,
+                reportsOnly = criteria.reportsOnly,
             )
         }
     }

@@ -22,12 +22,15 @@ import kotlinx.datetime.toLocalDateTime
 object TotalsTimeSeriesCalculator {
 
     /**
-     * Includes active accounts marked [Account.isIncludeIntoTotals], plus closed accounts marked
-     * [Account.isIncludeIntoTotals] whose current balance is zero so historical net worth stays
-     * continuous across account transfers/closures without disagreeing with today's active total.
+     * Includes active accounts marked both [Account.isIncludeIntoTotals] and
+     * [Account.isIncludeIntoReports], plus closed accounts with both flags whose current balance
+     * is zero so historical net worth stays continuous across account transfers/closures without
+     * disagreeing with today's reported total.
      */
     fun isIncludedInNetWorth(account: Account): Boolean =
-        account.isIncludeIntoTotals && (account.isActive || account.totalAmount.isZero)
+        account.isIncludeIntoTotals &&
+            account.isIncludeIntoReports &&
+            (account.isActive || account.totalAmount.isZero)
 
     fun buildSampleDates(
         range: TotalsTimeRange,

@@ -103,6 +103,7 @@ internal fun AccountEditScreen(
         onOpeningAmountSignChanged = viewModel::onOpeningAmountSignChanged,
         onNoteChanged = viewModel::onNoteChanged,
         onIncludeIntoTotalsChanged = viewModel::onIncludeIntoTotalsChanged,
+        onIncludeIntoReportsChanged = viewModel::onIncludeIntoReportsChanged,
         modifier = modifier,
     )
 }
@@ -123,6 +124,7 @@ internal fun AccountEditScreenContent(
     onOpeningAmountSignChanged: (Boolean) -> Unit,
     onNoteChanged: (String) -> Unit,
     onIncludeIntoTotalsChanged: (Boolean) -> Unit,
+    onIncludeIntoReportsChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showTypePicker by remember { mutableStateOf(false) }
@@ -372,18 +374,31 @@ internal fun AccountEditScreenContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    // Include into totals
+                    // Include into totals & reports
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        LabeledSwitchRow(
-                            title = stringResource(R.string.account_edit_include_in_totals),
-                            summary = stringResource(R.string.account_edit_include_in_totals_summary),
-                            checked = uiState.isIncludeIntoTotals,
-                            onCheckedChange = onIncludeIntoTotalsChanged,
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            LabeledSwitchRow(
+                                title = stringResource(R.string.account_edit_include_in_totals),
+                                summary = stringResource(R.string.account_edit_include_in_totals_summary),
+                                checked = uiState.isIncludeIntoTotals,
+                                onCheckedChange = onIncludeIntoTotalsChanged,
+                            )
+                            HorizontalDivider(
+                                thickness = Dp.Hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                            LabeledSwitchRow(
+                                title = stringResource(R.string.account_edit_include_in_reports),
+                                summary = stringResource(R.string.account_edit_include_in_reports_summary),
+                                checked = uiState.isIncludeIntoReports,
+                                onCheckedChange = onIncludeIntoReportsChanged,
+                            )
+                        }
                     }
                 }
             }
@@ -629,6 +644,7 @@ private fun AccountEditNewCashPreview() {
                 onOpeningAmountSignChanged = {},
                 onNoteChanged = {},
                 onIncludeIntoTotalsChanged = {},
+                onIncludeIntoReportsChanged = {},
             )
         }
     }
@@ -652,6 +668,7 @@ private fun AccountEditCreditCardPreview() {
                     limitAmountText = "2000.00",
                     note = "Zero foreign transaction fees",
                     isIncludeIntoTotals = true,
+                    isIncludeIntoReports = true,
                 ),
                 onNavigateBack = {},
                 onSaveClick = {},
@@ -665,6 +682,7 @@ private fun AccountEditCreditCardPreview() {
                 onOpeningAmountSignChanged = {},
                 onNoteChanged = {},
                 onIncludeIntoTotalsChanged = {},
+                onIncludeIntoReportsChanged = {},
             )
         }
     }

@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
@@ -344,5 +345,161 @@ class BlotterQuickSearchTest {
             status = null,
         ).map { it.id }.toSet()
         assertEquals(setOf(txUsdOnEurCard.id, txNativeUsd.id), reportRowIds)
+    }
+
+    @Test
+    fun reportAndDrillDownExcludeNonReportAccountsAndCountTransfersIntoThem() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(
+                    name = "USD",
+                    title = "US Dollar",
+                    symbol = "$",
+                    isDefault = true,
+                ),
+            ),
+        )
+        val storedUsd = currencyDao.getById(usdId)!!
+        val mainAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Main Checking",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoTotals = true,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
+        val savingsAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Savings",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoTotals = true,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
+        val envelopeAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Vacation Envelope",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoTotals = true,
+                    isIncludeIntoReports = false,
+                ),
+            ),
+        )
+        val catFood = CategoryId(
+            categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
+        )
+
+        val t1 = Instant.fromEpochMilliseconds(1_740_000_000_000L)
+        val t2 = Instant.fromEpochMilliseconds(1_740_000_010_000L)
+        val t3 = Instant.fromEpochMilliseconds(1_740_000_020_000L)
+        val t4 = Instant.fromEpochMilliseconds(1_740_000_030_000L)
+        val t5 = Instant.fromEpochMilliseconds(1_740_000_040_000L)
+
+        // Regular expense on main account -> included (-100)
+        val txMainExpense = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = mainAccountId,
+                categoryId = catFood,
+                fromAmount = Amount(-10_000L),
+                datetime = t1,
+            ),
+        )
+        // Regular expense on envelope (excluded from reports) -> excluded
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = envelopeAccountId,
+                categoryId = catFood,
+                fromAmount = Amount(-4_000L),
+                datetime = t2,
+            ),
+        )
+        // Transfer from main account INTO envelope -> included as expense (-250)
+        val txTransferIntoEnvelope = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = mainAccountId,
+                toAccountId = envelopeAccountId,
+                fromAmount = Amount(-25_000L),
+                toAmount = Amount(25_000L),
+                datetime = t3,
+            ),
+        )
+        // Transfer FROM envelope back to main account -> excluded
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = envelopeAccountId,
+                toAccountId = mainAccountId,
+                fromAmount = Amount(-5_000L),
+                toAmount = Amount(5_000L),
+                datetime = t4,
+            ),
+        )
+        // Normal transfer between two report-included accounts -> excluded
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = mainAccountId,
+                toAccountId = savingsAccountId,
+                fromAmount = Amount(-30_000L),
+                toAmount = Amount(30_000L),
+                datetime = t5,
+            ),
+        )
+
+        val reportRows = blotterDao.getFilteredTransactionsForReport(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = listOf(CategoryId(-1)),
+            hasPayeeFilter = false,
+            payeeIds = listOf(PayeeId(-1)),
+            hasTagFilter = false,
+            tagIds = listOf(TagId(-1)),
+            notePattern = null,
+            status = null,
+        )
+        assertEquals(
+            setOf(txMainExpense.id, txTransferIntoEnvelope.id),
+            reportRows.map { it.id }.toSet(),
+        )
+
+        val drillDownFilter = BlotterFilterCriteria(reportsOnly = true)
+        val today = LocalDate(2025, 3, 1)
+        val pageIds = blotterRepository.getFilteredBlotterPage(
+            criteria = drillDownFilter,
+            expandedCategoryIds = emptySet(),
+            today = today,
+            limit = 50,
+            offset = 0,
+        ).map { it.transaction.id }
+        val count = blotterRepository.getFilteredBlotterCount(
+            criteria = drillDownFilter,
+            expandedCategoryIds = emptySet(),
+            today = today,
+        )
+        assertEquals(listOf(txTransferIntoEnvelope.id, txMainExpense.id), pageIds)
+        assertEquals(2, count)
+
+        val accountsMap = accountDao.getAll().associateBy { it.id }
+        val currenciesMap = mapOf(usdId to storedUsd)
+        val total = blotterRepository.getFilteredBlotterTotal(
+            criteria = drillDownFilter,
+            expandedCategoryIds = emptySet(),
+            accounts = accountsMap,
+            currencies = currenciesMap,
+            today = today,
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-35_000L), currency = storedUsd),
+            total,
+        )
     }
 }

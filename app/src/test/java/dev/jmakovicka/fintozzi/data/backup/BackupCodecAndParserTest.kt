@@ -1113,6 +1113,70 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `parses and round-trips per-account is_include_into_reports flag`() {
+        val holoBackup = """
+            PACKAGE:tw.tib.financisto
+            VERSION_CODE:100
+            VERSION_NAME:1.0
+            DATABASE_VERSION:244
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:USD
+            title:US Dollar
+            symbol:${'$'}
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Main Bank
+            currency_id:1
+            type:BANK
+            is_include_into_totals:1
+            is_include_into_reports:1
+            creation_date:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:2
+            title:Vacation Envelope
+            currency_id:1
+            type:CASH
+            is_include_into_totals:1
+            is_include_into_reports:0
+            creation_date:1700000000000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:3
+            title:Legacy Account
+            currency_id:1
+            type:CASH
+            creation_date:1700000000000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(holoBackup.toByteArray(StandardCharsets.UTF_8)))
+        val byId = parsed.snapshot.accounts.associateBy { it.id }
+        assertTrue(byId.getValue(AccountId(1)).isIncludeIntoReports)
+        assertFalse(byId.getValue(AccountId(2)).isIncludeIntoReports)
+        assertTrue(byId.getValue(AccountId(2)).isIncludeIntoTotals)
+        assertTrue(byId.getValue(AccountId(3)).isIncludeIntoReports)
+
+        val plainBytes = ByteArrayOutputStream()
+        serializer.write(
+            outputStream = plainBytes,
+            snapshot = parsed.snapshot,
+            header = BackupHeader(packageName = "dev.jmakovicka.fintozzi"),
+            useGzip = false,
+        )
+        val roundTripped = parser.parse(ByteArrayInputStream(plainBytes.toByteArray()))
+        val rtById = roundTripped.snapshot.accounts.associateBy { it.id }
+        assertTrue(rtById.getValue(AccountId(1)).isIncludeIntoReports)
+        assertFalse(rtById.getValue(AccountId(2)).isIncludeIntoReports)
+        assertTrue(rtById.getValue(AccountId(3)).isIncludeIntoReports)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {

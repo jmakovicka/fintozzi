@@ -106,8 +106,10 @@ internal class TotalsReportViewModel @Inject constructor(
         .mapLatest { snapshot ->
             withContext(Dispatchers.Default) {
                 val currencyMap = snapshot.currencies.associateBy { it.id }
-                val sortedAccounts = snapshot.accounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
-                val accountOptions = sortedAccounts.map { account ->
+                val reportAccounts = snapshot.accounts
+                    .filter { it.isIncludeIntoReports }
+                    .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
+                val accountOptions = reportAccounts.map { account ->
                     TotalsAccountOption(
                         account = account,
                         currency = currencyMap[account.currencyId],
@@ -115,11 +117,11 @@ internal class TotalsReportViewModel @Inject constructor(
                     )
                 }
 
-                // If the currently selected account was deleted, fall back to Total Net Worth.
+                // If the currently selected account was deleted or excluded from reports, fall back to Total Net Worth.
                 val effectiveSelection = when (val sel = snapshot.selection) {
                     TotalsSeriesSelection.TotalNetWorth -> sel
                     is TotalsSeriesSelection.SingleAccount -> {
-                        if (sortedAccounts.any { it.id == sel.accountId }) {
+                        if (reportAccounts.any { it.id == sel.accountId }) {
                             sel
                         } else {
                             TotalsSeriesSelection.TotalNetWorth
@@ -133,7 +135,7 @@ internal class TotalsReportViewModel @Inject constructor(
                 val chartData = reportRepository.getTotalsTimeSeries(
                     selection = effectiveSelection,
                     range = snapshot.range,
-                    accounts = sortedAccounts,
+                    accounts = reportAccounts,
                     currencies = currencyMap,
                     exchangeRates = snapshot.exchangeRates,
                     today = today,
@@ -141,7 +143,7 @@ internal class TotalsReportViewModel @Inject constructor(
                 )
 
                 val homeTotal = AccountTotalCalculator.calculateHomeTotal(
-                    accounts = sortedAccounts,
+                    accounts = reportAccounts,
                     currencies = currencyMap,
                     exchangeRates = snapshot.exchangeRates,
                 )
@@ -158,7 +160,7 @@ internal class TotalsReportViewModel @Inject constructor(
                     chartData = chartData,
                     netWorthAmount = netWorthAmount,
                     netWorthCurrency = netWorthCurrency,
-                    includedActiveAccountCount = sortedAccounts.count { it.isActive && it.isIncludeIntoTotals },
+                    includedActiveAccountCount = reportAccounts.count { it.isActive && it.isIncludeIntoTotals },
                     accounts = accountOptions,
                 )
             }
