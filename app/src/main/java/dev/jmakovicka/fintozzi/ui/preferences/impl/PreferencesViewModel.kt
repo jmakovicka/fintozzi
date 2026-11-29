@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
+import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,6 +27,7 @@ internal data class PreferencesUiState(
     val autoBackup: AutoBackupSettings = AutoBackupSettings(),
     val isBackupFolderAccessLost: Boolean = false,
     val exchangeRateProvider: ExchangeRateProvider = ExchangeRateProvider.DEFAULT,
+    val exchangeRateSource: ExchangeRateSource = ExchangeRateSource.DEFAULT,
 )
 
 internal sealed interface PreferencesMessage {
@@ -50,11 +52,13 @@ internal class PreferencesViewModel @Inject constructor(
         appPreferencesStore.autoBackupSettings,
         folderAccessLost,
         appPreferencesStore.exchangeRateProvider,
-    ) { autoBackup, accessLost, provider ->
+        appPreferencesStore.exchangeRateSource,
+    ) { autoBackup, accessLost, provider, rateSource ->
         PreferencesUiState(
             autoBackup = autoBackup,
             isBackupFolderAccessLost = accessLost,
             exchangeRateProvider = provider,
+            exchangeRateSource = rateSource,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -62,6 +66,7 @@ internal class PreferencesViewModel @Inject constructor(
         initialValue = PreferencesUiState(
             autoBackup = appPreferencesStore.autoBackupSettings.value,
             exchangeRateProvider = appPreferencesStore.exchangeRateProvider.value,
+            exchangeRateSource = appPreferencesStore.exchangeRateSource.value,
         ),
     )
 
@@ -73,6 +78,15 @@ internal class PreferencesViewModel @Inject constructor(
                 throw ce
             } catch (_: Exception) {
                 // Keep default provider on read failure
+            }
+        }
+        viewModelScope.launch {
+            try {
+                appPreferencesStore.loadExchangeRateSource()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep default rate source on read failure
             }
         }
         viewModelScope.launch {
@@ -173,6 +187,12 @@ internal class PreferencesViewModel @Inject constructor(
     fun onExchangeRateProviderSelected(provider: ExchangeRateProvider) {
         viewModelScope.launch {
             appPreferencesStore.setExchangeRateProvider(provider)
+        }
+    }
+
+    fun onExchangeRateSourceSelected(source: ExchangeRateSource) {
+        viewModelScope.launch {
+            appPreferencesStore.setExchangeRateSource(source)
         }
     }
 }

@@ -4,12 +4,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
@@ -19,6 +21,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Tag
@@ -32,6 +35,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +63,9 @@ class TransactionDaoTest {
 
     @Inject
     lateinit var currencyDao: CurrencyDao
+
+    @Inject
+    lateinit var exchangeRateDao: CurrencyExchangeRateDao
 
     @Inject
     lateinit var accountDao: AccountDao
@@ -722,5 +729,176 @@ class TransactionDaoTest {
         assertEquals(Amount(-1_100L), accountDao.getTotalAmountForAccount(savings))
         assertEquals(Amount(3_000L), transactionDao.getAccountRunningBalance(cash, t2, dupParentId))
         assertEquals(Amount(-1_100L), transactionDao.getAccountRunningBalance(savings, t2, dupTransferIn.id))
+    }
+
+    @Test
+    fun findLatestHistoricalRate_supportsTransfersForeignExpensesDecimalsAndIgnoresTemplatesAndZero() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "US Dollar", name = "USD", symbol = "$", decimals = 2),
+                Currency(title = "Euro", name = "EUR", symbol = "€", decimals = 2),
+                Currency(title = "Japanese Yen", name = "JPY", symbol = "¥", decimals = 0),
+            ),
+        )
+        val usd = currencyIds["USD"]!!
+        val eur = currencyIds["EUR"]!!
+        val jpy = currencyIds["JPY"]!!
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("USD Acc" to "USD", "EUR Acc" to "EUR", "JPY Acc" to "JPY"),
+            currencyIds,
+        )
+        val usdAcc = accountIds["USD Acc"]!!
+        val eurAcc = accountIds["EUR Acc"]!!
+        val jpyAcc = accountIds["JPY Acc"]!!
+        val categoryIds = createDefaultCategories(categoryDao)
+
+        // Initially no historical rate exists
+        assertNull(transactionRepository.findLatestTransactionExchangeRate(usd, eur))
+
+        // 1. Direct transfer USD -> EUR at t=1000: -100.00 USD -> +90.00 EUR (rate 0.90)
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                toAccountId = eurAcc,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(9_000L),
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+            ),
+        )
+        assertEquals(0.90, transactionRepository.findLatestTransactionExchangeRate(usd, eur)!!, 1e-6)
+        // Reverse query EUR -> USD uses the same transfer inverted: 100 / 90
+        assertEquals(100.0 / 90.0, transactionRepository.findLatestTransactionExchangeRate(eur, usd)!!, 1e-6)
+
+        // 2. Newer foreign-currency expense on USD account in EUR at t=2000: -110.00 USD for -100.00 EUR (rate 100/110)
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                categoryId = categoryIds["A"],
+                fromAmount = Amount(-11_000L),
+                originalCurrencyId = eur,
+                originalFromAmount = Amount(-10_000L),
+                datetime = Instant.fromEpochMilliseconds(2_000L),
+            ),
+        )
+        assertEquals(100.0 / 110.0, transactionRepository.findLatestTransactionExchangeRate(usd, eur)!!, 1e-6)
+        assertEquals(1.10, transactionRepository.findLatestTransactionExchangeRate(eur, usd)!!, 1e-6)
+
+        // 3. Even newer template and zero-amount regular tx must be ignored
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                toAccountId = eurAcc,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(5_000L),
+                datetime = Instant.fromEpochMilliseconds(5_000L),
+                type = TransactionType.TEMPLATE,
+                templateName = "Template Transfer",
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                toAccountId = eurAcc,
+                fromAmount = Amount.ZERO,
+                toAmount = Amount(5_000L),
+                datetime = Instant.fromEpochMilliseconds(6_000L),
+            ),
+        )
+        assertEquals(100.0 / 110.0, transactionRepository.findLatestTransactionExchangeRate(usd, eur)!!, 1e-6)
+
+        // 4. Different storage decimals (USD=2 decimals, JPY=0 decimals):
+        // -100.00 USD (-10_000 minor) -> +15_000 JPY (15_000 minor) => 150.0 JPY per USD
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                toAccountId = jpyAcc,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(15_000L),
+                datetime = Instant.fromEpochMilliseconds(3_000L),
+            ),
+        )
+        assertEquals(150.0, transactionRepository.findLatestTransactionExchangeRate(usd, jpy)!!, 1e-6)
+        assertEquals(1.0 / 150.0, transactionRepository.findLatestTransactionExchangeRate(jpy, usd)!!, 1e-9)
+    }
+
+    @Test
+    fun findLatestExchangeRate_respectsPreferredSourceAndFallsBackWhenMissing() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(
+                Currency(title = "US Dollar", name = "USD", symbol = "$", decimals = 2, isDefault = true),
+                Currency(title = "Euro", name = "EUR", symbol = "€", decimals = 2),
+                Currency(title = "British Pound", name = "GBP", symbol = "£", decimals = 2),
+            ),
+        )
+        val usd = currencyIds["USD"]!!
+        val eur = currencyIds["EUR"]!!
+        val gbp = currencyIds["GBP"]!!
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("USD Acc" to "USD", "EUR Acc" to "EUR"),
+            currencyIds,
+        )
+        val usdAcc = accountIds["USD Acc"]!!
+        val eurAcc = accountIds["EUR Acc"]!!
+
+        // Only a historical transaction exists for USD -> EUR (rate 0.92)
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdAcc,
+                toAccountId = eurAcc,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(9_200L),
+                datetime = Instant.fromEpochMilliseconds(1_000L),
+            ),
+        )
+        // Both sources return 0.92 (EXCHANGE_RATES falls back to historical transaction)
+        assertEquals(
+            0.92,
+            transactionRepository.findLatestExchangeRate(usd, eur, ExchangeRateSource.HISTORICAL_TRANSACTIONS)!!,
+            1e-6,
+        )
+        assertEquals(
+            0.92,
+            transactionRepository.findLatestExchangeRate(usd, eur, ExchangeRateSource.EXCHANGE_RATES)!!,
+            1e-6,
+        )
+
+        // Add stored exchange rate USD -> EUR = 0.85 and USD -> GBP = 0.78 (no historical tx for GBP)
+        exchangeRateDao.insertAll(
+            CurrencyExchangeRate(
+                fromCurrencyId = usd,
+                toCurrencyId = eur,
+                rateDate = LocalDate(2026, 4, 1),
+                rate = 0.85,
+            ),
+            CurrencyExchangeRate(
+                fromCurrencyId = usd,
+                toCurrencyId = gbp,
+                rateDate = LocalDate(2026, 4, 1),
+                rate = 0.78,
+            ),
+        )
+
+        // When both exist, each preference returns its own source
+        assertEquals(
+            0.85,
+            transactionRepository.findLatestExchangeRate(usd, eur, ExchangeRateSource.EXCHANGE_RATES)!!,
+            1e-6,
+        )
+        assertEquals(
+            0.92,
+            transactionRepository.findLatestExchangeRate(usd, eur, ExchangeRateSource.HISTORICAL_TRANSACTIONS)!!,
+            1e-6,
+        )
+
+        // When only stored exchange rate exists, HISTORICAL_TRANSACTIONS falls back to stored rate
+        assertEquals(
+            0.78,
+            transactionRepository.findLatestExchangeRate(usd, gbp, ExchangeRateSource.HISTORICAL_TRANSACTIONS)!!,
+            1e-6,
+        )
     }
 }

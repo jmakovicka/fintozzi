@@ -8,6 +8,8 @@ import androidx.room3.Transaction as RoomTransaction
 import androidx.room3.Update
 import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -19,6 +21,15 @@ import kotlin.time.Instant
 data class TransactionAccountPair(
     val fromAccountId: AccountId,
     val toAccountId: AccountId?,
+)
+
+/**
+ * Minor-unit amounts from the most recent historical transaction linking two currencies,
+ * already oriented so [fromAmount] is denominated in `fromCurrencyId` and [toAmount] in `toCurrencyId`.
+ */
+data class HistoricalTransactionRateAmounts(
+    val fromAmount: Amount,
+    val toAmount: Amount,
 )
 
 
@@ -352,4 +363,76 @@ abstract class TransactionDao : TransactionSummaryDao() {
         lastRecurrence: Long,
         updateDatetime: Instant,
     ): Int
+
+    @Query(
+        """
+        SELECT fromAmount, toAmount
+        FROM (
+            SELECT
+                t.datetime AS datetime,
+                CASE WHEN t.parentId IS NULL THEN 0 ELSE 1 END AS isChild,
+                t.id AS id,
+                t.fromAmount AS fromAmount,
+                t.toAmount AS toAmount
+            FROM `Transaction` AS t
+            INNER JOIN Account AS a1 ON a1.id = t.fromAccountId
+            INNER JOIN Account AS a2 ON a2.id = t.toAccountId
+            WHERE t.type = :type
+              AND a1.currencyId = :fromCurrencyId
+              AND a2.currencyId = :toCurrencyId
+              AND t.fromAmount != 0
+              AND t.toAmount != 0
+            UNION ALL
+            SELECT
+                t.datetime AS datetime,
+                CASE WHEN t.parentId IS NULL THEN 0 ELSE 1 END AS isChild,
+                t.id AS id,
+                t.toAmount AS fromAmount,
+                t.fromAmount AS toAmount
+            FROM `Transaction` AS t
+            INNER JOIN Account AS a1 ON a1.id = t.fromAccountId
+            INNER JOIN Account AS a2 ON a2.id = t.toAccountId
+            WHERE t.type = :type
+              AND a1.currencyId = :toCurrencyId
+              AND a2.currencyId = :fromCurrencyId
+              AND t.fromAmount != 0
+              AND t.toAmount != 0
+            UNION ALL
+            SELECT
+                t.datetime AS datetime,
+                CASE WHEN t.parentId IS NULL THEN 0 ELSE 1 END AS isChild,
+                t.id AS id,
+                t.fromAmount AS fromAmount,
+                t.originalFromAmount AS toAmount
+            FROM `Transaction` AS t
+            INNER JOIN Account AS a1 ON a1.id = t.fromAccountId
+            WHERE t.type = :type
+              AND a1.currencyId = :fromCurrencyId
+              AND t.originalCurrencyId = :toCurrencyId
+              AND t.fromAmount != 0
+              AND t.originalFromAmount != 0
+            UNION ALL
+            SELECT
+                t.datetime AS datetime,
+                CASE WHEN t.parentId IS NULL THEN 0 ELSE 1 END AS isChild,
+                t.id AS id,
+                t.originalFromAmount AS fromAmount,
+                t.fromAmount AS toAmount
+            FROM `Transaction` AS t
+            INNER JOIN Account AS a1 ON a1.id = t.fromAccountId
+            WHERE t.type = :type
+              AND a1.currencyId = :toCurrencyId
+              AND t.originalCurrencyId = :fromCurrencyId
+              AND t.fromAmount != 0
+              AND t.originalFromAmount != 0
+        )
+        ORDER BY datetime DESC, isChild ASC, id DESC
+        LIMIT 1
+        """
+    )
+    abstract suspend fun findLatestHistoricalRateAmounts(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+        type: TransactionType = TransactionType.REGULAR,
+    ): HistoricalTransactionRateAmounts?
 }

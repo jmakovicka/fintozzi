@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptAutofillMapper
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptExtractionOutcome
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptPromptBuilder
@@ -633,6 +634,7 @@ internal fun validateTransactionEditState(
 @HiltViewModel(assistedFactory = TransactionEditViewModel.Factory::class)
 internal class TransactionEditViewModel @AssistedInject constructor(
     private val transactionRepository: TransactionRepository,
+    private val appPreferencesStore: AppPreferencesStore,
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
@@ -2105,9 +2107,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         if (fromCurrency.id == toCurrency.id) return
 
         viewModelScope.launch {
+            val rateSource = appPreferencesStore.loadExchangeRateSource()
             val latestRate = transactionRepository.findLatestExchangeRate(
                 fromCurrencyId = fromCurrency.id,
                 toCurrencyId = toCurrency.id,
+                source = rateSource,
             ) ?: return@launch
 
             _uiState.update { current ->
@@ -2155,9 +2159,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         if (fromCurrency.id == toCurrency.id) return
 
         viewModelScope.launch {
+            val rateSource = appPreferencesStore.loadExchangeRateSource()
             val latestRate = transactionRepository.findLatestExchangeRate(
                 fromCurrencyId = fromCurrency.id,
                 toCurrencyId = toCurrency.id,
+                source = rateSource,
             ) ?: return@launch
 
             _uiState.update { current ->

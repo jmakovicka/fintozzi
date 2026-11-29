@@ -2,6 +2,8 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -142,8 +144,42 @@ class TransactionRepository @Inject constructor(
     suspend fun findLatestExchangeRate(
         fromCurrencyId: CurrencyId,
         toCurrencyId: CurrencyId,
+        source: ExchangeRateSource = ExchangeRateSource.EXCHANGE_RATES,
     ): Double? {
         if (fromCurrencyId == toCurrencyId) return 1.0
+        return when (source) {
+            ExchangeRateSource.EXCHANGE_RATES ->
+                findLatestStoredExchangeRate(fromCurrencyId, toCurrencyId)
+                    ?: findLatestTransactionExchangeRate(fromCurrencyId, toCurrencyId)
+            ExchangeRateSource.HISTORICAL_TRANSACTIONS ->
+                findLatestTransactionExchangeRate(fromCurrencyId, toCurrencyId)
+                    ?: findLatestStoredExchangeRate(fromCurrencyId, toCurrencyId)
+        }
+    }
+
+    suspend fun findLatestTransactionExchangeRate(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+    ): Double? {
+        if (fromCurrencyId == toCurrencyId) return 1.0
+        val amounts = transactionDao.findLatestHistoricalRateAmounts(
+            fromCurrencyId = fromCurrencyId,
+            toCurrencyId = toCurrencyId,
+        ) ?: return null
+        val fromCurrency = currencyDao.getById(fromCurrencyId)
+        val toCurrency = currencyDao.getById(toCurrencyId)
+        return ExchangeRateMath.calculateRate(
+            fromAmount = amounts.fromAmount,
+            toAmount = amounts.toAmount,
+            fromCurrency = fromCurrency,
+            toCurrency = toCurrency,
+        )
+    }
+
+    private suspend fun findLatestStoredExchangeRate(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+    ): Double? {
         findDirectOrInverseLatestExchangeRate(fromCurrencyId, toCurrencyId)?.let { return it }
         val homeCurrencyId = currencyDao.getDefaultCurrencyId() ?: return null
         if (homeCurrencyId == fromCurrencyId || homeCurrencyId == toCurrencyId) return null

@@ -668,6 +668,12 @@
     <string name="preferences_provider_frankfurter_description">Central bank rates · api.frankfurter.dev</string>
     <string name="preferences_provider_float_rates_name">FloatRates</string>
     <string name="preferences_provider_float_rates_description">Daily rates · floatrates.com</string>
+    <string name="preferences_exchange_rate_source_title">Initial exchange rate</string>
+    <string name="preferences_exchange_rate_source_picker_title">Initial exchange rate</string>
+    <string name="preferences_rate_source_exchange_rates_name">Exchange rates</string>
+    <string name="preferences_rate_source_exchange_rates_description">Prefer latest saved exchange rates</string>
+    <string name="preferences_rate_source_historical_transactions_name">Historical transactions</string>
+    <string name="preferences_rate_source_historical_transactions_description">Prefer rate from the latest matching transaction</string>
 
     <!-- Attributes list & editor -->
     <string name="attributes_title">Attributes</string>

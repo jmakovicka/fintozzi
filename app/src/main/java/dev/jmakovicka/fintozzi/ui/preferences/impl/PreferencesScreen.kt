@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
@@ -72,6 +73,7 @@ import dev.jmakovicka.fintozzi.data.preferences.AutoBackupRunOutcome
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
+import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
@@ -87,6 +89,18 @@ private fun ExchangeRateProvider.descriptionRes(): Int = when (this) {
     ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_description
     ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_description
     ExchangeRateProvider.FLOAT_RATES -> R.string.preferences_provider_float_rates_description
+}
+
+@StringRes
+private fun ExchangeRateSource.displayNameRes(): Int = when (this) {
+    ExchangeRateSource.EXCHANGE_RATES -> R.string.preferences_rate_source_exchange_rates_name
+    ExchangeRateSource.HISTORICAL_TRANSACTIONS -> R.string.preferences_rate_source_historical_transactions_name
+}
+
+@StringRes
+private fun ExchangeRateSource.descriptionRes(): Int = when (this) {
+    ExchangeRateSource.EXCHANGE_RATES -> R.string.preferences_rate_source_exchange_rates_description
+    ExchangeRateSource.HISTORICAL_TRANSACTIONS -> R.string.preferences_rate_source_historical_transactions_description
 }
 
 @Composable
@@ -158,6 +172,7 @@ internal fun PreferencesScreen(
         onAutoBackupTimeSelected = viewModel::onAutoBackupTimeSelected,
         onAutoBackupWarningToggled = viewModel::onAutoBackupWarningToggled,
         onExchangeRateProviderSelected = viewModel::onExchangeRateProviderSelected,
+        onExchangeRateSourceSelected = viewModel::onExchangeRateSourceSelected,
         modifier = modifier,
     )
 }
@@ -173,9 +188,11 @@ internal fun PreferencesScreenContent(
     onAutoBackupTimeSelected: (AutoBackupTime) -> Unit,
     onAutoBackupWarningToggled: (Boolean) -> Unit,
     onExchangeRateProviderSelected: (ExchangeRateProvider) -> Unit,
+    onExchangeRateSourceSelected: (ExchangeRateSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
+    var showRateSourcePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     val locale = LocalLocale.current.platformLocale
@@ -338,6 +355,22 @@ internal fun PreferencesScreenContent(
                         summary = providerSummary,
                         onClick = { showProviderPicker = true },
                     )
+                    PreferenceItemDivider()
+                }
+
+                item(key = "exchange_rate_source") {
+                    val source = uiState.exchangeRateSource
+                    val sourceSummary = stringResource(
+                        R.string.preferences_exchange_rate_provider_summary,
+                        stringResource(source.displayNameRes()),
+                        stringResource(source.descriptionRes()),
+                    )
+                    PreferenceActionRow(
+                        icon = Icons.Default.History,
+                        title = stringResource(R.string.preferences_exchange_rate_source_title),
+                        summary = sourceSummary,
+                        onClick = { showRateSourcePicker = true },
+                    )
                 }
             }
 
@@ -370,6 +403,17 @@ internal fun PreferencesScreenContent(
                 onExchangeRateProviderSelected(provider)
             },
             onDismiss = { showProviderPicker = false },
+        )
+    }
+
+    if (showRateSourcePicker) {
+        ExchangeRateSourcePickerBottomSheet(
+            selectedSource = uiState.exchangeRateSource,
+            onSelect = { source ->
+                showRateSourcePicker = false
+                onExchangeRateSourceSelected(source)
+            },
+            onDismiss = { showRateSourcePicker = false },
         )
     }
 }
@@ -600,6 +644,72 @@ private fun ExchangeRateProviderPickerBottomSheet(
     }
 }
 
+@Composable
+private fun ExchangeRateSourcePickerBottomSheet(
+    selectedSource: ExchangeRateSource,
+    onSelect: (ExchangeRateSource) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sources = ExchangeRateSource.entries
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.preferences_exchange_rate_source_picker_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+            ) {
+                sources.forEachIndexed { index, source ->
+                    val isSelected = source == selectedSource
+                    ListItem(
+                        onClick = { onSelect(source) },
+                        modifier = Modifier.semantics {
+                            role = Role.RadioButton
+                            selected = isSelected
+                        },
+                        leadingContent = {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(source.descriptionRes()))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
+                        Text(
+                            text = stringResource(source.displayNameRes()),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                    if (index < sources.lastIndex) {
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun PreferencesScreenPreview() {
@@ -614,6 +724,7 @@ private fun PreferencesScreenPreview() {
                         time = AutoBackupTime(6, 0),
                     ),
                     exchangeRateProvider = ExchangeRateProvider.FREE_CURRENCY,
+                    exchangeRateSource = ExchangeRateSource.HISTORICAL_TRANSACTIONS,
                 ),
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
@@ -623,6 +734,7 @@ private fun PreferencesScreenPreview() {
                 onAutoBackupTimeSelected = {},
                 onAutoBackupWarningToggled = {},
                 onExchangeRateProviderSelected = {},
+                onExchangeRateSourceSelected = {},
             )
         }
     }

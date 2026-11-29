@@ -30,10 +30,16 @@ class AppPreferencesStore @Inject constructor(
     private var isProviderLoaded: Boolean = false
 
     @Volatile
+    private var isRateSourceLoaded: Boolean = false
+
+    @Volatile
     private var isAutoBackupLoaded: Boolean = false
 
     private val _exchangeRateProvider = MutableStateFlow(ExchangeRateProvider.DEFAULT)
     val exchangeRateProvider: StateFlow<ExchangeRateProvider> = _exchangeRateProvider.asStateFlow()
+
+    private val _exchangeRateSource = MutableStateFlow(ExchangeRateSource.DEFAULT)
+    val exchangeRateSource: StateFlow<ExchangeRateSource> = _exchangeRateSource.asStateFlow()
 
     private val _autoBackupSettings = MutableStateFlow(AutoBackupSettings())
     val autoBackupSettings: StateFlow<AutoBackupSettings> = _autoBackupSettings.asStateFlow()
@@ -58,6 +64,30 @@ class AppPreferencesStore @Inject constructor(
         withContext(Dispatchers.IO) {
             prefs.edit {
                 putString(KEY_EXCHANGE_RATE_PROVIDER, provider.storageKey)
+            }
+        }
+    }
+
+    suspend fun loadExchangeRateSource(): ExchangeRateSource {
+        if (isRateSourceLoaded) return _exchangeRateSource.value
+        val loaded = withContext(Dispatchers.IO) {
+            ExchangeRateSource.fromStorageKey(
+                prefs.getString(KEY_EXCHANGE_RATE_SOURCE, null),
+            )
+        }
+        if (!isRateSourceLoaded) {
+            _exchangeRateSource.value = loaded
+            isRateSourceLoaded = true
+        }
+        return _exchangeRateSource.value
+    }
+
+    suspend fun setExchangeRateSource(source: ExchangeRateSource) {
+        isRateSourceLoaded = true
+        _exchangeRateSource.value = source
+        withContext(Dispatchers.IO) {
+            prefs.edit {
+                putString(KEY_EXCHANGE_RATE_SOURCE, source.storageKey)
             }
         }
     }
@@ -277,6 +307,7 @@ class AppPreferencesStore @Inject constructor(
     private companion object {
         const val PREFS_NAME = "app_preferences"
         const val KEY_EXCHANGE_RATE_PROVIDER = "exchange_rate_provider"
+        const val KEY_EXCHANGE_RATE_SOURCE = "exchange_rate_source"
         const val KEY_BACKUP_FOLDER_URI = "database_backup_folder_uri"
         const val KEY_BACKUP_FOLDER_NAME = "database_backup_folder_name"
         const val KEY_AUTO_BACKUP_REMINDER_ENABLED = "auto_backup_reminder_enabled"
