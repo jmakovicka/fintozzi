@@ -207,6 +207,7 @@ internal fun AccountEditScreenContent(
                 val amountPlaceholder = MoneyFormatter.formatEditableAmount(
                     amount = Amount.ZERO,
                     decimals = selectedCurrency?.decimals,
+                    storageDecimals = selectedCurrency?.storageDecimals ?: Currency.MAX_DECIMALS,
                 )
 
                 Column(

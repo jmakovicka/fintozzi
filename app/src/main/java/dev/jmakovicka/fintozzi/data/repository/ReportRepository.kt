@@ -120,7 +120,8 @@ class ReportRepository @Inject constructor(
         val inputs = rows.map { row ->
             val converted = convertAmount(
                 row = row,
-                targetCurrencyId = targetCurrency.id,
+                targetCurrency = targetCurrency,
+                currencies = currencies,
                 rateTable = rateTable,
             )
             ReportTransactionInput(
@@ -253,19 +254,25 @@ class ReportRepository @Inject constructor(
 
     private fun convertAmount(
         row: ReportTransactionRow,
-        targetCurrencyId: CurrencyId,
+        targetCurrency: Currency,
+        currencies: Map<CurrencyId, Currency>,
         rateTable: HistoricalRateTable,
     ): Amount? {
-        if (row.fromAccountCurrencyId == targetCurrencyId) return row.fromAmount
-        if (row.originalCurrencyId == targetCurrencyId) return row.originalFromAmount
+        if (row.fromAccountCurrencyId == targetCurrency.id) return row.fromAmount
+        if (row.originalCurrencyId == targetCurrency.id) return row.originalFromAmount
 
         val txDate = row.datetime.toLocalDateTime(TimeZone.UTC).date
         val rate = rateTable.findRate(
             fromCurrencyId = row.fromAccountCurrencyId,
-            toCurrencyId = targetCurrencyId,
+            toCurrencyId = targetCurrency.id,
             date = txDate,
         ) ?: return null
 
-        return ExchangeRateMath.convertAmount(row.fromAmount, rate)
+        return ExchangeRateMath.convertAmount(
+            fromAmount = row.fromAmount,
+            rate = rate,
+            fromCurrency = currencies[row.fromAccountCurrencyId],
+            toCurrency = targetCurrency,
+        )
     }
 }

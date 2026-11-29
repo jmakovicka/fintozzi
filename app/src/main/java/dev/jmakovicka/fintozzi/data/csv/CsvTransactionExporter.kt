@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.csv
 
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
+import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -21,7 +22,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.io.StringWriter
 import java.io.Writer
-import java.math.BigDecimal
 import java.util.Locale
 import kotlin.time.Instant
 
@@ -169,14 +169,15 @@ object CsvTransactionExporter {
         if (toAccountId != null) {
             var written = 0
             if (fromAccount != null) {
-                val fromCurrencyName = dataset.currenciesById[fromAccount.currencyId]?.name.orEmpty()
+                val fromCurrency = dataset.currenciesById[fromAccount.currencyId]
+                val fromCurrencyName = fromCurrency?.name.orEmpty()
                 writeRow(
                     writer = writer,
                     fields = listOf(
                         dateText,
                         timeText,
                         fromAccount.title,
-                        formatMinorUnits(transaction.fromAmount),
+                        formatMinorUnits(transaction.fromAmount, fromCurrency),
                         fromCurrencyName,
                         "",
                         "",
@@ -192,14 +193,15 @@ object CsvTransactionExporter {
             }
             val toAccount = dataset.accountsById[toAccountId]
             if (toAccount != null) {
-                val toCurrencyName = dataset.currenciesById[toAccount.currencyId]?.name.orEmpty()
+                val toCurrency = dataset.currenciesById[toAccount.currencyId]
+                val toCurrencyName = toCurrency?.name.orEmpty()
                 writeRow(
                     writer = writer,
                     fields = listOf(
                         dateText,
                         timeText,
                         toAccount.title,
-                        formatMinorUnits(transaction.toAmount),
+                        formatMinorUnits(transaction.toAmount, toCurrency),
                         toCurrencyName,
                         "",
                         "",
@@ -218,12 +220,13 @@ object CsvTransactionExporter {
 
         if (fromAccount == null) return 0
 
-        val fromCurrencyName = dataset.currenciesById[fromAccount.currencyId]?.name.orEmpty()
+        val fromCurrency = dataset.currenciesById[fromAccount.currencyId]
+        val fromCurrencyName = fromCurrency?.name.orEmpty()
         val originalCurrency = transaction.originalCurrencyId
             ?.takeIf { !transaction.originalFromAmount.isZero }
             ?.let { dataset.currenciesById[it] }
         val originalAmountText = if (originalCurrency != null) {
-            formatMinorUnits(transaction.originalFromAmount)
+            formatMinorUnits(transaction.originalFromAmount, originalCurrency)
         } else {
             ""
         }
@@ -236,7 +239,7 @@ object CsvTransactionExporter {
                 dateText,
                 timeText,
                 fromAccount.title,
-                formatMinorUnits(transaction.fromAmount),
+                formatMinorUnits(transaction.fromAmount, fromCurrency),
                 fromCurrencyName,
                 originalAmountText,
                 originalCurrencyName,
@@ -256,8 +259,15 @@ object CsvTransactionExporter {
         writer.write(CsvTransactionSchema.CRLF)
     }
 
-    internal fun formatMinorUnits(amount: Amount): String =
-        BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS).toPlainString()
+    internal fun formatMinorUnits(
+        amount: Amount,
+        currency: Currency? = null,
+    ): String = MoneyFormatter.formatCanonicalDecimal(amount, currency)
+
+    internal fun formatMinorUnits(
+        amount: Amount,
+        storageDecimals: Int,
+    ): String = MoneyFormatter.formatCanonicalDecimal(amount, storageDecimals)
 
     private fun formatDate(date: LocalDate): String =
         "%04d-%02d-%02d".format(Locale.ROOT, date.year, date.month.ordinal + 1, date.day)

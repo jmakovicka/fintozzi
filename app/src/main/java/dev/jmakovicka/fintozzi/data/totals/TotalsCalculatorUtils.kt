@@ -146,7 +146,14 @@ object TotalsCalculatorUtils {
                 } else {
                     val rate = findLatestRate(latestRates, currencyId, homeCurrency.id)
                     val convertedAmount = rate?.let { r ->
-                        group.sumOfAmount { ExchangeRateMath.convertAmount(amountSelector(it), r) }
+                        group.sumOfAmount {
+                            ExchangeRateMath.convertAmount(
+                                fromAmount = amountSelector(it),
+                                rate = r,
+                                fromCurrency = currency,
+                                toCurrency = homeCurrency,
+                            )
+                        }
                     }
                     CurrencyTotalEntry(
                         currency = currency,

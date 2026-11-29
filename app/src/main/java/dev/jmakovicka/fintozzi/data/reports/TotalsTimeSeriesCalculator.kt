@@ -199,7 +199,12 @@ object TotalsTimeSeriesCalculator {
                     if (rate == null) {
                         hasMissingRates = true
                     } else {
-                        totalsBySample[i] += ExchangeRateMath.convertAmount(nativeAmount, rate)
+                        totalsBySample[i] += ExchangeRateMath.convertAmount(
+                            fromAmount = nativeAmount,
+                            rate = rate,
+                            fromCurrency = currencies[account.currencyId],
+                            toCurrency = homeCurrency,
+                        )
                     }
                 }
             }

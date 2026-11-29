@@ -304,4 +304,11 @@ class CsvTransactionExporterTest {
         )
         assertEquals("20261125_180509_123.csv", name)
     }
+
+    @Test
+    fun `formatMinorUnits respects explicit storage decimals`() {
+        assertEquals("1500", CsvTransactionExporter.formatMinorUnits(Amount(1_500L), storageDecimals = 0))
+        assertEquals("-3.075", CsvTransactionExporter.formatMinorUnits(Amount(-3_075L), storageDecimals = 3))
+        assertEquals("0.00123456", CsvTransactionExporter.formatMinorUnits(Amount(123_456L), storageDecimals = 8))
+    }
 }

@@ -6,6 +6,7 @@ import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -49,24 +50,101 @@ object ExchangeRateMath {
 
     const val RATE_SCALE = 5
 
-    fun calculateRate(fromAmount: Amount, toAmount: Amount): Double? {
+    /**
+     * Derives the major-unit exchange rate (`1 fromCurrency = rate toCurrency`) from minor-unit
+     * amounts stored at [fromDecimals] and [toDecimals].
+     */
+    fun calculateRate(
+        fromAmount: Amount,
+        toAmount: Amount,
+        fromDecimals: Int = Currency.MAX_DECIMALS,
+        toDecimals: Int = Currency.MAX_DECIMALS,
+    ): Double? {
         val absFrom = abs(fromAmount.value)
         val absTo = abs(toAmount.value)
         if (absFrom == 0L || absTo == 0L) return null
-        val rate = absTo.toDouble() / absFrom.toDouble()
+        val rawRatio = absTo.toDouble() / absFrom.toDouble()
+        val rate = Currency.scaleDoubleByPowerOfTen(rawRatio, fromDecimals - toDecimals)
         return rate.takeIf { it.isFinite() && it > 0.0 }
     }
 
-    fun convertAmount(fromAmount: Amount, rate: Double): Amount {
+    fun calculateRate(
+        fromAmount: Amount,
+        toAmount: Amount,
+        fromCurrency: Currency?,
+        toCurrency: Currency?,
+    ): Double? = calculateRate(
+        fromAmount = fromAmount,
+        toAmount = toAmount,
+        fromDecimals = Currency.storageDecimalsOf(fromCurrency),
+        toDecimals = Currency.storageDecimalsOf(toCurrency),
+    )
+
+    /**
+     * Converts [fromAmount] (stored at [fromDecimals]) into minor units at [toDecimals] using
+     * major-unit exchange [rate] (`1 fromCurrency = rate toCurrency`), preserving sign.
+     */
+    fun convertAmount(
+        fromAmount: Amount,
+        rate: Double,
+        fromDecimals: Int = Currency.MAX_DECIMALS,
+        toDecimals: Int = Currency.MAX_DECIMALS,
+    ): Amount {
         if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
-        return Amount((fromAmount.value.toDouble() * rate).roundToLong())
+        val scaled = Currency.scaleDoubleByPowerOfTen(
+            value = fromAmount.value.toDouble() * rate,
+            powerOfTen = toDecimals - fromDecimals,
+        )
+        if (!scaled.isFinite()) return Amount.ZERO
+        return Amount(scaled.roundToLong())
     }
 
-    fun calculateTargetAmount(fromAmount: Amount, rate: Double, targetSign: Int): Amount {
+    fun convertAmount(
+        fromAmount: Amount,
+        rate: Double,
+        fromCurrency: Currency?,
+        toCurrency: Currency?,
+    ): Amount = convertAmount(
+        fromAmount = fromAmount,
+        rate = rate,
+        fromDecimals = Currency.storageDecimalsOf(fromCurrency),
+        toDecimals = Currency.storageDecimalsOf(toCurrency),
+    )
+
+    /**
+     * Converts [fromAmount] (stored at [fromDecimals]) into minor units at [toDecimals] using
+     * major-unit exchange [rate], applying [targetSign] (`< 0` for negative, `>= 0` for positive).
+     */
+    fun calculateTargetAmount(
+        fromAmount: Amount,
+        rate: Double,
+        targetSign: Int,
+        fromDecimals: Int = Currency.MAX_DECIMALS,
+        toDecimals: Int = Currency.MAX_DECIMALS,
+    ): Amount {
         if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
-        val magnitude = (abs(fromAmount.value).toDouble() * rate).roundToLong()
+        val scaled = Currency.scaleDoubleByPowerOfTen(
+            value = abs(fromAmount.value.toDouble()) * rate,
+            powerOfTen = toDecimals - fromDecimals,
+        )
+        if (!scaled.isFinite()) return Amount.ZERO
+        val magnitude = scaled.roundToLong()
         return Amount(if (targetSign < 0) -magnitude else magnitude)
     }
+
+    fun calculateTargetAmount(
+        fromAmount: Amount,
+        rate: Double,
+        targetSign: Int,
+        fromCurrency: Currency?,
+        toCurrency: Currency?,
+    ): Amount = calculateTargetAmount(
+        fromAmount = fromAmount,
+        rate = rate,
+        targetSign = targetSign,
+        fromDecimals = Currency.storageDecimalsOf(fromCurrency),
+        toDecimals = Currency.storageDecimalsOf(toCurrency),
+    )
 
     fun parseRate(raw: String): Double? {
         val normalized = raw.trim().replace(',', '.')
@@ -94,6 +172,11 @@ object ExchangeRateMath {
      * Converts per-split amounts in the parent's original currency into the parent's account
      * currency, adjusting the final split by any rounding remainder so the resulting list sums
      * strictly to [parentAccountAmount] (required by `TransactionDao.checkSplits`).
+     *
+     * Note: Because [splitOriginalAmounts] share [parentOriginalAmount]'s storage scale and the
+     * output shares [parentAccountAmount]'s storage scale, the minor-unit ratio
+     * `|parentAccountAmount| / |parentOriginalAmount|` inherently embeds `10^(toDecimals - fromDecimals)`
+     * and is scale-invariant across differing currency precisions.
      */
     fun distributeMultiCurrencySplitAmounts(
         parentOriginalAmount: Amount,
@@ -106,9 +189,9 @@ object ExchangeRateMath {
             zeros[zeros.lastIndex] = parentAccountAmount
             return zeros
         }
-        val rate = abs(parentAccountAmount.value.toDouble() / parentOriginalAmount.value.toDouble())
+        val minorUnitRatio = abs(parentAccountAmount.value.toDouble() / parentOriginalAmount.value.toDouble())
         val converted = splitOriginalAmounts.mapTo(ArrayList(splitOriginalAmounts.size)) { splitOriginal ->
-            Amount((rate * splitOriginal.value.toDouble()).roundToLong())
+            Amount((minorUnitRatio * splitOriginal.value.toDouble()).roundToLong())
         }
         val diff = parentAccountAmount - converted.sumAmounts()
         if (!diff.isZero) {

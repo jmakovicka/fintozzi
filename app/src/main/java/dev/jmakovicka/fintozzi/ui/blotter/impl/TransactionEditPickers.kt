@@ -1042,7 +1042,7 @@ internal fun SplitEditorBottomSheet(
         toCurrency != null &&
         primaryCurrency.id != toCurrency.id
 
-    val currentSignedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)
+    val currentSignedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText, primaryCurrency)
         ?.takeIf { !it.isNegative }
         ?.let { mag ->
             when {

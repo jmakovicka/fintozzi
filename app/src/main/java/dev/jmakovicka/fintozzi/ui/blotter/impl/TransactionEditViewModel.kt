@@ -322,7 +322,7 @@ internal data class TransactionEditUiState(
 
     val signedPrimaryAmount: Amount?
         get() {
-            val magnitude = MoneyFormatter.parseAmountToMinorUnits(primaryAmountText)
+            val magnitude = MoneyFormatter.parseAmountToMinorUnits(primaryAmountText, primaryCurrency)
                 ?.takeIf { !it.isNegative } ?: return null
             return when (mode) {
                 TransactionEditorMode.TRANSFER -> if (magnitude.isZero) Amount.ZERO else -magnitude
@@ -380,12 +380,17 @@ internal fun validateTransactionEditState(
         toAccountId != null &&
         fromAccountId == toAccountId
 
-    val primaryMagnitude = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
-        ?.takeIf { !it.isNegative }
+    val primaryMagnitude = MoneyFormatter.parseAmountToMinorUnits(
+        state.primaryAmountText,
+        state.primaryCurrency,
+    )?.takeIf { !it.isNegative }
     val primaryAmountError = primaryMagnitude == null
 
     val secondaryMagnitude = if (state.isMultiCurrency) {
-        MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText)?.takeIf { !it.isNegative }
+        MoneyFormatter.parseAmountToMinorUnits(
+            state.secondaryAmountText,
+            state.secondaryCurrency,
+        )?.takeIf { !it.isNegative }
     } else {
         Amount.ZERO
     }
@@ -792,14 +797,19 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                             val nextNote = autofill.note ?: state.note
 
                             if (nextOriginalCurrencyId != null && nextPrimaryText.isNotBlank()) {
-                                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(nextPrimaryText)
-                                    ?.takeIf { it.isPositive }
+                                val nextPrimaryCurrency = state.currenciesById[nextOriginalCurrencyId]
+                                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(
+                                    nextPrimaryText,
+                                    nextPrimaryCurrency,
+                                )?.takeIf { it.isPositive }
                                 val parsedRate = ExchangeRateMath.parseRate(nextRateText)
                                 if (parsedPrimary != null && parsedRate != null) {
                                     val computed = ExchangeRateMath.calculateTargetAmount(
                                         fromAmount = parsedPrimary,
                                         rate = parsedRate,
                                         targetSign = 1,
+                                        fromCurrency = nextPrimaryCurrency,
+                                        toCurrency = state.fromAccountCurrency,
                                     )
                                     nextSecondaryText = MoneyFormatter.formatEditableAmount(
                                         computed,
@@ -975,8 +985,12 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     ""
                 }
                 rateText = if (multiCurrency) {
-                    ExchangeRateMath.calculateRate(tx.fromAmount, tx.toAmount)
-                        ?.let(ExchangeRateMath::formatRateForInput)
+                    ExchangeRateMath.calculateRate(
+                        fromAmount = tx.fromAmount,
+                        toAmount = tx.toAmount,
+                        fromCurrency = fromCurrency,
+                        toCurrency = toCurrency,
+                    )?.let(ExchangeRateMath::formatRateForInput)
                         .orEmpty()
                 } else {
                     ""
@@ -999,8 +1013,12 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     ""
                 }
                 rateText = if (multiCurrency) {
-                    ExchangeRateMath.calculateRate(tx.originalFromAmount, tx.fromAmount)
-                        ?.let(ExchangeRateMath::formatRateForInput)
+                    ExchangeRateMath.calculateRate(
+                        fromAmount = tx.originalFromAmount,
+                        toAmount = tx.fromAmount,
+                        fromCurrency = origCurrency,
+                        toCurrency = fromCurrency,
+                    )?.let(ExchangeRateMath::formatRateForInput)
                         .orEmpty()
                 } else {
                     ""
@@ -1327,13 +1345,16 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             var nextRate = state.rateText
 
             if (state.isMultiCurrency) {
-                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { !it.isNegative }
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(cleaned, state.primaryCurrency)
+                    ?.takeIf { !it.isNegative }
                 val parsedRate = ExchangeRateMath.parseRate(state.rateText)
                 if (parsedPrimary != null && parsedRate != null) {
                     val computedSecondary = ExchangeRateMath.calculateTargetAmount(
                         fromAmount = parsedPrimary,
                         rate = parsedRate,
                         targetSign = 1,
+                        fromCurrency = state.primaryCurrency,
+                        toCurrency = state.secondaryCurrency,
                     )
                     nextSecondary = if (parsedPrimary.isZero) {
                         ""
@@ -1341,11 +1362,17 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         MoneyFormatter.formatEditableAmount(computedSecondary, state.secondaryCurrency)
                     }
                 } else if (parsedPrimary != null && parsedPrimary.isPositive) {
-                    val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText)
-                        ?.takeIf { it.isPositive }
+                    val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(
+                        state.secondaryAmountText,
+                        state.secondaryCurrency,
+                    )?.takeIf { it.isPositive }
                     if (parsedSecondary != null) {
-                        nextRate = ExchangeRateMath.calculateRate(parsedPrimary, parsedSecondary)
-                            ?.let(ExchangeRateMath::formatRateForInput)
+                        nextRate = ExchangeRateMath.calculateRate(
+                            fromAmount = parsedPrimary,
+                            toAmount = parsedSecondary,
+                            fromCurrency = state.primaryCurrency,
+                            toCurrency = state.secondaryCurrency,
+                        )?.let(ExchangeRateMath::formatRateForInput)
                             .orEmpty()
                     }
                 }
@@ -1378,13 +1405,21 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         _uiState.update { state ->
             var nextRate = state.rateText
             if (state.isMultiCurrency) {
-                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
-                    ?.takeIf { it.isPositive }
-                val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(cleaned)
-                    ?.takeIf { it.isPositive }
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(
+                    state.primaryAmountText,
+                    state.primaryCurrency,
+                )?.takeIf { it.isPositive }
+                val parsedSecondary = MoneyFormatter.parseAmountToMinorUnits(
+                    cleaned,
+                    state.secondaryCurrency,
+                )?.takeIf { it.isPositive }
                 if (parsedPrimary != null && parsedSecondary != null) {
-                    nextRate = ExchangeRateMath.calculateRate(parsedPrimary, parsedSecondary)
-                        ?.let(ExchangeRateMath::formatRateForInput)
+                    nextRate = ExchangeRateMath.calculateRate(
+                        fromAmount = parsedPrimary,
+                        toAmount = parsedSecondary,
+                        fromCurrency = state.primaryCurrency,
+                        toCurrency = state.secondaryCurrency,
+                    )?.let(ExchangeRateMath::formatRateForInput)
                         .orEmpty()
                 }
             }
@@ -1402,13 +1437,17 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             var nextSecondary = state.secondaryAmountText
             if (state.isMultiCurrency) {
                 val parsedRate = ExchangeRateMath.parseRate(cleaned)
-                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText)
-                    ?.takeIf { it.isPositive }
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(
+                    state.primaryAmountText,
+                    state.primaryCurrency,
+                )?.takeIf { it.isPositive }
                 if (parsedRate != null && parsedPrimary != null) {
                     val computedSecondary = ExchangeRateMath.calculateTargetAmount(
                         fromAmount = parsedPrimary,
                         rate = parsedRate,
                         targetSign = 1,
+                        fromCurrency = state.primaryCurrency,
+                        toCurrency = state.secondaryCurrency,
                     )
                     nextSecondary = MoneyFormatter.formatEditableAmount(
                         computedSecondary,
@@ -1516,8 +1555,12 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         ""
                     },
                     rateText = if (isSplitMultiCurrency) {
-                        ExchangeRateMath.calculateRate(split.fromAmount, split.toAmount)
-                            ?.let(ExchangeRateMath::formatRateForInput)
+                        ExchangeRateMath.calculateRate(
+                            fromAmount = split.fromAmount,
+                            toAmount = split.toAmount,
+                            fromCurrency = primaryCurrency,
+                            toCurrency = toCurrency,
+                        )?.let(ExchangeRateMath::formatRateForInput)
                             .orEmpty()
                     } else {
                         ""
@@ -1558,6 +1601,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         fromAmount = splitsSum.abs(),
                         rate = parsedRate,
                         targetSign = 1,
+                        fromCurrency = state.primaryCurrency,
+                        toCurrency = state.secondaryCurrency,
                     )
                     nextSecondaryText = if (splitsSum.isZero) {
                         ""
@@ -1669,20 +1714,32 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             var nextToText = editor.toAmountText
             var nextRateText = editor.rateText
             if (isSplitMultiCurrency) {
-                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { !it.isNegative }
+                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(cleaned, fromCurrency)
+                    ?.takeIf { !it.isNegative }
                 val parsedRate = ExchangeRateMath.parseRate(editor.rateText)
                 if (parsedFrom != null && parsedRate != null) {
-                    val computedTo = ExchangeRateMath.calculateTargetAmount(parsedFrom, parsedRate, 1)
+                    val computedTo = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = parsedFrom,
+                        rate = parsedRate,
+                        targetSign = 1,
+                        fromCurrency = fromCurrency,
+                        toCurrency = toCurrency,
+                    )
                     nextToText = if (parsedFrom.isZero) {
                         ""
                     } else {
                         MoneyFormatter.formatEditableAmount(computedTo, toCurrency)
                     }
                 } else if (parsedFrom != null && parsedFrom.isPositive) {
-                    val parsedTo = MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText)?.takeIf { it.isPositive }
+                    val parsedTo = MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText, toCurrency)
+                        ?.takeIf { it.isPositive }
                     if (parsedTo != null) {
-                        nextRateText = ExchangeRateMath.calculateRate(parsedFrom, parsedTo)
-                            ?.let(ExchangeRateMath::formatRateForInput)
+                        nextRateText = ExchangeRateMath.calculateRate(
+                            fromAmount = parsedFrom,
+                            toAmount = parsedTo,
+                            fromCurrency = fromCurrency,
+                            toCurrency = toCurrency,
+                        )?.let(ExchangeRateMath::formatRateForInput)
                             .orEmpty()
                     }
                 }
@@ -1713,11 +1770,23 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val cleaned = stripSignCharacters(rawText)
         _uiState.update { state ->
             val editor = state.splitEditor ?: return@update state
-            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { it.isPositive }
-            val parsedTo = MoneyFormatter.parseAmountToMinorUnits(cleaned)?.takeIf { it.isPositive }
+            val fromCurrency = state.fromAccountCurrency
+            val toCurrency = editor.toAccountId?.let { id ->
+                state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                    state.currencies.firstOrNull { it.id == cid }
+                }
+            }
+            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText, fromCurrency)
+                ?.takeIf { it.isPositive }
+            val parsedTo = MoneyFormatter.parseAmountToMinorUnits(cleaned, toCurrency)
+                ?.takeIf { it.isPositive }
             val nextRate = if (parsedFrom != null && parsedTo != null) {
-                ExchangeRateMath.calculateRate(parsedFrom, parsedTo)
-                    ?.let(ExchangeRateMath::formatRateForInput)
+                ExchangeRateMath.calculateRate(
+                    fromAmount = parsedFrom,
+                    toAmount = parsedTo,
+                    fromCurrency = fromCurrency,
+                    toCurrency = toCurrency,
+                )?.let(ExchangeRateMath::formatRateForInput)
                     .orEmpty()
             } else {
                 editor.rateText
@@ -1736,15 +1805,23 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val cleaned = rawText.filter { it.isDigit() || it == '.' || it == ',' }
         _uiState.update { state ->
             val editor = state.splitEditor ?: return@update state
+            val fromCurrency = state.fromAccountCurrency
             val toCurrency = editor.toAccountId?.let { id ->
                 state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
                     state.currencies.firstOrNull { it.id == cid }
                 }
             }
             val parsedRate = ExchangeRateMath.parseRate(cleaned)
-            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { it.isPositive }
+            val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText, fromCurrency)
+                ?.takeIf { it.isPositive }
             val nextTo = if (parsedRate != null && parsedFrom != null) {
-                val computedTo = ExchangeRateMath.calculateTargetAmount(parsedFrom, parsedRate, 1)
+                val computedTo = ExchangeRateMath.calculateTargetAmount(
+                    fromAmount = parsedFrom,
+                    rate = parsedRate,
+                    targetSign = 1,
+                    fromCurrency = fromCurrency,
+                    toCurrency = toCurrency,
+                )
                 MoneyFormatter.formatEditableAmount(computedTo, toCurrency)
             } else {
                 editor.toAmountText
@@ -1788,7 +1865,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val state = _uiState.value
         val editor = state.splitEditor ?: return
 
-        val fromMag = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)?.takeIf { !it.isNegative }
+        val fromMag = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText, state.primaryCurrency)
+            ?.takeIf { !it.isNegative }
         val fromAmountError = fromMag == null
 
         val toAccountError = editor.isTransfer && editor.toAccountId == null
@@ -1808,7 +1886,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             fromCurrency.id != toCurrency.id
 
         val toMag = if (isSplitMultiCurrency) {
-            MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText)?.takeIf { !it.isNegative }
+            MoneyFormatter.parseAmountToMinorUnits(editor.toAmountText, toCurrency)?.takeIf { !it.isNegative }
         } else {
             fromMag
         }
@@ -1992,10 +2070,18 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 if (current.rateText.isNotBlank()) return@update current
 
                 val formattedRate = ExchangeRateMath.formatRateForInput(latestRate)
-                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(current.primaryAmountText)
-                    ?.takeIf { it.isPositive }
+                val parsedPrimary = MoneyFormatter.parseAmountToMinorUnits(
+                    current.primaryAmountText,
+                    fromCurrency,
+                )?.takeIf { it.isPositive }
                 val nextSecondary = if (parsedPrimary != null && current.secondaryAmountText.isBlank()) {
-                    val computed = ExchangeRateMath.calculateTargetAmount(parsedPrimary, latestRate, 1)
+                    val computed = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = parsedPrimary,
+                        rate = latestRate,
+                        targetSign = 1,
+                        fromCurrency = fromCurrency,
+                        toCurrency = toCurrency,
+                    )
                     MoneyFormatter.formatEditableAmount(computed, toCurrency)
                 } else {
                     current.secondaryAmountText
@@ -2036,10 +2122,18 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     return@update current
                 }
                 val formattedRate = ExchangeRateMath.formatRateForInput(latestRate)
-                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(currentEditor.fromAmountText)
-                    ?.takeIf { it.isPositive }
+                val parsedFrom = MoneyFormatter.parseAmountToMinorUnits(
+                    currentEditor.fromAmountText,
+                    fromCurrency,
+                )?.takeIf { it.isPositive }
                 val nextTo = if (parsedFrom != null && currentEditor.toAmountText.isBlank()) {
-                    val computed = ExchangeRateMath.calculateTargetAmount(parsedFrom, latestRate, 1)
+                    val computed = ExchangeRateMath.calculateTargetAmount(
+                        fromAmount = parsedFrom,
+                        rate = latestRate,
+                        targetSign = 1,
+                        fromCurrency = fromCurrency,
+                        toCurrency = toCurrency,
+                    )
                     MoneyFormatter.formatEditableAmount(computed, toCurrency)
                 } else {
                     currentEditor.toAmountText
@@ -2058,7 +2152,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         state: TransactionEditUiState,
         adjustedAmounts: List<Amount>,
     ): List<SplitItemDraft> {
-        val fromCurrencyId = state.fromAccountCurrency?.id
+        val fromCurrency = state.fromAccountCurrency
+        val fromCurrencyId = fromCurrency?.id
         return state.splits.mapIndexed { index, split ->
             val newFrom = adjustedAmounts[index]
             if (!split.isTransfer) {
@@ -2067,12 +2162,24 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 val toCurrencyId = split.toAccountId?.let { id ->
                     state.accounts.firstOrNull { it.id == id }?.currencyId
                 }
+                val toCurrency = toCurrencyId?.let { state.currenciesById[it] }
                 val newTo = if (fromCurrencyId != null && toCurrencyId == fromCurrencyId) {
                     newFrom.abs()
                 } else {
-                    val rate = ExchangeRateMath.calculateRate(split.fromAmount, split.toAmount)
+                    val rate = ExchangeRateMath.calculateRate(
+                        fromAmount = split.fromAmount,
+                        toAmount = split.toAmount,
+                        fromCurrency = fromCurrency,
+                        toCurrency = toCurrency,
+                    )
                     if (rate != null) {
-                        ExchangeRateMath.calculateTargetAmount(newFrom, rate, targetSign = 1)
+                        ExchangeRateMath.calculateTargetAmount(
+                            fromAmount = newFrom,
+                            rate = rate,
+                            targetSign = 1,
+                            fromCurrency = fromCurrency,
+                            toCurrency = toCurrency,
+                        )
                     } else {
                         newFrom.abs()
                     }
@@ -2245,8 +2352,8 @@ internal fun applyCategorySelection(
 ): TransactionEditUiState {
     val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
     val hasEnteredAmount =
-        !(MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText) ?: Amount.ZERO).isZero ||
-            !(MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText) ?: Amount.ZERO).isZero
+        !(MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText, state.primaryCurrency) ?: Amount.ZERO).isZero ||
+            !(MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText, state.secondaryCurrency) ?: Amount.ZERO).isZero
     val nextIsExpense = if (
         !state.isUpdateBalanceMode &&
         state.mode == TransactionEditorMode.TRANSACTION &&
@@ -2281,7 +2388,7 @@ internal fun applySplitCategorySelection(
     val editor = state.splitEditor ?: return state
     val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
     val hasEnteredAmount =
-        !(MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText) ?: Amount.ZERO).isZero
+        !(MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText, state.primaryCurrency) ?: Amount.ZERO).isZero
     val nextIsExpense = if (!editor.isTransfer && selectedCategory != null && !hasEnteredAmount) {
         selectedCategory.type == CategoryType.EXPENSE
     } else {

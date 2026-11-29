@@ -135,7 +135,8 @@ internal fun validateBudgetEditState(state: BudgetEditUiState): BudgetEditValida
         }
     }
 
-    val parsedAmount = MoneyFormatter.parseAmountToMinorUnits(state.amountText)
+    val effectiveCurrency = effectiveCurrencyId?.let { currenciesById[it] }
+    val parsedAmount = MoneyFormatter.parseAmountToMinorUnits(state.amountText, effectiveCurrency)
     val amountError = parsedAmount == null || parsedAmount.isNegative
     val signedAmount = if (!amountError) {
         if (state.isSavingBudget) -parsedAmount else parsedAmount

@@ -47,7 +47,6 @@ import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.reports.BalancePoint
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
-import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import java.time.format.DateTimeFormatter
@@ -98,8 +97,8 @@ internal fun TotalsLineChart(
     val tooltipAmounts = remember(effectivePoints, currency, locale) {
         effectivePoints.map { MoneyFormatter.formatAmount(it.amount, currency, locale = locale) }
     }
-    val yMajorValues = remember(effectivePoints) {
-        effectivePoints.map { it.amount.toMajorUnits() }
+    val yMajorValues = remember(effectivePoints, currency) {
+        effectivePoints.map { MoneyFormatter.toMajorUnits(it.amount, currency) }
     }
     val (chartMinY, chartMaxY) = remember(yMajorValues) {
         computePaddedYRange(yMajorValues)
@@ -333,6 +332,3 @@ private fun formatCompactDecimal(value: Double): String {
         String.format(Locale.US, "%.1f", rounded)
     }
 }
-
-private fun Amount.toMajorUnits(): Double =
-    value.toDouble() / Currency.MINOR_UNIT_MULTIPLIER.toDouble()

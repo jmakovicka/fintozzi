@@ -52,13 +52,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
-import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import java.math.BigDecimal
 
-private val EDIT_PREVIEW_AMOUNT: Amount = Amount(123_456L)
+private val EDIT_PREVIEW_MAJOR_AMOUNT: BigDecimal = BigDecimal("1234.56")
 
 @StringRes
 private fun CurrencySeparator.labelRes(): Int = when (this) {
@@ -133,8 +133,8 @@ internal fun CurrencyEditScreenContent(
         uiState.symbolFormat,
         locale,
     ) {
-        MoneyFormatter.formatAmount(
-            amount = EDIT_PREVIEW_AMOUNT,
+        MoneyFormatter.formatMajorUnits(
+            majorUnits = EDIT_PREVIEW_MAJOR_AMOUNT,
             currency = uiState.toPreviewCurrency(),
             locale = locale,
         )

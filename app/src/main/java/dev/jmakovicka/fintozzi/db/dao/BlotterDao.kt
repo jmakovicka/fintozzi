@@ -149,6 +149,9 @@ interface BlotterDao {
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
     suspend fun getHomeCurrency(): Currency?
 
+    @Query("SELECT * FROM Currency")
+    suspend fun getAllCurrencies(): List<Currency>
+
     @Query(
         """
         SELECT rateDate, rate FROM CurrencyExchangeRate

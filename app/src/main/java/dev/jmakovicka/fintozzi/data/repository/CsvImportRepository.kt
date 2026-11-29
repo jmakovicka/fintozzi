@@ -166,12 +166,23 @@ class CsvImportRepository @Inject constructor(
             )
         val initialCurrency = currencyDao.getById(initialAccount.currencyId)
             ?: throw IOException("Currency ${initialAccount.currencyId.value} not found for account.")
+        val initialCurrencyDecimalsByKey = currencyDao.getAll()
+            .mapNotNull { currency ->
+                val key = currency.name.trim().lowercase(Locale.ROOT)
+                if (key.isEmpty()) null else key to currency.storageDecimals
+            }
+            .toMap()
 
         // Parse and validate the full CSV file before acquiring the SQLite writer lock.
         val parsedRows = CsvTransactionImportParser.parse(
             reader = reader,
             accountCurrencyName = initialCurrency.name,
             timeZone = timeZone,
+            accountStorageDecimals = initialCurrency.storageDecimals,
+            originalStorageDecimalsProvider = { rawName ->
+                initialCurrencyDecimalsByKey[rawName.trim().lowercase(Locale.ROOT)]
+                    ?: Currency.MAX_DECIMALS
+            },
         )
 
         database.useWriterConnection { transactor ->

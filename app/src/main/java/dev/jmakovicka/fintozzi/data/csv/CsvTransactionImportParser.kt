@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.csv
 
+import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -8,7 +9,6 @@ import kotlinx.datetime.TimeZone
 import java.io.Reader
 import java.io.StringReader
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.Locale
 import kotlin.time.Instant
 
@@ -70,14 +70,24 @@ object CsvTransactionImportParser {
         text: String,
         accountCurrencyName: String,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        accountStorageDecimals: Int = Currency.MAX_DECIMALS,
+        originalStorageDecimalsProvider: (String) -> Int = { Currency.MAX_DECIMALS },
     ): List<ParsedCsvTransaction> = StringReader(text).use { reader ->
-        parse(reader = reader, accountCurrencyName = accountCurrencyName, timeZone = timeZone)
+        parse(
+            reader = reader,
+            accountCurrencyName = accountCurrencyName,
+            timeZone = timeZone,
+            accountStorageDecimals = accountStorageDecimals,
+            originalStorageDecimalsProvider = originalStorageDecimalsProvider,
+        )
     }
 
     fun parse(
         reader: Reader,
         accountCurrencyName: String,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        accountStorageDecimals: Int = Currency.MAX_DECIMALS,
+        originalStorageDecimalsProvider: (String) -> Int = { Currency.MAX_DECIMALS },
     ): List<ParsedCsvTransaction> {
         var headerIndex: Map<String, Int>? = null
         var rowNumber = 0
@@ -142,15 +152,20 @@ object CsvTransactionImportParser {
                 rawValue = cell(CsvTransactionSchema.COL_AMOUNT),
                 rowNumber = rowNumber,
                 columnName = CsvTransactionSchema.COL_AMOUNT,
+                storageDecimals = accountStorageDecimals,
             )
 
+            val rawOriginalCurrency = cell(CsvTransactionSchema.COL_ORIGINAL_CURRENCY).trim()
+                .takeIf { it.isNotEmpty() }
+            val originalStorageDecimals = rawOriginalCurrency
+                ?.let(originalStorageDecimalsProvider)
+                ?: Currency.MAX_DECIMALS
             val originalFromAmount = parseMinorUnits(
                 rawValue = cell(CsvTransactionSchema.COL_ORIGINAL_AMOUNT),
                 rowNumber = rowNumber,
                 columnName = CsvTransactionSchema.COL_ORIGINAL_AMOUNT,
+                storageDecimals = originalStorageDecimals,
             )
-            val rawOriginalCurrency = cell(CsvTransactionSchema.COL_ORIGINAL_CURRENCY).trim()
-                .takeIf { it.isNotEmpty() }
             if (!originalFromAmount.isZero && rawOriginalCurrency == null) {
                 throw CsvImportException(
                     error = CsvImportError.MissingOriginalCurrency(rowNumber = rowNumber),
@@ -223,16 +238,12 @@ object CsvTransactionImportParser {
         rawValue: String,
         rowNumber: Int,
         columnName: String,
+        storageDecimals: Int,
     ): Amount {
         val trimmed = rawValue.trim()
         if (trimmed.isEmpty()) return Amount.ZERO
-        return try {
-            Amount(
-                BigDecimal(trimmed)
-                    .movePointRight(Currency.MAX_DECIMALS)
-                    .setScale(0, RoundingMode.HALF_UP)
-                    .longValueExact(),
-            )
+        val parsedDecimal = try {
+            BigDecimal(trimmed)
         } catch (e: NumberFormatException) {
             throw CsvImportException(
                 error = CsvImportError.InvalidAmount(
@@ -243,17 +254,16 @@ object CsvTransactionImportParser {
                 message = "Row $rowNumber: invalid $columnName '$trimmed'",
                 cause = e,
             )
-        } catch (e: ArithmeticException) {
-            throw CsvImportException(
+        }
+        return MoneyFormatter.fromMajorUnits(parsedDecimal, storageDecimals)
+            ?: throw CsvImportException(
                 error = CsvImportError.InvalidAmount(
                     rowNumber = rowNumber,
                     columnName = columnName,
                     rawValue = trimmed,
                 ),
                 message = "Row $rowNumber: out-of-range $columnName '$trimmed'",
-                cause = e,
             )
-        }
     }
 
     private fun parseCategoryPath(parentRaw: String, categoryRaw: String): List<String> {

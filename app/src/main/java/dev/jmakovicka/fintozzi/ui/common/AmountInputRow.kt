@@ -49,7 +49,7 @@ fun AmountInputRow(
     currency: Currency? = null,
     placeholder: String = MoneyFormatter.formatEditableAmount(
         amount = Amount.ZERO,
-        decimals = currency?.decimals,
+        currency = currency,
     ),
     currencySymbol: String = currency?.symbol.orEmpty(),
     isError: Boolean = false,
@@ -63,7 +63,7 @@ fun AmountInputRow(
     calculatorAbsoluteResult: Boolean = false,
     imeAction: ImeAction = ImeAction.Next,
 ) {
-    val effectiveDecimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
+    val effectiveDecimals = Currency.displayDecimalsOf(currency)
     val focusManager = LocalFocusManager.current
     var showCalculatorSheet by remember { mutableStateOf(false) }
     val amountTextStyle = MaterialTheme.typography.bodyLarge.let { base ->

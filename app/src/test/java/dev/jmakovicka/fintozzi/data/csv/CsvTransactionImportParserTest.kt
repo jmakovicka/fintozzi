@@ -291,4 +291,36 @@ class CsvTransactionImportParserTest {
             java.util.Locale.setDefault(originalLocale)
         }
     }
+
+    @Test
+    fun `parses account and original amounts using explicit storage decimals`() {
+        val csv = """
+            date,time,amount,currency,original amount,original currency
+            2026-03-01,09:00:00,-3.075,KWD,-0.00123456,BTC
+            2026-03-02,10:00:00,15.500,KWD,7500,JPY
+        """.trimIndent()
+
+        val rows = CsvTransactionImportParser.parse(
+            text = csv,
+            accountCurrencyName = "KWD",
+            timeZone = utc,
+            accountStorageDecimals = 3,
+            originalStorageDecimalsProvider = { code ->
+                when (code.uppercase()) {
+                    "BTC" -> 8
+                    "JPY" -> 0
+                    else -> 2
+                }
+            },
+        )
+
+        assertEquals(2, rows.size)
+        assertEquals(Amount(-3_075L), rows[0].fromAmount)
+        assertEquals(Amount(-123_456L), rows[0].originalFromAmount)
+        assertEquals("BTC", rows[0].originalCurrencyName)
+
+        assertEquals(Amount(15_500L), rows[1].fromAmount)
+        assertEquals(Amount(7_500L), rows[1].originalFromAmount)
+        assertEquals("JPY", rows[1].originalCurrencyName)
+    }
 }

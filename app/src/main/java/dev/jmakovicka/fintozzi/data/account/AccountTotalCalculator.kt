@@ -53,7 +53,12 @@ object AccountTotalCalculator {
                         missingCurrency = missingCurrency,
                     )
                 }
-                total += ExchangeRateMath.convertAmount(account.totalAmount, rate)
+                total += ExchangeRateMath.convertAmount(
+                    fromAmount = account.totalAmount,
+                    rate = rate,
+                    fromCurrency = currencies[account.currencyId],
+                    toCurrency = homeCurrency,
+                )
             }
         }
 

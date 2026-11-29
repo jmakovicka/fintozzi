@@ -70,7 +70,6 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
-import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -83,9 +82,10 @@ import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import kotlin.time.Instant
 
-private val SAMPLE_PREVIEW_AMOUNT: Amount = Amount(100_000L)
+private val SAMPLE_PREVIEW_MAJOR_AMOUNT: BigDecimal = BigDecimal("1000")
 private val EPOCH_INSTANT: Instant = Instant.fromEpochMilliseconds(0)
 
 @Composable
@@ -245,8 +245,8 @@ internal fun CurrencyListScreenContent(
                             key = { _, currency -> currency.id.value },
                         ) { index, currency ->
                             val formattedSample = remember(currency, locale) {
-                                MoneyFormatter.formatAmount(
-                                    amount = SAMPLE_PREVIEW_AMOUNT,
+                                MoneyFormatter.formatMajorUnits(
+                                    majorUnits = SAMPLE_PREVIEW_MAJOR_AMOUNT,
                                     currency = currency,
                                     locale = locale,
                                 )
@@ -291,8 +291,8 @@ internal fun CurrencyListScreenContent(
 
     selectedCurrencyForSheet?.let { currency ->
         val sampleText = remember(currency, locale) {
-            MoneyFormatter.formatAmount(
-                amount = SAMPLE_PREVIEW_AMOUNT,
+            MoneyFormatter.formatMajorUnits(
+                majorUnits = SAMPLE_PREVIEW_MAJOR_AMOUNT,
                 currency = currency,
                 locale = locale,
             )
@@ -677,8 +677,8 @@ private fun CurrencyPresetPickerBottomSheet(
                         ) { index, preset ->
                             val alreadyAdded = preset.code in existingCodes
                             val formattedPreview = remember(preset, locale) {
-                                MoneyFormatter.formatAmount(
-                                    amount = SAMPLE_PREVIEW_AMOUNT,
+                                MoneyFormatter.formatMajorUnits(
+                                    majorUnits = SAMPLE_PREVIEW_MAJOR_AMOUNT,
                                     currency = preset.toCurrency(isDefault = false, now = EPOCH_INSTANT),
                                     locale = locale,
                                 )

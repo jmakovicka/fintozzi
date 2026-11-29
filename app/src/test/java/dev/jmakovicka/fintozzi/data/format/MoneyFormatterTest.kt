@@ -5,6 +5,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.util.Locale
@@ -138,5 +140,96 @@ class MoneyFormatterTest {
         assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("12..34"))
         assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("1.2.3"))
         assertEquals(null, MoneyFormatter.parseAmountToMinorUnits("."))
+    }
+
+    @Test
+    fun `currency power of ten helpers handle exact multipliers and scaling`() {
+        assertEquals(1L, Currency.minorUnitMultiplier(0))
+        assertEquals(100L, Currency.minorUnitMultiplier(2))
+        assertEquals(1_000L, Currency.minorUnitMultiplier(3))
+        assertEquals(100_000_000L, Currency.minorUnitMultiplier(8))
+        assertEquals(1_000_000_000_000_000_000L, Currency.minorUnitMultiplier(18))
+        assertThrows(IllegalArgumentException::class.java) { Currency.minorUnitMultiplier(-1) }
+        assertThrows(IllegalArgumentException::class.java) { Currency.minorUnitMultiplier(19) }
+
+        assertEquals(12.34, Currency.scaleDoubleByPowerOfTen(12.34, 0), 1e-12)
+        assertEquals(1234.0, Currency.scaleDoubleByPowerOfTen(12.34, 2), 1e-12)
+        assertEquals(0.307, Currency.scaleDoubleByPowerOfTen(3.07, -1), 1e-12)
+    }
+
+    @Test
+    fun `formats, parses, and converts amounts across arbitrary storage decimals`() {
+        val jpy = Currency(
+            id = CurrencyId(10),
+            name = "JPY",
+            title = "Japanese Yen",
+            symbol = "¥",
+            decimals = 0,
+            decimalSeparator = ".",
+            groupSeparator = ",",
+            symbolFormat = SymbolFormat.LEFT,
+        )
+        val kwd = Currency(
+            id = CurrencyId(11),
+            name = "KWD",
+            title = "Kuwaiti Dinar",
+            symbol = "KD",
+            decimals = 3,
+            decimalSeparator = ".",
+            groupSeparator = ",",
+            symbolFormat = SymbolFormat.RIGHT_SPACE,
+        )
+        val btc = Currency(
+            id = CurrencyId(12),
+            name = "BTC",
+            title = "Bitcoin",
+            symbol = "₿",
+            decimals = 8,
+            decimalSeparator = ".",
+            groupSeparator = ",",
+            symbolFormat = SymbolFormat.RIGHT_SPACE,
+        )
+
+        // Formatting with explicit storageDecimals
+        assertEquals("¥1,500", MoneyFormatter.formatAmount(Amount(1500L), jpy, locale = Locale.US, storageDecimals = 0))
+        assertEquals("1,234.567 KD", MoneyFormatter.formatAmount(Amount(1_234_567L), kwd, locale = Locale.US, storageDecimals = 3))
+        assertEquals("0.01234567 ₿", MoneyFormatter.formatAmount(Amount(1_234_567L), btc, locale = Locale.US, storageDecimals = 8))
+
+        // Editable & canonical decimal formatting with explicit storageDecimals
+        assertEquals("1500", MoneyFormatter.formatEditableAmount(Amount(1500L), jpy, storageDecimals = 0))
+        assertEquals("1234.567", MoneyFormatter.formatEditableAmount(Amount(1_234_567L), kwd, storageDecimals = 3))
+        assertEquals("0.01234567", MoneyFormatter.formatEditableAmount(Amount(1_234_567L), btc, storageDecimals = 8))
+        assertEquals("1500", MoneyFormatter.formatCanonicalDecimal(Amount(1500L), storageDecimals = 0))
+        assertEquals("1234.567", MoneyFormatter.formatCanonicalDecimal(Amount(1_234_567L), storageDecimals = 3))
+        assertEquals("0.01234567", MoneyFormatter.formatCanonicalDecimal(Amount(1_234_567L), storageDecimals = 8))
+
+        // Parsing with explicit storageDecimals
+        assertEquals(Amount(1500L), MoneyFormatter.parseAmountToMinorUnits("1500", storageDecimals = 0))
+        assertEquals(Amount(1500L), MoneyFormatter.parseAmountToMinorUnits("1 500", storageDecimals = 0))
+        assertEquals(Amount(2L), MoneyFormatter.parseAmountToMinorUnits("1.5", storageDecimals = 0))
+        assertEquals(Amount(1_234_567L), MoneyFormatter.parseAmountToMinorUnits("1,234.567", storageDecimals = 3))
+        assertEquals(Amount(1_234_568L), MoneyFormatter.parseAmountToMinorUnits("1,234.5675", storageDecimals = 3))
+        assertEquals(Amount(1_234_567L), MoneyFormatter.parseAmountToMinorUnits("0.01234567", storageDecimals = 8))
+        assertEquals(Amount(-500_000_000L), MoneyFormatter.parseAmountToMinorUnits("-5", storageDecimals = 8))
+        assertNull(MoneyFormatter.parseAmountToMinorUnits("99999999999999999999", storageDecimals = 8))
+
+        // Major-unit conversion helpers
+        assertEquals(1500.0, MoneyFormatter.toMajorUnits(Amount(1500L), storageDecimals = 0), 1e-12)
+        assertEquals(1234.567, MoneyFormatter.toMajorUnits(Amount(1_234_567L), storageDecimals = 3), 1e-12)
+        assertEquals(0.01234567, MoneyFormatter.toMajorUnits(Amount(1_234_567L), storageDecimals = 8), 1e-12)
+        assertEquals(BigDecimal("1234.567"), MoneyFormatter.toBigDecimal(Amount(1_234_567L), storageDecimals = 3))
+        assertEquals(Amount(1_234_567L), MoneyFormatter.fromMajorUnits(BigDecimal("1234.567"), storageDecimals = 3))
+        assertEquals("¥1,000", MoneyFormatter.formatMajorUnits(BigDecimal("1000"), jpy, locale = Locale.US))
+    }
+
+    @Test
+    fun `rescales amounts cleanly between decimal scales and guards overflow`() {
+        assertEquals(Amount(12_340L), MoneyFormatter.rescaleAmount(Amount(12_34L), fromDecimals = 2, toDecimals = 3))
+        assertEquals(Amount(1_234_000_000L), MoneyFormatter.rescaleAmount(Amount(12_34L), fromDecimals = 2, toDecimals = 8))
+        assertEquals(Amount(12_35L), MoneyFormatter.rescaleAmount(Amount(12_345L), fromDecimals = 3, toDecimals = 2))
+        assertEquals(Amount(-12_35L), MoneyFormatter.rescaleAmount(Amount(-12_345L), fromDecimals = 3, toDecimals = 2))
+        assertEquals(Amount(12_34L), MoneyFormatter.rescaleAmount(Amount(12_34L), fromDecimals = 2, toDecimals = 2))
+        assertEquals(Amount.ZERO, MoneyFormatter.rescaleAmount(Amount.ZERO, fromDecimals = 2, toDecimals = 8))
+        assertNull(MoneyFormatter.rescaleAmount(Amount(Long.MAX_VALUE), fromDecimals = 2, toDecimals = 3))
     }
 }

@@ -82,7 +82,7 @@ object ReceiptAutofillMapper {
         val effectiveOriginalCurrencyId: CurrencyId? = if (isForeignCurrency) matchedCurrency.id else null
         val targetAmountCurrency = matchedCurrency ?: fromAccountCurrency
 
-        val parsedAmount = parseAmountMinorUnits(extracted.totalAmount)
+        val parsedAmount = parseAmountMinorUnits(extracted.totalAmount, targetAmountCurrency)
         val primaryAmountText = parsedAmount?.let { amount ->
             MoneyFormatter.formatEditableAmount(amount.abs(), targetAmountCurrency)
         }
@@ -132,14 +132,17 @@ object ReceiptAutofillMapper {
         )
     }
 
-    internal fun parseAmountMinorUnits(rawAmount: String): Amount? {
+    internal fun parseAmountMinorUnits(
+        rawAmount: String,
+        currency: Currency? = null,
+    ): Amount? {
         val trimmed = rawAmount.trim()
         if (trimmed.isEmpty()) return null
         val cleaned = AMOUNT_CLEANUP_REGEX.replace(trimmed, "")
         if (cleaned.isEmpty()) return null
 
         val normalized = normalizeDecimalSeparators(cleaned)
-        val amount = MoneyFormatter.parseAmountToMinorUnits(normalized) ?: return null
+        val amount = MoneyFormatter.parseAmountToMinorUnits(normalized, currency) ?: return null
         return amount.takeIf { it.isPositive }
     }
 

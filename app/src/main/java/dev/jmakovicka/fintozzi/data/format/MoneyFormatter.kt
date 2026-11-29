@@ -11,14 +11,99 @@ import java.util.Locale
 
 object MoneyFormatter {
 
+    fun toBigDecimal(
+        amount: Amount,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
+    ): BigDecimal = BigDecimal.valueOf(amount.value, storageDecimals)
+
+    fun toBigDecimal(
+        amount: Amount,
+        currency: Currency?,
+    ): BigDecimal = toBigDecimal(amount, Currency.storageDecimalsOf(currency))
+
+    fun toMajorUnits(
+        amount: Amount,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
+    ): Double = Currency.scaleDoubleByPowerOfTen(amount.value.toDouble(), -storageDecimals)
+
+    fun toMajorUnits(
+        amount: Amount,
+        currency: Currency?,
+    ): Double = toMajorUnits(amount, Currency.storageDecimalsOf(currency))
+
+    /**
+     * Converts a major-unit [BigDecimal] to scaled minor units at [storageDecimals] using
+     * [roundingMode]. Returns `null` if the scaled value overflows [Long].
+     */
+    fun fromMajorUnits(
+        majorUnits: BigDecimal,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
+        roundingMode: RoundingMode = RoundingMode.HALF_UP,
+    ): Amount? = try {
+        Amount(
+            majorUnits
+                .movePointRight(storageDecimals)
+                .setScale(0, roundingMode)
+                .longValueExact(),
+        )
+    } catch (_: ArithmeticException) {
+        null
+    }
+
+    fun fromMajorUnits(
+        majorUnits: BigDecimal,
+        currency: Currency?,
+        roundingMode: RoundingMode = RoundingMode.HALF_UP,
+    ): Amount? = fromMajorUnits(
+        majorUnits = majorUnits,
+        storageDecimals = Currency.storageDecimalsOf(currency),
+        roundingMode = roundingMode,
+    )
+
+    /**
+     * Rescales an [Amount] from [fromDecimals] to [toDecimals] (same currency) using exact
+     * decimal arithmetic. Returns `null` if the rescaled value overflows [Long].
+     */
+    fun rescaleAmount(
+        amount: Amount,
+        fromDecimals: Int,
+        toDecimals: Int,
+        roundingMode: RoundingMode = RoundingMode.HALF_UP,
+    ): Amount? {
+        if (fromDecimals == toDecimals || amount.isZero) return amount
+        return fromMajorUnits(
+            majorUnits = toBigDecimal(amount, fromDecimals),
+            storageDecimals = toDecimals,
+            roundingMode = roundingMode,
+        )
+    }
+
+    /**
+     * Formats [amount] using canonical `.` decimal notation with no grouping at [storageDecimals]
+     * precision (used for RFC 4180 CSV export and machine-readable decimal output).
+     */
+    fun formatCanonicalDecimal(
+        amount: Amount,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
+    ): String = toBigDecimal(amount, storageDecimals).toPlainString()
+
+    fun formatCanonicalDecimal(
+        amount: Amount,
+        currency: Currency?,
+    ): String = formatCanonicalDecimal(amount, Currency.storageDecimalsOf(currency))
+
     fun formatAmount(
         amount: Amount,
         currency: Currency?,
         addPlus: Boolean = false,
         locale: Locale = Locale.getDefault(),
+        storageDecimals: Int = Currency.storageDecimalsOf(currency),
     ): String {
-        val decimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
-        val rawValue = BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS)
+        val decimals = Currency.clampDecimals(
+            decimals = currency?.decimals ?: storageDecimals,
+            maxDecimals = storageDecimals,
+        )
+        val rawValue = toBigDecimal(amount, storageDecimals)
         val scaled = rawValue.setScale(decimals, RoundingMode.HALF_UP)
         val normalized = if (scaled.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO.setScale(decimals, RoundingMode.UNNECESSARY)
@@ -59,6 +144,27 @@ object MoneyFormatter {
     }
 
     /**
+     * Formats a major-unit [BigDecimal] (such as a currency preview sample) using [currency]'s
+     * display rules, independent of storage scale.
+     */
+    fun formatMajorUnits(
+        majorUnits: BigDecimal,
+        currency: Currency?,
+        addPlus: Boolean = false,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val storageDecimals = Currency.storageDecimalsOf(currency)
+        val amount = fromMajorUnits(majorUnits, storageDecimals) ?: Amount.ZERO
+        return formatAmount(
+            amount = amount,
+            currency = currency,
+            addPlus = addPlus,
+            locale = locale,
+            storageDecimals = storageDecimals,
+        )
+    }
+
+    /**
      * Parses Financisto's stored separator representations:
      * - `null` -> keep [defaultChar]
      * - `"'.'"` (3-char single-quoted legacy format) -> `'.'`
@@ -93,14 +199,23 @@ object MoneyFormatter {
     fun formatEditableAmount(
         amount: Amount,
         currency: Currency?,
-    ): String = formatEditableAmount(amount, currency?.decimals)
+        storageDecimals: Int = Currency.storageDecimalsOf(currency),
+    ): String = formatEditableAmount(
+        amount = amount,
+        decimals = currency?.decimals,
+        storageDecimals = storageDecimals,
+    )
 
     fun formatEditableAmount(
         amount: Amount,
         decimals: Int? = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
     ): String {
-        val effectiveDecimals = Currency.clampDecimals(decimals ?: Currency.MAX_DECIMALS)
-        val rawValue = BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS)
+        val effectiveDecimals = Currency.clampDecimals(
+            decimals = decimals ?: storageDecimals,
+            maxDecimals = storageDecimals,
+        )
+        val rawValue = toBigDecimal(amount, storageDecimals)
         val scaled = rawValue.setScale(effectiveDecimals, RoundingMode.HALF_UP)
         return if (scaled.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO.setScale(effectiveDecimals, RoundingMode.UNNECESSARY).toPlainString()
@@ -109,12 +224,23 @@ object MoneyFormatter {
         }
     }
 
+    fun parseAmountToMinorUnits(
+        rawInput: String,
+        currency: Currency?,
+    ): Amount? = parseAmountToMinorUnits(
+        rawInput = rawInput,
+        storageDecimals = Currency.storageDecimalsOf(currency),
+    )
+
     /**
-     * Parses a user-entered decimal amount string into Fintozzi's fixed-scale minor units
-     * (`amount * [Currency.MINOR_UNIT_MULTIPLIER]`, with scale [Currency.MAX_DECIMALS]).
-     * Blank input returns `0L`; malformed or overflowing input returns `null`.
+     * Parses a user-entered decimal amount string into minor units at [storageDecimals] precision
+     * (`amount * 10^storageDecimals`).
+     * Blank input returns [Amount.ZERO]; malformed or overflowing input returns `null`.
      */
-    fun parseAmountToMinorUnits(rawInput: String): Amount? {
+    fun parseAmountToMinorUnits(
+        rawInput: String,
+        storageDecimals: Int = Currency.MAX_DECIMALS,
+    ): Amount? {
         val stripped = rawInput
             .replace('\u2212', '-')
             .filterNot { it.isWhitespace() || it == '_' }
@@ -175,7 +301,7 @@ object MoneyFormatter {
         return try {
             val decimal = BigDecimal(normalized)
             val minorUnits = decimal
-                .movePointRight(Currency.MAX_DECIMALS)
+                .movePointRight(storageDecimals)
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact()
             Amount(if (sign < 0) Math.negateExact(minorUnits) else minorUnits)
