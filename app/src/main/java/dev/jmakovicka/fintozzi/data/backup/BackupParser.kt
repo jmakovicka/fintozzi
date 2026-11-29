@@ -45,8 +45,14 @@ class BackupParser(
 ) {
 
     @Throws(IOException::class)
-    fun parse(inputStream: InputStream): ParsedBackup {
-        val raw = BackupStreamCodec.read(inputStream)
+    fun parse(
+        inputStream: InputStream,
+        unescapeNewlines: Boolean = false,
+    ): ParsedBackup {
+        val raw = BackupStreamCodec.read(
+            inputStream = inputStream,
+            forceUnescapeNewlines = unescapeNewlines,
+        )
         val format = raw.header.detectFormat()
         val snapshot = convertRecords(raw.records, format)
         return ParsedBackup(header = raw.header, format = format, snapshot = snapshot)

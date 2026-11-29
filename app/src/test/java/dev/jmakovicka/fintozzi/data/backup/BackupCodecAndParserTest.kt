@@ -513,29 +513,25 @@ class BackupCodecAndParserTest {
         serializer.write(plainBytes, original, header, useGzip = false)
         val plainText = plainBytes.toString(StandardCharsets.UTF_8.name())
         assertTrue(plainText.contains("PACKAGE:dev.jmakovicka.fintozzi"))
+        assertTrue(plainText.contains("ESCAPED_NEWLINES:1"))
         assertTrue(plainText.contains("\$ENTITY:transaction"))
         assertTrue(plainText.contains("creation_datetime:"))
         assertTrue(plainText.contains("is_split_parent:0"))
-        assertTrue(plainText.contains("note:Line one Line two"))
+        assertTrue(plainText.contains("note:Line one\\nLine two"))
         assertTrue(plainText.contains("rate_date:2025-03-15"))
         assertTrue(plainText.contains("\$ENTITY:budget_category"))
         assertTrue(plainText.contains("\$ENTITY:budget_project"))
         assertFalse(plainText.contains("\$ENTITY:location"))
         assertFalse(plainText.contains("location_id:"))
 
-        // GZIP round-trip
+        // GZIP round-trip preserves multiline note losslessly
         val gzipBytes = ByteArrayOutputStream()
         serializer.write(gzipBytes, original, header, useGzip = true)
         val parsed = parser.parse(ByteArrayInputStream(gzipBytes.toByteArray()))
 
         assertEquals(BackupFormat.FINTOZZI, parsed.format)
         assertEquals(header, parsed.header)
-
-        // Expect sanitized single-line note
-        val expected = original.copy(
-            transactions = original.transactions.map { it.copy(note = "Line one Line two") },
-        )
-        assertEquals(expected, parsed.snapshot)
+        assertEquals(original, parsed.snapshot)
         assertFalse(parsed.snapshot.transactions.single().isSplitParent)
     }
 
@@ -649,6 +645,87 @@ class BackupCodecAndParserTest {
         assertEquals(1, parsed.snapshot.categories.size)
         assertEquals(1, parsed.snapshot.transactions.size)
         assertEquals(TransactionId(10), parsed.snapshot.transactions.single().id)
+    }
+
+    @Test
+    fun `escapes and unescapes newlines and backslashes while preserving legacy literal backslashes`() {
+        val raw = "First\nSecond\r\nLiteral \\n and \\\\ slash"
+        val escaped = BackupStreamCodec.escapeValue(raw)
+        assertFalse('\n' in escaped)
+        assertFalse('\r' in escaped)
+        assertEquals(raw, BackupStreamCodec.unescapeValue(escaped))
+
+        // Legacy backup without ESCAPED_NEWLINES header preserves literal backslashes untouched
+        val legacyBackup = """
+            PACKAGE:ru.orangesoftware.financisto
+            VERSION_CODE:105
+            VERSION_NAME:1.6.11
+            DATABASE_VERSION:217
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Wallet
+            currency_id:1
+            type:CASH
+            creation_date:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:10
+            from_account_id:1
+            from_amount:-500
+            datetime:1312149600000
+            note:C:\new\receipt.txt
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val legacyParsed = parser.parse(ByteArrayInputStream(legacyBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertFalse(legacyParsed.header.escapedNewlines)
+        assertEquals("C:\\new\\receipt.txt", legacyParsed.snapshot.transactions.single().note)
+
+        // financisto1-holo backup with backup_newlines enabled can be parsed with unescapeNewlines = true
+        val holoEscapedBackup = """
+            PACKAGE:tw.tib.financisto
+            VERSION_CODE:272
+            VERSION_NAME:2.72
+            DATABASE_VERSION:225
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Wallet
+            currency_id:1
+            type:CASH
+            creation_date:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:10
+            from_account_id:1
+            from_amount:-500
+            datetime:1312149600000
+            note:Line 1\nLine 2\\path
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val holoParsed = parser.parse(
+            inputStream = ByteArrayInputStream(holoEscapedBackup.toByteArray(StandardCharsets.UTF_8)),
+            unescapeNewlines = true,
+        )
+        assertEquals("Line 1\nLine 2\\path", holoParsed.snapshot.transactions.single().note)
     }
 
     @Test

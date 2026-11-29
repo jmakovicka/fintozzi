@@ -24,6 +24,7 @@ data class BackupHeader(
     val versionCode: Long? = null,
     val versionName: String? = null,
     val databaseVersion: Int? = null,
+    val escapedNewlines: Boolean = true,
 ) {
     fun detectFormat(): BackupFormat {
         val pkg = packageName?.lowercase().orEmpty()
@@ -68,6 +69,7 @@ internal object BackupProtocol {
     const val HEADER_VERSION_CODE = "VERSION_CODE"
     const val HEADER_VERSION_NAME = "VERSION_NAME"
     const val HEADER_DATABASE_VERSION = "DATABASE_VERSION"
+    const val HEADER_ESCAPED_NEWLINES = "ESCAPED_NEWLINES"
     const val MARKER_START = "#START"
     const val MARKER_END = "#END"
     const val ENTITY_PREFIX = "\$ENTITY:"
