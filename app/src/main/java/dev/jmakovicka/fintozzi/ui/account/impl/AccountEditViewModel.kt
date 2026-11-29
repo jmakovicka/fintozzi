@@ -48,13 +48,11 @@ internal data class AccountEditUiState(
     val openingAmountText: String = "",
     val isOpeningAmountNegative: Boolean = false,
     val note: String = "",
-    val sortOrderText: String = "",
     val isIncludeIntoTotals: Boolean = true,
     val titleError: Boolean = false,
     val currencyError: Boolean = false,
     val limitAmountError: Boolean = false,
     val openingAmountError: Boolean = false,
-    val sortOrderError: Boolean = false,
 ) {
     val selectedCurrency: CurrencyOption?
         get() = selectedCurrencyId?.let { id -> currencies.firstOrNull { it.id == id } }
@@ -71,7 +69,6 @@ internal sealed interface AccountValidationResult {
         val currencyError: Boolean,
         val limitAmountError: Boolean,
         val openingAmountError: Boolean,
-        val sortOrderError: Boolean,
     ) : AccountValidationResult
 }
 
@@ -99,20 +96,12 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
     }
     val openingAmountError = parsedOpeningMagnitude == null
 
-    val parsedSortOrder: Int? = if (state.sortOrderText.isBlank()) {
-        0
-    } else {
-        state.sortOrderText.trim().toIntOrNull()?.takeIf { it in 0..999 }
-    }
-    val sortOrderError = parsedSortOrder == null
-
-    if (titleError || currencyError || limitAmountError || openingAmountError || sortOrderError) {
+    if (titleError || currencyError || limitAmountError || openingAmountError) {
         return AccountValidationResult.Invalid(
             titleError = titleError,
             currencyError = currencyError,
             limitAmountError = limitAmountError,
             openingAmountError = openingAmountError,
-            sortOrderError = sortOrderError,
         )
     }
 
@@ -133,7 +122,6 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
             number = state.number,
             creditLimit = parsedLimit,
             note = state.note,
-            sortOrder = parsedSortOrder,
             isIncludeIntoTotals = state.isIncludeIntoTotals,
         ).normalized(),
         openingAmount = openingSigned,
@@ -191,7 +179,6 @@ internal class AccountEditViewModel @AssistedInject constructor(
                             number = account.number.orEmpty(),
                             limitAmountText = limitText,
                             note = account.note.orEmpty(),
-                            sortOrderText = if (account.sortOrder != 0) account.sortOrder.toString() else "",
                             isIncludeIntoTotals = account.isIncludeIntoTotals,
                         )
                     }
@@ -282,11 +269,6 @@ internal class AccountEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(note = note) }
     }
 
-    fun onSortOrderChanged(sortOrderText: String) {
-        val digitsOnly = sortOrderText.filter(Char::isDigit).take(3)
-        _uiState.update { it.copy(sortOrderText = digitsOnly, sortOrderError = false) }
-    }
-
     fun onIncludeIntoTotalsChanged(included: Boolean) {
         _uiState.update { it.copy(isIncludeIntoTotals = included) }
     }
@@ -303,7 +285,6 @@ internal class AccountEditViewModel @AssistedInject constructor(
                         currencyError = result.currencyError,
                         limitAmountError = result.limitAmountError,
                         openingAmountError = result.openingAmountError,
-                        sortOrderError = result.sortOrderError,
                     )
                 }
             }

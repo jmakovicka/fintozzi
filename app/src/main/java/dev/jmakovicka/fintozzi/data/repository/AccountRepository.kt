@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.data.account.AccountReorder
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
@@ -24,7 +25,6 @@ data class AccountEditableFields(
     val number: String?,
     val creditLimit: Amount,
     val note: String?,
-    val sortOrder: Int,
     val isIncludeIntoTotals: Boolean,
 ) {
     /**
@@ -41,7 +41,6 @@ data class AccountEditableFields(
             Amount.ZERO
         },
         note = note?.trim()?.takeIf(String::isNotEmpty),
-        sortOrder = sortOrder.coerceIn(0, 999),
     )
 }
 
@@ -72,7 +71,7 @@ class AccountRepository @Inject constructor(
                             type = normalized.type,
                             issuer = normalized.issuer,
                             number = normalized.number,
-                            sortOrder = normalized.sortOrder,
+                            sortOrder = 0,
                             isActive = true,
                             isIncludeIntoTotals = normalized.isIncludeIntoTotals,
                             totalLimit = normalized.creditLimit,
@@ -113,10 +112,33 @@ class AccountRepository @Inject constructor(
             number = normalized.number,
             totalLimit = normalized.creditLimit,
             note = normalized.note,
-            sortOrder = normalized.sortOrder,
             isIncludeIntoTotals = normalized.isIncludeIntoTotals,
             updateDatetime = now,
         )
+    }
+
+    /**
+     * Atomically persists descending `sortOrder` values for [orderedAccountIds] so
+     * [dev.jmakovicka.fintozzi.data.common.EntityFilterUtils.ACCOUNT_COMPARATOR] reproduces the
+     * requested visual order.
+     */
+    suspend fun updateAccountSortOrders(
+        orderedAccountIds: List<AccountId>,
+        now: Instant = Clock.System.now(),
+    ) {
+        val sortOrders = AccountReorder.computeSortOrders(orderedAccountIds)
+        if (sortOrders.isEmpty()) return
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                for ((accountId, sortOrder) in sortOrders) {
+                    accountDao.updateSortOrder(
+                        accountId = accountId,
+                        sortOrder = sortOrder,
+                        updateDatetime = now,
+                    )
+                }
+            }
+        }
     }
 
     /**

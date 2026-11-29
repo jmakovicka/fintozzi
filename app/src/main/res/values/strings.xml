@@ -24,6 +24,12 @@
     <string name="account_empty_subtitle">Tap + to create an account, or restore a backup from Menu.</string>
     <string name="account_closed_label">Closed</string>
     <string name="account_more_actions">Account actions</string>
+    <string name="account_reorder">Reorder accounts</string>
+    <string name="account_reorder_title">Reorder accounts</string>
+    <string name="account_reorder_done">Done</string>
+    <string name="account_reorder_drag_handle">Drag to reorder %1$s</string>
+    <string name="account_reorder_move_up">Move up</string>
+    <string name="account_reorder_move_down">Move down</string>
     <string name="account_action_new_transaction">New transaction</string>
     <string name="account_action_new_transfer">New transfer</string>
     <string name="account_action_update_balance">Update balance</string>
@@ -63,9 +69,6 @@
     <string name="account_edit_opening_amount_negative">Negative opening balance</string>
     <string name="account_opening_amount_note">Opening amount (%1$s)</string>
     <string name="account_edit_note_label">Note</string>
-    <string name="account_edit_sort_order_label">Sort order</string>
-    <string name="account_edit_sort_order_hint">0–999; higher values appear first</string>
-    <string name="account_edit_sort_order_error">Enter a number between 0 and 999</string>
     <string name="account_edit_include_in_totals">Include into totals</string>
     <string name="account_edit_include_in_totals_summary">Count this account in the total balance</string>
 

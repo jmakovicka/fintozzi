@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.account.impl
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,11 +29,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,19 +61,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.account.AccountReorder
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
@@ -118,6 +130,7 @@ internal fun AccountScreen(
         onUpdateBalanceClick = onUpdateBalanceClick,
         onSetAccountActiveClick = viewModel::setAccountActive,
         onDeleteAccountClick = viewModel::deleteAccount,
+        onReorderAccounts = viewModel::reorderAccounts,
         onTotalClick = onTotalClick,
         setupSnapshot = setupUiState.snapshot,
         isSetupLoading = setupUiState.isLoading,
@@ -141,6 +154,8 @@ internal fun AccountScreenContent(
     onUpdateBalanceClick: (AccountId) -> Unit = {},
     onSetAccountActiveClick: (AccountId, Boolean) -> Unit = { _, _ -> },
     onDeleteAccountClick: (AccountId) -> Unit = {},
+    onReorderAccounts: (List<AccountId>) -> Unit = {},
+    initialReorderMode: Boolean = false,
     setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
     isSetupLoading: Boolean = false,
     onSetupCurrencies: () -> Unit = {},
@@ -161,6 +176,53 @@ internal fun AccountScreenContent(
     var pendingCloseAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
     var pendingDeleteAccount by remember { mutableStateOf<AccountListItemUiModel?>(null) }
 
+    val canReorder = remember(uiState.accounts) {
+        AccountReorder.canReorder(uiState.accounts.map { it.isActive })
+    }
+    var isReorderMode by remember { mutableStateOf(initialReorderMode && canReorder) }
+    var localAccounts by remember { mutableStateOf(uiState.accounts) }
+    var orderBeforeDrag by remember { mutableStateOf<List<AccountId>>(emptyList()) }
+
+    val dragState = rememberAccountReorderDragState(
+        lazyListState = listState,
+        groupBounds = { index -> accountGroupBounds(localAccounts, index) },
+        onDragStart = { orderBeforeDrag = localAccounts.map { it.id } },
+        onMove = { fromIndex, toIndex ->
+            localAccounts = AccountReorder.moveWithinGroup(
+                items = localAccounts,
+                fromIndex = fromIndex,
+                toIndex = toIndex,
+                groupOf = { it.isActive },
+            )
+        },
+        onDragEnd = {
+            val currentIds = localAccounts.map { it.id }
+            if (AccountReorder.hasOrderChanged(orderBeforeDrag, currentIds)) {
+                onReorderAccounts(currentIds)
+            }
+        },
+    )
+
+    LaunchedEffect(canReorder) {
+        if (!canReorder && isReorderMode) {
+            isReorderMode = false
+        }
+    }
+
+    LaunchedEffect(uiState.accounts, dragState.isDragging) {
+        if (!dragState.isDragging) {
+            localAccounts = uiState.accounts
+        }
+    }
+
+    BackHandler(enabled = isReorderMode) {
+        isReorderMode = false
+    }
+
+    val displayedAccounts = if (isReorderMode) localAccounts else uiState.accounts
+    val moveUpLabel = stringResource(R.string.account_reorder_move_up)
+    val moveDownLabel = stringResource(R.string.account_reorder_move_down)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -169,26 +231,49 @@ internal fun AccountScreenContent(
         TopAppBar(
             title = {
                 Text(
-                    text = stringResource(R.string.nav_accounts),
+                    text = stringResource(
+                        if (isReorderMode) R.string.account_reorder_title else R.string.nav_accounts,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             actions = {
-                if (uiState.total != null) {
-                    val (valueText, valueColor) = when (val total = uiState.total) {
-                        is AccountsTotalUiModel.Value -> total.formattedAmount to amountColor(total.sign)
-                        is AccountsTotalUiModel.MissingRate -> {
-                            stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
+                if (isReorderMode) {
+                    TextButton(
+                        onClick = { isReorderMode = false },
+                        modifier = Modifier.padding(end = 4.dp),
+                    ) {
+                        Text(text = stringResource(R.string.account_reorder_done))
+                    }
+                } else {
+                    if (canReorder) {
+                        IconButton(onClick = {
+                            localAccounts = uiState.accounts
+                            isReorderMode = true
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.SwapVert,
+                                contentDescription = stringResource(R.string.account_reorder),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                    TopBarTotalPill(
-                        valueText = valueText,
-                        valueColor = valueColor,
-                        contentDescription = stringResource(R.string.account_total_content_description),
-                        onClick = onTotalClick,
-                        modifier = Modifier.padding(end = 12.dp),
-                    )
+                    if (uiState.total != null) {
+                        val (valueText, valueColor) = when (val total = uiState.total) {
+                            is AccountsTotalUiModel.Value -> total.formattedAmount to amountColor(total.sign)
+                            is AccountsTotalUiModel.MissingRate -> {
+                                stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
+                            }
+                        }
+                        TopBarTotalPill(
+                            valueText = valueText,
+                            valueColor = valueColor,
+                            contentDescription = stringResource(R.string.account_total_content_description),
+                            onClick = onTotalClick,
+                            modifier = Modifier.padding(start = 4.dp, end = 12.dp),
+                        )
+                    }
                 }
             },
             windowInsets = WindowInsets(0),
@@ -233,31 +318,110 @@ internal fun AccountScreenContent(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 96.dp),
+                        contentPadding = PaddingValues(bottom = if (isReorderMode) 24.dp else 96.dp),
                     ) {
                         itemsIndexed(
-                            items = uiState.accounts,
+                            items = displayedAccounts,
                             key = { _, item -> item.id.value },
                         ) { index, item ->
-                            AccountListRow(
-                                item = item,
-                                formattedDate = formatAccountDate(item.displayDate, dateFormatter),
-                                onClick = { onAccountClick(item.id, item.title) },
-                                onActionsClick = { actionsAccount = item },
-                            )
-                            if (index < uiState.accounts.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                                    thickness = Dp.Hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
+                            val isDragged = isReorderMode && dragState.isDraggingItem(item.id.value)
+                            val groupRange = if (isReorderMode) {
+                                accountGroupBounds(displayedAccounts, index)
+                            } else {
+                                IntRange.EMPTY
+                            }
+                            val canDragItem = isReorderMode && groupRange.first < groupRange.last
+                            val canMoveUp = canDragItem && index > groupRange.first
+                            val canMoveDown = canDragItem && index < groupRange.last
+
+                            val itemModifier = if (isDragged) {
+                                Modifier
+                                    .zIndex(1f)
+                                    .graphicsLayer { translationY = dragState.draggingItemOffset }
+                            } else {
+                                Modifier.animateItem()
+                            }
+
+                            val accessibilityModifier = if (canDragItem) {
+                                Modifier.semantics {
+                                    customActions = buildList {
+                                        if (canMoveUp) {
+                                            add(
+                                                CustomAccessibilityAction(moveUpLabel) {
+                                                    val updated = AccountReorder.moveWithinGroup(
+                                                        items = localAccounts,
+                                                        fromIndex = index,
+                                                        toIndex = index - 1,
+                                                        groupOf = { it.isActive },
+                                                    )
+                                                    localAccounts = updated
+                                                    onReorderAccounts(updated.map { it.id })
+                                                    true
+                                                },
+                                            )
+                                        }
+                                        if (canMoveDown) {
+                                            add(
+                                                CustomAccessibilityAction(moveDownLabel) {
+                                                    val updated = AccountReorder.moveWithinGroup(
+                                                        items = localAccounts,
+                                                        fromIndex = index,
+                                                        toIndex = index + 1,
+                                                        groupOf = { it.isActive },
+                                                    )
+                                                    localAccounts = updated
+                                                    onReorderAccounts(updated.map { it.id })
+                                                    true
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+
+                            Column(modifier = itemModifier.then(accessibilityModifier)) {
+                                Surface(
+                                    color = if (isDragged) {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shadowElevation = if (isDragged) 6.dp else 0.dp,
+                                ) {
+                                    AccountListRow(
+                                        item = item,
+                                        formattedDate = formatAccountDate(item.displayDate, dateFormatter),
+                                        onClick = { onAccountClick(item.id, item.title) },
+                                        onActionsClick = { actionsAccount = item },
+                                        isReorderMode = isReorderMode,
+                                        canDrag = canDragItem,
+                                        isDragging = isDragged,
+                                        dragHandleModifier = if (canDragItem) {
+                                            Modifier.reorderDragHandle(
+                                                key = item.id.value,
+                                                dragState = dragState,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                }
+                                if (index < displayedAccounts.lastIndex && !isDragged) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                                        thickness = Dp.Hairline,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            if (!needsCurrencySetup) {
+            if (!needsCurrencySetup && !isReorderMode) {
                 FloatingBottomBar(
                     visible = scrollVisibility.isVisible,
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -381,6 +545,23 @@ internal fun AccountScreenContent(
     }
 }
 
+private fun accountGroupBounds(
+    accounts: List<AccountListItemUiModel>,
+    index: Int,
+): IntRange {
+    if (index !in accounts.indices) return IntRange.EMPTY
+    val targetActive = accounts[index].isActive
+    var start = index
+    while (start > 0 && accounts[start - 1].isActive == targetActive) {
+        start--
+    }
+    var end = index
+    while (end < accounts.lastIndex && accounts[end + 1].isActive == targetActive) {
+        end++
+    }
+    return start..end
+}
+
 @Composable
 private fun AccountListRow(
     item: AccountListItemUiModel,
@@ -388,6 +569,10 @@ private fun AccountListRow(
     onClick: () -> Unit,
     onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isReorderMode: Boolean = false,
+    canDrag: Boolean = false,
+    isDragging: Boolean = false,
+    dragHandleModifier: Modifier = Modifier,
 ) {
     val titleColor = if (item.isActive) {
         MaterialTheme.colorScheme.onSurface
@@ -401,24 +586,44 @@ private fun AccountListRow(
         closedSuffix = if (item.isActive) null else stringResource(R.string.account_closed_label),
     )
 
+    val rowClickModifier = if (isReorderMode) {
+        Modifier
+    } else {
+        Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onActionsClick,
+            onLongClickLabel = stringResource(R.string.account_more_actions),
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onActionsClick,
-                onLongClickLabel = stringResource(R.string.account_more_actions),
-            )
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .then(rowClickModifier)
+            .padding(
+                start = 12.dp,
+                end = if (isReorderMode) 16.dp else 4.dp,
+                top = 4.dp,
+                bottom = 4.dp,
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AccountTypeIconBadge(
-                type = item.type,
-                isActive = item.isActive,
-            )
+            if (isReorderMode) {
+                AccountDragHandle(
+                    accountTitle = item.title,
+                    enabled = canDrag,
+                    isDragging = isDragging,
+                    modifier = dragHandleModifier,
+                )
+            } else {
+                AccountTypeIconBadge(
+                    type = item.type,
+                    isActive = item.isActive,
+                )
+            }
 
             Column(
                 modifier = Modifier
@@ -477,15 +682,17 @@ private fun AccountListRow(
                 }
             }
 
-            IconButton(
-                onClick = onActionsClick,
-                modifier = Modifier.padding(start = 2.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.account_more_actions),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (!isReorderMode) {
+                IconButton(
+                    onClick = onActionsClick,
+                    modifier = Modifier.padding(start = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.account_more_actions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -504,6 +711,35 @@ private fun AccountListRow(
                 drawStopIndicator = {},
             )
         }
+    }
+}
+
+@Composable
+private fun AccountDragHandle(
+    accountTitle: String,
+    enabled: Boolean,
+    isDragging: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val handleDescription = stringResource(R.string.account_reorder_drag_handle, accountTitle)
+    val tint = when {
+        isDragging -> MaterialTheme.colorScheme.primary
+        enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    }
+
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .semantics { contentDescription = handleDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.DragHandle,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
@@ -781,6 +1017,25 @@ private fun AccountScreenDarkPreview() {
                 onNewTransactionClick = {},
                 onNewTransferClick = {},
                 onTotalClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Account List Reorder", showBackground = true)
+@Composable
+private fun AccountScreenReorderPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            AccountScreenContent(
+                uiState = previewAccountsState,
+                onAccountClick = { _, _ -> },
+                onCreateAccountClick = {},
+                onEditAccountClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onTotalClick = {},
+                initialReorderMode = true,
             )
         }
     }

@@ -124,6 +124,12 @@ internal class AccountViewModel @Inject constructor(
             accountRepository.deleteAccount(accountId)
         }
     }
+
+    fun reorderAccounts(orderedAccountIds: List<AccountId>) {
+        viewModelScope.launch {
+            accountRepository.updateAccountSortOrders(orderedAccountIds)
+        }
+    }
 }
 
 internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {

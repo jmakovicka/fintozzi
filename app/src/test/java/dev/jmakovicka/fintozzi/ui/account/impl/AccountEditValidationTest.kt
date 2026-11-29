@@ -54,7 +54,6 @@ class AccountEditValidationTest {
             openingAmountText = "150.25",
             isOpeningAmountNegative = true,
             note = "  Foreign spend ",
-            sortOrderText = "15",
             isIncludeIntoTotals = true,
         )
 
@@ -66,7 +65,6 @@ class AccountEditValidationTest {
         assertEquals("9012", result.fields.number)
         assertEquals(Amount(-200050L), result.fields.creditLimit)
         assertEquals("Foreign spend", result.fields.note)
-        assertEquals(15, result.fields.sortOrder)
         assertTrue(result.fields.isIncludeIntoTotals)
         assertEquals(Amount(-15025L), result.openingAmount)
     }
@@ -84,7 +82,6 @@ class AccountEditValidationTest {
             limitAmountText = "invalid-ignored",
             openingAmountText = "invalid-ignored-in-edit",
             note = "   ",
-            sortOrderText = "",
             isIncludeIntoTotals = false,
         )
 
@@ -93,7 +90,6 @@ class AccountEditValidationTest {
         assertNull(result.fields.number)
         assertEquals(Amount.ZERO, result.fields.creditLimit)
         assertNull(result.fields.note)
-        assertEquals(0, result.fields.sortOrder)
         assertFalse(result.fields.isIncludeIntoTotals)
         assertEquals(Amount.ZERO, result.openingAmount)
     }
@@ -127,7 +123,6 @@ class AccountEditValidationTest {
             selectedCurrencyId = null,
             limitAmountText = "-100",
             openingAmountText = "abc",
-            sortOrderText = "1000",
         )
 
         val result = validateAccountEditState(state) as AccountValidationResult.Invalid
@@ -135,6 +130,5 @@ class AccountEditValidationTest {
         assertTrue(result.currencyError)
         assertTrue(result.limitAmountError)
         assertTrue(result.openingAmountError)
-        assertTrue(result.sortOrderError)
     }
 }

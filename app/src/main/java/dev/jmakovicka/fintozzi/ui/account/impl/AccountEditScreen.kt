@@ -102,7 +102,6 @@ internal fun AccountEditScreen(
         onOpeningAmountChanged = viewModel::onOpeningAmountChanged,
         onOpeningAmountSignChanged = viewModel::onOpeningAmountSignChanged,
         onNoteChanged = viewModel::onNoteChanged,
-        onSortOrderChanged = viewModel::onSortOrderChanged,
         onIncludeIntoTotalsChanged = viewModel::onIncludeIntoTotalsChanged,
         modifier = modifier,
     )
@@ -123,7 +122,6 @@ internal fun AccountEditScreenContent(
     onOpeningAmountChanged: (String) -> Unit,
     onOpeningAmountSignChanged: (Boolean) -> Unit,
     onNoteChanged: (String) -> Unit,
-    onSortOrderChanged: (String) -> Unit,
     onIncludeIntoTotalsChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -370,32 +368,6 @@ internal fun AccountEditScreenContent(
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Default,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    // Sort order (0–999)
-                    OutlinedTextField(
-                        value = uiState.sortOrderText,
-                        onValueChange = onSortOrderChanged,
-                        label = { Text(stringResource(R.string.account_edit_sort_order_label)) },
-                        placeholder = { Text("0") },
-                        singleLine = true,
-                        isError = uiState.sortOrderError,
-                        supportingText = {
-                            Text(
-                                text = stringResource(
-                                    if (uiState.sortOrderError) {
-                                        R.string.account_edit_sort_order_error
-                                    } else {
-                                        R.string.account_edit_sort_order_hint
-                                    },
-                                ),
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -656,7 +628,6 @@ private fun AccountEditNewCashPreview() {
                 onOpeningAmountChanged = {},
                 onOpeningAmountSignChanged = {},
                 onNoteChanged = {},
-                onSortOrderChanged = {},
                 onIncludeIntoTotalsChanged = {},
             )
         }
@@ -680,7 +651,6 @@ private fun AccountEditCreditCardPreview() {
                     number = "9012",
                     limitAmountText = "2000.00",
                     note = "Zero foreign transaction fees",
-                    sortOrderText = "10",
                     isIncludeIntoTotals = true,
                 ),
                 onNavigateBack = {},
@@ -694,7 +664,6 @@ private fun AccountEditCreditCardPreview() {
                 onOpeningAmountChanged = {},
                 onOpeningAmountSignChanged = {},
                 onNoteChanged = {},
-                onSortOrderChanged = {},
                 onIncludeIntoTotalsChanged = {},
             )
         }

@@ -76,7 +76,6 @@ interface AccountDao {
             number = :number,
             totalLimit = :totalLimit,
             note = :note,
-            sortOrder = :sortOrder,
             isIncludeIntoTotals = :isIncludeIntoTotals,
             updateDatetime = :updateDatetime
         WHERE id = :accountId
@@ -91,8 +90,22 @@ interface AccountDao {
         number: String?,
         totalLimit: Amount,
         note: String?,
-        sortOrder: Int,
         isIncludeIntoTotals: Boolean,
+        updateDatetime: Instant,
+    )
+
+    @Query(
+        """
+        UPDATE Account
+        SET
+            sortOrder = :sortOrder,
+            updateDatetime = :updateDatetime
+        WHERE id = :accountId
+        """
+    )
+    suspend fun updateSortOrder(
+        accountId: AccountId,
+        sortOrder: Int,
         updateDatetime: Instant,
     )
 

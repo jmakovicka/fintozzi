@@ -6,6 +6,8 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.account.AccountTotalCalculator
 import dev.jmakovicka.fintozzi.data.account.AccountsTotalResult
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
+import dev.jmakovicka.fintozzi.data.repository.AccountEditableFields
 import dev.jmakovicka.fintozzi.data.repository.AccountRepository
 import dev.jmakovicka.fintozzi.data.repository.TransactionDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
@@ -14,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -860,5 +863,65 @@ class AccountTest {
         )
         assertAccountBalances("Cash1" to target2.value)
         assertEquals(target2, transactionDao.getAccountRunningBalance(cash1, Instant.fromEpochMilliseconds(3_000L), tx2Id))
+    }
+
+    @Test
+    fun reorderAccountsPersistsDescendingSortOrderAndSurvivesAccountEdit() = runBlocking {
+        val cash1 = accountIds["Cash1"]!!
+        val cash2 = accountIds["Cash2"]!!
+        val cash3 = accountIds["Cash3"]!!
+        val reorderTime = Instant.fromEpochMilliseconds(12_000L)
+
+        // Desired custom order: Cash2 -> Cash3 -> Cash1
+        val desiredOrder = listOf(cash2, cash3, cash1)
+        accountRepository.updateAccountSortOrders(desiredOrder, now = reorderTime)
+
+        val sortedAfterReorder = accountDao.getAll().sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
+        assertEquals(desiredOrder, sortedAfterReorder.map { it.id })
+        assertEquals(3, accountDao.getById(cash2)!!.sortOrder)
+        assertEquals(2, accountDao.getById(cash3)!!.sortOrder)
+        assertEquals(1, accountDao.getById(cash1)!!.sortOrder)
+
+        // Editing Cash2's title/note must preserve its persisted sortOrder
+        val cash2BeforeEdit = accountDao.getById(cash2)!!
+        accountRepository.updateAccount(
+            accountId = cash2,
+            fields = AccountEditableFields(
+                title = "ZZZ Renamed Wallet",
+                type = AccountType.CASH,
+                currencyId = cash2BeforeEdit.currencyId,
+                issuer = null,
+                number = null,
+                creditLimit = Amount.ZERO,
+                note = "Updated note",
+                isIncludeIntoTotals = true,
+            ),
+            now = Instant.fromEpochMilliseconds(13_000L),
+        )
+
+        val sortedAfterEdit = accountDao.getAll().sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
+        assertEquals(desiredOrder, sortedAfterEdit.map { it.id })
+        assertEquals(3, accountDao.getById(cash2)!!.sortOrder)
+        assertEquals("ZZZ Renamed Wallet", accountDao.getById(cash2)!!.title)
+
+        // Newly created account starts at sortOrder = 0 and sorts after explicitly ordered accounts
+        val newAccountId = accountRepository.createAccount(
+            fields = AccountEditableFields(
+                title = "AAA New Account",
+                type = AccountType.BANK,
+                currencyId = cash2BeforeEdit.currencyId,
+                issuer = null,
+                number = null,
+                creditLimit = Amount.ZERO,
+                note = null,
+                isIncludeIntoTotals = true,
+            ),
+            openingAmount = Amount.ZERO,
+            openingAmountNote = "",
+            now = Instant.fromEpochMilliseconds(14_000L),
+        )
+        assertEquals(0, accountDao.getById(newAccountId)!!.sortOrder)
+        val sortedAfterCreate = accountDao.getAll().sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
+        assertEquals(desiredOrder + newAccountId, sortedAfterCreate.map { it.id })
     }
 }
