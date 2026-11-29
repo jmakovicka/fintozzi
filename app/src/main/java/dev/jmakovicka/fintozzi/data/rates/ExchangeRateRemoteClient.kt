@@ -356,6 +356,155 @@ class FrankfurterRemoteClient @Inject constructor(
     }
 }
 
+@Singleton
+class FloatRatesRemoteClient @Inject constructor(
+    private val api: FloatRatesApi,
+) : ExchangeRateRemoteClient {
+
+    override suspend fun fetchRate(
+        fromCurrency: Currency,
+        toCurrency: Currency,
+        date: LocalDate,
+        today: LocalDate,
+    ): DownloadedRate {
+        val fromCode = normalizeCode(fromCurrency.name)
+        val toCode = normalizeCode(toCurrency.name)
+        if (fromCode.isEmpty() || toCode.isEmpty()) {
+            return failure(fromCurrency, toCurrency, today, "Invalid currency code")
+        }
+
+        return try {
+            val feed = api.getDailyUsdRates()
+            resolvePairRate(feed, fromCurrency, toCurrency, fromCode, toCode, today)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            failure(fromCurrency, toCurrency, today, formatError(e))
+        }
+    }
+
+    override suspend fun fetchAllRates(
+        currencies: List<Currency>,
+        today: LocalDate,
+    ): List<DownloadedRate> {
+        if (currencies.size < 2) return emptyList()
+
+        val feed = try {
+            api.getDailyUsdRates()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            val message = formatError(e)
+            return buildList {
+                for (i in 0 until currencies.lastIndex) {
+                    val from = currencies[i]
+                    for (j in i + 1 until currencies.size) {
+                        add(failure(from, currencies[j], today, message))
+                    }
+                }
+            }
+        }
+
+        return buildList {
+            for (i in 0 until currencies.lastIndex) {
+                val from = currencies[i]
+                val fromCode = normalizeCode(from.name)
+                for (j in i + 1 until currencies.size) {
+                    val target = currencies[j]
+                    val toCode = normalizeCode(target.name)
+                    if (fromCode.isEmpty() || toCode.isEmpty()) {
+                        add(failure(from, target, today, "Invalid currency code"))
+                    } else {
+                        add(resolvePairRate(feed, from, target, fromCode, toCode, today))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun resolvePairRate(
+        feed: Map<String, FloatRatesEntry>,
+        fromCurrency: Currency,
+        toCurrency: Currency,
+        fromCode: String,
+        toCode: String,
+        rateDate: LocalDate,
+    ): DownloadedRate {
+        if (fromCode == toCode) {
+            return DownloadedRate(
+                fromCurrency = fromCurrency,
+                toCurrency = toCurrency,
+                rateDate = rateDate,
+                rate = 1.0,
+            )
+        }
+
+        val fromToUsd = if (fromCode == USD_CODE) {
+            1.0
+        } else {
+            val entry = findEntry(feed, fromCode)
+            val value = entry?.let {
+                when {
+                    ExchangeRatePairHelper.isValidRate(it.inverseRate) -> it.inverseRate
+                    ExchangeRatePairHelper.isValidRate(it.rate) -> 1.0 / it.rate
+                    else -> null
+                }
+            }
+            value ?: return failure(fromCurrency, toCurrency, rateDate, "Currency $fromCode is not supported")
+        }
+
+        val usdToTarget = if (toCode == USD_CODE) {
+            1.0
+        } else {
+            val entry = findEntry(feed, toCode)
+            val value = entry?.let {
+                when {
+                    ExchangeRatePairHelper.isValidRate(it.rate) -> it.rate
+                    ExchangeRatePairHelper.isValidRate(it.inverseRate) -> 1.0 / it.inverseRate
+                    else -> null
+                }
+            }
+            value ?: return failure(fromCurrency, toCurrency, rateDate, "Currency $toCode is not supported")
+        }
+
+        val combined = fromToUsd * usdToTarget
+        return if (ExchangeRatePairHelper.isValidRate(combined)) {
+            DownloadedRate(
+                fromCurrency = fromCurrency,
+                toCurrency = toCurrency,
+                rateDate = rateDate,
+                rate = combined,
+            )
+        } else {
+            failure(fromCurrency, toCurrency, rateDate, "No rate available for $fromCode/$toCode")
+        }
+    }
+
+    private fun findEntry(
+        feed: Map<String, FloatRatesEntry>,
+        upperCode: String,
+    ): FloatRatesEntry? =
+        feed[upperCode.lowercase()]
+            ?: feed.entries.firstOrNull { (key, entry) ->
+                key.equals(upperCode, ignoreCase = true) ||
+                    entry.code.equals(upperCode, ignoreCase = true)
+            }?.value
+
+    private fun formatError(e: Exception): String = when (e) {
+        is HttpException -> {
+            val body = runCatching { e.response()?.errorBody()?.string()?.trim() }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() && it.length <= 120 && !it.startsWith("<") }
+            body ?: "HTTP ${e.code()}"
+        }
+        else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
+    }
+
+    private companion object {
+        const val USD_CODE = "USD"
+    }
+}
+
 private fun normalizeCode(code: String): String = code.trim().uppercase()
 
 private fun failure(

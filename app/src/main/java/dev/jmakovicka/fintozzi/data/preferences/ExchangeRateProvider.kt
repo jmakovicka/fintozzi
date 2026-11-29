@@ -24,6 +24,15 @@ enum class ExchangeRateProvider(
     FRANKFURTER(
         storageKey = "frankfurter",
         baseUrl = "https://api.frankfurter.dev/",
+    ),
+
+    /**
+     * FloatRates daily USD JSON feed (`https://www.floatrates.com/daily/usd.json`),
+     * ported from Financisto's `FloatRatesDownloader`.
+     */
+    FLOAT_RATES(
+        storageKey = "float_rates",
+        baseUrl = "https://www.floatrates.com/",
     );
 
     companion object {
@@ -37,6 +46,7 @@ enum class ExchangeRateProvider(
                     it.name.equals(normalized, ignoreCase = true)
             } ?: when (normalized.lowercase()) {
                 "freecurrency" -> FREE_CURRENCY
+                "floatrates" -> FLOAT_RATES
                 else -> DEFAULT
             }
         }

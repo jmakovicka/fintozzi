@@ -97,4 +97,5 @@ fun formatPeriodLabel(
 fun ExchangeRateProvider.displayNameRes(): Int = when (this) {
     ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_name
     ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_name
+    ExchangeRateProvider.FLOAT_RATES -> R.string.preferences_provider_float_rates_name
 }

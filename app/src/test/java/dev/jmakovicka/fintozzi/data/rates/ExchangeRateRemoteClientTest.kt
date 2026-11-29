@@ -496,6 +496,119 @@ class ExchangeRateRemoteClientTest {
 
     // endregion
 
+    // region FloatRatesRemoteClient
+
+    @Test
+    fun floatRatesFetchRateComputesUsdAndCrossCurrencyRates() = runBlocking {
+        val feed = mapOf(
+            "eur" to FloatRatesEntry(code = "EUR", rate = 0.91324, inverseRate = 1.09500),
+            "czk" to FloatRatesEntry(code = "CZK", rate = 22.3125, inverseRate = 0.044818),
+        )
+        val api = object : FloatRatesApi {
+            override suspend fun getDailyUsdRates(): Map<String, FloatRatesEntry> = feed
+        }
+        val client = FloatRatesRemoteClient(api)
+
+        val usdToEur = client.fetchRate(usd, eur, date = pastDate, today = today)
+        assertTrue(usdToEur.isSuccess)
+        assertEquals(0.91324, usdToEur.rate!!, 1e-9)
+        assertEquals(today, usdToEur.rateDate)
+
+        val eurToUsd = client.fetchRate(eur, usd, date = today, today = today)
+        assertTrue(eurToUsd.isSuccess)
+        assertEquals(1.09500, eurToUsd.rate!!, 1e-9)
+
+        val eurToCzk = client.fetchRate(eur, czk, date = today, today = today)
+        assertTrue(eurToCzk.isSuccess)
+        assertEquals(1.09500 * 22.3125, eurToCzk.rate!!, 1e-9)
+    }
+
+    @Test
+    fun floatRatesFetchAllRatesUsesSingleRequestAndHandlesUnsupportedCurrencies() = runBlocking {
+        var callCount = 0
+        val feed = mapOf(
+            "eur" to FloatRatesEntry(code = "EUR", rate = 0.9, inverseRate = 1.111111),
+            "czk" to FloatRatesEntry(code = "CZK", rate = 22.5, inverseRate = 0.044444),
+        )
+        val api = object : FloatRatesApi {
+            override suspend fun getDailyUsdRates(): Map<String, FloatRatesEntry> {
+                callCount++
+                return feed
+            }
+        }
+
+        val results = FloatRatesRemoteClient(api).fetchAllRates(listOf(usd, eur, czk, unknown), today)
+        assertEquals(1, callCount)
+        assertEquals(6, results.size)
+
+        // USD -> EUR, USD -> CZK, EUR -> CZK succeed; pairs with XXX fail
+        assertTrue(results[0].isSuccess)
+        assertEquals(0.9, results[0].rate!!, 1e-9)
+        assertTrue(results[1].isSuccess)
+        assertEquals(22.5, results[1].rate!!, 1e-9)
+        assertFalse(results[2].isSuccess)
+        assertEquals("Currency XXX is not supported", results[2].errorMessage)
+        assertTrue(results[3].isSuccess)
+        assertEquals(1.111111 * 22.5, results[3].rate!!, 1e-9)
+        assertFalse(results[4].isSuccess)
+        assertEquals("Currency XXX is not supported", results[4].errorMessage)
+        assertFalse(results[5].isSuccess)
+        assertEquals("Currency XXX is not supported", results[5].errorMessage)
+    }
+
+    @Test
+    fun floatRatesPropagatesCancellationAndFormatsErrors() {
+        val cancelApi = object : FloatRatesApi {
+            override suspend fun getDailyUsdRates(): Map<String, FloatRatesEntry> {
+                throw CancellationException("cancelled")
+            }
+        }
+        assertThrows(CancellationException::class.java) {
+            runBlocking { FloatRatesRemoteClient(cancelApi).fetchRate(usd, eur, today, today) }
+        }
+        assertThrows(CancellationException::class.java) {
+            runBlocking { FloatRatesRemoteClient(cancelApi).fetchAllRates(listOf(usd, eur), today) }
+        }
+
+        val ioApi = object : FloatRatesApi {
+            override suspend fun getDailyUsdRates(): Map<String, FloatRatesEntry> {
+                throw IOException("network unreachable")
+            }
+        }
+        val ioResult = runBlocking { FloatRatesRemoteClient(ioApi).fetchRate(usd, eur, today, today) }
+        assertFalse(ioResult.isSuccess)
+        assertEquals("network unreachable", ioResult.errorMessage)
+    }
+
+    @Test
+    fun floatRatesResponseDeserializesLiveApiPayload() {
+        val json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
+        val payload = """
+            {
+              "eur": {
+                "code": "EUR",
+                "alphaCode": "EUR",
+                "numericCode": "978",
+                "name": "Euro",
+                "rate": 0.91324,
+                "date": "Sun, 9 Aug 2026 11:55:01 GMT",
+                "inverseRate": 1.095
+              }
+            }
+        """.trimIndent()
+        val parsed = json.decodeFromString<Map<String, FloatRatesEntry>>(payload)
+        assertEquals(1, parsed.size)
+        val entry = parsed["eur"]!!
+        assertEquals("EUR", entry.code)
+        assertEquals(0.91324, entry.rate, 0.0)
+        assertEquals(1.095, entry.inverseRate, 0.0)
+    }
+
+    // endregion
+
     private fun httpException(code: Int, body: String): HttpException =
         HttpException(Response.error<Any>(code, body.toResponseBody("text/plain".toMediaType())))
 }

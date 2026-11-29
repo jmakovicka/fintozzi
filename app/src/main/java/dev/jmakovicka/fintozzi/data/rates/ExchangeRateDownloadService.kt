@@ -23,11 +23,13 @@ class ExchangeRateDownloadService @Inject constructor(
     private val exchangeRateRepository: ExchangeRateRepository,
     private val freeCurrencyClient: FreeCurrencyRemoteClient,
     private val frankfurterClient: FrankfurterRemoteClient,
+    private val floatRatesClient: FloatRatesRemoteClient,
 ) {
     private fun clientFor(provider: ExchangeRateProvider): ExchangeRateRemoteClient =
         when (provider) {
             ExchangeRateProvider.FREE_CURRENCY -> freeCurrencyClient
             ExchangeRateProvider.FRANKFURTER -> frankfurterClient
+            ExchangeRateProvider.FLOAT_RATES -> floatRatesClient
         }
 
     /**

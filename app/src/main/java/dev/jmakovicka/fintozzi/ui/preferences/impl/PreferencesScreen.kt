@@ -86,6 +86,7 @@ import java.time.format.FormatStyle
 private fun ExchangeRateProvider.descriptionRes(): Int = when (this) {
     ExchangeRateProvider.FREE_CURRENCY -> R.string.preferences_provider_free_currency_description
     ExchangeRateProvider.FRANKFURTER -> R.string.preferences_provider_frankfurter_description
+    ExchangeRateProvider.FLOAT_RATES -> R.string.preferences_provider_float_rates_description
 }
 
 @Composable

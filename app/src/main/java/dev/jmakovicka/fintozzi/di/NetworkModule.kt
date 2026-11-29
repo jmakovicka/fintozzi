@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
+import dev.jmakovicka.fintozzi.data.rates.FloatRatesApi
 import dev.jmakovicka.fintozzi.data.rates.FrankfurterApi
 import dev.jmakovicka.fintozzi.data.rates.FreeCurrencyApi
 import kotlinx.serialization.json.Json
@@ -63,4 +64,16 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
         .build()
         .create(FrankfurterApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideFloatRatesApi(
+        okHttpClient: OkHttpClient,
+        @Named("networkJson") json: Json,
+    ): FloatRatesApi = Retrofit.Builder()
+        .baseUrl(ExchangeRateProvider.FLOAT_RATES.baseUrl)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
+        .build()
+        .create(FloatRatesApi::class.java)
 }
