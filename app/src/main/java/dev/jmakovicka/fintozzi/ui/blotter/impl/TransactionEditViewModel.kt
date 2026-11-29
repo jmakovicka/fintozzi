@@ -1250,33 +1250,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onCategorySelected(categoryId: CategoryId?) {
-        _uiState.update { state ->
-            val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
-            val nextIsExpense = if (
-                !state.isUpdateBalanceMode &&
-                state.mode == TransactionEditorMode.TRANSACTION &&
-                selectedCategory != null
-            ) {
-                selectedCategory.type == CategoryType.EXPENSE
-            } else {
-                state.isExpense
-            }
-            val updatedAttrs = initializeAttributeValues(
-                categoryId = categoryId,
-                existingValues = state.attributeValues,
-                categories = state.categories,
-                categoryAttributes = state.categoryAttributes,
-                attributes = state.attributes,
-            )
-            state.copy(
-                categoryId = categoryId,
-                isSplitMode = false,
-                isExpense = nextIsExpense,
-                attributeValues = updatedAttrs,
-                splitsEmptyError = false,
-                unsplitAmountError = false,
-            )
-        }
+        _uiState.update { state -> applyCategorySelection(state, categoryId) }
     }
 
     fun onSplitModeSelected() {
@@ -1625,29 +1599,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onSplitCategorySelected(categoryId: CategoryId?) {
-        _uiState.update { state ->
-            val editor = state.splitEditor ?: return@update state
-            val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
-            val nextIsExpense = if (!editor.isTransfer && selectedCategory != null) {
-                selectedCategory.type == CategoryType.EXPENSE
-            } else {
-                editor.isExpense
-            }
-            val nextAttrs = initializeAttributeValues(
-                categoryId = categoryId,
-                existingValues = editor.attributeValues,
-                categories = state.categories,
-                categoryAttributes = state.categoryAttributes,
-                attributes = state.attributes,
-            )
-            state.copy(
-                splitEditor = editor.copy(
-                    categoryId = categoryId,
-                    isExpense = nextIsExpense,
-                    attributeValues = nextAttrs,
-                ),
-            )
-        }
+        _uiState.update { state -> applySplitCategorySelection(state, categoryId) }
     }
 
     fun onSplitToAccountSelected(accountId: AccountId) {
@@ -2272,5 +2224,69 @@ internal fun applyFromAccountSelection(
         fromAccountError = false,
         sameAccountError = false,
         secondaryAmountError = false,
+    )
+}
+
+internal fun applyCategorySelection(
+    state: TransactionEditUiState,
+    categoryId: CategoryId?,
+): TransactionEditUiState {
+    val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
+    val hasEnteredAmount =
+        (MoneyFormatter.parseAmountToMinorUnits(state.primaryAmountText) ?: 0L) != 0L ||
+            (MoneyFormatter.parseAmountToMinorUnits(state.secondaryAmountText) ?: 0L) != 0L
+    val nextIsExpense = if (
+        !state.isUpdateBalanceMode &&
+        state.mode == TransactionEditorMode.TRANSACTION &&
+        selectedCategory != null &&
+        !hasEnteredAmount
+    ) {
+        selectedCategory.type == CategoryType.EXPENSE
+    } else {
+        state.isExpense
+    }
+    val updatedAttrs = initializeAttributeValues(
+        categoryId = categoryId,
+        existingValues = state.attributeValues,
+        categories = state.categories,
+        categoryAttributes = state.categoryAttributes,
+        attributes = state.attributes,
+    )
+    return state.copy(
+        categoryId = categoryId,
+        isSplitMode = false,
+        isExpense = nextIsExpense,
+        attributeValues = updatedAttrs,
+        splitsEmptyError = false,
+        unsplitAmountError = false,
+    )
+}
+
+internal fun applySplitCategorySelection(
+    state: TransactionEditUiState,
+    categoryId: CategoryId?,
+): TransactionEditUiState {
+    val editor = state.splitEditor ?: return state
+    val selectedCategory = categoryId?.let { id -> state.categories.firstOrNull { it.id == id } }
+    val hasEnteredAmount =
+        (MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText) ?: 0L) != 0L
+    val nextIsExpense = if (!editor.isTransfer && selectedCategory != null && !hasEnteredAmount) {
+        selectedCategory.type == CategoryType.EXPENSE
+    } else {
+        editor.isExpense
+    }
+    val nextAttrs = initializeAttributeValues(
+        categoryId = categoryId,
+        existingValues = editor.attributeValues,
+        categories = state.categories,
+        categoryAttributes = state.categoryAttributes,
+        attributes = state.attributes,
+    )
+    return state.copy(
+        splitEditor = editor.copy(
+            categoryId = categoryId,
+            isExpense = nextIsExpense,
+            attributeValues = nextAttrs,
+        ),
     )
 }

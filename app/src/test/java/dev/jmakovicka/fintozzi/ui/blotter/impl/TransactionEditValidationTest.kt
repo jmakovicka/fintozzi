@@ -423,4 +423,83 @@ class TransactionEditValidationTest {
         assertEquals("54.25", sameCurrencyAccount.secondaryAmountText)
         assertEquals("1.085", sameCurrencyAccount.rateText)
     }
+
+    @Test
+    fun `selecting category only changes expense sign when no non-zero amount is entered`() {
+        // Blank or zero amount -> category type controls sign
+        val emptyIncome = applyCategorySelection(
+            baseState().copy(primaryAmountText = "", isExpense = true),
+            salary.id,
+        )
+        assertFalse(emptyIncome.isExpense)
+
+        val zeroExpense = applyCategorySelection(
+            baseState().copy(primaryAmountText = "0.00", isExpense = false),
+            groceries.id,
+        )
+        assertTrue(zeroExpense.isExpense)
+
+        // Non-zero refund entered as income -> picking an expense category preserves positive sign
+        val refundWithExpenseCategory = applyCategorySelection(
+            baseState().copy(primaryAmountText = "25.00", isExpense = false),
+            groceries.id,
+        )
+        assertFalse(refundWithExpenseCategory.isExpense)
+        assertEquals(groceries.id.value, refundWithExpenseCategory.categoryId?.value)
+
+        // Non-zero expense -> picking an income category preserves negative sign
+        val expenseWithIncomeCategory = applyCategorySelection(
+            baseState().copy(primaryAmountText = "25.00", isExpense = true),
+            salary.id,
+        )
+        assertTrue(expenseWithIncomeCategory.isExpense)
+        assertEquals(salary.id.value, expenseWithIncomeCategory.categoryId?.value)
+
+        // Multi-currency with only secondary amount entered still preserves sign
+        val secondaryOnly = applyCategorySelection(
+            baseState().copy(
+                originalCurrencyId = eur.id,
+                primaryAmountText = "",
+                secondaryAmountText = "10.00",
+                isExpense = false,
+            ),
+            groceries.id,
+        )
+        assertFalse(secondaryOnly.isExpense)
+    }
+
+    @Test
+    fun `selecting split category only changes expense sign when split amount is empty or zero`() {
+        val emptySplitState = baseState().copy(
+            splitEditor = SplitEditorDialogState(
+                localId = 1L,
+                fromAmountText = "",
+                isExpense = true,
+            ),
+        )
+        val switchedToIncome = applySplitCategorySelection(emptySplitState, salary.id)
+        assertFalse(switchedToIncome.splitEditor!!.isExpense)
+
+        val zeroSplitState = baseState().copy(
+            splitEditor = SplitEditorDialogState(
+                localId = 1L,
+                fromAmountText = "0",
+                isExpense = false,
+            ),
+        )
+        val switchedToExpense = applySplitCategorySelection(zeroSplitState, groceries.id)
+        assertTrue(switchedToExpense.splitEditor!!.isExpense)
+
+        // Split refund with amount already entered keeps positive sign when choosing an expense category
+        val enteredSplitRefund = baseState().copy(
+            splitEditor = SplitEditorDialogState(
+                localId = 1L,
+                fromAmountText = "15.50",
+                isExpense = false,
+            ),
+        )
+        val preservedRefund = applySplitCategorySelection(enteredSplitRefund, groceries.id)
+        assertFalse(preservedRefund.splitEditor!!.isExpense)
+        assertEquals(groceries.id.value, preservedRefund.splitEditor.categoryId?.value)
+    }
 }
