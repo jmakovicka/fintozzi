@@ -4,6 +4,7 @@ import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
@@ -82,6 +83,7 @@ class TransactionRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val transactionAttributeDao: TransactionAttributeDao,
     private val exchangeRateDao: CurrencyExchangeRateDao,
+    private val currencyDao: CurrencyDao,
     private val accountDao: AccountDao,
     private val runningBalanceDao: RunningBalanceDao,
 ) {
@@ -125,12 +127,24 @@ class TransactionRepository @Inject constructor(
         toCurrencyId: CurrencyId,
     ): Double? {
         if (fromCurrencyId == toCurrencyId) return 1.0
+        findDirectOrInverseLatestExchangeRate(fromCurrencyId, toCurrencyId)?.let { return it }
+        val homeCurrencyId = currencyDao.getDefaultCurrencyId() ?: return null
+        if (homeCurrencyId == fromCurrencyId || homeCurrencyId == toCurrencyId) return null
+        val toHome = findDirectOrInverseLatestExchangeRate(fromCurrencyId, homeCurrencyId) ?: return null
+        val fromHome = findDirectOrInverseLatestExchangeRate(homeCurrencyId, toCurrencyId) ?: return null
+        return (toHome * fromHome).takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    private suspend fun findDirectOrInverseLatestExchangeRate(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+    ): Double? {
         val record = exchangeRateDao.findLatestRateBetween(fromCurrencyId, toCurrencyId) ?: return null
         if (!record.rate.isFinite() || record.rate <= 0.0) return null
         return if (record.fromCurrencyId == fromCurrencyId && record.toCurrencyId == toCurrencyId) {
             record.rate
         } else {
-            1.0 / record.rate
+            (1.0 / record.rate).takeIf { it.isFinite() && it > 0.0 }
         }
     }
 

@@ -51,6 +51,22 @@ object TotalsCalculatorUtils {
         latestRates: Map<Pair<CurrencyId, CurrencyId>, CurrencyExchangeRate>,
         from: CurrencyId,
         to: CurrencyId,
+        viaCurrencyId: CurrencyId? = null,
+    ): Double? {
+        if (from == to) return 1.0
+        findDirectOrInverseLatestRate(latestRates, from, to)?.let { return it }
+        if (viaCurrencyId != null && viaCurrencyId != from && viaCurrencyId != to) {
+            val toVia = findDirectOrInverseLatestRate(latestRates, from, viaCurrencyId) ?: return null
+            val fromVia = findDirectOrInverseLatestRate(latestRates, viaCurrencyId, to) ?: return null
+            return (toVia * fromVia).takeIf { it.isFinite() && it > 0.0 }
+        }
+        return null
+    }
+
+    private fun findDirectOrInverseLatestRate(
+        latestRates: Map<Pair<CurrencyId, CurrencyId>, CurrencyExchangeRate>,
+        from: CurrencyId,
+        to: CurrencyId,
     ): Double? {
         val direct = latestRates[from to to]
         val inverse = latestRates[to to from]

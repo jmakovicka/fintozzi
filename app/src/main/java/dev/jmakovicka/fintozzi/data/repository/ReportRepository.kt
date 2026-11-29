@@ -242,8 +242,10 @@ class ReportRepository @Inject constructor(
                 groupRows.maxOf { it.datetime }.toLocalDateTime(TimeZone.UTC).date
             }
 
+        val homeCurrencyId = blotterDao.getHomeCurrency()?.id
         return HistoricalRateTable.loadForPairs(
             maxDateByPair = maxDateByPair,
+            viaCurrencyId = homeCurrencyId,
             fetchRatesUpTo = blotterDao::getCurrencyExchangeRatesUpTo,
         )
     }
