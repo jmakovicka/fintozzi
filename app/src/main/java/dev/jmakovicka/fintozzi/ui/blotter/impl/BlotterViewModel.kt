@@ -103,6 +103,9 @@ internal data class BlotterListItemUiModel(
     val amountTone: BlotterAmountTone,
     val formattedBalance: String?,
     val tags: List<TagBadgeUiModel> = emptyList(),
+    val categoryTitle: String? = null,
+    val payeeTitle: String? = null,
+    val note: String? = null,
 )
 
 internal sealed interface AttributeDisplayValue {
@@ -897,6 +900,9 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
             MoneyFormatter.formatAmount(balance, fromCurrency, addPlus = false, locale = locale)
         },
         tags = resolvedTags,
+        categoryTitle = if (tx.isSplitParent) null else resolvedCategoryTitle?.trim()?.takeIf(String::isNotEmpty),
+        payeeTitle = payeeTitle?.trim()?.takeIf(String::isNotEmpty),
+        note = tx.note?.trim()?.takeIf(String::isNotEmpty),
     )
 }
 

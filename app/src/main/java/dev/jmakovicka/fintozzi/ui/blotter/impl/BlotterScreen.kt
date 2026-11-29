@@ -89,11 +89,15 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1269,6 +1273,79 @@ private fun BlotterFloatingActions(
     }
 }
 
+internal fun buildBlotterRowTitle(
+    item: BlotterListItemUiModel,
+    categoryColor: Color,
+    payeeColor: Color,
+    noteColor: Color,
+    splitFallback: String,
+    noCategoryFallback: String,
+): AnnotatedString = buildAnnotatedString {
+    when (item.kind) {
+        TransactionEntryKind.TRANSFER -> {
+            val text = item.title.ifEmpty { noCategoryFallback }
+            val color = if (item.title.isNotEmpty()) categoryColor else noteColor
+            withStyle(SpanStyle(color = color)) {
+                append(text)
+            }
+        }
+        TransactionEntryKind.SPLIT -> {
+            val payee = item.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
+            val note = item.note?.trim()?.takeIf(String::isNotEmpty)
+            when {
+                payee != null -> {
+                    withStyle(SpanStyle(color = categoryColor)) { append("[") }
+                    withStyle(SpanStyle(color = payeeColor)) { append(payee) }
+                    withStyle(SpanStyle(color = categoryColor)) { append("...]") }
+                    if (note != null) {
+                        append(" ")
+                        withStyle(SpanStyle(color = noteColor)) { append(note) }
+                    }
+                }
+                note != null -> {
+                    withStyle(SpanStyle(color = categoryColor)) { append("[...]") }
+                    append(" ")
+                    withStyle(SpanStyle(color = noteColor)) { append(note) }
+                }
+                item.title.isNotEmpty() -> {
+                    withStyle(SpanStyle(color = categoryColor)) { append(item.title) }
+                }
+                else -> {
+                    withStyle(SpanStyle(color = categoryColor)) { append(splitFallback) }
+                }
+            }
+        }
+        TransactionEntryKind.INCOME,
+        TransactionEntryKind.EXPENSE,
+        TransactionEntryKind.NEUTRAL,
+        -> {
+            val category = item.categoryTitle?.trim()?.takeIf(String::isNotEmpty)
+            val payee = item.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
+            val note = item.note?.trim()?.takeIf(String::isNotEmpty)
+            if (category == null && payee == null && note == null) {
+                val text = item.title.ifEmpty { noCategoryFallback }
+                val color = if (item.title.isNotEmpty()) categoryColor else noteColor
+                withStyle(SpanStyle(color = color)) { append(text) }
+            } else {
+                var hasPrevious = false
+                if (category != null) {
+                    withStyle(SpanStyle(color = categoryColor)) { append(category) }
+                    hasPrevious = true
+                }
+                if (payee != null) {
+                    if (hasPrevious) append(" ")
+                    withStyle(SpanStyle(color = payeeColor)) { append(payee) }
+                    hasPrevious = true
+                }
+                if (note != null) {
+                    if (hasPrevious) append(" ")
+                    withStyle(SpanStyle(color = noteColor)) { append(note) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun BlotterListRow(
     item: BlotterListItemUiModel,
@@ -1280,16 +1357,20 @@ private fun BlotterListRow(
     isSelected: Boolean = false,
 ) {
     val overline = item.accountTitle ?: stringResource(R.string.blotter_transfer)
-    val hasExplicitTitle = item.title.isNotEmpty()
-    val displayTitle = when {
-        hasExplicitTitle -> item.title
-        item.kind == TransactionEntryKind.SPLIT -> stringResource(R.string.blotter_split_transaction)
-        else -> stringResource(R.string.blotter_no_category)
-    }
-    val titleColor = if (hasExplicitTitle || item.kind == TransactionEntryKind.SPLIT) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+    val categoryColor = MaterialTheme.colorScheme.onSurface
+    val payeeColor = LocalFintozziColors.current.payeeText
+    val noteColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val splitFallback = stringResource(R.string.blotter_split_transaction)
+    val noCategoryFallback = stringResource(R.string.blotter_no_category)
+    val displayTitle = remember(item, categoryColor, payeeColor, noteColor, splitFallback, noCategoryFallback) {
+        buildBlotterRowTitle(
+            item = item,
+            categoryColor = categoryColor,
+            payeeColor = payeeColor,
+            noteColor = noteColor,
+            splitFallback = splitFallback,
+            noCategoryFallback = noCategoryFallback,
+        )
     }
     val dateColor = if (isFuture) {
         LocalFintozziColors.current.futureDate
@@ -1356,7 +1437,7 @@ private fun BlotterListRow(
             Text(
                 text = displayTitle,
                 style = MaterialTheme.typography.titleSmall.increaseFontSize(),
-                color = titleColor,
+                color = categoryColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1612,6 +1693,9 @@ internal val previewBlotterItems = listOf(
         formattedAmount = "-1,200.00 €",
         amountTone = BlotterAmountTone.NEGATIVE,
         formattedBalance = "3,620.00 €",
+        categoryTitle = "Rent",
+        payeeTitle = "Landlord Co",
+        note = "December rent",
     ),
     BlotterListItemUiModel(
         id = TransactionId(2),
@@ -1623,6 +1707,9 @@ internal val previewBlotterItems = listOf(
         formattedAmount = "-48.90 €",
         amountTone = BlotterAmountTone.NEGATIVE,
         formattedBalance = "245.50 €",
+        categoryTitle = "Groceries",
+        payeeTitle = "Fresh Market",
+        note = "Weekly basket",
     ),
     BlotterListItemUiModel(
         id = TransactionId(3),
@@ -1645,6 +1732,8 @@ internal val previewBlotterItems = listOf(
         formattedAmount = "-126.40 €",
         amountTone = BlotterAmountTone.NEGATIVE,
         formattedBalance = "5,170.00 €",
+        payeeTitle = "Superstore",
+        note = "Household & garden",
     ),
     BlotterListItemUiModel(
         id = TransactionId(5),
@@ -1656,6 +1745,8 @@ internal val previewBlotterItems = listOf(
         formattedAmount = "+3,400.00 €",
         amountTone = BlotterAmountTone.POSITIVE,
         formattedBalance = "5,296.40 €",
+        categoryTitle = "Salary",
+        payeeTitle = "Acme Corp",
     ),
     BlotterListItemUiModel(
         id = TransactionId(6),
@@ -1667,6 +1758,8 @@ internal val previewBlotterItems = listOf(
         formattedAmount = "-$18.50 (-17.10 €)",
         amountTone = BlotterAmountTone.NEGATIVE,
         formattedBalance = "-700.00 €",
+        categoryTitle = "Dining",
+        payeeTitle = "Airport Cafe",
     ),
 )
 

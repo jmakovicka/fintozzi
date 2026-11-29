@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import androidx.compose.ui.graphics.Color
 import androidx.paging.PagingSource
 import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
@@ -179,6 +180,9 @@ class BlotterPagingSourceTest {
         val expenseUi = expenseEntry.toBlotterListItemUiModel(currencies, Locale.US)
         assertEquals("Wallet", expenseUi.accountTitle)
         assertEquals("Food (Bistro: Lunch)", expenseUi.title)
+        assertEquals("Food", expenseUi.categoryTitle)
+        assertEquals("Bistro", expenseUi.payeeTitle)
+        assertEquals("Lunch", expenseUi.note)
         assertEquals(TransactionEntryKind.EXPENSE, expenseUi.kind)
         assertEquals("-42.50 €", expenseUi.formattedAmount)
         assertEquals(BlotterAmountTone.NEGATIVE, expenseUi.amountTone)
@@ -196,6 +200,9 @@ class BlotterPagingSourceTest {
         val splitUi = splitEntry.toBlotterListItemUiModel(currencies, Locale.US)
         assertEquals(TransactionEntryKind.SPLIT, splitUi.kind)
         assertEquals("[Supermarket...] Monthly run", splitUi.title)
+        assertNull(splitUi.categoryTitle)
+        assertEquals("Supermarket", splitUi.payeeTitle)
+        assertEquals("Monthly run", splitUi.note)
 
         val transferEntry = BlotterEntry(
             transaction = Transaction(
@@ -484,5 +491,100 @@ class BlotterPagingSourceTest {
         )
         assertEquals("Living › Travel", detailsUi.headerTitle)
         assertEquals("Fun › Travel", detailsUi.splits.single().label)
+    }
+
+    @Test
+    fun `buildBlotterRowTitle styles category, payee, note, split, and transfer without separators`() {
+        val categoryColor = Color(0xFF111111)
+        val payeeColor = Color(0xFF006399)
+        val noteColor = Color(0xFF666666)
+        val timestamp = Instant.fromEpochMilliseconds(1_763_683_200_000L)
+
+        fun item(
+            kind: TransactionEntryKind = TransactionEntryKind.EXPENSE,
+            title: String = "",
+            category: String? = null,
+            payee: String? = null,
+            note: String? = null,
+        ) = BlotterListItemUiModel(
+            id = TransactionId(1),
+            accountTitle = "Wallet",
+            title = title,
+            kind = kind,
+            status = TransactionStatus.CLEARED,
+            datetime = timestamp,
+            formattedAmount = "-10.00 €",
+            amountTone = BlotterAmountTone.NEGATIVE,
+            formattedBalance = null,
+            categoryTitle = category,
+            payeeTitle = payee,
+            note = note,
+        )
+
+        fun render(item: BlotterListItemUiModel) = buildBlotterRowTitle(
+            item = item,
+            categoryColor = categoryColor,
+            payeeColor = payeeColor,
+            noteColor = noteColor,
+            splitFallback = "Split transaction",
+            noCategoryFallback = "No category",
+        )
+
+        fun spanColors(annotated: androidx.compose.ui.text.AnnotatedString): List<Pair<String, Color>> =
+            annotated.spanStyles.map { range ->
+                annotated.text.substring(range.start, range.end) to range.item.color
+            }
+
+        val fullRegular = render(item(category = "Food", payee = "Bistro", note = "Lunch"))
+        assertEquals("Food Bistro Lunch", fullRegular.text)
+        assertEquals(
+            listOf("Food" to categoryColor, "Bistro" to payeeColor, "Lunch" to noteColor),
+            spanColors(fullRegular),
+        )
+
+        val categoryAndNote = render(item(category = "Food", note = "Lunch"))
+        assertEquals("Food Lunch", categoryAndNote.text)
+        assertEquals(
+            listOf("Food" to categoryColor, "Lunch" to noteColor),
+            spanColors(categoryAndNote),
+        )
+
+        val payeeAndNote = render(item(payee = "Bistro", note = "Lunch"))
+        assertEquals("Bistro Lunch", payeeAndNote.text)
+        assertEquals(
+            listOf("Bistro" to payeeColor, "Lunch" to noteColor),
+            spanColors(payeeAndNote),
+        )
+
+        val emptyRegular = render(item())
+        assertEquals("No category", emptyRegular.text)
+        assertEquals(listOf("No category" to noteColor), spanColors(emptyRegular))
+
+        val fullSplit = render(item(kind = TransactionEntryKind.SPLIT, payee = "Superstore", note = "Household"))
+        assertEquals("[Superstore...] Household", fullSplit.text)
+        assertEquals(
+            listOf(
+                "[" to categoryColor,
+                "Superstore" to payeeColor,
+                "...]" to categoryColor,
+                "Household" to noteColor,
+            ),
+            spanColors(fullSplit),
+        )
+
+        val noteOnlySplit = render(item(kind = TransactionEntryKind.SPLIT, note = "Household"))
+        assertEquals("[...] Household", noteOnlySplit.text)
+        assertEquals(
+            listOf("[...]" to categoryColor, "Household" to noteColor),
+            spanColors(noteOnlySplit),
+        )
+
+        val emptySplit = render(item(kind = TransactionEntryKind.SPLIT))
+        assertEquals("Split transaction", emptySplit.text)
+        assertEquals(listOf("Split transaction" to categoryColor), spanColors(emptySplit))
+
+        val transfer = render(item(kind = TransactionEntryKind.TRANSFER, title = "Checking » Savings"))
+        assertEquals("Checking » Savings", transfer.text)
+        assertEquals(listOf("Checking » Savings" to categoryColor), spanColors(transfer))
     }
 }
