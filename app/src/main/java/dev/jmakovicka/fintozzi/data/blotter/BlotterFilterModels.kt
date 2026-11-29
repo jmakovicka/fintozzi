@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -25,12 +26,15 @@ enum class PeriodPreset {
     THIS_WEEK,
     THIS_MONTH,
     THIS_YEAR,
+    THIS_FISCAL_YEAR,
     LAST_WEEK,
     LAST_MONTH,
     LAST_YEAR,
+    LAST_FISCAL_YEAR,
     THIS_AND_LAST_WEEK,
     THIS_AND_LAST_MONTH,
     THIS_AND_LAST_YEAR,
+    THIS_AND_LAST_FISCAL_YEAR,
     CUSTOM,
 }
 
@@ -49,11 +53,16 @@ sealed interface BlotterPeriod {
     fun toDateRange(
         today: LocalDate,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): LocalDateRange = when (this) {
         is Custom -> {
             if (startDate <= endDate) startDate..endDate else endDate..startDate
         }
-        is Preset -> preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
+        is Preset -> preset.resolveDateRange(
+            today = today,
+            firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
+        )
     }
 }
 
@@ -76,6 +85,7 @@ fun LocalDateRange?.toNullableInstantBounds(
 fun PeriodPreset.resolveDateRange(
     today: LocalDate,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
 ): LocalDateRange = when (this) {
     PeriodPreset.TODAY -> today..today
     PeriodPreset.YESTERDAY -> {
@@ -94,6 +104,7 @@ fun PeriodPreset.resolveDateRange(
     PeriodPreset.THIS_YEAR -> {
         LocalDate(today.year, 1, 1)..LocalDate(today.year, 12, 31)
     }
+    PeriodPreset.THIS_FISCAL_YEAR -> fiscalYearStart.thisFiscalYearRange(today)
     PeriodPreset.LAST_WEEK -> {
         val lastWeekStart = today.startOfWeek(firstDayOfWeek).minus(7, DateTimeUnit.DAY)
         lastWeekStart..lastWeekStart.plus(6, DateTimeUnit.DAY)
@@ -107,6 +118,7 @@ fun PeriodPreset.resolveDateRange(
         val lastYear = today.year - 1
         LocalDate(lastYear, 1, 1)..LocalDate(lastYear, 12, 31)
     }
+    PeriodPreset.LAST_FISCAL_YEAR -> fiscalYearStart.lastFiscalYearRange(today)
     PeriodPreset.THIS_AND_LAST_WEEK -> {
         val weekStart = today.startOfWeek(firstDayOfWeek)
         val start = weekStart.minus(7, DateTimeUnit.DAY)
@@ -123,6 +135,7 @@ fun PeriodPreset.resolveDateRange(
     PeriodPreset.THIS_AND_LAST_YEAR -> {
         LocalDate(today.year - 1, 1, 1)..LocalDate(today.year, 12, 31)
     }
+    PeriodPreset.THIS_AND_LAST_FISCAL_YEAR -> fiscalYearStart.thisAndLastFiscalYearRange(today)
     PeriodPreset.CUSTOM -> today..today
 }
 

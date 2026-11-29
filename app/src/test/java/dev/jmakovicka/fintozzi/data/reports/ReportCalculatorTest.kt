@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.reports
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
@@ -93,6 +94,9 @@ class ReportCalculatorTest {
                 PeriodPreset.THIS_YEAR,
                 PeriodPreset.LAST_YEAR,
                 PeriodPreset.THIS_AND_LAST_YEAR,
+                PeriodPreset.THIS_FISCAL_YEAR,
+                PeriodPreset.LAST_FISCAL_YEAR,
+                PeriodPreset.THIS_AND_LAST_FISCAL_YEAR,
             ),
             report.items.map { it.periodPreset },
         )
@@ -117,6 +121,42 @@ class ReportCalculatorTest {
         assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.income)
         assertEquals(Amount(-15_000L), byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.expense)
         assertEquals(6, byPreset[PeriodPreset.THIS_AND_LAST_YEAR]?.transactionCount)
+        // Default fiscal year starts April 1:
+        // THIS_FISCAL_YEAR = 2026-04-01..2027-03-31 (Apr 15, Apr 14, Apr 8)
+        // LAST_FISCAL_YEAR = 2025-04-01..2026-03-31 (Mar 20, Feb 10, Aug 5)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_FISCAL_YEAR]?.income)
+        assertEquals(Amount(-3_500L), byPreset[PeriodPreset.THIS_FISCAL_YEAR]?.expense)
+        assertEquals(3, byPreset[PeriodPreset.THIS_FISCAL_YEAR]?.transactionCount)
+        assertEquals(Amount(-11_500L), byPreset[PeriodPreset.LAST_FISCAL_YEAR]?.expense)
+        assertEquals(3, byPreset[PeriodPreset.LAST_FISCAL_YEAR]?.transactionCount)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_AND_LAST_FISCAL_YEAR]?.income)
+        assertEquals(Amount(-15_000L), byPreset[PeriodPreset.THIS_AND_LAST_FISCAL_YEAR]?.expense)
+        assertEquals(6, byPreset[PeriodPreset.THIS_AND_LAST_FISCAL_YEAR]?.transactionCount)
+    }
+
+    @Test
+    fun `buildPeriodReport respects custom fiscal year start`() {
+        // Fiscal year starting October 1, today = 2026-04-15:
+        // THIS_FISCAL_YEAR = 2025-10-01..2026-09-30
+        // LAST_FISCAL_YEAR = 2024-10-01..2025-09-30
+        val today = LocalDate(2026, 4, 15)
+        val transactions = listOf(
+            tx(LocalDate(2025, 11, 10), -1_500L), // In FY 2025-2026 (Oct start)
+            tx(LocalDate(2025, 8, 5), -2_500L),   // In FY 2024-2025 (Oct start)
+        )
+
+        val report = ReportCalculator.buildPeriodReport(
+            transactions = transactions,
+            mode = ReportIncomeExpenseMode.BOTH,
+            currency = eur,
+            today = today,
+            timeZone = utc,
+            fiscalYearStart = FiscalYearStart(month = 10, day = 1),
+        ).items.associateBy { it.periodPreset }
+
+        assertEquals(Amount(-1_500L), report[PeriodPreset.THIS_FISCAL_YEAR]?.expense)
+        assertEquals(Amount(-2_500L), report[PeriodPreset.LAST_FISCAL_YEAR]?.expense)
+        assertEquals(Amount(-4_000L), report[PeriodPreset.THIS_AND_LAST_FISCAL_YEAR]?.expense)
     }
 
     @Test
@@ -187,6 +227,8 @@ class ReportCalculatorTest {
                 PeriodPreset.THIS_AND_LAST_MONTH,
                 PeriodPreset.THIS_YEAR,
                 PeriodPreset.THIS_AND_LAST_YEAR,
+                PeriodPreset.THIS_FISCAL_YEAR,
+                PeriodPreset.THIS_AND_LAST_FISCAL_YEAR,
             ),
             incomeReport.items.map { it.periodPreset },
         )

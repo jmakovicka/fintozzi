@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.budget
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
@@ -71,9 +72,14 @@ object BudgetCalculator {
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): List<BudgetWithRelations> {
         if (period == null) return budgets
-        val dateRange = period.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
+        val dateRange = period.toDateRange(
+            today = today,
+            firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
+        )
         val rangeStart = dateRange.start.atStartOfDayIn(timeZone)
         val rangeEnd = BudgetRecurrence.endOfDayInstant(dateRange.endInclusive, timeZone)
 
@@ -282,6 +288,7 @@ object BudgetCalculator {
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): List<BudgetComputedItem> {
         val filtered = filterBudgetsByPeriod(
             budgets = budgets,
@@ -289,6 +296,7 @@ object BudgetCalculator {
             today = today,
             timeZone = timeZone,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
         if (filtered.isEmpty()) return emptyList()
 

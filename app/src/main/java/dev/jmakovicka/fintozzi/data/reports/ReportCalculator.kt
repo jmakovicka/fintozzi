@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.reports
 
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.blotter.resolveDateRange
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -40,6 +41,9 @@ object ReportCalculator {
         PeriodPreset.THIS_YEAR,
         PeriodPreset.LAST_YEAR,
         PeriodPreset.THIS_AND_LAST_YEAR,
+        PeriodPreset.THIS_FISCAL_YEAR,
+        PeriodPreset.LAST_FISCAL_YEAR,
+        PeriodPreset.THIS_AND_LAST_FISCAL_YEAR,
     )
 
     private class BucketAccumulator(
@@ -109,9 +113,14 @@ object ReportCalculator {
         today: LocalDate,
         timeZone: TimeZone,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): BarReportData {
         val periodWindows = REPORT_PERIOD_PRESETS.map { preset ->
-            val range = preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
+            val range = preset.resolveDateRange(
+                today = today,
+                firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
+            )
             val start = range.start.atStartOfDayIn(timeZone)
             val endExclusive = range.endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
             Triple(preset, start, endExclusive)

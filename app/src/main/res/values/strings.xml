@@ -251,12 +251,15 @@
     <string name="blotter_filter_period_this_week">This week</string>
     <string name="blotter_filter_period_this_month">This month</string>
     <string name="blotter_filter_period_this_year">This year</string>
+    <string name="blotter_filter_period_this_fiscal_year">This fiscal year</string>
     <string name="blotter_filter_period_last_week">Last week</string>
     <string name="blotter_filter_period_last_month">Last month</string>
     <string name="blotter_filter_period_last_year">Last year</string>
+    <string name="blotter_filter_period_last_fiscal_year">Last fiscal year</string>
     <string name="blotter_filter_period_this_and_last_week">This and last week</string>
     <string name="blotter_filter_period_this_and_last_month">This and last month</string>
     <string name="blotter_filter_period_this_and_last_year">This and last year</string>
+    <string name="blotter_filter_period_this_and_last_fiscal_year">This and last fiscal year</string>
     <string name="blotter_filter_period_custom">Custom range</string>
     <string name="blotter_filter_period_from">From</string>
     <string name="blotter_filter_period_to">To</string>
@@ -684,6 +687,10 @@
     <string name="preferences_first_day_of_week_system_default_description">Follow device locale (%1$s)</string>
     <string name="preferences_first_day_of_week_sunday_name">Sunday</string>
     <string name="preferences_first_day_of_week_monday_name">Monday</string>
+    <string name="preferences_fiscal_year_start_title">Fiscal year start</string>
+    <string name="preferences_fiscal_year_start_picker_title">Fiscal year start</string>
+    <string name="preferences_fiscal_year_start_month_label">Month</string>
+    <string name="preferences_fiscal_year_start_day_label">Day</string>
 
     <!-- Attributes list & editor -->
     <string name="attributes_title">Attributes</string>

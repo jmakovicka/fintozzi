@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.repository
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalEntry
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
@@ -86,9 +87,14 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): PreparedBlotterFilter {
         val (periodStart, periodEndExclusive) = criteria.period
-            ?.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
+            ?.toDateRange(
+                today = today,
+                firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
+            )
             .toNullableInstantBounds()
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
@@ -166,6 +172,7 @@ class BlotterRepository @Inject constructor(
         offset: Int,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): List<BlotterEntry> {
         val filter = prepareFilter(
             criteria = criteria,
@@ -173,6 +180,7 @@ class BlotterRepository @Inject constructor(
             today = today,
             searchQuery = searchQuery,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
 
         return blotterDao.getFilteredBlotterPage(
@@ -202,6 +210,7 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): Int {
         val filter = prepareFilter(
             criteria = criteria,
@@ -209,6 +218,7 @@ class BlotterRepository @Inject constructor(
             today = today,
             searchQuery = searchQuery,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
 
         return blotterDao.getFilteredBlotterCount(
@@ -236,6 +246,7 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): List<TransactionId> {
         val filter = prepareFilter(
             criteria = criteria,
@@ -243,6 +254,7 @@ class BlotterRepository @Inject constructor(
             today = today,
             searchQuery = searchQuery,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
 
         return blotterDao.getFilteredBlotterTransactionIds(
@@ -335,6 +347,7 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): BlotterTotalResult {
         val preferredCurrency = when {
             criteria.accountId != null -> accounts[criteria.accountId]?.currencyId?.let { currencies[it] }
@@ -352,6 +365,7 @@ class BlotterRepository @Inject constructor(
             today = today,
             searchQuery = searchQuery,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
         val summary = blotterDao.getFilteredBlotterTotalSummary(
             targetCurrencyId = targetCurrency.id,
@@ -403,6 +417,7 @@ class BlotterRepository @Inject constructor(
         today: LocalDate,
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): CurrencyTotalsBreakdown {
         val fallbackCurrencyId = criteria.accountId?.let { accounts[it]?.currencyId }
             ?: criteria.currencyId
@@ -417,6 +432,7 @@ class BlotterRepository @Inject constructor(
             today = today,
             searchQuery = searchQuery,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
         val summaries = blotterDao.getFilteredBlotterCurrencyTotalSummaries(
             targetCurrencyId = homeCurrency.id,

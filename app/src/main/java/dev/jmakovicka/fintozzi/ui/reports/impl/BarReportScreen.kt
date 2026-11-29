@@ -107,6 +107,7 @@ internal fun BarReportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filterOptions by viewModel.filterOptions.collectAsStateWithLifecycle()
     val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsStateWithLifecycle()
+    val fiscalYearStart by viewModel.fiscalYearStart.collectAsStateWithLifecycle()
     var filterSheetPage by remember { mutableStateOf<BlotterFilterPage?>(null) }
 
     val showPeriodFilter = uiState.kind != BarReportKind.BY_PERIOD
@@ -148,6 +149,7 @@ internal fun BarReportScreen(
             initialPage = initialPage,
             showPeriodFilter = showPeriodFilter,
             firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+            fiscalYearStart = fiscalYearStart,
             onApply = { updated ->
                 viewModel.applyFilter(updated)
                 filterSheetPage = null

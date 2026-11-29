@@ -52,6 +52,9 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             appPreferencesStore.loadFirstDayOfWeek()
         }
+        viewModelScope.launch {
+            appPreferencesStore.loadFiscalYearStart()
+        }
     }
 
     val criteria: BlotterFilterCriteria = navKey.toFilterCriteria()
@@ -81,10 +84,11 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
     val uiState: StateFlow<TotalsBreakdownUiState> = combine(
         referenceData,
         appPreferencesStore.firstDayOfWeek,
-    ) { refs, firstDayOfWeek ->
-        refs to firstDayOfWeek
+        appPreferencesStore.fiscalYearStart,
+    ) { refs, firstDayOfWeek, fiscalYearStart ->
+        Triple(refs, firstDayOfWeek, fiscalYearStart)
     }
-        .mapLatest { (refs, firstDayOfWeek) ->
+        .mapLatest { (refs, firstDayOfWeek, fiscalYearStart) ->
             val (accounts, currencies, categories) = refs
             withContext(Dispatchers.Default) {
                 val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
@@ -103,6 +107,7 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
                     today = today,
                     searchQuery = navKey.searchQuery,
                     firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+                    fiscalYearStart = fiscalYearStart,
                 ).toUiState()
             }
         }

@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportFilterStore
@@ -107,10 +108,14 @@ internal class BarReportViewModel @AssistedInject constructor(
     private val _filterState = MutableStateFlow(initialFilterState)
 
     val firstDayOfWeek: StateFlow<FirstDayOfWeek> = appPreferencesStore.firstDayOfWeek
+    val fiscalYearStart: StateFlow<FiscalYearStart> = appPreferencesStore.fiscalYearStart
 
     init {
         viewModelScope.launch {
             appPreferencesStore.loadFirstDayOfWeek()
+        }
+        viewModelScope.launch {
+            appPreferencesStore.loadFiscalYearStart()
         }
         if (shouldPersistFilter && _filterState.value == null) {
             viewModelScope.launch {
@@ -171,17 +176,19 @@ internal class BarReportViewModel @AssistedInject constructor(
         blotterRepository.observeGlobalBlotterCount(),
         currencyExchangeRateDao.observeAll(),
         appPreferencesStore.firstDayOfWeek,
-    ) { savedState, _, _, firstDayOfWeek ->
-        savedState to firstDayOfWeek
+        appPreferencesStore.fiscalYearStart,
+    ) { savedState, _, _, firstDayOfWeek, fiscalYearStart ->
+        Triple(savedState, firstDayOfWeek, fiscalYearStart)
     }
 
     val uiState: StateFlow<BarReportUiState> = combine(
         reportInputs,
         referenceEntities,
-    ) { (savedState, firstDayOfWeek), refs ->
-        Triple(savedState, firstDayOfWeek, refs)
+    ) { inputs, refs ->
+        inputs to refs
     }
-        .mapLatest { (savedState, firstDayOfWeek, refs) ->
+        .mapLatest { (inputs, refs) ->
+            val (savedState, firstDayOfWeek, fiscalYearStart) = inputs
             withContext(Dispatchers.Default) {
                 val criteria = savedState.filter
                 val reportMode = savedState.mode
@@ -204,6 +211,7 @@ internal class BarReportViewModel @AssistedInject constructor(
                     today = today,
                     timeZone = timeZone,
                     firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+                    fiscalYearStart = fiscalYearStart,
                 )
 
                 BarReportUiState(

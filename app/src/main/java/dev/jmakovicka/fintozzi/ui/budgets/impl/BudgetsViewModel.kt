@@ -97,6 +97,9 @@ internal class BudgetsViewModel @Inject constructor(
         viewModelScope.launch {
             appPreferencesStore.loadFirstDayOfWeek()
         }
+        viewModelScope.launch {
+            appPreferencesStore.loadFiscalYearStart()
+        }
     }
 
     val uiState: StateFlow<BudgetsListUiState> = combine(
@@ -104,7 +107,8 @@ internal class BudgetsViewModel @Inject constructor(
         _period,
         _sortOrder,
         appPreferencesStore.firstDayOfWeek,
-    ) { workspace, period, sortOrder, firstDayOfWeek ->
+        appPreferencesStore.fiscalYearStart,
+    ) { workspace, period, sortOrder, firstDayOfWeek, fiscalYearStart ->
         val timeZone = TimeZone.currentSystemDefault()
         val today = Clock.System.now().toLocalDateTime(timeZone).date
 
@@ -120,6 +124,7 @@ internal class BudgetsViewModel @Inject constructor(
             today = today,
             timeZone = timeZone,
             firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+            fiscalYearStart = fiscalYearStart,
         )
 
         val currenciesById = workspace.currencies.associateBy { it.id }

@@ -51,10 +51,12 @@ internal class CsvExportViewModel @Inject constructor(
             _uiState.update { it.copy(isExporting = true, result = null) }
             val result = try {
                 val firstDayOfWeek = appPreferencesStore.loadFirstDayOfWeek().resolveDayOfWeek()
+                val fiscalYearStart = appPreferencesStore.loadFiscalYearStart()
                 val summary = csvExportRepository.exportToUri(
                     uri = uri,
                     period = state.period,
                     firstDayOfWeek = firstDayOfWeek,
+                    fiscalYearStart = fiscalYearStart,
                 )
                 CsvExportResult.Success(summary)
             } catch (ce: CancellationException) {

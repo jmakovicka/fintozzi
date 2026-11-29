@@ -21,6 +21,7 @@ import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
@@ -358,6 +359,7 @@ internal class BlotterViewModel @AssistedInject constructor(
     val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
 
     val firstDayOfWeek: StateFlow<FirstDayOfWeek> = appPreferencesStore.firstDayOfWeek
+    val fiscalYearStart: StateFlow<FiscalYearStart> = appPreferencesStore.fiscalYearStart
 
     private val _isSearchVisible = MutableStateFlow(false)
     val isSearchVisible: StateFlow<Boolean> = _isSearchVisible.asStateFlow()
@@ -430,14 +432,22 @@ internal class BlotterViewModel @AssistedInject constructor(
             initialValue = BlotterFilterOptions(),
         )
 
+    private val calendarPrefs = combine(
+        appPreferencesStore.firstDayOfWeek,
+        appPreferencesStore.fiscalYearStart,
+    ) { firstDayOfWeek, fiscalYearStart ->
+        firstDayOfWeek to fiscalYearStart
+    }
+
     val items: Flow<PagingData<BlotterListItemUiModel>> = combine(
         _filter,
         effectiveSearchQuery,
-        appPreferencesStore.firstDayOfWeek,
-    ) { criteria, searchQuery, firstDayOfWeek ->
-        Triple(criteria, searchQuery, firstDayOfWeek)
+        calendarPrefs,
+    ) { criteria, searchQuery, (firstDayOfWeek, fiscalYearStart) ->
+        Triple(criteria, searchQuery, firstDayOfWeek to fiscalYearStart)
     }
-        .flatMapLatest { (criteria, searchQuery, firstDayOfWeek) ->
+        .flatMapLatest { (criteria, searchQuery, prefs) ->
+            val (firstDayOfWeek, fiscalYearStart) = prefs
             val resolvedFirstDayOfWeek = firstDayOfWeek.resolveDayOfWeek()
             Pager(
                 config = PagingConfig(
@@ -484,6 +494,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 today = today,
                                 searchQuery = searchQuery,
                                 firstDayOfWeek = resolvedFirstDayOfWeek,
+                                fiscalYearStart = fiscalYearStart,
                             )
                         },
                         loadPage = { limit, offset ->
@@ -503,6 +514,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 offset = offset,
                                 searchQuery = searchQuery,
                                 firstDayOfWeek = resolvedFirstDayOfWeek,
+                                fiscalYearStart = fiscalYearStart,
                             ).map { entry ->
                                 entry.toBlotterListItemUiModel(
                                     currencies = currencies,
@@ -522,8 +534,8 @@ internal class BlotterViewModel @AssistedInject constructor(
         MutableStateFlow<BlotterTotalUiModel?>(null).asStateFlow()
     } else {
         combine(
-            combine(_filter, effectiveSearchQuery, appPreferencesStore.firstDayOfWeek) { criteria, query, firstDayOfWeek ->
-                Triple(criteria, query, firstDayOfWeek)
+            combine(_filter, effectiveSearchQuery, calendarPrefs) { criteria, query, prefs ->
+                Triple(criteria, query, prefs)
             },
             blotterRepository.observeGlobalBlotterCount(),
             primaryReferenceEntities,
@@ -532,7 +544,8 @@ internal class BlotterViewModel @AssistedInject constructor(
             Triple(criteriaAndPrefs, accounts to currencies, categories)
         }
             .mapLatest { (criteriaAndPrefs, accountsAndCurrencies, categories) ->
-                val (criteria, searchQuery, firstDayOfWeek) = criteriaAndPrefs
+                val (criteria, searchQuery, prefs) = criteriaAndPrefs
+                val (firstDayOfWeek, fiscalYearStart) = prefs
                 withContext(Dispatchers.Default) {
                     val (accounts, currencies) = accountsAndCurrencies
                     val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
@@ -552,6 +565,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                             today = today,
                             searchQuery = searchQuery,
                             firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+                            fiscalYearStart = fiscalYearStart,
                         )
                     ) {
                         BlotterTotalResult.Empty -> null
@@ -597,6 +611,9 @@ internal class BlotterViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             appPreferencesStore.loadFirstDayOfWeek()
+        }
+        viewModelScope.launch {
+            appPreferencesStore.loadFiscalYearStart()
         }
         viewModelScope.launch {
             combine(
@@ -683,11 +700,13 @@ internal class BlotterViewModel @AssistedInject constructor(
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                         .date
                     val firstDayOfWeek = appPreferencesStore.loadFirstDayOfWeek().resolveDayOfWeek()
+                    val fiscalYearStart = appPreferencesStore.loadFiscalYearStart()
                     val allMatchingIds = blotterRepository.getFilteredBlotterTransactionIds(
                         criteria = criteria,
                         expandedCategoryIds = expandedCategoryIds,
                         today = today,
                         firstDayOfWeek = firstDayOfWeek,
+                        fiscalYearStart = fiscalYearStart,
                     )
                     currentSelection.resolveSelectedIds(allMatchingIds)
                 } else {

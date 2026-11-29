@@ -67,6 +67,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -115,6 +116,7 @@ internal fun BlotterFilterBottomSheet(
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -125,6 +127,7 @@ internal fun BlotterFilterBottomSheet(
             initialPage = initialPage,
             showPeriodFilter = showPeriodFilter,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
             onApply = onApply,
             onDismiss = onDismiss,
         )
@@ -138,6 +141,7 @@ internal fun BlotterFilterSheetContent(
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -185,6 +189,7 @@ internal fun BlotterFilterSheetContent(
                 selectedPeriod = draft.period,
                 today = today,
                 firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
                 dateFormatter = dateFormatter,
                 onSelectPeriod = { period ->
                     draft = draft.copy(period = period)
@@ -610,12 +615,17 @@ private fun PeriodPickerPage(
     selectedPeriod: BlotterPeriod?,
     today: LocalDate,
     firstDayOfWeek: DayOfWeek,
+    fiscalYearStart: FiscalYearStart,
     dateFormatter: DateTimeFormatter,
     onSelectPeriod: (BlotterPeriod) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val initialRange = selectedPeriod?.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
+    val initialRange = selectedPeriod?.toDateRange(
+        today = today,
+        firstDayOfWeek = firstDayOfWeek,
+        fiscalYearStart = fiscalYearStart,
+    )
     var customStart by remember(selectedPeriod) {
         mutableStateOf(initialRange?.start ?: today)
     }

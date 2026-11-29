@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.resolveDateRange
 import dev.jmakovicka.fintozzi.data.blotter.toInstantBounds
 import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportCalculator
@@ -61,6 +62,7 @@ class ReportRepository @Inject constructor(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         includeTransfers: Boolean = false,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): BarReportData {
         val targetCurrency = resolveTargetCurrency(
             criteria = criteria,
@@ -73,6 +75,7 @@ class ReportRepository @Inject constructor(
             today = today,
             timeZone = timeZone,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
 
         val effectiveCategoryIds = when {
@@ -144,6 +147,7 @@ class ReportRepository @Inject constructor(
                 today = today,
                 timeZone = timeZone,
                 firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
             )
             BarReportKind.BY_CATEGORY -> ReportCalculator.buildCategoryReport(
                 transactions = inputs,
@@ -225,17 +229,26 @@ class ReportRepository @Inject constructor(
         today: LocalDate,
         timeZone: TimeZone,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): Pair<Instant?, Instant?> {
         if (kind == BarReportKind.BY_PERIOD) {
             val ranges = ReportCalculator.REPORT_PERIOD_PRESETS.map {
-                it.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
+                it.resolveDateRange(
+                    today = today,
+                    firstDayOfWeek = firstDayOfWeek,
+                    fiscalYearStart = fiscalYearStart,
+                )
             }
             val minStart = ranges.minOf { it.start }
             val maxEnd = ranges.maxOf { it.endInclusive }
             return (minStart..maxEnd).toInstantBounds(timeZone)
         }
         return criteria.period
-            ?.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
+            ?.toDateRange(
+                today = today,
+                firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
+            )
             .toNullableInstantBounds(timeZone)
     }
 

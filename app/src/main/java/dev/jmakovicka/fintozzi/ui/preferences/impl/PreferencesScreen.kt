@@ -1,30 +1,43 @@
 package dev.jmakovicka.fintozzi.ui.preferences.impl
 
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +45,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -76,6 +90,7 @@ import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
@@ -83,7 +98,9 @@ import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.isoDayNumber
 import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.Instant as JavaInstant
+import java.time.LocalDate as JavaLocalDate
 import java.time.LocalTime as JavaLocalTime
+import java.time.Month as JavaMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -119,6 +136,17 @@ private fun FirstDayOfWeek.displayNameRes(): Int = when (this) {
 private fun formatSystemDefaultWeekday(locale: Locale): String {
     val resolvedDay = FirstDayOfWeek.SYSTEM_DEFAULT.resolveDayOfWeek(locale)
     return JavaDayOfWeek.of(resolvedDay.isoDayNumber).getDisplayName(TextStyle.FULL, locale)
+}
+
+private fun formatFiscalYearStart(
+    fiscalYearStart: FiscalYearStart,
+    locale: Locale,
+): String {
+    val pattern = runCatching {
+        DateFormat.getBestDateTimePattern(locale, "MMMMd")
+    }.getOrDefault("MMMM d")
+    val formatter = DateTimeFormatter.ofPattern(pattern, locale)
+    return formatter.format(JavaLocalDate.of(2024, fiscalYearStart.month, fiscalYearStart.day))
 }
 
 @Composable
@@ -192,6 +220,7 @@ internal fun PreferencesScreen(
         onExchangeRateProviderSelected = viewModel::onExchangeRateProviderSelected,
         onExchangeRateSourceSelected = viewModel::onExchangeRateSourceSelected,
         onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
+        onFiscalYearStartSelected = viewModel::onFiscalYearStartSelected,
         modifier = modifier,
     )
 }
@@ -209,11 +238,13 @@ internal fun PreferencesScreenContent(
     onExchangeRateProviderSelected: (ExchangeRateProvider) -> Unit,
     onExchangeRateSourceSelected: (ExchangeRateSource) -> Unit,
     onFirstDayOfWeekSelected: (FirstDayOfWeek) -> Unit,
+    onFiscalYearStartSelected: (FiscalYearStart) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
     var showRateSourcePicker by remember { mutableStateOf(false) }
     var showFirstDayOfWeekPicker by remember { mutableStateOf(false) }
+    var showFiscalYearStartPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     val locale = LocalLocale.current.platformLocale
@@ -427,6 +458,19 @@ internal fun PreferencesScreenContent(
                         summary = summary,
                         onClick = { showFirstDayOfWeekPicker = true },
                     )
+                    PreferenceItemDivider()
+                }
+
+                item(key = "fiscal_year_start") {
+                    val formattedStart = remember(uiState.fiscalYearStart, locale) {
+                        formatFiscalYearStart(uiState.fiscalYearStart, locale)
+                    }
+                    PreferenceActionRow(
+                        icon = Icons.Default.Event,
+                        title = stringResource(R.string.preferences_fiscal_year_start_title),
+                        summary = formattedStart,
+                        onClick = { showFiscalYearStartPicker = true },
+                    )
                 }
             }
 
@@ -482,6 +526,18 @@ internal fun PreferencesScreenContent(
                 onFirstDayOfWeekSelected(selected)
             },
             onDismiss = { showFirstDayOfWeekPicker = false },
+        )
+    }
+
+    if (showFiscalYearStartPicker) {
+        FiscalYearStartPickerBottomSheet(
+            currentStart = uiState.fiscalYearStart,
+            locale = locale,
+            onConfirm = { selected ->
+                showFiscalYearStartPicker = false
+                onFiscalYearStartSelected(selected)
+            },
+            onDismiss = { showFiscalYearStartPicker = false },
         )
     }
 }
@@ -855,7 +911,232 @@ private fun FirstDayOfWeekPickerBottomSheet(
     }
 }
 
-@Preview(showBackground = true)
+@Composable
+private fun FiscalYearStartPickerBottomSheet(
+    currentStart: FiscalYearStart,
+    locale: Locale,
+    onConfirm: (FiscalYearStart) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedMonth by remember(currentStart) { mutableStateOf(currentStart.month) }
+    var selectedDay by remember(currentStart) { mutableStateOf(currentStart.day) }
+
+    val maxDays = remember(selectedMonth) { FiscalYearStart.maxDayForMonth(selectedMonth) }
+    val clampedDay = selectedDay.coerceAtMost(maxDays)
+    val previewLabel = remember(selectedMonth, clampedDay, locale) {
+        formatFiscalYearStart(FiscalYearStart(month = selectedMonth, day = clampedDay), locale)
+    }
+    val monthLabels = remember(locale) {
+        (1..12).map { monthNumber ->
+            monthNumber to JavaMonth.of(monthNumber).getDisplayName(TextStyle.SHORT, locale)
+        }
+    }
+
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.preferences_fiscal_year_start_picker_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = previewLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.preferences_fiscal_year_start_month_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    monthLabels.chunked(4).forEach { rowMonths ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowMonths.forEach { (monthNumber, label) ->
+                                val isSelected = monthNumber == selectedMonth
+                                Surface(
+                                    onClick = {
+                                        selectedMonth = monthNumber
+                                        selectedDay = selectedDay.coerceAtMost(
+                                            FiscalYearStart.maxDayForMonth(monthNumber),
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.dp else Dp.Hairline,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics {
+                                            role = Role.RadioButton
+                                            selected = isSelected
+                                        },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = stringResource(R.string.preferences_fiscal_year_start_day_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                val dayRows = (1..maxDays).chunked(7)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    dayRows.forEach { rowDays ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            rowDays.forEach { dayNumber ->
+                                val isSelected = dayNumber == clampedDay
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Surface(
+                                        onClick = { selectedDay = dayNumber },
+                                        shape = CircleShape,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .semantics {
+                                                role = Role.RadioButton
+                                                selected = isSelected
+                                            },
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = dayNumber.toString(),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            repeat(7 - rowDays.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(
+                    onClick = {
+                        onConfirm(FiscalYearStart(month = selectedMonth, day = clampedDay))
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 960)
 @Composable
 private fun PreferencesScreenPreview() {
     FintozziTheme {
@@ -871,6 +1152,7 @@ private fun PreferencesScreenPreview() {
                     exchangeRateProvider = ExchangeRateProvider.FREE_CURRENCY,
                     exchangeRateSource = ExchangeRateSource.HISTORICAL_TRANSACTIONS,
                     firstDayOfWeek = FirstDayOfWeek.SYSTEM_DEFAULT,
+                    fiscalYearStart = FiscalYearStart.DEFAULT,
                 ),
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
@@ -882,6 +1164,7 @@ private fun PreferencesScreenPreview() {
                 onExchangeRateProviderSelected = {},
                 onExchangeRateSourceSelected = {},
                 onFirstDayOfWeekSelected = {},
+                onFiscalYearStartSelected = {},
             )
         }
     }

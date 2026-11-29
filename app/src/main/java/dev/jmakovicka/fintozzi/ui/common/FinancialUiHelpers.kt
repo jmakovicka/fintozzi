@@ -69,12 +69,15 @@ fun PeriodPreset.labelRes(): Int = when (this) {
     PeriodPreset.THIS_WEEK -> R.string.blotter_filter_period_this_week
     PeriodPreset.THIS_MONTH -> R.string.blotter_filter_period_this_month
     PeriodPreset.THIS_YEAR -> R.string.blotter_filter_period_this_year
+    PeriodPreset.THIS_FISCAL_YEAR -> R.string.blotter_filter_period_this_fiscal_year
     PeriodPreset.LAST_WEEK -> R.string.blotter_filter_period_last_week
     PeriodPreset.LAST_MONTH -> R.string.blotter_filter_period_last_month
     PeriodPreset.LAST_YEAR -> R.string.blotter_filter_period_last_year
+    PeriodPreset.LAST_FISCAL_YEAR -> R.string.blotter_filter_period_last_fiscal_year
     PeriodPreset.THIS_AND_LAST_WEEK -> R.string.blotter_filter_period_this_and_last_week
     PeriodPreset.THIS_AND_LAST_MONTH -> R.string.blotter_filter_period_this_and_last_month
     PeriodPreset.THIS_AND_LAST_YEAR -> R.string.blotter_filter_period_this_and_last_year
+    PeriodPreset.THIS_AND_LAST_FISCAL_YEAR -> R.string.blotter_filter_period_this_and_last_fiscal_year
     PeriodPreset.CUSTOM -> R.string.blotter_filter_period_custom
 }
 

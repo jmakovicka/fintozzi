@@ -8,6 +8,7 @@ import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
 import dev.jmakovicka.fintozzi.data.csv.CsvExportDataset
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.data.csv.CsvTransactionExporter
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -51,6 +52,7 @@ class CsvExportRepository @Inject constructor(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): CsvExportSummary = withContext(Dispatchers.IO) {
         val outputStream = context.contentResolver.openOutputStream(uri)
             ?: throw IOException("Unable to open destination file for CSV export.")
@@ -62,6 +64,7 @@ class CsvExportRepository @Inject constructor(
                     timeZone = timeZone,
                     today = today,
                     firstDayOfWeek = firstDayOfWeek,
+                    fiscalYearStart = fiscalYearStart,
                 )
             }
         }
@@ -73,12 +76,14 @@ class CsvExportRepository @Inject constructor(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     ): CsvExportSummary = withContext(Dispatchers.IO) {
         val dataset = loadDataset(
             period = period,
             timeZone = timeZone,
             today = today,
             firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
         )
         CsvTransactionExporter.export(
             writer = writer,
@@ -92,9 +97,15 @@ class CsvExportRepository @Inject constructor(
         timeZone: TimeZone,
         today: LocalDate,
         firstDayOfWeek: DayOfWeek,
+        fiscalYearStart: FiscalYearStart,
     ): CsvExportDataset {
-        val (periodStart, periodEndExclusive) =
-            period?.toDateRange(today, firstDayOfWeek = firstDayOfWeek).toNullableInstantBounds(timeZone)
+        val (periodStart, periodEndExclusive) = period
+            ?.toDateRange(
+                today = today,
+                firstDayOfWeek = firstDayOfWeek,
+                fiscalYearStart = fiscalYearStart,
+            )
+            .toNullableInstantBounds(timeZone)
 
         val topLevelTransactions = transactionDao.getTopLevelTransactionsForExport(
             periodStart = periodStart,

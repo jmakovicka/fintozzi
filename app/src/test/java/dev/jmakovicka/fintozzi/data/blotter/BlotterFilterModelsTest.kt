@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
+import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -134,6 +135,52 @@ class BlotterFilterModelsTest {
         assertEquals(
             LocalDate(2026, 3, 7),
             LocalDate(2026, 3, 7).startOfWeek(DayOfWeek.SATURDAY),
+        )
+    }
+
+    @Test
+    fun `fiscal year presets resolve correctly before, on, and after start date`() {
+        val aprilFirst = FiscalYearStart(month = 4, day = 1)
+
+        // Day before April 1 -> still in FY 2025-2026
+        val march31 = LocalDate(2026, 3, 31)
+        assertEquals(
+            LocalDate(2025, 4, 1)..LocalDate(2026, 3, 31),
+            PeriodPreset.THIS_FISCAL_YEAR.resolveDateRange(march31, fiscalYearStart = aprilFirst),
+        )
+        assertEquals(
+            LocalDate(2024, 4, 1)..LocalDate(2025, 3, 31),
+            PeriodPreset.LAST_FISCAL_YEAR.resolveDateRange(march31, fiscalYearStart = aprilFirst),
+        )
+        assertEquals(
+            LocalDate(2024, 4, 1)..LocalDate(2026, 3, 31),
+            PeriodPreset.THIS_AND_LAST_FISCAL_YEAR.resolveDateRange(march31, fiscalYearStart = aprilFirst),
+        )
+
+        // Exact start day April 1 -> enters FY 2026-2027
+        val april1 = LocalDate(2026, 4, 1)
+        assertEquals(
+            LocalDate(2026, 4, 1)..LocalDate(2027, 3, 31),
+            PeriodPreset.THIS_FISCAL_YEAR.resolveDateRange(april1, fiscalYearStart = aprilFirst),
+        )
+        assertEquals(
+            LocalDate(2025, 4, 1)..LocalDate(2026, 3, 31),
+            PeriodPreset.LAST_FISCAL_YEAR.resolveDateRange(april1, fiscalYearStart = aprilFirst),
+        )
+        assertEquals(
+            LocalDate(2025, 4, 1)..LocalDate(2027, 3, 31),
+            PeriodPreset.THIS_AND_LAST_FISCAL_YEAR.resolveDateRange(april1, fiscalYearStart = aprilFirst),
+        )
+
+        // January 1 fiscal year matches calendar year
+        val janFirst = FiscalYearStart(month = 1, day = 1)
+        assertEquals(
+            LocalDate(2026, 1, 1)..LocalDate(2026, 12, 31),
+            PeriodPreset.THIS_FISCAL_YEAR.resolveDateRange(april1, fiscalYearStart = janFirst),
+        )
+        assertEquals(
+            LocalDate(2025, 1, 1)..LocalDate(2025, 12, 31),
+            PeriodPreset.LAST_FISCAL_YEAR.resolveDateRange(april1, fiscalYearStart = janFirst),
         )
     }
 
