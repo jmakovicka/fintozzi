@@ -1215,76 +1215,15 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onFromAccountSelected(accountId: AccountId) {
-        val prevState = _uiState.value
-        val prevAccountCurrencyId = prevState.fromAccountCurrency?.id
-        val newAccount = prevState.accounts.firstOrNull { it.id == accountId } ?: return
-        val newAccountCurrencyId = newAccount.currencyId
-
-        if (prevState.isUpdateBalanceMode) {
-            val newCurrency = prevState.currencies.firstOrNull { it.id == newAccountCurrencyId }
-            val nextBalance = newAccount.totalAmount
-            _uiState.update { state ->
-                state.copy(
-                    fromAccountId = accountId,
-                    currentBalanceMinorUnits = nextBalance,
-                    originalCurrencyId = null,
-                    primaryAmountText = if (nextBalance != 0L) {
-                        MoneyFormatter.formatEditableAmount(abs(nextBalance), newCurrency)
-                    } else {
-                        ""
-                    },
-                    isExpense = nextBalance < 0L,
-                    secondaryAmountText = "",
-                    rateText = "",
-                    fromAccountError = false,
-                    sameAccountError = false,
-                    primaryAmountError = false,
-                    secondaryAmountError = false,
-                )
-            }
-            return
-        }
-
+        var didChange = false
         _uiState.update { state ->
-            var nextOriginalCurrencyId = state.originalCurrencyId
-            var nextPrimaryText = state.primaryAmountText
-            var nextSecondaryText = state.secondaryAmountText
-            var nextRateText = state.rateText
-
-            if (state.mode == TransactionEditorMode.TRANSACTION) {
-                if (nextOriginalCurrencyId != null && nextOriginalCurrencyId == newAccountCurrencyId) {
-                    // Switching to account with same currency as original currency -> collapse to single currency
-                    if (nextSecondaryText.isNotBlank()) {
-                        nextPrimaryText = nextSecondaryText
-                    }
-                    nextOriginalCurrencyId = null
-                    nextSecondaryText = ""
-                    nextRateText = ""
-                } else if (nextOriginalCurrencyId != null && prevAccountCurrencyId != newAccountCurrencyId) {
-                    nextRateText = ""
-                }
-            } else {
-                val toCurrencyId = state.toAccountCurrency?.id
-                if (toCurrencyId == newAccountCurrencyId) {
-                    nextSecondaryText = ""
-                    nextRateText = ""
-                } else if (prevAccountCurrencyId != newAccountCurrencyId) {
-                    nextRateText = ""
-                }
-            }
-
-            state.copy(
-                fromAccountId = accountId,
-                originalCurrencyId = nextOriginalCurrencyId,
-                primaryAmountText = nextPrimaryText,
-                secondaryAmountText = nextSecondaryText,
-                rateText = nextRateText,
-                fromAccountError = false,
-                sameAccountError = false,
-                secondaryAmountError = false,
-            )
+            val updated = applyFromAccountSelection(state, accountId)
+            if (updated !== state) didChange = true
+            updated
         }
-        maybeFetchExchangeRateForMain()
+        if (didChange && !_uiState.value.isUpdateBalanceMode) {
+            maybeFetchExchangeRateForMain()
+        }
     }
 
     fun onToAccountSelected(accountId: AccountId) {
@@ -2267,4 +2206,71 @@ private fun stripSignCharacters(rawText: String): String = buildString(rawText.l
             append(ch)
         }
     }
+}
+
+internal fun applyFromAccountSelection(
+    state: TransactionEditUiState,
+    accountId: AccountId,
+): TransactionEditUiState {
+    val prevAccountCurrencyId = state.fromAccountCurrency?.id
+    val newAccount = state.accounts.firstOrNull { it.id == accountId } ?: return state
+    val newAccountCurrencyId = newAccount.currencyId
+
+    if (state.isUpdateBalanceMode) {
+        val newCurrency = state.currencies.firstOrNull { it.id == newAccountCurrencyId }
+        val nextBalance = newAccount.totalAmount
+        return state.copy(
+            fromAccountId = accountId,
+            currentBalanceMinorUnits = nextBalance,
+            originalCurrencyId = null,
+            primaryAmountText = if (nextBalance != 0L) {
+                MoneyFormatter.formatEditableAmount(abs(nextBalance), newCurrency)
+            } else {
+                ""
+            },
+            isExpense = nextBalance < 0L,
+            secondaryAmountText = "",
+            rateText = "",
+            fromAccountError = false,
+            sameAccountError = false,
+            primaryAmountError = false,
+            secondaryAmountError = false,
+        )
+    }
+
+    var nextOriginalCurrencyId = state.originalCurrencyId
+    var nextSecondaryText = state.secondaryAmountText
+    var nextRateText = state.rateText
+
+    if (state.mode == TransactionEditorMode.TRANSACTION) {
+        if (nextOriginalCurrencyId != null && nextOriginalCurrencyId == newAccountCurrencyId) {
+            // Switching to an account whose currency matches the original currency collapses to
+            // single-currency mode; primaryAmountText is already denominated in that currency.
+            nextOriginalCurrencyId = null
+            nextSecondaryText = ""
+            nextRateText = ""
+        } else if (nextOriginalCurrencyId != null && prevAccountCurrencyId != newAccountCurrencyId) {
+            // Secondary amount and rate were denominated in the previous account's currency.
+            nextSecondaryText = ""
+            nextRateText = ""
+        }
+    } else {
+        val toCurrencyId = state.toAccountCurrency?.id
+        if (toCurrencyId == newAccountCurrencyId) {
+            nextSecondaryText = ""
+            nextRateText = ""
+        } else if (prevAccountCurrencyId != newAccountCurrencyId) {
+            nextRateText = ""
+        }
+    }
+
+    return state.copy(
+        fromAccountId = accountId,
+        originalCurrencyId = nextOriginalCurrencyId,
+        secondaryAmountText = nextSecondaryText,
+        rateText = nextRateText,
+        fromAccountError = false,
+        sameAccountError = false,
+        secondaryAmountError = false,
+    )
 }

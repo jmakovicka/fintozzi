@@ -383,4 +383,44 @@ class TransactionEditValidationTest {
         assertEquals(recurrence.toWireStringOrNull(), recurringResult.draft.preservedRecurrence)
         assertNull(recurringResult.draft.preservedNotificationOptions)
     }
+
+    @Test
+    fun `switching from-account to match original currency preserves original currency amount`() {
+        val gbp = Currency(id = CurrencyId(3), name = "GBP", title = "British Pound", symbol = "£")
+        val cardGbp = Account(id = AccountId(4), title = "GBP Card", creationDatetime = now, currencyId = gbp.id)
+        val multiCurrencyState = baseState().copy(
+            mode = TransactionEditorMode.TRANSACTION,
+            fromAccountId = checkingUsd.id,
+            originalCurrencyId = eur.id,
+            primaryAmountText = "50.00",
+            secondaryAmountText = "54.25",
+            rateText = "1.085",
+            accounts = listOf(checkingUsd, savingsUsd, cardEur, cardGbp),
+            currencies = listOf(usd, eur, gbp),
+        )
+
+        // Switching to EUR account collapses to single currency and keeps the EUR amount (50.00), not USD (54.25)
+        val collapsed = applyFromAccountSelection(multiCurrencyState, cardEur.id)
+        assertEquals(cardEur.id.value, collapsed.fromAccountId?.value)
+        assertNull(collapsed.originalCurrencyId)
+        assertEquals("50.00", collapsed.primaryAmountText)
+        assertEquals("", collapsed.secondaryAmountText)
+        assertEquals("", collapsed.rateText)
+
+        // Switching to another foreign currency (GBP) keeps original EUR amount and clears stale USD secondary/rate
+        val switchedForeign = applyFromAccountSelection(multiCurrencyState, cardGbp.id)
+        assertEquals(cardGbp.id.value, switchedForeign.fromAccountId?.value)
+        assertEquals(eur.id.value, switchedForeign.originalCurrencyId?.value)
+        assertEquals("50.00", switchedForeign.primaryAmountText)
+        assertEquals("", switchedForeign.secondaryAmountText)
+        assertEquals("", switchedForeign.rateText)
+
+        // Switching to another account in the same currency (USD) preserves both amounts and rate
+        val sameCurrencyAccount = applyFromAccountSelection(multiCurrencyState, savingsUsd.id)
+        assertEquals(savingsUsd.id.value, sameCurrencyAccount.fromAccountId?.value)
+        assertEquals(eur.id.value, sameCurrencyAccount.originalCurrencyId?.value)
+        assertEquals("50.00", sameCurrencyAccount.primaryAmountText)
+        assertEquals("54.25", sameCurrencyAccount.secondaryAmountText)
+        assertEquals("1.085", sameCurrencyAccount.rateText)
+    }
 }
