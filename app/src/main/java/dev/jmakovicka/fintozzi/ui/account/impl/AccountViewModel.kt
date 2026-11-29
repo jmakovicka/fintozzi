@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.time.Instant
 
 internal data class AccountListItemUiModel(
@@ -129,15 +128,15 @@ internal class AccountViewModel @Inject constructor(
 
 internal fun Account.toUiModel(currency: Currency?): AccountListItemUiModel {
     val displayDate = lastTransactionDatetime ?: creationDatetime
-    val hasCreditLimit = type == AccountType.CREDIT_CARD && totalLimit != 0L
+    val hasCreditLimit = type == AccountType.CREDIT_CARD && !totalLimit.isZero
     val currencyName = currency?.title?.trim()?.takeIf(String::isNotEmpty)
         ?: currency?.name?.trim()?.takeIf(String::isNotEmpty)
     val trimmedNote = note?.trim()?.takeIf(String::isNotEmpty)
 
     return if (hasCreditLimit) {
-        val limitAmount = abs(totalLimit)
+        val limitAmount = totalLimit.abs()
         val availableBalance = limitAmount + totalAmount
-        val progress = (availableBalance.toFloat() / limitAmount.toFloat()).coerceIn(0f, 1f)
+        val progress = (availableBalance.value.toFloat() / limitAmount.value.toFloat()).coerceIn(0f, 1f)
         AccountListItemUiModel(
             id = id,
             title = title,

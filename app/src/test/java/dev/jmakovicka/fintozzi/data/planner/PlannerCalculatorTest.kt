@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledUntil
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -45,7 +46,7 @@ class PlannerCalculatorTest {
         transaction = Transaction(
             id = TransactionId(id),
             fromAccountId = checkingId,
-            fromAmount = amount,
+            fromAmount = Amount(amount),
             datetime = datetime,
             type = type,
             recurrence = recurrence,

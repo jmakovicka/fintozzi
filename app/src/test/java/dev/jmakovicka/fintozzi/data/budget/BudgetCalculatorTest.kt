@@ -7,6 +7,7 @@ import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.dao.BudgetTransactionSlice
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.Category
@@ -62,8 +63,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -120_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-120_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-05T12:00:00Z"),
             ),
             // Refund in Food parent category
@@ -73,8 +74,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = food.id,
                 projectId = null,
-                fromAmount = 20_00L,
-                toAmount = 0L,
+                fromAmount = Amount(20_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-06T12:00:00Z"),
             ),
             // Different currency (ignored)
@@ -84,8 +85,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -50_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-50_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-07T12:00:00Z"),
             ),
             // Outside period (ignored)
@@ -95,8 +96,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -90_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-90_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-10-31T23:59:59Z"),
             ),
         )
@@ -105,7 +106,7 @@ class BudgetCalculatorTest {
             budget = Budget(
                 id = BudgetId(1),
                 title = "Food",
-                amount = 300_00L,
+                amount = Amount(300_00L),
                 includeSubcategories = true,
                 includeCredit = true,
                 startDate = novStart,
@@ -130,8 +131,8 @@ class BudgetCalculatorTest {
         ).single()
 
         // -120 + 20 = -100 spent, 300 + (-100) = +200 remaining
-        assertEquals(-100_00L, computed.spent)
-        assertEquals(200_00L, computed.balance)
+        assertEquals(Amount(-100_00L), computed.spent)
+        assertEquals(Amount(200_00L), computed.balance)
         assertFalse(computed.isOverBudget)
         assertEquals(200f / 300f, computed.progress, 0.001f)
 
@@ -151,8 +152,8 @@ class BudgetCalculatorTest {
             today = LocalDate(2026, 11, 15),
             timeZone = utc,
         ).single()
-        assertEquals(-120_00L, computedNoCredit.spent)
-        assertEquals(180_00L, computedNoCredit.balance)
+        assertEquals(Amount(-120_00L), computedNoCredit.spent)
+        assertEquals(Amount(180_00L), computedNoCredit.balance)
 
         // Disable includeSubcategories: ignores groceries (-120), keeps Food (+20)
         val noSub = withSubAndCredit.copy(
@@ -170,8 +171,8 @@ class BudgetCalculatorTest {
             today = LocalDate(2026, 11, 15),
             timeZone = utc,
         ).single()
-        assertEquals(20_00L, computedNoSub.spent)
-        assertEquals(320_00L, computedNoSub.balance)
+        assertEquals(Amount(20_00L), computedNoSub.spent)
+        assertEquals(Amount(320_00L), computedNoSub.balance)
     }
 
     @Test
@@ -184,8 +185,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = projHome.id,
-                fromAmount = -30_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-30_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-10T10:00:00Z"),
             ),
             // Matches project only
@@ -195,8 +196,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = transport.id,
                 projectId = projTrip.id,
-                fromAmount = -40_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-40_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-11T10:00:00Z"),
             ),
             // Matches both
@@ -206,8 +207,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = projTrip.id,
-                fromAmount = -50_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-50_00L),
+                toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-12T10:00:00Z"),
             ),
         )
@@ -216,7 +217,7 @@ class BudgetCalculatorTest {
             budget = Budget(
                 id = BudgetId(1),
                 title = "Trip Food",
-                amount = 100_00L,
+                amount = Amount(100_00L),
                 expanded = false,
                 startDate = novStart,
                 endDate = novEnd,
@@ -240,8 +241,8 @@ class BudgetCalculatorTest {
             timeZone = utc,
         ).associateBy { it.budget.id }
 
-        assertEquals(-50_00L, results.getValue(BudgetId(1)).spent)
-        assertEquals(-120_00L, results.getValue(BudgetId(2)).spent)
+        assertEquals(Amount(-50_00L), results.getValue(BudgetId(1)).spent)
+        assertEquals(Amount(-120_00L), results.getValue(BudgetId(2)).spent)
         assertTrue(results.getValue(BudgetId(2)).isOverBudget)
     }
 
@@ -253,15 +254,15 @@ class BudgetCalculatorTest {
             toAccountId = savingsUsd.id,
             categoryId = null,
             projectId = null,
-            fromAmount = -350_00L,
-            toAmount = 350_00L,
+            fromAmount = Amount(-350_00L),
+            toAmount = Amount(350_00L),
             datetime = Instant.parse("2026-11-10T10:00:00Z"),
         )
         val savingBudget = BudgetWithRelations(
             budget = Budget(
                 id = BudgetId(1),
                 title = "Save to Savings",
-                amount = -500_00L,
+                amount = Amount(-500_00L),
                 includeCredit = true,
                 startDate = novStart,
                 endDate = novEnd,
@@ -285,8 +286,8 @@ class BudgetCalculatorTest {
         ).single()
 
         assertTrue(computed.isSaving)
-        assertEquals(350_00L, computed.spent)
-        assertEquals(-150_00L, computed.balance)
+        assertEquals(Amount(350_00L), computed.spent)
+        assertEquals(Amount(-150_00L), computed.balance)
         assertEquals(0.7f, computed.progress, 0.001f)
         assertFalse(computed.isGoalReached)
     }
@@ -297,7 +298,7 @@ class BudgetCalculatorTest {
             budget = Budget(
                 id = BudgetId(1),
                 title = "USD Food",
-                amount = 200_00L,
+                amount = Amount(200_00L),
                 startDate = novStart,
                 endDate = novEnd,
                 budgetCurrencyId = usd.id,
@@ -309,7 +310,7 @@ class BudgetCalculatorTest {
             budget = Budget(
                 id = BudgetId(2),
                 title = "EUR Trip",
-                amount = 100_00L,
+                amount = Amount(100_00L),
                 startDate = novStart,
                 endDate = novEnd,
                 budgetCurrencyId = eur.id,
@@ -347,7 +348,7 @@ class BudgetCalculatorTest {
             ),
         )
         val homeValue = withRate.homeTotal as HomeTotalSummary.Value
-        assertEquals(310_00L, homeValue.amount)
+        assertEquals(Amount(310_00L), homeValue.amount)
         assertEquals(usd.id, homeValue.currency.id)
         assertEquals(2, withRate.entries.size)
 
@@ -368,7 +369,7 @@ class BudgetCalculatorTest {
             budget = Budget(
                 id = BudgetId(10),
                 title = "All Groceries",
-                amount = 500_00L,
+                amount = Amount(500_00L),
                 startDate = novStart,
                 endDate = novEnd,
             ),
@@ -382,8 +383,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -40_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-40_00L),
+                toAmount = Amount.ZERO,
                 datetime = novMid,
             ),
             BudgetTransactionSlice(
@@ -392,8 +393,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -30_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-30_00L),
+                toAmount = Amount.ZERO,
                 datetime = novMid,
             ),
             BudgetTransactionSlice(
@@ -402,8 +403,8 @@ class BudgetCalculatorTest {
                 toAccountId = null,
                 categoryId = groceries.id,
                 projectId = null,
-                fromAmount = -20_00L,
-                toAmount = 0L,
+                fromAmount = Amount(-20_00L),
+                toAmount = Amount.ZERO,
                 datetime = novMid,
             ),
         )
@@ -428,17 +429,17 @@ class BudgetCalculatorTest {
 
         assertEquals(2, breakdown.entries.size)
         val usdEntry = breakdown.entries.single { it.currency.id == usd.id }
-        assertEquals(-40_00L, usdEntry.amount)
+        assertEquals(Amount(-40_00L), usdEntry.amount)
         assertEquals(1, usdEntry.itemCount)
-        assertEquals(-40_00L, usdEntry.convertedAmount)
+        assertEquals(Amount(-40_00L), usdEntry.convertedAmount)
 
         val eurEntry = breakdown.entries.single { it.currency.id == eur.id }
-        assertEquals(-50_00L, eurEntry.amount)
+        assertEquals(Amount(-50_00L), eurEntry.amount)
         assertEquals(2, eurEntry.itemCount)
-        assertEquals(-55_00L, eurEntry.convertedAmount)
+        assertEquals(Amount(-55_00L), eurEntry.convertedAmount)
 
         val homeTotal = breakdown.homeTotal as HomeTotalSummary.Value
-        assertEquals(-95_00L, homeTotal.amount)
+        assertEquals(Amount(-95_00L), homeTotal.amount)
         assertEquals(usd.id, homeTotal.currency.id)
 
         // Without exchange rate -> MissingExchangeRates
@@ -487,7 +488,7 @@ class BudgetCalculatorTest {
                 title = "Commute",
                 budgetCurrencyId = usd.id,
                 currencyId = usd.id,
-                amount = 200_00L,
+                amount = Amount(200_00L),
                 startDate = novStart,
                 endDate = novEnd,
             ),

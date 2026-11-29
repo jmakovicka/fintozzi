@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.data.repository.AccountRepository
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlinx.coroutines.CancellationException
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 internal data class CurrencyOption(
     val id: CurrencyId,
@@ -62,7 +62,7 @@ internal data class AccountEditUiState(
 internal sealed interface AccountValidationResult {
     data class Valid(
         val fields: AccountEditableFields,
-        val openingAmountMinorUnits: Long,
+        val openingAmount: Amount,
     ) : AccountValidationResult
 
     data class Invalid(
@@ -81,17 +81,17 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
     val currencyId = state.selectedCurrencyId
     val currencyError = currencyId == null
 
-    val parsedLimit: Long? = if (state.type.hasCreditLimit) {
-        MoneyFormatter.parseAmountToMinorUnits(state.limitAmountText)?.takeIf { it >= 0L }
+    val parsedLimit: Amount? = if (state.type.hasCreditLimit) {
+        MoneyFormatter.parseAmountToMinorUnits(state.limitAmountText)?.takeIf { !it.isNegative }
     } else {
-        0L
+        Amount.ZERO
     }
     val limitAmountError = parsedLimit == null
 
-    val parsedOpeningMagnitude: Long? = if (!state.isEditMode) {
-        MoneyFormatter.parseAmountToMinorUnits(state.openingAmountText)?.takeIf { it >= 0L }
+    val parsedOpeningMagnitude: Amount? = if (!state.isEditMode) {
+        MoneyFormatter.parseAmountToMinorUnits(state.openingAmountText)?.takeIf { !it.isNegative }
     } else {
-        0L
+        Amount.ZERO
     }
     val openingAmountError = parsedOpeningMagnitude == null
 
@@ -112,8 +112,8 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
         )
     }
 
-    val openingSigned = if (parsedOpeningMagnitude == 0L) {
-        0L
+    val openingSigned = if (parsedOpeningMagnitude.isZero) {
+        Amount.ZERO
     } else if (state.isOpeningAmountNegative) {
         -parsedOpeningMagnitude
     } else {
@@ -127,12 +127,12 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
             currencyId = currencyId,
             issuer = state.issuer,
             number = state.number,
-            creditLimitMinorUnits = parsedLimit,
+            creditLimit = parsedLimit,
             note = state.note,
             sortOrder = parsedSortOrder,
             isIncludeIntoTotals = state.isIncludeIntoTotals,
         ).normalized(),
-        openingAmountMinorUnits = openingSigned,
+        openingAmount = openingSigned,
     )
 }
 
@@ -171,8 +171,8 @@ internal class AccountEditViewModel @AssistedInject constructor(
                     }
                 } else {
                     val accountCurrency = currencyById[account.currencyId]
-                    val limitText = if (account.totalLimit != 0L) {
-                        MoneyFormatter.formatEditableAmount(abs(account.totalLimit), accountCurrency)
+                    val limitText = if (!account.totalLimit.isZero) {
+                        MoneyFormatter.formatEditableAmount(account.totalLimit.abs(), accountCurrency)
                     } else {
                         ""
                     }
@@ -315,7 +315,7 @@ internal class AccountEditViewModel @AssistedInject constructor(
                         } else {
                             accountRepository.createAccount(
                                 fields = result.fields,
-                                openingAmountMinorUnits = result.openingAmountMinorUnits,
+                                openingAmount = result.openingAmount,
                                 openingAmountNote = openingAmountNoteForTitle(result.fields.title),
                             )
                         }

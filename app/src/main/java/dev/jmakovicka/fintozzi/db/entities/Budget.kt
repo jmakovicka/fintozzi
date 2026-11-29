@@ -45,7 +45,7 @@ data class Budget(
     val id: BudgetId = BudgetId(0),
     val title: String?,
     val currencyId: CurrencyId? = null,
-    val amount: Long,
+    val amount: Amount,
     val includeSubcategories: Boolean = true,
     val startDate: Instant? = null,
     val endDate: Instant? = null,

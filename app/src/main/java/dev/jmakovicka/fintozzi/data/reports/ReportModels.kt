@@ -1,9 +1,9 @@
 package dev.jmakovicka.fintozzi.data.reports
 
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import kotlinx.serialization.Serializable
-import kotlin.math.abs
 
 @Serializable
 enum class BarReportKind {
@@ -26,20 +26,20 @@ data class ReportBarItem(
     val entityId: Long? = null,
     val periodPreset: PeriodPreset? = null,
     val label: String = "",
-    val income: Long,
-    val expense: Long,
+    val income: Amount,
+    val expense: Amount,
     val hasSubCategories: Boolean = false,
     val transactionCount: Int,
     val missingExchangeRate: Boolean = false,
 ) {
-    val expenseMagnitude: Long
-        get() = abs(expense)
+    val expenseMagnitude: Amount
+        get() = expense.abs()
 
-    val netAmount: Long
+    val netAmount: Amount
         get() = income + expense
 
-    val maxMagnitude: Long
-        get() = maxOf(abs(income), abs(expense))
+    val maxMagnitude: Amount
+        get() = maxOf(income.abs(), expense.abs())
 }
 
 data class BarReportData(
@@ -47,12 +47,12 @@ data class BarReportData(
     val mode: ReportIncomeExpenseMode,
     val currency: Currency?,
     val items: List<ReportBarItem>,
-    val totalIncome: Long,
-    val totalExpense: Long,
+    val totalIncome: Amount,
+    val totalExpense: Amount,
     val showTotals: Boolean,
     val hasMissingExchangeRates: Boolean,
 ) {
-    val totalNet: Long
+    val totalNet: Amount
         get() = totalIncome + totalExpense
 
     companion object {
@@ -65,8 +65,8 @@ data class BarReportData(
             mode = mode,
             currency = currency,
             items = emptyList(),
-            totalIncome = 0L,
-            totalExpense = 0L,
+            totalIncome = Amount.ZERO,
+            totalExpense = Amount.ZERO,
             showTotals = kind != BarReportKind.BY_PERIOD,
             hasMissingExchangeRates = false,
         )

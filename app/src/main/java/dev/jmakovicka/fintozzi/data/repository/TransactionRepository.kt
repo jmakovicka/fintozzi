@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -42,10 +43,10 @@ data class SplitDraftForSave(
     val toAccountId: AccountId? = null,
     val projectId: ProjectId? = null,
     val note: String? = null,
-    val fromAmount: Long = 0L,
-    val toAmount: Long = 0L,
+    val fromAmount: Amount = Amount.ZERO,
+    val toAmount: Amount = Amount.ZERO,
     val originalCurrencyId: CurrencyId? = null,
-    val originalFromAmount: Long = 0L,
+    val originalFromAmount: Amount = Amount.ZERO,
     val attributes: Map<AttributeId, String?> = emptyMap(),
 )
 
@@ -57,14 +58,14 @@ data class TransactionDraftForSave(
     val payeeId: PayeeId? = null,
     val projectId: ProjectId? = null,
     val note: String? = null,
-    val fromAmount: Long = 0L,
-    val toAmount: Long = 0L,
+    val fromAmount: Amount = Amount.ZERO,
+    val toAmount: Amount = Amount.ZERO,
     val datetime: Instant,
     val type: TransactionType = TransactionType.REGULAR,
     val templateName: String? = null,
     val status: TransactionStatus = TransactionStatus.UNRECONCILED,
     val originalCurrencyId: CurrencyId? = null,
-    val originalFromAmount: Long = 0L,
+    val originalFromAmount: Amount = Amount.ZERO,
     val attributes: Map<AttributeId, String?> = emptyMap(),
     val splits: List<SplitDraftForSave> = emptyList(),
     val preservedRecurrence: String? = null,
@@ -161,7 +162,7 @@ class TransactionRepository @Inject constructor(
             projectId = if (isSplit) null else draft.projectId,
             note = draft.note?.trim()?.takeIf(String::isNotEmpty),
             fromAmount = draft.fromAmount,
-            toAmount = if (isSplit) 0L else draft.toAmount,
+            toAmount = if (isSplit) Amount.ZERO else draft.toAmount,
             datetime = draft.datetime,
             type = draft.type,
             isSplitParent = isSplit,
@@ -178,7 +179,7 @@ class TransactionRepository @Inject constructor(
             parentId = null,
             updateDatetime = now,
             originalCurrencyId = draft.originalCurrencyId,
-            originalFromAmount = if (draft.originalCurrencyId != null) draft.originalFromAmount else 0L,
+            originalFromAmount = if (draft.originalCurrencyId != null) draft.originalFromAmount else Amount.ZERO,
         )
 
         val splitEntities = draft.splits.map { split ->
@@ -190,7 +191,7 @@ class TransactionRepository @Inject constructor(
                 projectId = split.projectId,
                 note = split.note?.trim()?.takeIf(String::isNotEmpty),
                 fromAmount = split.fromAmount,
-                toAmount = if (split.toAccountId != null) split.toAmount else 0L,
+                toAmount = if (split.toAccountId != null) split.toAmount else Amount.ZERO,
                 datetime = draft.datetime,
                 type = draft.type,
                 isSplitParent = false,
@@ -199,7 +200,7 @@ class TransactionRepository @Inject constructor(
                 parentId = null, // assigned by TransactionDao.upsertSplits
                 updateDatetime = now,
                 originalCurrencyId = split.originalCurrencyId,
-                originalFromAmount = if (split.originalCurrencyId != null) split.originalFromAmount else 0L,
+                originalFromAmount = if (split.originalCurrencyId != null) split.originalFromAmount else Amount.ZERO,
             )
         }
 
@@ -310,7 +311,7 @@ class TransactionRepository @Inject constructor(
             )
             CreatedFromTemplate(
                 transactionId = createdId,
-                isZeroAmount = parent.fromAmount == 0L,
+                isZeroAmount = parent.fromAmount.isZero,
             )
         }
     }

@@ -68,6 +68,7 @@ import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportBarItem
 import dev.jmakovicka.fintozzi.data.reports.ReportIncomeExpenseMode
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -204,7 +205,7 @@ internal fun BarReportScreenContent(
         item.periodPreset?.let { stringResource(it.labelRes()) } ?: item.label
     }
     val maxMagnitude = remember(data.items) {
-        data.items.maxOfOrNull { it.maxMagnitude }?.coerceAtLeast(1L) ?: 1L
+        data.items.maxOfOrNull { it.maxMagnitude }?.coerceAtLeast(Amount(1L)) ?: Amount(1L)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -423,19 +424,19 @@ private fun ReportSummaryCard(
         ) {
             SummaryMetricColumn(
                 label = stringResource(R.string.report_summary_income),
-                value = MoneyFormatter.formatAmount(data.totalIncome, data.currency, addPlus = data.totalIncome > 0L),
-                valueColor = if (data.totalIncome == 0L) MaterialTheme.colorScheme.onSurfaceVariant else incomeColor,
+                value = MoneyFormatter.formatAmount(data.totalIncome, data.currency, addPlus = data.totalIncome.isPositive),
+                valueColor = if (data.totalIncome.isZero) MaterialTheme.colorScheme.onSurfaceVariant else incomeColor,
                 modifier = Modifier.weight(1f),
             )
             SummaryMetricColumn(
                 label = stringResource(R.string.report_summary_expense),
                 value = MoneyFormatter.formatAmount(data.totalExpense, data.currency),
-                valueColor = if (data.totalExpense == 0L) MaterialTheme.colorScheme.onSurfaceVariant else expenseColor,
+                valueColor = if (data.totalExpense.isZero) MaterialTheme.colorScheme.onSurfaceVariant else expenseColor,
                 modifier = Modifier.weight(1f),
             )
             SummaryMetricColumn(
                 label = stringResource(R.string.report_summary_net),
-                value = MoneyFormatter.formatAmount(data.totalNet, data.currency, addPlus = data.totalNet > 0L),
+                value = MoneyFormatter.formatAmount(data.totalNet, data.currency, addPlus = data.totalNet.isPositive),
                 valueColor = netColor,
                 modifier = Modifier.weight(1f),
             )
@@ -510,7 +511,7 @@ private fun ReportBreakdownRow(
     label: String,
     mode: ReportIncomeExpenseMode,
     currency: Currency?,
-    maxMagnitude: Long,
+    maxMagnitude: Amount,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -571,7 +572,7 @@ private fun ReportBreakdownRow(
         Column(horizontalAlignment = Alignment.End) {
             when (mode) {
                 ReportIncomeExpenseMode.BOTH -> {
-                    if (item.income != 0L) {
+                    if (!item.income.isZero) {
                         Text(
                             text = MoneyFormatter.formatAmount(item.income, currency, addPlus = true),
                             style = MaterialTheme.typography.bodyMedium,
@@ -579,7 +580,7 @@ private fun ReportBreakdownRow(
                             color = incomeColor,
                         )
                     }
-                    if (item.expense != 0L) {
+                    if (!item.expense.isZero) {
                         Text(
                             text = MoneyFormatter.formatAmount(item.expense, currency),
                             style = MaterialTheme.typography.bodyMedium,
@@ -606,7 +607,7 @@ private fun ReportBreakdownRow(
                 }
                 ReportIncomeExpenseMode.SUMMARY -> {
                     Text(
-                        text = MoneyFormatter.formatAmount(item.netAmount, currency, addPlus = item.netAmount > 0L),
+                        text = MoneyFormatter.formatAmount(item.netAmount, currency, addPlus = item.netAmount.isPositive),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = amountColor(AmountSign.of(item.netAmount)),
@@ -630,25 +631,25 @@ private fun ReportBreakdownRow(
 private fun ProportionalBarIndicators(
     item: ReportBarItem,
     mode: ReportIncomeExpenseMode,
-    maxMagnitude: Long,
+    maxMagnitude: Amount,
     incomeColor: Color,
     expenseColor: Color,
     trackColor: Color,
 ) {
-    val denominator = maxMagnitude.coerceAtLeast(1L).toFloat()
+    val denominator = maxMagnitude.value.coerceAtLeast(1L).toFloat()
     when (mode) {
         ReportIncomeExpenseMode.BOTH -> {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (item.income > 0L) {
+                if (item.income.isPositive) {
                     ProportionalBarTrack(
-                        fraction = (item.income.toFloat() / denominator).coerceIn(0.02f, 1f),
+                        fraction = (item.income.value.toFloat() / denominator).coerceIn(0.02f, 1f),
                         barColor = incomeColor,
                         trackColor = trackColor,
                     )
                 }
-                if (item.expense < 0L) {
+                if (item.expense.isNegative) {
                     ProportionalBarTrack(
-                        fraction = (item.expenseMagnitude.toFloat() / denominator).coerceIn(0.02f, 1f),
+                        fraction = (item.expenseMagnitude.value.toFloat() / denominator).coerceIn(0.02f, 1f),
                         barColor = expenseColor,
                         trackColor = trackColor,
                     )
@@ -657,23 +658,23 @@ private fun ProportionalBarIndicators(
         }
         ReportIncomeExpenseMode.EXPENSE -> {
             ProportionalBarTrack(
-                fraction = (item.expenseMagnitude.toFloat() / denominator).coerceIn(0.02f, 1f),
+                fraction = (item.expenseMagnitude.value.toFloat() / denominator).coerceIn(0.02f, 1f),
                 barColor = expenseColor,
                 trackColor = trackColor,
             )
         }
         ReportIncomeExpenseMode.INCOME -> {
             ProportionalBarTrack(
-                fraction = (item.income.toFloat() / denominator).coerceIn(0.02f, 1f),
+                fraction = (item.income.value.toFloat() / denominator).coerceIn(0.02f, 1f),
                 barColor = incomeColor,
                 trackColor = trackColor,
             )
         }
         ReportIncomeExpenseMode.SUMMARY -> {
             val net = item.netAmount
-            val color = if (net >= 0L) incomeColor else expenseColor
+            val color = if (!net.isNegative) incomeColor else expenseColor
             ProportionalBarTrack(
-                fraction = (kotlin.math.abs(net).toFloat() / denominator).coerceIn(0.02f, 1f),
+                fraction = (net.abs().value.toFloat() / denominator).coerceIn(0.02f, 1f),
                 barColor = color,
                 trackColor = trackColor,
             )
@@ -762,8 +763,8 @@ internal val previewBarReportState = BarReportUiState(
                 key = "category:1",
                 entityId = 1L,
                 label = "Groceries",
-                income = 0L,
-                expense = -48_500L,
+                income = Amount.ZERO,
+                expense = Amount(-48_500L),
                 hasSubCategories = true,
                 transactionCount = 14,
             ),
@@ -771,8 +772,8 @@ internal val previewBarReportState = BarReportUiState(
                 key = "category:2",
                 entityId = 2L,
                 label = "Salary",
-                income = 320_000L,
-                expense = 0L,
+                income = Amount(320_000L),
+                expense = Amount.ZERO,
                 hasSubCategories = false,
                 transactionCount = 1,
             ),
@@ -780,14 +781,14 @@ internal val previewBarReportState = BarReportUiState(
                 key = "category:3",
                 entityId = 3L,
                 label = "Housing",
-                income = 15_000L,
-                expense = -125_000L,
+                income = Amount(15_000L),
+                expense = Amount(-125_000L),
                 hasSubCategories = true,
                 transactionCount = 4,
             ),
         ),
-        totalIncome = 335_000L,
-        totalExpense = -173_500L,
+        totalIncome = Amount(335_000L),
+        totalExpense = Amount(-173_500L),
         showTotals = true,
         hasMissingExchangeRates = false,
     ),

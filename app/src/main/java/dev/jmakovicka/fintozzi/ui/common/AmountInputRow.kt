@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import java.math.BigDecimal
@@ -47,7 +48,7 @@ fun AmountInputRow(
     modifier: Modifier = Modifier,
     currency: Currency? = null,
     placeholder: String = MoneyFormatter.formatEditableAmount(
-        amountMinorUnits = 0L,
+        amount = Amount.ZERO,
         decimals = currency?.decimals,
     ),
     currencySymbol: String = currency?.symbol.orEmpty(),

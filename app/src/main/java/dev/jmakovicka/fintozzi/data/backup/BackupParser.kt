@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.backup
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -424,7 +425,7 @@ class BackupParser(
             title = row["title"].orEmpty(),
             creationDatetime = Instant.fromEpochMilliseconds(creationMillis),
             currencyId = currencyId,
-            totalAmount = row.longValue("total_amount", 0L),
+            totalAmount = Amount(row.longValue("total_amount", 0L)),
             type = accountType,
             issuer = row["issuer"],
             number = row["number"],
@@ -433,7 +434,7 @@ class BackupParser(
             isIncludeIntoTotals = row.booleanValue("is_include_into_totals", true),
             lastCategoryId = row.positiveLong("last_category_id")
                 ?.let(::CategoryId)?.takeIf { it in categoryIds },
-            totalLimit = row.longValue("total_limit", 0L),
+            totalLimit = Amount(row.longValue("total_limit", 0L)),
             closingDay = row.intValue("closing_day", 0),
             paymentDay = row.intValue("payment_day", 0),
             note = row["note"],
@@ -505,8 +506,8 @@ class BackupParser(
                 projectId = row.positiveLong("project_id")?.let(::ProjectId)
                     ?.takeIf { it in projectIds },
                 note = row["note"],
-                fromAmount = row.longValue("from_amount", 0L),
-                toAmount = row.longValue("to_amount", 0L),
+                fromAmount = Amount(row.longValue("from_amount", 0L)),
+                toAmount = Amount(row.longValue("to_amount", 0L)),
                 datetime = Instant.fromEpochMilliseconds(row.longValue("datetime", 0L)),
                 type = transactionType,
                 isSplitParent = isSplitParent,
@@ -524,7 +525,7 @@ class BackupParser(
                 ),
                 originalCurrencyId = row.positiveLong("original_currency_id")?.let(::CurrencyId)
                     ?.takeIf { it in currencyIds },
-                originalFromAmount = row.longValue("original_from_amount", 0L),
+                originalFromAmount = Amount(row.longValue("original_from_amount", 0L)),
             )
         }.distinctBy { it.id }
 
@@ -598,7 +599,7 @@ class BackupParser(
                 title = row["title"],
                 currencyId = row.positiveLong("currency_id")?.let(::CurrencyId)
                     ?.takeIf { it in currencyIds },
-                amount = row.longValue("amount", 0L),
+                amount = Amount(row.longValue("amount", 0L)),
                 includeSubcategories = row.booleanValue("include_subcategories", true),
                 startDate = row.optionalInstant(listOf("start_date"), treatZeroAsNull = isLegacy),
                 endDate = row.optionalInstant(listOf("end_date"), treatZeroAsNull = isLegacy),

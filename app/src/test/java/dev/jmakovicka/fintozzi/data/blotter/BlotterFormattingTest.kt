@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.blotter
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -149,9 +150,9 @@ class BlotterFormattingTest {
         assertEquals(
             "+2,500.00 €",
             BlotterFormatting.formatRegularAmount(
-                fromAmount = 250_000,
+                fromAmount = Amount(250_000),
                 fromCurrency = eur,
-                originalFromAmount = 0,
+                originalFromAmount = Amount.ZERO,
                 originalCurrency = null,
                 locale = Locale.US,
             ),
@@ -159,9 +160,9 @@ class BlotterFormattingTest {
         assertEquals(
             "-$50.00 (-46.20 €)",
             BlotterFormatting.formatRegularAmount(
-                fromAmount = -4_620,
+                fromAmount = Amount(-4_620),
                 fromCurrency = eur,
-                originalFromAmount = -5_000,
+                originalFromAmount = Amount(-5_000),
                 originalCurrency = usd,
                 locale = Locale.US,
             ),
@@ -173,9 +174,9 @@ class BlotterFormattingTest {
         assertEquals(
             "300.00 €",
             BlotterFormatting.formatTransferAmount(
-                fromAmount = -30_000,
+                fromAmount = Amount(-30_000),
                 fromCurrency = eur,
-                toAmount = 30_000,
+                toAmount = Amount(30_000),
                 toCurrency = eur,
                 locale = Locale.US,
             ),
@@ -183,9 +184,9 @@ class BlotterFormattingTest {
         assertEquals(
             "100.00 € » $108.50",
             BlotterFormatting.formatTransferAmount(
-                fromAmount = -10_000,
+                fromAmount = Amount(-10_000),
                 fromCurrency = eur,
-                toAmount = 10_850,
+                toAmount = Amount(10_850),
                 toCurrency = usd,
                 locale = Locale.US,
             ),
@@ -197,9 +198,9 @@ class BlotterFormattingTest {
         assertEquals(
             "1,200.00 € » $850.00",
             BlotterFormatting.formatTransferBalance(
-                fromBalance = 120_000,
+                fromBalance = Amount(120_000),
                 fromCurrency = eur,
-                toBalance = 85_000,
+                toBalance = Amount(85_000),
                 toCurrency = usd,
                 locale = Locale.US,
             ),
@@ -207,7 +208,7 @@ class BlotterFormattingTest {
         assertEquals(
             "1,200.00 €",
             BlotterFormatting.formatTransferBalance(
-                fromBalance = 120_000,
+                fromBalance = Amount(120_000),
                 fromCurrency = eur,
                 toBalance = null,
                 toCurrency = usd,

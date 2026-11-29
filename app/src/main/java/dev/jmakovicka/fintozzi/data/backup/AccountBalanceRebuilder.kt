@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.backup
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -23,7 +24,7 @@ internal object AccountBalanceRebuilder {
     private data class LedgerEntry(
         val transactionId: TransactionId,
         val datetime: Instant,
-        val delta: Long,
+        val delta: Amount,
     )
 
     fun rebuild(
@@ -78,12 +79,12 @@ internal object AccountBalanceRebuilder {
         val updatedAccounts = accounts.map { account ->
             val entries = entriesByAccount[account.id]
             if (entries.isNullOrEmpty()) {
-                account.copy(totalAmount = 0L, lastTransactionDatetime = null)
+                account.copy(totalAmount = Amount.ZERO, lastTransactionDatetime = null)
             } else {
                 entries.sortWith(
                     compareBy<LedgerEntry> { it.datetime }.thenBy { it.transactionId.value }
                 )
-                var balance = 0L
+                var balance = Amount.ZERO
                 for (entry in entries) {
                     balance += entry.delta
                     runningBalances.add(

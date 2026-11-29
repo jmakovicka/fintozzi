@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -107,7 +108,7 @@ class MassOperationsRepositoryTest {
             Transaction(
                 fromAccountId = accountId,
                 categoryId = catA,
-                fromAmount = -1000L,
+                fromAmount = Amount(-1000L),
                 datetime = t1,
                 status = TransactionStatus.UNRECONCILED,
             ),
@@ -116,7 +117,7 @@ class MassOperationsRepositoryTest {
             Transaction(
                 fromAccountId = accountId,
                 categoryId = catB,
-                fromAmount = -2000L,
+                fromAmount = Amount(-2000L),
                 datetime = t2,
                 status = TransactionStatus.UNRECONCILED,
             ),
@@ -124,13 +125,13 @@ class MassOperationsRepositoryTest {
         val splitParent = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountId,
-                fromAmount = -5000L,
+                fromAmount = Amount(-5000L),
                 datetime = t3,
                 status = TransactionStatus.UNRECONCILED,
             ),
             splits = listOf(
-                Transaction(fromAccountId = accountId, categoryId = catA, fromAmount = -3000L, datetime = t3),
-                Transaction(fromAccountId = accountId, categoryId = catB, fromAmount = -2000L, datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catA, fromAmount = Amount(-3000L), datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catB, fromAmount = Amount(-2000L), datetime = t3),
             ),
         )
         val splits = transactionDao.getSplitsForTransaction(splitParent.id)
@@ -181,22 +182,22 @@ class MassOperationsRepositoryTest {
 
         // Checking: +10_000 (t1), transfer -3_000 -> Savings +3_000 (t2), split -2_000 (t3), -1_000 (t4)
         val txDeposit = transactionDao.insertTransaction(
-            Transaction(fromAccountId = checkingId, fromAmount = 10_000L, datetime = t1),
+            Transaction(fromAccountId = checkingId, fromAmount = Amount(10_000L), datetime = t1),
         )
         val txTransfer = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = checkingId,
                 toAccountId = savingsId,
-                fromAmount = -3_000L,
-                toAmount = 3_000L,
+                fromAmount = Amount(-3_000L),
+                toAmount = Amount(3_000L),
                 datetime = t2,
             ),
         )
         val txSplitParent = transactionDao.insertTransaction(
-            Transaction(fromAccountId = checkingId, fromAmount = -2_000L, datetime = t3),
+            Transaction(fromAccountId = checkingId, fromAmount = Amount(-2_000L), datetime = t3),
             splits = listOf(
-                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -1_500L, datetime = t3),
-                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -500L, datetime = t3),
+                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = Amount(-1_500L), datetime = t3),
+                Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = Amount(-500L), datetime = t3),
             ),
         )
         val txSplitChildren = transactionDao.getSplitsForTransaction(txSplitParent.id)
@@ -204,10 +205,10 @@ class MassOperationsRepositoryTest {
             TransactionAttribute(transactionId = txSplitChildren[0].id, attributeId = attrId, value = "receipt"),
         )
         val txFinal = transactionDao.insertTransaction(
-            Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = -1_000L, datetime = t4),
+            Transaction(fromAccountId = checkingId, categoryId = catId, fromAmount = Amount(-1_000L), datetime = t4),
         )
         val txUntouched = transactionDao.insertTransaction(
-            Transaction(fromAccountId = untouchedAccId, fromAmount = 5_000L, datetime = t1),
+            Transaction(fromAccountId = untouchedAccId, fromAmount = Amount(5_000L), datetime = t1),
         )
 
         // Delete transfer + split (referenced via split child)
@@ -225,16 +226,16 @@ class MassOperationsRepositoryTest {
         assertNotNull(transactionDao.getTransaction(txUntouched.id))
 
         // Checking remaining: +10_000 (t1), -1_000 (t4) -> total 9_000, lastDatetime = t4
-        assertEquals(9_000L, accountDao.getTotalAmountForAccount(checkingId))
+        assertEquals(Amount(9_000L), accountDao.getTotalAmountForAccount(checkingId))
         assertEquals(t4, accountDao.getLastTransactionDatetimeForAccount(checkingId))
         val checkingBalances = runningBalanceDao.getForAccountOrderedUpTo(
             checkingId,
             Instant.fromEpochMilliseconds(Long.MAX_VALUE),
         )
-        assertEquals(listOf(10_000L, 9_000L), checkingBalances.map { it.balance })
+        assertEquals(listOf(Amount(10_000L), Amount(9_000L)), checkingBalances.map { it.balance })
 
         // Savings remaining: none -> total 0, lastDatetime = null
-        assertEquals(0L, accountDao.getTotalAmountForAccount(savingsId))
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(savingsId))
         assertNull(accountDao.getLastTransactionDatetimeForAccount(savingsId))
         assertTrue(
             runningBalanceDao.getForAccountOrderedUpTo(
@@ -244,7 +245,7 @@ class MassOperationsRepositoryTest {
         )
 
         // Untouched Cash account remains completely intact
-        assertEquals(5_000L, accountDao.getTotalAmountForAccount(untouchedAccId))
+        assertEquals(Amount(5_000L), accountDao.getTotalAmountForAccount(untouchedAccId))
         assertEquals(t1, accountDao.getLastTransactionDatetimeForAccount(untouchedAccId))
     }
 
@@ -261,7 +262,7 @@ class MassOperationsRepositoryTest {
             Transaction(
                 fromAccountId = accountId,
                 categoryId = catFood,
-                fromAmount = -500L,
+                fromAmount = Amount(-500L),
                 datetime = t1,
                 status = TransactionStatus.UNRECONCILED,
             ),
@@ -270,7 +271,7 @@ class MassOperationsRepositoryTest {
             Transaction(
                 fromAccountId = accountId,
                 categoryId = catOther,
-                fromAmount = -800L,
+                fromAmount = Amount(-800L),
                 datetime = t2,
                 status = TransactionStatus.CLEARED,
             ),
@@ -278,13 +279,13 @@ class MassOperationsRepositoryTest {
         val splitParent = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountId,
-                fromAmount = -1500L,
+                fromAmount = Amount(-1500L),
                 datetime = t3,
                 status = TransactionStatus.UNRECONCILED,
             ),
             splits = listOf(
-                Transaction(fromAccountId = accountId, categoryId = catFood, fromAmount = -1000L, datetime = t3),
-                Transaction(fromAccountId = accountId, categoryId = catOther, fromAmount = -500L, datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catFood, fromAmount = Amount(-1000L), datetime = t3),
+                Transaction(fromAccountId = accountId, categoryId = catOther, fromAmount = Amount(-500L), datetime = t3),
             ),
         )
         val foodSplitChild = transactionDao.getSplitsForTransaction(splitParent.id)

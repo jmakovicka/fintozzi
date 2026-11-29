@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.db.dao.BudgetTransactionSlice
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -18,10 +19,10 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlin.math.abs
 import kotlin.time.Instant
 
 enum class BudgetSortOrder {
@@ -39,7 +40,7 @@ data class BudgetWithRelations(
 data class BudgetTransactionMatch(
     val transactionId: TransactionId,
     val accountId: AccountId,
-    val signedAmount: Long,
+    val signedAmount: Amount,
     val isIncomingLeg: Boolean,
 )
 
@@ -50,8 +51,8 @@ data class BudgetComputedItem(
     val effectiveCurrency: Currency?,
     val targetAccount: Account?,
     val isCurrencyScope: Boolean,
-    val spent: Long,
-    val balance: Long,
+    val spent: Amount,
+    val balance: Amount,
     val isSaving: Boolean,
     val isRecurring: Boolean,
     val progress: Float,
@@ -98,7 +99,7 @@ object BudgetCalculator {
                 .thenByDescending { it.budget.id.value }
 
             BudgetSortOrder.AMOUNT -> compareByDescending<BudgetComputedItem> {
-                abs(it.budget.amount)
+                it.budget.amount.abs()
             }.thenByDescending { it.budget.startDate ?: Instant.DISTANT_PAST }
                 .thenBy { it.budget.title.orEmpty().lowercase() }
         }
@@ -151,7 +152,7 @@ object BudgetCalculator {
                 targetAccountId = targetAccountId,
                 accountsById = accountsById,
             )
-            if (fromMatchesScope && (budget.includeCredit || tx.fromAmount < 0L)) {
+            if (fromMatchesScope && (budget.includeCredit || tx.fromAmount.isNegative)) {
                 matches.add(
                     BudgetTransactionMatch(
                         transactionId = tx.id,
@@ -171,7 +172,7 @@ object BudgetCalculator {
                     targetAccountId = targetAccountId,
                     accountsById = accountsById,
                 )
-                if (toMatchesScope && (budget.includeCredit || tx.toAmount < 0L)) {
+                if (toMatchesScope && (budget.includeCredit || tx.toAmount.isNegative)) {
                     matches.add(
                         BudgetTransactionMatch(
                             transactionId = tx.id,
@@ -204,18 +205,18 @@ object BudgetCalculator {
             accountsById = accountsById,
             allCategories = allCategories,
         )
-        val spent = matches.sumOf { it.signedAmount }
+        val spent = matches.sumOfAmount { it.signedAmount }
         val balance = budget.amount + spent
-        val isSaving = budget.amount < 0L
-        val targetAbs = abs(budget.amount)
+        val isSaving = budget.amount.isNegative
+        val targetAbs = budget.amount.abs()
 
         val progress = when {
-            targetAbs == 0L -> 0f
-            isSaving -> (spent.toFloat() / targetAbs.toFloat()).coerceIn(0f, 1f)
-            else -> (balance.toFloat() / targetAbs.toFloat()).coerceIn(0f, 1f)
+            targetAbs.isZero -> 0f
+            isSaving -> (spent.value.toFloat() / targetAbs.value.toFloat()).coerceIn(0f, 1f)
+            else -> (balance.value.toFloat() / targetAbs.value.toFloat()).coerceIn(0f, 1f)
         }
-        val isOverBudget = !isSaving && balance < 0L
-        val isGoalReached = isSaving && targetAbs > 0L && balance >= 0L
+        val isOverBudget = !isSaving && balance.isNegative
+        val isGoalReached = isSaving && targetAbs.isPositive && !balance.isNegative
 
         val isCurrencyScope = budget.budgetCurrencyId != null ||
             (budget.budgetAccountId == null && budget.currencyId != null)
@@ -318,7 +319,7 @@ object BudgetCalculator {
             return if (homeCurrency != null) {
                 CurrencyTotalsBreakdown(
                     entries = emptyList(),
-                    homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+                    homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
                 )
             } else {
                 CurrencyTotalsBreakdown.EMPTY

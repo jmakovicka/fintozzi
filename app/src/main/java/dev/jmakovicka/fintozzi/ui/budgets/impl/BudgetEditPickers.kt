@@ -247,7 +247,7 @@ internal fun BudgetScopePickerSheet(
                             val isSelected = selectedScope == scope
                             val currency = currenciesById[account.currencyId]
                             val balanceText = MoneyFormatter.formatAmount(
-                                amountMinorUnits = account.totalAmount,
+                                amount = account.totalAmount,
                                 currency = currency,
                                 locale = locale,
                             )

@@ -102,7 +102,7 @@ internal class PlannerViewModel @Inject constructor(
                 val totalUiModel = when (val home = forecast.totalsBreakdown.homeTotal) {
                     is HomeTotalSummary.Value -> PlannerTotalUiModel.Value(
                         formattedAmount = MoneyFormatter.formatAmount(
-                            amountMinorUnits = home.amount,
+                            amount = home.amount,
                             currency = home.currency,
                             addPlus = true,
                         ),

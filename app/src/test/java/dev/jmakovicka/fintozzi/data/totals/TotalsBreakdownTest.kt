@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -125,24 +126,24 @@ class TotalsBreakdownTest {
         // CZK: +250_000 (transfer from EUR -10_000, isFromAccount=false -> -fromAmount = +10_000 EUR)
         // USD: +20_000 - 5_000 = +15_000 (converted: +18_000 + -4_200 = +13_800 EUR)
         // Home total = -10_000 + 10_000 + 13_800 = +13_800
-        assertEquals(HomeTotalSummary.Value(amount = 13_800L, currency = eur), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(amount = Amount(13_800L), currency = eur), breakdown.homeTotal)
         assertEquals(listOf("EUR", "CZK", "USD"), breakdown.entries.map { it.currency.name })
 
         val eurRow = breakdown.entries[0]
         assertTrue(eurRow.isHomeCurrency)
-        assertEquals(-10_000L, eurRow.amount)
+        assertEquals(Amount(-10_000L), eurRow.amount)
         assertEquals(1, eurRow.itemCount)
 
         val czkRow = breakdown.entries[1]
         assertFalse(czkRow.isHomeCurrency)
-        assertEquals(250_000L, czkRow.amount)
-        assertEquals(10_000L, czkRow.convertedAmount)
+        assertEquals(Amount(250_000L), czkRow.amount)
+        assertEquals(Amount(10_000L), czkRow.convertedAmount)
         assertEquals(1, czkRow.itemCount)
 
         val usdRow = breakdown.entries[2]
         assertFalse(usdRow.isHomeCurrency)
-        assertEquals(15_000L, usdRow.amount)
-        assertEquals(13_800L, usdRow.convertedAmount)
+        assertEquals(Amount(15_000L), usdRow.amount)
+        assertEquals(Amount(13_800L), usdRow.convertedAmount)
         assertEquals(2, usdRow.itemCount)
     }
 
@@ -168,11 +169,11 @@ class TotalsBreakdownTest {
             breakdown.homeTotal,
         )
         val czkRow = breakdown.entries.first { it.currency.id == czk.id }
-        assertEquals(25_000L, czkRow.amount)
+        assertEquals(Amount(25_000L), czkRow.amount)
         assertNull(czkRow.convertedAmount)
 
         val usdRow = breakdown.entries.first { it.currency.id == usd.id }
-        assertEquals(9_000L, usdRow.convertedAmount)
+        assertEquals(Amount(9_000L), usdRow.convertedAmount)
     }
 
     @Test
@@ -211,11 +212,11 @@ class TotalsBreakdownTest {
         val usdRow = breakdown.entries.single()
         assertEquals(usd.id, usdRow.currency.id)
         // Native USD sum: -4_000 + 11_000 = +7_000
-        assertEquals(7_000L, usdRow.amount)
+        assertEquals(Amount(7_000L), usdRow.amount)
         assertEquals(2, usdRow.itemCount)
         // Converted to EUR: (-4_000 * 0.9 = -3_600) + (+10_000 from EUR side of transfer) = +6_400
-        assertEquals(6_400L, usdRow.convertedAmount)
-        assertEquals(HomeTotalSummary.Value(amount = 6_400L, currency = eur), breakdown.homeTotal)
+        assertEquals(Amount(6_400L), usdRow.convertedAmount)
+        assertEquals(HomeTotalSummary.Value(amount = Amount(6_400L), currency = eur), breakdown.homeTotal)
     }
 
     @Test
@@ -242,7 +243,7 @@ class TotalsBreakdownTest {
         )
 
         assertTrue(breakdown.entries.isEmpty())
-        assertEquals(HomeTotalSummary.Value(amount = 0L, currency = eur), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(amount = Amount.ZERO, currency = eur), breakdown.homeTotal)
     }
 
     @Test
@@ -284,23 +285,23 @@ class TotalsBreakdownTest {
             entries = listOf(
                 CurrencyTotalEntry(
                     currency = eur,
-                    amount = 10_000L,
+                    amount = Amount(10_000L),
                     itemCount = 2,
                     isHomeCurrency = true,
-                    convertedAmount = 10_000L,
+                    convertedAmount = Amount(10_000L),
                     exchangeRate = null,
                 ),
                 CurrencyTotalEntry(
                     currency = usd,
-                    amount = -5_000L,
+                    amount = Amount(-5_000L),
                     itemCount = 1,
                     isHomeCurrency = false,
-                    convertedAmount = -4_500L,
+                    convertedAmount = Amount(-4_500L),
                     exchangeRate = 0.9,
                 ),
                 CurrencyTotalEntry(
                     currency = czk,
-                    amount = 2_500L,
+                    amount = Amount(2_500L),
                     itemCount = 3,
                     isHomeCurrency = false,
                     convertedAmount = null,
@@ -358,10 +359,10 @@ class TotalsBreakdownTest {
             fromAccountId = AccountId(fromAccountId),
             toAccountId = toAccountId?.let(::AccountId),
             datetime = Instant.fromEpochMilliseconds(1_740_000_000_000L),
-            fromAmount = fromAmount,
-            toAmount = toAmount,
+            fromAmount = Amount(fromAmount),
+            toAmount = Amount(toAmount),
             originalCurrencyId = originalCurrencyId,
-            originalFromAmount = originalFromAmount,
+            originalFromAmount = Amount(originalFromAmount),
         ),
         fromAccount = BlotterEntry.Companion.Account(
             title = "Account $fromAccountId",

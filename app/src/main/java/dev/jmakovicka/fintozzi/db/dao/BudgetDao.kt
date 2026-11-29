@@ -5,6 +5,7 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -20,8 +21,8 @@ data class BudgetTransactionSlice(
     val toAccountId: AccountId?,
     val categoryId: CategoryId?,
     val projectId: ProjectId?,
-    val fromAmount: Long,
-    val toAmount: Long,
+    val fromAmount: Amount,
+    val toAmount: Amount,
     val datetime: Instant,
 )
 

@@ -8,11 +8,11 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -22,7 +22,7 @@ data class AccountEditableFields(
     val currencyId: CurrencyId,
     val issuer: String?,
     val number: String?,
-    val creditLimitMinorUnits: Long,
+    val creditLimit: Amount,
     val note: String?,
     val sortOrder: Int,
     val isIncludeIntoTotals: Boolean,
@@ -35,10 +35,10 @@ data class AccountEditableFields(
         title = title.trim(),
         issuer = if (type.hasIssuer) issuer?.trim()?.takeIf(String::isNotEmpty) else null,
         number = if (type.hasNumber) number?.trim()?.takeIf(String::isNotEmpty) else null,
-        creditLimitMinorUnits = if (type.hasCreditLimit && creditLimitMinorUnits != 0L) {
-            -abs(creditLimitMinorUnits)
+        creditLimit = if (type.hasCreditLimit && !creditLimit.isZero) {
+            -creditLimit.abs()
         } else {
-            0L
+            Amount.ZERO
         },
         note = note?.trim()?.takeIf(String::isNotEmpty),
         sortOrder = sortOrder.coerceIn(0, 999),
@@ -55,7 +55,7 @@ class AccountRepository @Inject constructor(
 
     suspend fun createAccount(
         fields: AccountEditableFields,
-        openingAmountMinorUnits: Long,
+        openingAmount: Amount,
         openingAmountNote: String,
         now: Instant = Clock.System.now(),
     ): AccountId {
@@ -68,26 +68,26 @@ class AccountRepository @Inject constructor(
                             title = normalized.title,
                             creationDatetime = now,
                             currencyId = normalized.currencyId,
-                            totalAmount = 0L,
+                            totalAmount = Amount.ZERO,
                             type = normalized.type,
                             issuer = normalized.issuer,
                             number = normalized.number,
                             sortOrder = normalized.sortOrder,
                             isActive = true,
                             isIncludeIntoTotals = normalized.isIncludeIntoTotals,
-                            totalLimit = normalized.creditLimitMinorUnits,
+                            totalLimit = normalized.creditLimit,
                             note = normalized.note,
                             updateDatetime = now,
                         ),
                     ),
                 )
-                if (openingAmountMinorUnits != 0L) {
+                if (!openingAmount.isZero) {
                     transactionDao.insertTransaction(
                         Transaction(
                             fromAccountId = accountId,
                             categoryId = null,
                             note = openingAmountNote,
-                            fromAmount = openingAmountMinorUnits,
+                            fromAmount = openingAmount,
                             datetime = now,
                             updateDatetime = now,
                         ),
@@ -111,7 +111,7 @@ class AccountRepository @Inject constructor(
             currencyId = normalized.currencyId,
             issuer = normalized.issuer,
             number = normalized.number,
-            totalLimit = normalized.creditLimitMinorUnits,
+            totalLimit = normalized.creditLimit,
             note = normalized.note,
             sortOrder = normalized.sortOrder,
             isIncludeIntoTotals = normalized.isIncludeIntoTotals,

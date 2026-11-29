@@ -8,6 +8,7 @@ import androidx.room3.Upsert
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
@@ -43,7 +44,7 @@ interface AccountDao {
     )
     suspend fun updateBalanceSummary(
         accountId: AccountId,
-        totalAmount: Long,
+        totalAmount: Amount,
         lastTransactionDatetime: Instant?,
     )
 
@@ -71,7 +72,7 @@ interface AccountDao {
         currencyId: CurrencyId,
         issuer: String?,
         number: String?,
-        totalLimit: Long,
+        totalLimit: Amount,
         note: String?,
         sortOrder: Int,
         isIncludeIntoTotals: Boolean,
@@ -102,8 +103,8 @@ interface AccountDao {
     @Query("SELECT COUNT(*) FROM Account")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT totalAmount FROM Account WHERE id = :accountId")
-    suspend fun getTotalAmountForAccount(accountId: AccountId): Long
+    @Query("SELECT COALESCE((SELECT totalAmount FROM Account WHERE id = :accountId), 0)")
+    suspend fun getTotalAmountForAccount(accountId: AccountId): Amount
 
     @Query("SELECT lastTransactionDatetime FROM Account WHERE id = :accountId")
     suspend fun getLastTransactionDatetimeForAccount(accountId: AccountId): Instant?

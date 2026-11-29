@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.data.budget.BudgetRecurPeriod
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
 import dev.jmakovicka.fintozzi.data.repository.BudgetDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
@@ -81,7 +82,7 @@ class BudgetDaoTest {
             db.budgetDao().insert(
                 Budget(
                     title = "Category A Budget",
-                    amount = 200_00L,
+                    amount = Amount(200_00L),
                     includeSubcategories = true,
                     includeCredit = true,
                     startDate = novStart,
@@ -97,7 +98,7 @@ class BudgetDaoTest {
         db.transactionDao().insertTransaction(
             transaction = Transaction(
                 fromAccountId = checkingId,
-                fromAmount = -100_00L,
+                fromAmount = Amount(-100_00L),
                 datetime = splitDate,
                 note = "Split receipt",
             ),
@@ -105,14 +106,14 @@ class BudgetDaoTest {
                 Transaction(
                     fromAccountId = checkingId,
                     categoryId = catA1,
-                    fromAmount = -60_00L,
+                    fromAmount = Amount(-60_00L),
                     datetime = splitDate,
                     note = "Subcategory A1",
                 ),
                 Transaction(
                     fromAccountId = checkingId,
                     categoryId = catB,
-                    fromAmount = -40_00L,
+                    fromAmount = Amount(-40_00L),
                     datetime = splitDate,
                     note = "Category B",
                 ),
@@ -121,10 +122,10 @@ class BudgetDaoTest {
 
         val blotterData = budgetRepository.observeBudgetBlotter(budgetId).first()
         assertNotNull(blotterData)
-        assertEquals(-60_00L, blotterData!!.computed.spent)
-        assertEquals(140_00L, blotterData.computed.balance)
+        assertEquals(Amount(-60_00L), blotterData!!.computed.spent)
+        assertEquals(Amount(140_00L), blotterData.computed.balance)
         assertEquals(1, blotterData.transactions.size)
-        assertEquals(-60_00L, blotterData.transactions.single().budgetSignedAmount)
+        assertEquals(Amount(-60_00L), blotterData.transactions.single().budgetSignedAmount)
     }
 
     @Test
@@ -139,7 +140,7 @@ class BudgetDaoTest {
             db.budgetDao().insert(
                 Budget(
                     title = "Monthly Rent",
-                    amount = 1000_00L,
+                    amount = Amount(1000_00L),
                     recurNum = 0,
                     budgetCurrencyId = usdId,
                 ),
@@ -149,7 +150,7 @@ class BudgetDaoTest {
             db.budgetDao().insert(
                 Budget(
                     title = "Monthly Rent",
-                    amount = 1000_00L,
+                    amount = Amount(1000_00L),
                     recurNum = 1,
                     parentBudgetId = rootId,
                     budgetCurrencyId = usdId,
@@ -160,7 +161,7 @@ class BudgetDaoTest {
             db.budgetDao().insert(
                 Budget(
                     title = "Monthly Rent",
-                    amount = 1000_00L,
+                    amount = Amount(1000_00L),
                     recurNum = 2,
                     parentBudgetId = rootId,
                     budgetCurrencyId = usdId,
@@ -202,7 +203,7 @@ class BudgetDaoTest {
                 budgetCurrencyId = usdId,
                 budgetAccountId = null,
                 effectiveCurrencyId = usdId,
-                amount = 450_00L,
+                amount = Amount(450_00L),
                 includeSubcategories = true,
                 includeCredit = false,
                 expanded = true,
@@ -219,7 +220,7 @@ class BudgetDaoTest {
         val saved = allBudgets.single()
         assertEquals(rootId, saved.id)
         assertEquals("November Food", saved.title)
-        assertEquals(450_00L, saved.amount)
+        assertEquals(Amount(450_00L), saved.amount)
         assertEquals(usdId.value, saved.budgetCurrencyId?.value)
         assertNull(saved.parentBudgetId)
         assertEquals(0, saved.recurNum)
@@ -253,7 +254,7 @@ class BudgetDaoTest {
                 budgetCurrencyId = null,
                 budgetAccountId = checkingId,
                 effectiveCurrencyId = usdId,
-                amount = -300_00L,
+                amount = Amount(-300_00L),
                 includeSubcategories = true,
                 includeCredit = true,
                 expanded = false,
@@ -295,7 +296,7 @@ class BudgetDaoTest {
                 budgetCurrencyId = usdId,
                 budgetAccountId = null,
                 effectiveCurrencyId = usdId,
-                amount = -500_00L,
+                amount = Amount(-500_00L),
                 includeSubcategories = false,
                 includeCredit = true,
                 expanded = false,
@@ -318,7 +319,7 @@ class BudgetDaoTest {
         assertEquals(newRootId.value, updatedRows[1].parentBudgetId?.value)
         updatedRows.forEach { row ->
             assertEquals("Updated Savings", row.title)
-            assertEquals(-500_00L, row.amount)
+            assertEquals(Amount(-500_00L), row.amount)
             assertEquals(listOf(catB), db.budgetCategoryDao().getByBudgetId(row.id).map { it.categoryId })
             assertTrue(db.budgetProjectDao().getByBudgetId(row.id).isEmpty())
         }

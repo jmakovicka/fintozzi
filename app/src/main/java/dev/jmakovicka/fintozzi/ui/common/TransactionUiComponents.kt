@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -60,13 +61,13 @@ enum class TransactionEntryKind {
         fun of(
             isTransfer: Boolean,
             isSplitParent: Boolean,
-            fromAmount: Long,
+            fromAmount: Amount,
             categoryType: CategoryType? = null,
         ): TransactionEntryKind = when {
             isTransfer -> TRANSFER
             isSplitParent -> SPLIT
-            fromAmount > 0L -> INCOME
-            fromAmount < 0L -> EXPENSE
+            fromAmount.isPositive -> INCOME
+            fromAmount.isNegative -> EXPENSE
             categoryType == CategoryType.INCOME -> INCOME
             categoryType == CategoryType.EXPENSE -> EXPENSE
             else -> NEUTRAL

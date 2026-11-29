@@ -2,15 +2,16 @@ package dev.jmakovicka.fintozzi.data.account
 
 import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import kotlin.math.roundToLong
 
 sealed interface AccountsTotalResult {
     data object Empty : AccountsTotalResult
-    data class Value(val amount: Long, val currency: Currency) : AccountsTotalResult
+    data class Value(val amount: Amount, val currency: Currency) : AccountsTotalResult
     data class MissingExchangeRate(
         val homeCurrency: Currency,
         val missingCurrency: Currency,
@@ -33,11 +34,11 @@ object AccountTotalCalculator {
         ) ?: return AccountsTotalResult.Empty
 
         if (includedAccounts.isEmpty()) {
-            return AccountsTotalResult.Value(amount = 0L, currency = homeCurrency)
+            return AccountsTotalResult.Value(amount = Amount.ZERO, currency = homeCurrency)
         }
 
         val latestRates = TotalsCalculatorUtils.buildLatestRateMap(exchangeRates)
-        var total = 0L
+        var total = Amount.ZERO
 
         for (account in includedAccounts) {
             if (account.currencyId == homeCurrency.id) {
@@ -52,7 +53,7 @@ object AccountTotalCalculator {
                         missingCurrency = missingCurrency,
                     )
                 }
-                total += (account.totalAmount * rate).roundToLong()
+                total += ExchangeRateMath.convertAmount(account.totalAmount, rate)
             }
         }
 

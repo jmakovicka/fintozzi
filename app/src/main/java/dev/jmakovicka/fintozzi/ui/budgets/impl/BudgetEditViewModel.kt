@@ -17,6 +17,7 @@ import dev.jmakovicka.fintozzi.data.repository.BudgetDraftForSave
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 sealed interface BudgetScope {
     data class CurrencyScope(val currencyId: CurrencyId) : BudgetScope
@@ -94,7 +94,7 @@ data class BudgetEditValidationResult(
     val scopeError: Boolean,
     val amountError: Boolean,
     val recurrenceError: Boolean,
-    val signedAmountMinorUnits: Long?,
+    val signedAmount: Amount?,
     val budgetCurrencyId: CurrencyId?,
     val budgetAccountId: AccountId?,
     val effectiveCurrencyId: CurrencyId?,
@@ -136,7 +136,7 @@ internal fun validateBudgetEditState(state: BudgetEditUiState): BudgetEditValida
     }
 
     val parsedAmount = MoneyFormatter.parseAmountToMinorUnits(state.amountText)
-    val amountError = parsedAmount == null || parsedAmount < 0L
+    val amountError = parsedAmount == null || parsedAmount.isNegative
     val signedAmount = if (!amountError) {
         if (state.isSavingBudget) -parsedAmount else parsedAmount
     } else {
@@ -160,7 +160,7 @@ internal fun validateBudgetEditState(state: BudgetEditUiState): BudgetEditValida
         scopeError = scopeError,
         amountError = amountError,
         recurrenceError = recurrenceError,
-        signedAmountMinorUnits = signedAmount,
+        signedAmount = signedAmount,
         budgetCurrencyId = budgetCurrencyId,
         budgetAccountId = budgetAccountId,
         effectiveCurrencyId = effectiveCurrencyId,
@@ -241,9 +241,9 @@ class BudgetEditViewModel @AssistedInject constructor(
                     null -> null
                 }
 
-                val isSaving = root.amount < 0L
-                val absAmount = abs(root.amount)
-                val formattedAmount = if (absAmount == 0L) {
+                val isSaving = root.amount.isNegative
+                val absAmount = root.amount.abs()
+                val formattedAmount = if (absAmount.isZero) {
                     ""
                 } else {
                     MoneyFormatter.formatEditableAmount(absAmount, effectiveCurrency)
@@ -383,7 +383,7 @@ class BudgetEditViewModel @AssistedInject constructor(
                 budgetCurrencyId = validation.budgetCurrencyId,
                 budgetAccountId = validation.budgetAccountId,
                 effectiveCurrencyId = validation.effectiveCurrencyId,
-                amount = validation.signedAmountMinorUnits ?: 0L,
+                amount = validation.signedAmount ?: Amount.ZERO,
                 includeSubcategories = current.includeSubcategories,
                 includeCredit = current.includeCredit,
                 expanded = current.easeConditions,

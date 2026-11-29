@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.db.views
 
 import androidx.room3.Embedded
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -36,10 +37,10 @@ data class BlotterEntry(
     val payeeTitle: String?,
 
     // Include the calculated running balance for the 'from' account.
-    val fromAccountBalance: Long?,
+    val fromAccountBalance: Amount?,
 
     // This field from your view seems constant but is included for completeness.
-    val toAccountBalance: Long?,
+    val toAccountBalance: Amount?,
 ) {
     companion object {
         data class Account(

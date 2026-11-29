@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
@@ -104,7 +105,7 @@ class TransactionsTotalCalculatorTest {
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
-            expectedBalance, transactionDao.getAccountRunningBalance(
+            Amount(expectedBalance), transactionDao.getAccountRunningBalance(
                 transaction.fromAccountId, transaction.datetime, transaction.id
             )
         )
@@ -114,14 +115,14 @@ class TransactionsTotalCalculatorTest {
         transaction: Transaction, expectedBalance: Long
     ) {
         assertEquals(
-            expectedBalance, transactionDao.getAccountRunningBalance(
+            Amount(expectedBalance), transactionDao.getAccountRunningBalance(
                 transaction.toAccountId!!, transaction.datetime, transaction.id
             )
         )
     }
 
     private suspend fun assertAccountFinalBalance(accountId: AccountId, expectedBalance: Long) {
-        assertEquals(expectedBalance, runningBalanceDao.getLastAccountRunningBalance(accountId))
+        assertEquals(Amount(expectedBalance), runningBalanceDao.getLastAccountRunningBalance(accountId))
     }
 
     private suspend fun assertLastTransactionDatetime(accountId: AccountId, expectedDatetime: Instant) {
@@ -206,17 +207,17 @@ class TransactionsTotalCalculatorTest {
         a1t1_09th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = -100,
+                fromAmount = Amount(-100),
                 datetime = Instant.parse("2012-01-09T12:00:00Z"),
                 originalCurrencyId = currencyIds["EUR"]!!,
-                originalFromAmount = -20
+                originalFromAmount = Amount(-20)
             )
         )
 
         a3t1_10th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash2"]!!,
-                fromAmount = 555,
+                fromAmount = Amount(555),
                 datetime = Instant.parse("2012-01-10T12:00:00Z")
             )
         )
@@ -224,14 +225,14 @@ class TransactionsTotalCalculatorTest {
         a1t2_17th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = 100,
+                fromAmount = Amount(100),
                 datetime = Instant.parse("2012-01-17T13:30:00Z")
             )
         )
         a2t1_17th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Bank"]!!,
-                fromAmount = -100,
+                fromAmount = Amount(-100),
                 datetime = Instant.parse("2012-01-17T13:30:00Z")
             )
         )
@@ -239,7 +240,7 @@ class TransactionsTotalCalculatorTest {
         a2t2_18th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Bank"]!!,
-                fromAmount = -250,
+                fromAmount = Amount(-250),
                 datetime = Instant.parse("2012-01-18T18:40:00Z")
             )
         )
@@ -247,9 +248,9 @@ class TransactionsTotalCalculatorTest {
         a1t3_20th = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = -50,
+                fromAmount = Amount(-50),
                 toAccountId = accountIds["Bank"]!!,
-                toAmount = 20,
+                toAmount = Amount(20),
                 datetime = Instant.parse("2012-01-20T12:00:00Z")
             )
         )
@@ -257,7 +258,7 @@ class TransactionsTotalCalculatorTest {
         a1t4_22nd = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = -450,
+                fromAmount = Amount(-450),
                 datetime = Instant.parse("2012-01-22T00:00:00Z")
             )
         )
@@ -265,19 +266,19 @@ class TransactionsTotalCalculatorTest {
         a1t5_23rd = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = -200,
+                fromAmount = Amount(-200),
                 datetime = Instant.parse("2012-01-23T00:00:00Z")
             ), listOf(
                 Transaction(
                     fromAccountId = accountIds["Cash"]!!,
-                    fromAmount = -50,
+                    fromAmount = Amount(-50),
                     categoryId = categoryIds["A1"],
                     datetime = Instant.parse("2012-01-23T00:00:00Z")
                 ), Transaction(
                     fromAccountId = accountIds["Cash"]!!,
-                    fromAmount = -150,
+                    fromAmount = Amount(-150),
                     toAccountId = accountIds["Bank"]!!,
-                    toAmount = 100,
+                    toAmount = Amount(100),
                     datetime = Instant.parse("2012-01-23T00:00:00Z")
                 )
             )
@@ -299,7 +300,7 @@ class TransactionsTotalCalculatorTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = 1,
+                fromAmount = Amount(1),
                 datetime = Instant.parse("2012-01-10T00:00:00Z")
             )
         )
@@ -307,9 +308,9 @@ class TransactionsTotalCalculatorTest {
         val totalUsd = blotterRepository.getAccountBalance(currencyIds["USD"]!!, accountIds["Cash"]!!)
         val totalSgd = blotterRepository.getAccountBalance(currencyIds["SGD"]!!, accountIds["Cash"]!!)
         // no conversion
-        assertEquals(-699L, totalUsd)
+        assertEquals(Amount(-699L), totalUsd)
         // all rates are available
-        assertEquals(-436L, totalSgd)
+        assertEquals(Amount(-436L), totalSgd)
 
         val totalEur = blotterRepository.getAccountBalance(currencyIds["EUR"]!!, accountIds["Cash"]!!)
         // no rate available on 10th
@@ -323,11 +324,11 @@ class TransactionsTotalCalculatorTest {
     @Test
     fun `should calculate blotter total in home currency`() {
         assertEquals(
-            (-100.0 + 100.0 - (1.0 / r_c1c2_17th) * 100.0 - (1.0 / r_c1c2_18th) * 250.0 - 50.0 + 50.0 - 450.0 - 50.0 - 150.0 + 150.0).roundToLong(),
+            Amount((-100.0 + 100.0 - (1.0 / r_c1c2_17th) * 100.0 - (1.0 / r_c1c2_18th) * 250.0 - 50.0 + 50.0 - 450.0 - 50.0 - 150.0 + 150.0).roundToLong()),
             runBlocking { blotterRepository.getBlotterBalance(currencyIds["USD"]!!) }
         )
         assertEquals(
-            -20L + (r_c1c2_17th * 100).roundToLong() - 100 - 250 - 20 + 20 - (r_c1c2_18th * 450).roundToLong() - (r_c1c2_18th * 50).roundToLong() - 100 + 100,
+            Amount(-20L + (r_c1c2_17th * 100).roundToLong() - 100 - 250 - 20 + 20 - (r_c1c2_18th * 450).roundToLong() - (r_c1c2_18th * 50).roundToLong() - 100 + 100),
             runBlocking { blotterRepository.getBlotterBalance(currencyIds["EUR"]!!) }
         )
         assertEquals(
@@ -342,8 +343,8 @@ class TransactionsTotalCalculatorTest {
         }
 
         assertEquals(2, totals.size)
-        assertEquals(-700L, totals[currencyIds["USD"]])
-        assertEquals(-230L, totals[currencyIds["EUR"]])
+        assertEquals(Amount(-700L), totals[currencyIds["USD"]])
+        assertEquals(Amount(-230L), totals[currencyIds["EUR"]])
     }
 
     @Test
@@ -360,7 +361,7 @@ class TransactionsTotalCalculatorTest {
 
         //note that a1t3_20th is taken from the transfer without conversion
         assertEquals(
-            a1t1_09th.originalFromAmount + (r_c1c2_17th * a1t2_17th.fromAmount).roundToLong() - a1t3_20th.toAmount + (r_c1c2_18th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c2_18th * a1t5_23rd.fromAmount).roundToLong(),
+            Amount(a1t1_09th.originalFromAmount.value + (r_c1c2_17th * a1t2_17th.fromAmount.value).roundToLong() - a1t3_20th.toAmount.value + (r_c1c2_18th * a1t4_22nd.fromAmount.value).roundToLong() + (r_c1c2_18th * a1t5_23rd.fromAmount.value).roundToLong()),
             runBlocking {
                 blotterRepository.getAccountBalance(
                     currencyIds["EUR"]!!,
@@ -381,7 +382,7 @@ class TransactionsTotalCalculatorTest {
 
         //conversion+transfers
         assertEquals(
-            (r_c2c1_17th * a2t1_17th.fromAmount + r_c2c1_18th * a2t2_18th.fromAmount - a1t3_20th.fromAmount - a1t5_23rd_s2.fromAmount).roundToLong(),
+            Amount((r_c2c1_17th * a2t1_17th.fromAmount.value + r_c2c1_18th * a2t2_18th.fromAmount.value - a1t3_20th.fromAmount.value - a1t5_23rd_s2.fromAmount.value).roundToLong()),
             runBlocking {
                 blotterRepository.getAccountBalance(
                     currencyIds["USD"]!!,
@@ -392,7 +393,7 @@ class TransactionsTotalCalculatorTest {
 
         //conversions
         assertEquals(
-            (r_c1c3_5th * a1t1_09th.fromAmount).roundToLong() + (r_c1c3_5th * a1t2_17th.fromAmount).roundToLong() + (r_c1c3_5th * a1t3_20th.fromAmount).roundToLong() + (r_c1c3_5th * a1t4_22nd.fromAmount).roundToLong() + (r_c1c3_5th * a1t5_23rd.fromAmount).roundToLong(),
+            Amount((r_c1c3_5th * a1t1_09th.fromAmount.value).roundToLong() + (r_c1c3_5th * a1t2_17th.fromAmount.value).roundToLong() + (r_c1c3_5th * a1t3_20th.fromAmount.value).roundToLong() + (r_c1c3_5th * a1t4_22nd.fromAmount.value).roundToLong() + (r_c1c3_5th * a1t5_23rd.fromAmount.value).roundToLong()),
             runBlocking {
                 blotterRepository.getAccountBalance(
                     currencyIds["SGD"]!!,
@@ -402,7 +403,7 @@ class TransactionsTotalCalculatorTest {
         )
 
         assertEquals(
-            (r_c2c3_5th * (a2t1_17th.fromAmount + a2t2_18th.fromAmount + a1t3_20th.toAmount + a1t5_23rd_s2.toAmount)).roundToLong(),
+            Amount((r_c2c3_5th * (a2t1_17th.fromAmount + a2t2_18th.fromAmount + a1t3_20th.toAmount + a1t5_23rd_s2.toAmount).value).roundToLong()),
             runBlocking {
                 blotterRepository.getAccountBalance(
                     currencyIds["SGD"]!!,
@@ -417,14 +418,14 @@ class TransactionsTotalCalculatorTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = 45000000000L,
+                fromAmount = Amount(45000000000L),
                 datetime = Instant.parse("2012-01-10T00:00:00Z")
             )
         )
 
         //no conversion
         assertEquals(
-            45000000000L + -100L + 100L - 50L - 450L - 50L - 150L,
+            Amount(45000000000L + -100L + 100L - 50L - 450L - 50L - 150L),
             blotterRepository.getAccountBalance(
                 currencyIds["USD"]!!,
                 accountIds["Cash"]!!

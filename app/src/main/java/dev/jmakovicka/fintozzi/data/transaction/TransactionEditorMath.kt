@@ -1,10 +1,12 @@
 package dev.jmakovicka.fintozzi.data.transaction
 
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -16,17 +18,17 @@ object SplitAdjuster {
      * Distributes [unsplitAmount] evenly across [amounts], placing any remainder minor units
      * (1 minor unit each) on the trailing splits, matching Financisto's `SplitAdjuster.adjustEvenly`.
      */
-    fun adjustEvenly(amounts: List<Long>, unsplitAmount: Long): List<Long> {
-        if (amounts.isEmpty() || unsplitAmount == 0L) return amounts
+    fun adjustEvenly(amounts: List<Amount>, unsplitAmount: Amount): List<Amount> {
+        if (amounts.isEmpty() || unsplitAmount.isZero) return amounts
         val count = amounts.size
-        val share = unsplitAmount / count
+        val share = Amount(unsplitAmount.value / count)
         val result = amounts.mapTo(ArrayList(count)) { it + share }
-        val extra = unsplitAmount - share * count
+        val extra = unsplitAmount.value - share.value * count
         if (extra != 0L) {
-            val sign = if (extra > 0L) 1L else -1L
+            val step = Amount(if (extra > 0L) 1L else -1L)
             val remainderCount = abs(extra).toInt()
             for (i in count - 1 downTo count - remainderCount) {
-                result[i] += sign
+                result[i] += step
             }
         }
         return result
@@ -35,8 +37,8 @@ object SplitAdjuster {
     /**
      * Adds [unsplitAmount] to the last split, matching Financisto's `SplitAdjuster.adjustLast`.
      */
-    fun adjustLast(amounts: List<Long>, unsplitAmount: Long): List<Long> {
-        if (amounts.isEmpty() || unsplitAmount == 0L) return amounts
+    fun adjustLast(amounts: List<Amount>, unsplitAmount: Amount): List<Amount> {
+        if (amounts.isEmpty() || unsplitAmount.isZero) return amounts
         val result = amounts.toMutableList()
         result[result.lastIndex] += unsplitAmount
         return result
@@ -47,18 +49,23 @@ object ExchangeRateMath {
 
     const val RATE_SCALE = 5
 
-    fun calculateRate(fromAmount: Long, toAmount: Long): Double? {
-        val absFrom = abs(fromAmount)
-        val absTo = abs(toAmount)
+    fun calculateRate(fromAmount: Amount, toAmount: Amount): Double? {
+        val absFrom = abs(fromAmount.value)
+        val absTo = abs(toAmount.value)
         if (absFrom == 0L || absTo == 0L) return null
         val rate = absTo.toDouble() / absFrom.toDouble()
         return rate.takeIf { it.isFinite() && it > 0.0 }
     }
 
-    fun calculateTargetAmount(fromAmount: Long, rate: Double, targetSign: Int): Long {
-        if (fromAmount == 0L || !rate.isFinite() || rate <= 0.0) return 0L
-        val magnitude = (abs(fromAmount).toDouble() * rate).roundToLong()
-        return if (targetSign < 0) -magnitude else magnitude
+    fun convertAmount(fromAmount: Amount, rate: Double): Amount {
+        if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
+        return Amount((fromAmount.value.toDouble() * rate).roundToLong())
+    }
+
+    fun calculateTargetAmount(fromAmount: Amount, rate: Double, targetSign: Int): Amount {
+        if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
+        val magnitude = (abs(fromAmount.value).toDouble() * rate).roundToLong()
+        return Amount(if (targetSign < 0) -magnitude else magnitude)
     }
 
     fun parseRate(raw: String): Double? {
@@ -89,22 +96,22 @@ object ExchangeRateMath {
      * strictly to [parentAccountAmount] (required by `TransactionDao.checkSplits`).
      */
     fun distributeMultiCurrencySplitAmounts(
-        parentOriginalAmount: Long,
-        parentAccountAmount: Long,
-        splitOriginalAmounts: List<Long>,
-    ): List<Long> {
+        parentOriginalAmount: Amount,
+        parentAccountAmount: Amount,
+        splitOriginalAmounts: List<Amount>,
+    ): List<Amount> {
         if (splitOriginalAmounts.isEmpty()) return emptyList()
-        if (parentOriginalAmount == 0L) {
-            val zeros = MutableList(splitOriginalAmounts.size) { 0L }
+        if (parentOriginalAmount.isZero) {
+            val zeros = MutableList(splitOriginalAmounts.size) { Amount.ZERO }
             zeros[zeros.lastIndex] = parentAccountAmount
             return zeros
         }
-        val rate = abs(parentAccountAmount.toDouble() / parentOriginalAmount.toDouble())
+        val rate = abs(parentAccountAmount.value.toDouble() / parentOriginalAmount.value.toDouble())
         val converted = splitOriginalAmounts.mapTo(ArrayList(splitOriginalAmounts.size)) { splitOriginal ->
-            (rate * splitOriginal.toDouble()).roundToLong()
+            Amount((rate * splitOriginal.value.toDouble()).roundToLong())
         }
-        val diff = parentAccountAmount - converted.sum()
-        if (diff != 0L) {
+        val diff = parentAccountAmount - converted.sumAmounts()
+        if (!diff.isZero) {
             converted[converted.lastIndex] += diff
         }
         return converted

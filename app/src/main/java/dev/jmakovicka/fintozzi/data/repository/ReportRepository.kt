@@ -16,10 +16,12 @@ import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeSeriesCalculator
 import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.ReportTransactionRow
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.entities.Account
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -37,7 +39,6 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 @Singleton
@@ -254,7 +255,7 @@ class ReportRepository @Inject constructor(
         row: ReportTransactionRow,
         targetCurrencyId: CurrencyId,
         rateTable: HistoricalRateTable,
-    ): Long? {
+    ): Amount? {
         if (row.fromAccountCurrencyId == targetCurrencyId) return row.fromAmount
         if (row.originalCurrencyId == targetCurrencyId) return row.originalFromAmount
 
@@ -265,6 +266,6 @@ class ReportRepository @Inject constructor(
             date = txDate,
         ) ?: return null
 
-        return (row.fromAmount * rate).roundToLong()
+        return ExchangeRateMath.convertAmount(row.fromAmount, rate)
     }
 }

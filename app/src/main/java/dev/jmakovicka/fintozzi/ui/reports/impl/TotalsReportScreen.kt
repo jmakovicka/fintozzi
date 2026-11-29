@@ -64,6 +64,7 @@ import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.ui.account.impl.icon
@@ -130,7 +131,7 @@ internal fun TotalsReportScreenContent(
         val currencyCode = chartData.currency?.name?.takeIf(String::isNotEmpty)
         if (currencyCode != null) "$countText · $currencyCode" else countText
     }
-    val lineColor = if (chartData.currentAmount < 0L) {
+    val lineColor = if (chartData.currentAmount.isNegative) {
         LocalFintozziColors.current.negativeAmount
     } else {
         MaterialTheme.colorScheme.primary
@@ -208,7 +209,7 @@ internal fun TotalsReportScreenContent(
 
                             Text(
                                 text = MoneyFormatter.formatAmount(
-                                    amountMinorUnits = chartData.currentAmount,
+                                    amount = chartData.currentAmount,
                                     currency = chartData.currency,
                                     locale = locale,
                                 ),
@@ -278,7 +279,7 @@ internal fun TotalsReportScreenContent(
                         ),
                         formattedBalance = uiState.netWorthAmount?.let { amount ->
                             MoneyFormatter.formatAmount(
-                                amountMinorUnits = amount,
+                                amount = amount,
                                 currency = uiState.netWorthCurrency,
                                 locale = locale,
                             )
@@ -314,7 +315,7 @@ internal fun TotalsReportScreenContent(
                             title = option.account.title,
                             subtitle = buildAccountSubtitle(option),
                             formattedBalance = MoneyFormatter.formatAmount(
-                                amountMinorUnits = option.account.totalAmount,
+                                amount = option.account.totalAmount,
                                 currency = option.currency,
                                 locale = locale,
                             ),
@@ -353,7 +354,7 @@ private fun buildAccountSubtitle(option: TotalsAccountOption): String {
 
 @Composable
 private fun PeriodDeltaRow(
-    deltaAmount: Long,
+    deltaAmount: Amount,
     deltaPercent: Double?,
     currency: Currency?,
     range: TotalsTimeRange,
@@ -361,9 +362,9 @@ private fun PeriodDeltaRow(
     val locale = LocalLocale.current.platformLocale
     val deltaColor = amountColor(AmountSign.of(deltaAmount))
     val formattedDelta = MoneyFormatter.formatAmount(
-        amountMinorUnits = deltaAmount,
+        amount = deltaAmount,
         currency = currency,
-        addPlus = deltaAmount > 0L,
+        addPlus = deltaAmount.isPositive,
         locale = locale,
     )
     val percentText = deltaPercent?.let { pct ->
@@ -548,7 +549,7 @@ internal val previewTotalsReportState: TotalsReportUiState = run {
         title = "Checking",
         creationDatetime = PREVIEW_EPOCH_INSTANT,
         currencyId = CurrencyId(1L),
-        totalAmount = 1_250_000L,
+        totalAmount = Amount(1_250_000L),
         type = AccountType.BANK,
     )
     val savings = Account(
@@ -556,15 +557,15 @@ internal val previewTotalsReportState: TotalsReportUiState = run {
         title = "Investments",
         creationDatetime = PREVIEW_EPOCH_INSTANT,
         currencyId = CurrencyId(1L),
-        totalAmount = 3_400_000L,
+        totalAmount = Amount(3_400_000L),
         type = AccountType.ASSET,
     )
     val samplePoints = listOf(
-        BalancePoint(LocalDate(2026, 1, 1), 3_800_000L),
-        BalancePoint(LocalDate(2026, 3, 1), 4_050_000L),
-        BalancePoint(LocalDate(2026, 6, 1), 4_200_000L),
-        BalancePoint(LocalDate(2026, 9, 1), 4_480_000L),
-        BalancePoint(LocalDate(2026, 11, 23), 4_650_000L),
+        BalancePoint(LocalDate(2026, 1, 1), Amount(3_800_000L)),
+        BalancePoint(LocalDate(2026, 3, 1), Amount(4_050_000L)),
+        BalancePoint(LocalDate(2026, 6, 1), Amount(4_200_000L)),
+        BalancePoint(LocalDate(2026, 9, 1), Amount(4_480_000L)),
+        BalancePoint(LocalDate(2026, 11, 23), Amount(4_650_000L)),
     )
     TotalsReportUiState(
         isLoading = false,
@@ -575,12 +576,12 @@ internal val previewTotalsReportState: TotalsReportUiState = run {
             range = TotalsTimeRange.ONE_YEAR,
             currency = eur,
             points = samplePoints,
-            currentAmount = 4_650_000L,
-            startAmount = 3_800_000L,
+            currentAmount = Amount(4_650_000L),
+            startAmount = Amount(3_800_000L),
             hasMissingExchangeRates = false,
             includedAccountCount = 2,
         ),
-        netWorthAmount = 4_650_000L,
+        netWorthAmount = Amount(4_650_000L),
         netWorthCurrency = eur,
         includedActiveAccountCount = 2,
         accounts = listOf(

@@ -30,5 +30,5 @@ data class RunningBalance(
     val accountId: AccountId,
     val transactionId: TransactionId,
     val datetime: Instant,
-    val balance: Long
+    val balance: Amount
 )

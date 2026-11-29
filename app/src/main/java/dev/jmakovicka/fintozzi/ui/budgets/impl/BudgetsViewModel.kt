@@ -25,7 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -187,7 +186,7 @@ internal fun BudgetComputedItem.toUiModel(): BudgetListItemUiModel {
         includeSubcategories = budget.includeSubcategories,
         includeCredit = budget.includeCredit,
         easeConditions = budget.expanded,
-        formattedTargetAmount = MoneyFormatter.formatAmount(abs(budget.amount), currency),
+        formattedTargetAmount = MoneyFormatter.formatAmount(budget.amount.abs(), currency),
         formattedSpentAmount = MoneyFormatter.formatAmount(spent, currency, addPlus = true),
         spentSign = AmountSign.of(spent),
         formattedBalanceAmount = MoneyFormatter.formatAmount(balance, currency, addPlus = true),

@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Budget
@@ -118,7 +119,7 @@ class ForeignKeyTest {
         val accountIds = createAccounts(accountDao, mapOf("Cash" to "EUR"), currencyIds)
         val attributeId = AttributeId(attributeDao.insertAll(Attribute(title = "Note")).single())
         val transaction = transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountIds["Cash"]!!, fromAmount = -500)
+            Transaction(fromAccountId = accountIds["Cash"]!!, fromAmount = Amount(-500))
         )
 
         transactionAttributeDao.insertAll(
@@ -148,9 +149,9 @@ class ForeignKeyTest {
         val transaction = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
-                fromAmount = -900,
+                fromAmount = Amount(-900),
                 originalCurrencyId = usdId,
-                originalFromAmount = -1000
+                originalFromAmount = Amount(-1000)
             )
         )
 
@@ -174,8 +175,8 @@ class ForeignKeyTest {
         val usdId = currencyIds["USD"]!!
 
         budgetDao.insertAll(
-            Budget(title = "Account Budget", currencyId = null, budgetAccountId = accountIds["Cash"], amount = 50000),
-            Budget(title = "Currency Budget", currencyId = usdId, amount = 100000)
+            Budget(title = "Account Budget", currencyId = null, budgetAccountId = accountIds["Cash"], amount = Amount(50000)),
+            Budget(title = "Currency Budget", currencyId = usdId, amount = Amount(100000))
         )
 
         val budgetsBefore = budgetDao.getAll().associateBy { it.title }
@@ -192,7 +193,7 @@ class ForeignKeyTest {
     fun `budget supports multiple categories and cascades deletes`() = runBlocking {
         val foodId = CategoryId(categoryDao.insert(Category(title = "Food")))
         val diningId = CategoryId(categoryDao.insert(Category(title = "Dining")))
-        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Living", amount = 80000)).single())
+        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Living", amount = Amount(80000))).single())
 
         budgetCategoryDao.insertAll(
             BudgetCategory(budgetId = budgetId, categoryId = foodId),
@@ -205,7 +206,7 @@ class ForeignKeyTest {
         assertThat(budgetCategoryDao.getByBudgetId(budgetId).map { it.categoryId })
             .containsExactly(foodId)
 
-        budgetDao.delete(Budget(id = budgetId, title = "Living", amount = 80000))
+        budgetDao.delete(Budget(id = budgetId, title = "Living", amount = Amount(80000)))
         assertThat(budgetCategoryDao.getAll()).isEmpty()
     }
 
@@ -215,7 +216,7 @@ class ForeignKeyTest {
             Project(title = "Home"),
             Project(title = "Vacation"),
         ).map { ProjectId(it) }
-        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Projects", amount = 120000)).single())
+        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Projects", amount = Amount(120000))).single())
 
         budgetProjectDao.insertAll(
             BudgetProject(budgetId = budgetId, projectId = projectIds[0]),
@@ -228,7 +229,7 @@ class ForeignKeyTest {
         assertThat(budgetProjectDao.getByBudgetId(budgetId).map { it.projectId })
             .containsExactly(projectIds[0])
 
-        budgetDao.delete(Budget(id = budgetId, title = "Projects", amount = 120000))
+        budgetDao.delete(Budget(id = budgetId, title = "Projects", amount = Amount(120000)))
         assertThat(budgetProjectDao.getAll()).isEmpty()
     }
 }

@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.db.dao
 import androidx.room3.Dao
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -19,7 +20,7 @@ import kotlin.time.Instant
 
 data class TotalByCurrency(
     val currencyId: CurrencyId,
-    val total: Long = 0
+    val total: Amount = Amount.ZERO
 )
 
 data class ExchangeRateByDate(
@@ -40,9 +41,9 @@ data class ReportTransactionRow(
     val fromAccountId: AccountId,
     val toAccountId: AccountId?,
     val fromAccountCurrencyId: CurrencyId,
-    val fromAmount: Long,
+    val fromAmount: Amount,
     val originalCurrencyId: CurrencyId?,
-    val originalFromAmount: Long,
+    val originalFromAmount: Amount,
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
     val projectId: ProjectId?,
@@ -409,7 +410,7 @@ interface BlotterDao {
         """
         SELECT
             a1.currencyId AS currencyId,
-            SUM(fromAmount) AS total
+            COALESCE(SUM(fromAmount), 0) AS total
         FROM
             `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}
@@ -432,7 +433,7 @@ interface BlotterDao {
         """
         SELECT
             a2.currencyId AS currencyId,
-            SUM(toAmount) AS total
+            COALESCE(SUM(toAmount), 0) AS total
         FROM
             `Transaction`
             ${BlotterEntry.V_BLOTTER_ENTRY_COMMON_JOINS}

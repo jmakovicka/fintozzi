@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.reports
 
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.blotter.resolveDateRange
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -18,7 +19,7 @@ import kotlin.time.Instant
 
 data class ReportTransactionInput(
     val datetime: Instant,
-    val convertedAmount: Long?,
+    val convertedAmount: Amount?,
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
     val projectId: ProjectId?,
@@ -44,27 +45,27 @@ object ReportCalculator {
         val label: String = "",
         var hasSubCategories: Boolean = false,
     ) {
-        var income: Long = 0L
-        var expense: Long = 0L
+        var income: Amount = Amount.ZERO
+        var expense: Amount = Amount.ZERO
         var transactionCount: Int = 0
         var missingExchangeRate: Boolean = false
 
-        fun add(amount: Long?) {
+        fun add(amount: Amount?) {
             transactionCount += 1
             if (amount == null) {
                 missingExchangeRate = true
                 return
             }
-            if (amount > 0L) {
+            if (amount.isPositive) {
                 income += amount
-            } else if (amount < 0L) {
+            } else if (amount.isNegative) {
                 expense += amount
             }
         }
 
         fun toBarItem(mode: ReportIncomeExpenseMode): ReportBarItem? {
             val (filteredIncome, filteredExpense) = applyMode(income, expense, mode)
-            if (filteredIncome == 0L && filteredExpense == 0L && !missingExchangeRate) {
+            if (filteredIncome.isZero && filteredExpense.isZero && !missingExchangeRate) {
                 return null
             }
             return ReportBarItem(
@@ -82,16 +83,16 @@ object ReportCalculator {
     }
 
     internal fun applyMode(
-        income: Long,
-        expense: Long,
+        income: Amount,
+        expense: Amount,
         mode: ReportIncomeExpenseMode,
-    ): Pair<Long, Long> = when (mode) {
+    ): Pair<Amount, Amount> = when (mode) {
         ReportIncomeExpenseMode.BOTH -> income to expense
-        ReportIncomeExpenseMode.EXPENSE -> 0L to expense
-        ReportIncomeExpenseMode.INCOME -> income to 0L
+        ReportIncomeExpenseMode.EXPENSE -> Amount.ZERO to expense
+        ReportIncomeExpenseMode.INCOME -> income to Amount.ZERO
         ReportIncomeExpenseMode.SUMMARY -> {
             val net = income + expense
-            if (net >= 0L) net to 0L else 0L to net
+            if (!net.isNegative) net to Amount.ZERO else Amount.ZERO to net
         }
     }
 
@@ -128,8 +129,8 @@ object ReportCalculator {
             mode = mode,
             currency = currency,
             items = items,
-            totalIncome = 0L,
-            totalExpense = 0L,
+            totalIncome = Amount.ZERO,
+            totalExpense = Amount.ZERO,
             showTotals = false,
             hasMissingExchangeRates = items.any { it.missingExchangeRate },
         )
@@ -299,8 +300,8 @@ object ReportCalculator {
                     .thenBy { it.key },
             )
 
-        var totalIncome = 0L
-        var totalExpense = 0L
+        var totalIncome = Amount.ZERO
+        var totalExpense = Amount.ZERO
         var hasMissingRates = false
         for (item in items) {
             totalIncome += item.income

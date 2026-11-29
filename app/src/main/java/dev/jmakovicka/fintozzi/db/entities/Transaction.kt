@@ -72,8 +72,8 @@ data class Transaction(
     val categoryId: CategoryId? = null,
     val projectId: ProjectId? = null,
     val note: String? = null,
-    val fromAmount: Long = 0,
-    val toAmount: Long = 0,
+    val fromAmount: Amount = Amount.ZERO,
+    val toAmount: Amount = Amount.ZERO,
     val datetime: Instant = Instant.fromEpochMilliseconds(0),
     val type: TransactionType = TransactionType.REGULAR,
     val isSplitParent: Boolean = false,
@@ -86,5 +86,5 @@ data class Transaction(
     val parentId: TransactionId? = null, // For splits
     val updateDatetime: Instant? = null,
     val originalCurrencyId: CurrencyId? = null,
-    val originalFromAmount: Long = 0,
+    val originalFromAmount: Amount = Amount.ZERO,
 )

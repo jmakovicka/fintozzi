@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -175,7 +176,7 @@ class AttributeRepositoryTest {
             ),
         )
         val tx = transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, categoryId = cat2Id, fromAmount = -5000L, datetime = t0),
+            Transaction(fromAccountId = accountId, categoryId = cat2Id, fromAmount = Amount(-5000L), datetime = t0),
         )
         transactionAttributeDao.insertAll(
             TransactionAttribute(transactionId = tx.id, attributeId = attrId, value = "123456"),

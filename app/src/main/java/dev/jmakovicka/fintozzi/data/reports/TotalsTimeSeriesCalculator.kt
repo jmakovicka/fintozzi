@@ -2,8 +2,10 @@ package dev.jmakovicka.fintozzi.data.reports
 
 import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -16,7 +18,6 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.math.roundToLong
 
 object TotalsTimeSeriesCalculator {
 
@@ -26,7 +27,7 @@ object TotalsTimeSeriesCalculator {
      * continuous across account transfers/closures without disagreeing with today's active total.
      */
     fun isIncludedInNetWorth(account: Account): Boolean =
-        account.isIncludeIntoTotals && (account.isActive || account.totalAmount == 0L)
+        account.isIncludeIntoTotals && (account.isActive || account.totalAmount.isZero)
 
     fun buildSampleDates(
         range: TotalsTimeRange,
@@ -97,12 +98,13 @@ object TotalsTimeSeriesCalculator {
         orderedEntries: List<RunningBalance>,
         sampleDates: List<LocalDate>,
         timeZone: TimeZone,
-    ): LongArray {
-        val result = LongArray(sampleDates.size)
-        if (orderedEntries.isEmpty() || sampleDates.isEmpty()) return result
+    ): List<Amount> {
+        if (sampleDates.isEmpty()) return emptyList()
+        if (orderedEntries.isEmpty()) return List(sampleDates.size) { Amount.ZERO }
 
+        val result = ArrayList<Amount>(sampleDates.size)
         var entryIndex = 0
-        var currentBalance = 0L
+        var currentBalance = Amount.ZERO
         val entryCount = orderedEntries.size
 
         for (i in sampleDates.indices) {
@@ -113,7 +115,7 @@ object TotalsTimeSeriesCalculator {
                 currentBalance = orderedEntries[entryIndex].balance
                 entryIndex += 1
             }
-            result[i] = currentBalance
+            result.add(currentBalance)
         }
         return result
     }
@@ -155,8 +157,8 @@ object TotalsTimeSeriesCalculator {
                 range = range,
                 currency = homeCurrency,
                 points = emptyList(),
-                currentAmount = 0L,
-                startAmount = 0L,
+                currentAmount = Amount.ZERO,
+                startAmount = Amount.ZERO,
                 hasMissingExchangeRates = false,
                 includedAccountCount = includedAccounts.count { it.isActive },
             )
@@ -168,7 +170,7 @@ object TotalsTimeSeriesCalculator {
             today = today,
         )
         val rateTable = HistoricalRateTable.fromRates(exchangeRates)
-        val totalsBySample = LongArray(sampleDates.size)
+        val totalsBySample = MutableList(sampleDates.size) { Amount.ZERO }
         var hasMissingRates = false
 
         for (account in includedAccounts) {
@@ -187,7 +189,7 @@ object TotalsTimeSeriesCalculator {
             } else {
                 for (i in sampleDates.indices) {
                     val nativeAmount = nativeBalances[i]
-                    if (nativeAmount == 0L) continue
+                    if (nativeAmount.isZero) continue
                     val rate = rateTable.findRate(
                         fromCurrencyId = account.currencyId,
                         toCurrencyId = homeCurrency.id,
@@ -197,7 +199,7 @@ object TotalsTimeSeriesCalculator {
                     if (rate == null) {
                         hasMissingRates = true
                     } else {
-                        totalsBySample[i] += (nativeAmount * rate).roundToLong()
+                        totalsBySample[i] += ExchangeRateMath.convertAmount(nativeAmount, rate)
                     }
                 }
             }
@@ -215,8 +217,8 @@ object TotalsTimeSeriesCalculator {
             range = range,
             currency = homeCurrency,
             points = points,
-            currentAmount = points.lastOrNull()?.amount ?: 0L,
-            startAmount = points.firstOrNull()?.amount ?: 0L,
+            currentAmount = points.lastOrNull()?.amount ?: Amount.ZERO,
+            startAmount = points.firstOrNull()?.amount ?: Amount.ZERO,
             hasMissingExchangeRates = hasMissingRates,
             includedAccountCount = includedAccounts.count { it.isActive },
         )

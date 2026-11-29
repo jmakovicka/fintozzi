@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -134,10 +135,10 @@ class PayeeRepositoryTest {
             ),
         )
         val tx1 = transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = payeeId, fromAmount = -1500L, datetime = t0),
+            Transaction(fromAccountId = accountId, payeeId = payeeId, fromAmount = Amount(-1500L), datetime = t0),
         )
         val tx2 = transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = payeeId, fromAmount = -2500L, datetime = t1),
+            Transaction(fromAccountId = accountId, payeeId = payeeId, fromAmount = Amount(-2500L), datetime = t1),
         )
 
         val withUsage = payeeRepository.observeAllWithUsage().first()
@@ -171,10 +172,10 @@ class PayeeRepositoryTest {
             ),
         )
         transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = usedActiveId, fromAmount = -1000L, datetime = t0),
+            Transaction(fromAccountId = accountId, payeeId = usedActiveId, fromAmount = Amount(-1000L), datetime = t0),
         )
         transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = usedInactiveId, fromAmount = -500L, datetime = t1),
+            Transaction(fromAccountId = accountId, payeeId = usedInactiveId, fromAmount = Amount(-500L), datetime = t1),
         )
 
         val deletedCount = payeeRepository.deleteOrphanPayees()
@@ -208,20 +209,20 @@ class PayeeRepositoryTest {
         )
 
         transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = olderId, fromAmount = -500L, datetime = t1),
+            Transaction(fromAccountId = accountId, payeeId = olderId, fromAmount = Amount(-500L), datetime = t1),
         )
         transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = newestId, fromAmount = -165400L, datetime = t2),
+            Transaction(fromAccountId = accountId, payeeId = newestId, fromAmount = Amount(-165400L), datetime = t2),
         )
         transactionDao.insertTransaction(
-            Transaction(fromAccountId = accountId, payeeId = inactiveId, fromAmount = -900L, datetime = t3),
+            Transaction(fromAccountId = accountId, payeeId = inactiveId, fromAmount = Amount(-900L), datetime = t3),
         )
         // Template transactions must not elevate recency over regular transactions
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountId,
                 payeeId = templateOnlyId,
-                fromAmount = -300L,
+                fromAmount = Amount(-300L),
                 datetime = t3,
                 type = TransactionType.TEMPLATE,
                 templateName = "Monthly",

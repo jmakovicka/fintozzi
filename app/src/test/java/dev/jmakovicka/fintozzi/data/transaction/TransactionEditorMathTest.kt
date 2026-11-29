@@ -1,11 +1,13 @@
 package dev.jmakovicka.fintozzi.data.transaction
 
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -15,35 +17,35 @@ class TransactionEditorMathTest {
     @Test
     fun `adjustEvenly distributes exact and remainder minor units to trailing splits`() {
         assertEquals(
-            listOf(-333L, -333L, -334L),
-            SplitAdjuster.adjustEvenly(listOf(0L, 0L, 0L), -1000L),
+            listOf(Amount(-333L), Amount(-333L), Amount(-334L)),
+            SplitAdjuster.adjustEvenly(listOf(Amount.ZERO, Amount.ZERO, Amount.ZERO), Amount(-1000L)),
         )
         assertEquals(
-            listOf(103L, 103L, 104L),
-            SplitAdjuster.adjustEvenly(listOf(100L, 100L, 100L), 10L),
+            listOf(Amount(103L), Amount(103L), Amount(104L)),
+            SplitAdjuster.adjustEvenly(listOf(Amount(100L), Amount(100L), Amount(100L)), Amount(10L)),
         )
         assertEquals(
-            emptyList<Long>(),
-            SplitAdjuster.adjustEvenly(emptyList(), -500L),
+            emptyList<Amount>(),
+            SplitAdjuster.adjustEvenly(emptyList(), Amount(-500L)),
         )
     }
 
     @Test
     fun `adjustLast adds full unsplit amount to final split`() {
         assertEquals(
-            listOf(-400L, -600L),
-            SplitAdjuster.adjustLast(listOf(-400L, -500L), -100L),
+            listOf(Amount(-400L), Amount(-600L)),
+            SplitAdjuster.adjustLast(listOf(Amount(-400L), Amount(-500L)), Amount(-100L)),
         )
     }
 
     @Test
     fun `exchange rate math calculates, parses, and formats rates`() {
-        val rate = ExchangeRateMath.calculateRate(fromAmount = -100_00L, toAmount = 92_50L)
+        val rate = ExchangeRateMath.calculateRate(fromAmount = Amount(-100_00L), toAmount = Amount(92_50L))
         assertEquals(0.925, rate!!, 1e-9)
         assertEquals("0.925", ExchangeRateMath.formatRateForInput(rate))
         assertEquals("0.92500", ExchangeRateMath.formatRateFixed(rate))
-        assertEquals(-92_50L, ExchangeRateMath.calculateTargetAmount(-100_00L, rate, targetSign = -1))
-        assertEquals(92_50L, ExchangeRateMath.calculateTargetAmount(-100_00L, rate, targetSign = 1))
+        assertEquals(Amount(-92_50L), ExchangeRateMath.calculateTargetAmount(Amount(-100_00L), rate, targetSign = -1))
+        assertEquals(Amount(92_50L), ExchangeRateMath.calculateTargetAmount(Amount(-100_00L), rate, targetSign = 1))
 
         assertEquals(1.25, ExchangeRateMath.parseRate("1,25")!!, 1e-9)
         assertNull(ExchangeRateMath.parseRate("0"))
@@ -54,13 +56,13 @@ class TransactionEditorMathTest {
     @Test
     fun `distributeMultiCurrencySplitAmounts strictly preserves parent account sum`() {
         // 3 equal splits of -333, -333, -334 EUR (= -1000 EUR) converted to -1100 USD
-        val splitOriginal = listOf(-333L, -333L, -334L)
+        val splitOriginal = listOf(Amount(-333L), Amount(-333L), Amount(-334L))
         val converted = ExchangeRateMath.distributeMultiCurrencySplitAmounts(
-            parentOriginalAmount = -1000L,
-            parentAccountAmount = -1100L,
+            parentOriginalAmount = Amount(-1000L),
+            parentAccountAmount = Amount(-1100L),
             splitOriginalAmounts = splitOriginal,
         )
-        assertEquals(-1100L, converted.sum())
+        assertEquals(Amount(-1100L), converted.sumAmounts())
         assertEquals(3, converted.size)
     }
 

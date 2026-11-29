@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.csv
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -16,7 +17,7 @@ object CsvTransferMatcher {
 
     private data class MatchKey(
         val epochSeconds: Long,
-        val signedAmount: Long,
+        val signedAmount: Amount,
     )
 
     /**
@@ -93,11 +94,11 @@ object CsvTransferMatcher {
         require(existing.fromAccountId != targetAccountId) {
             "Cannot pair transfer within the same account ${targetAccountId.value}"
         }
-        require(csvRow.fromAmount != 0L && existing.fromAmount == -csvRow.fromAmount) {
+        require(!csvRow.fromAmount.isZero && existing.fromAmount == -csvRow.fromAmount) {
             "Paired transfer amounts must be non-zero opposites"
         }
 
-        val isTargetSource = csvRow.fromAmount < 0L
+        val isTargetSource = csvRow.fromAmount.isNegative
         val fromAccountId = if (isTargetSource) targetAccountId else existing.fromAccountId
         val toAccountId = if (isTargetSource) existing.fromAccountId else targetAccountId
         val fromAmount = if (isTargetSource) csvRow.fromAmount else existing.fromAmount
@@ -123,7 +124,7 @@ object CsvTransferMatcher {
             note = mergeNotes(existing.note, csvRow.note),
             status = mergedStatus,
             originalCurrencyId = null,
-            originalFromAmount = 0L,
+            originalFromAmount = Amount.ZERO,
             updateDatetime = now,
         )
     }
@@ -137,16 +138,16 @@ object CsvTransferMatcher {
         !tx.isSplitParent &&
         tx.parentId == null &&
         tx.payeeId == null &&
-        tx.fromAmount != 0L &&
-        tx.fromAmount != Long.MIN_VALUE &&
+        !tx.fromAmount.isZero &&
+        tx.fromAmount.value != Long.MIN_VALUE &&
         tx.originalCurrencyId == null &&
-        tx.originalFromAmount == 0L
+        tx.originalFromAmount.isZero
 
     private fun isEligibleCsvRow(row: ParsedCsvTransaction): Boolean =
         row.payeeTitle == null &&
-            row.fromAmount != 0L &&
-            row.fromAmount != Long.MIN_VALUE &&
-            row.originalFromAmount == 0L &&
+            !row.fromAmount.isZero &&
+            row.fromAmount.value != Long.MIN_VALUE &&
+            row.originalFromAmount.isZero &&
             row.originalCurrencyName == null
 
     private fun mergeNotes(existingNote: String?, csvNote: String?): String? {

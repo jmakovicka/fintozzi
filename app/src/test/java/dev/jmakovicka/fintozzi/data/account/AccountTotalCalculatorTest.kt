@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -85,7 +86,7 @@ class AccountTotalCalculatorTest {
         )
 
         // 10_000 + 20_000 * 0.9 (18_000) + 10_000 / 0.8 (12_500) = 40_500
-        assertEquals(AccountsTotalResult.Value(amount = 40_500L, currency = eur), result)
+        assertEquals(AccountsTotalResult.Value(amount = Amount(40_500L), currency = eur), result)
     }
 
     @Test
@@ -149,22 +150,22 @@ class AccountTotalCalculatorTest {
 
         val eurEntry = breakdown.entries[0]
         assertTrue(eurEntry.isHomeCurrency)
-        assertEquals(10_000L, eurEntry.amount)
-        assertEquals(10_000L, eurEntry.convertedAmount)
+        assertEquals(Amount(10_000L), eurEntry.amount)
+        assertEquals(Amount(10_000L), eurEntry.convertedAmount)
         assertEquals(1, eurEntry.itemCount)
         assertNull(eurEntry.exchangeRate)
 
         val gbpEntry = breakdown.entries[1]
         assertFalse(gbpEntry.isHomeCurrency)
-        assertEquals(10_000L, gbpEntry.amount)
-        assertEquals(12_500L, gbpEntry.convertedAmount)
+        assertEquals(Amount(10_000L), gbpEntry.amount)
+        assertEquals(Amount(12_500L), gbpEntry.convertedAmount)
         assertEquals(1, gbpEntry.itemCount)
         assertEquals(1.25, gbpEntry.exchangeRate!!, 1e-9)
 
         val usdEntry = breakdown.entries[2]
         assertFalse(usdEntry.isHomeCurrency)
-        assertEquals(20_000L, usdEntry.amount)
-        assertEquals(18_000L, usdEntry.convertedAmount)
+        assertEquals(Amount(20_000L), usdEntry.amount)
+        assertEquals(Amount(18_000L), usdEntry.convertedAmount)
         assertEquals(2, usdEntry.itemCount)
         assertEquals(0.9, usdEntry.exchangeRate!!, 1e-9)
     }
@@ -197,12 +198,12 @@ class AccountTotalCalculatorTest {
         )
         assertEquals(3, breakdown.entries.size)
         val gbpEntry = breakdown.entries.first { it.currency.id == gbp.id }
-        assertEquals(5_000L, gbpEntry.amount)
+        assertEquals(Amount(5_000L), gbpEntry.amount)
         assertNull(gbpEntry.convertedAmount)
         assertNull(gbpEntry.exchangeRate)
 
         val usdEntry = breakdown.entries.first { it.currency.id == usd.id }
-        assertEquals(18_000L, usdEntry.convertedAmount)
+        assertEquals(Amount(18_000L), usdEntry.convertedAmount)
     }
 
     @Test
@@ -216,7 +217,7 @@ class AccountTotalCalculatorTest {
             exchangeRates = emptyList(),
         )
         assertTrue(noIncluded.entries.isEmpty())
-        assertEquals(HomeTotalSummary.Value(amount = 0L, currency = eur), noIncluded.homeTotal)
+        assertEquals(HomeTotalSummary.Value(amount = Amount.ZERO, currency = eur), noIncluded.homeTotal)
 
         assertEquals(
             CurrencyTotalsBreakdown.EMPTY,
@@ -272,10 +273,10 @@ class AccountTotalCalculatorTest {
         title = "Account $id",
         creationDatetime = Instant.fromEpochMilliseconds(1700000000000L),
         currencyId = currencyId,
-        totalAmount = totalAmount,
+        totalAmount = Amount(totalAmount),
         type = type,
         isActive = isActive,
         isIncludeIntoTotals = isIncludeIntoTotals,
-        totalLimit = totalLimit,
+        totalLimit = Amount(totalLimit),
     )
 }

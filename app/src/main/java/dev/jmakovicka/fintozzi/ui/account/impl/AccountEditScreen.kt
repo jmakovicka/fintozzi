@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
@@ -204,7 +205,7 @@ internal fun AccountEditScreenContent(
                 val selectedCurrency = uiState.selectedCurrency
                 val currencySymbol = selectedCurrency?.symbol.orEmpty()
                 val amountPlaceholder = MoneyFormatter.formatEditableAmount(
-                    amountMinorUnits = 0L,
+                    amount = Amount.ZERO,
                     decimals = selectedCurrency?.decimals,
                 )
 

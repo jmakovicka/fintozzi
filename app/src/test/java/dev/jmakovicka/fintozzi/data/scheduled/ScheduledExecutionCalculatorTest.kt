@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.scheduled
 
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -36,7 +37,7 @@ class ScheduledExecutionCalculatorTest {
     ): Transaction = Transaction(
         id = TransactionId(id),
         fromAccountId = AccountId(1L),
-        fromAmount = -10_000L,
+        fromAmount = Amount(-10_000L),
         datetime = datetime,
         type = type,
         recurrence = recurrence,

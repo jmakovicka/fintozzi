@@ -1,10 +1,12 @@
 package dev.jmakovicka.fintozzi.data.totals
 
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import kotlinx.datetime.LocalDate
-import kotlin.math.roundToLong
 
 object TotalsCalculatorUtils {
 
@@ -112,7 +114,7 @@ object TotalsCalculatorUtils {
         exchangeRates: List<CurrencyExchangeRate>,
         homeCurrency: Currency,
         currencyIdSelector: (T) -> CurrencyId,
-        amountSelector: (T) -> Long,
+        amountSelector: (T) -> Amount,
         fallbackCurrencyProvider: (CurrencyId, List<T>) -> Currency = { id, _ ->
             CurrencyTotalsBreakdown.fallbackCurrency(id)
         },
@@ -120,7 +122,7 @@ object TotalsCalculatorUtils {
         if (items.isEmpty()) {
             return CurrencyTotalsBreakdown(
                 entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
             )
         }
 
@@ -130,7 +132,7 @@ object TotalsCalculatorUtils {
             .map { (currencyId, group) ->
                 val currency = currencies[currencyId]
                     ?: fallbackCurrencyProvider(currencyId, group)
-                val nativeAmount = group.sumOf(amountSelector)
+                val nativeAmount = group.sumOfAmount(amountSelector)
                 val isHome = currencyId == homeCurrency.id
                 if (isHome) {
                     CurrencyTotalEntry(
@@ -144,7 +146,7 @@ object TotalsCalculatorUtils {
                 } else {
                     val rate = findLatestRate(latestRates, currencyId, homeCurrency.id)
                     val convertedAmount = rate?.let { r ->
-                        group.sumOf { (amountSelector(it) * r).roundToLong() }
+                        group.sumOfAmount { ExchangeRateMath.convertAmount(amountSelector(it), r) }
                     }
                     CurrencyTotalEntry(
                         currency = currency,

@@ -17,6 +17,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -97,7 +98,7 @@ class BackupRestoreTest {
             transactionDao.insertTransaction(
                 Transaction(
                     fromAccountId = oldAccountIds["Old Account"]!!,
-                    fromAmount = 12345,
+                    fromAmount = Amount(12345),
                     datetime = Instant.fromEpochMilliseconds(5000),
                 )
             )
@@ -220,13 +221,13 @@ class BackupRestoreTest {
 
             // Verify old data replaced and balances rebuilt accurately
             // Wallet: +10000 - 2500 - 1500 = 6000
-            assertThat(accountDao.getTotalAmountForAccount(AccountId(1))).isEqualTo(6000L)
+            assertThat(accountDao.getTotalAmountForAccount(AccountId(1))).isEqualTo(Amount(6000L))
             assertThat(accountDao.getLastTransactionDatetimeForAccount(AccountId(1)))
                 .isEqualTo(Instant.fromEpochMilliseconds(1700003000000))
             // Savings: +2500 + 500 (split transfer) = 3000
-            assertThat(accountDao.getTotalAmountForAccount(AccountId(2))).isEqualTo(3000L)
-            assertThat(runningBalanceDao.getLastAccountRunningBalance(AccountId(1))).isEqualTo(6000L)
-            assertThat(runningBalanceDao.getLastAccountRunningBalance(AccountId(2))).isEqualTo(3000L)
+            assertThat(accountDao.getTotalAmountForAccount(AccountId(2))).isEqualTo(Amount(3000L))
+            assertThat(runningBalanceDao.getLastAccountRunningBalance(AccountId(1))).isEqualTo(Amount(6000L))
+            assertThat(runningBalanceDao.getLastAccountRunningBalance(AccountId(2))).isEqualTo(Amount(3000L))
 
             // Verify category parent & budget join tables
             val categoriesById = categoryDao.getAll().associateBy { it.id }
@@ -245,8 +246,8 @@ class BackupRestoreTest {
                 ByteArrayInputStream(exportedBytes.toByteArray())
             )
             assertThat(nativeSummary.format).isEqualTo(BackupFormat.FINTOZZI)
-            assertThat(accountDao.getTotalAmountForAccount(AccountId(1))).isEqualTo(6000L)
-            assertThat(accountDao.getTotalAmountForAccount(AccountId(2))).isEqualTo(3000L)
+            assertThat(accountDao.getTotalAmountForAccount(AccountId(1))).isEqualTo(Amount(6000L))
+            assertThat(accountDao.getTotalAmountForAccount(AccountId(2))).isEqualTo(Amount(3000L))
             assertThat(budgetCategoryDao.getByBudgetId(BudgetId(1)).map { it.categoryId })
                 .containsExactly(CategoryId(1), CategoryId(2))
             assertThat(transactionDao.getAll()).hasSize(5)
@@ -293,27 +294,27 @@ class BackupRestoreTest {
             val newest = transactionDao.insertTransaction(
                 Transaction(
                     fromAccountId = walletId,
-                    fromAmount = -300,
+                    fromAmount = Amount(-300),
                     datetime = Instant.fromEpochMilliseconds(3000),
                 )
             )
             val middleSplit = transactionDao.insertTransaction(
                 Transaction(
                     fromAccountId = walletId,
-                    fromAmount = -200,
+                    fromAmount = Amount(-200),
                     datetime = Instant.fromEpochMilliseconds(2000),
                 ),
                 splits = listOf(
                     Transaction(
                         fromAccountId = walletId,
-                        fromAmount = -120,
+                        fromAmount = Amount(-120),
                         datetime = Instant.fromEpochMilliseconds(2000),
                     ),
                     Transaction(
                         fromAccountId = walletId,
                         toAccountId = savingsId,
-                        fromAmount = -80,
-                        toAmount = 80,
+                        fromAmount = Amount(-80),
+                        toAmount = Amount(80),
                         datetime = Instant.fromEpochMilliseconds(2000),
                     ),
                 ),
@@ -323,7 +324,7 @@ class BackupRestoreTest {
             val oldest = transactionDao.insertTransaction(
                 Transaction(
                     fromAccountId = walletId,
-                    fromAmount = 1000,
+                    fromAmount = Amount(1000),
                     datetime = Instant.fromEpochMilliseconds(1000),
                 )
             )

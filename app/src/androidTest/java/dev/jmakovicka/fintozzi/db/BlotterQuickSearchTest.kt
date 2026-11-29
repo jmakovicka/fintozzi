@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -117,7 +118,7 @@ class BlotterQuickSearchTest {
                 payeeId = payeeMarket,
                 projectId = projectHome,
                 note = "50% off organic apples",
-                fromAmount = -2_500L,
+                fromAmount = Amount(-2_500L),
                 datetime = t1,
                 status = TransactionStatus.CLEARED,
             ),
@@ -126,8 +127,8 @@ class BlotterQuickSearchTest {
             Transaction(
                 fromAccountId = walletId,
                 toAccountId = savingsId,
-                fromAmount = -10_000L,
-                toAmount = 10_000L,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(10_000L),
                 note = "Monthly reserve",
                 datetime = t2,
                 status = TransactionStatus.RECONCILED,
@@ -138,7 +139,7 @@ class BlotterQuickSearchTest {
                 fromAccountId = walletId,
                 payeeId = payeeHardware,
                 note = "Weekend errands",
-                fromAmount = -4_000L,
+                fromAmount = Amount(-4_000L),
                 datetime = t3,
                 status = TransactionStatus.UNRECONCILED,
             ),
@@ -147,14 +148,14 @@ class BlotterQuickSearchTest {
                     fromAccountId = walletId,
                     categoryId = catGroceries,
                     note = "Snacks",
-                    fromAmount = -1_200L,
+                    fromAmount = Amount(-1_200L),
                     datetime = t3,
                 ),
                 Transaction(
                     fromAccountId = walletId,
                     categoryId = catGarden,
                     note = "Potting soil",
-                    fromAmount = -2_800L,
+                    fromAmount = Amount(-2_800L),
                     datetime = t3,
                 ),
             ),
@@ -231,7 +232,7 @@ class BlotterQuickSearchTest {
             searchQuery = "groceries",
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = -3_700L, currency = storedEur),
+            BlotterTotalResult.Value(amount = Amount(-3_700L), currency = storedEur),
             groceriesTotal,
         )
     }
@@ -267,7 +268,7 @@ class BlotterQuickSearchTest {
             Transaction(
                 fromAccountId = eurCardId,
                 categoryId = catTravel,
-                fromAmount = -3_000L,
+                fromAmount = Amount(-3_000L),
                 datetime = t1,
             ),
         )
@@ -276,9 +277,9 @@ class BlotterQuickSearchTest {
             Transaction(
                 fromAccountId = eurCardId,
                 categoryId = catTravel,
-                fromAmount = -9_200L,
+                fromAmount = Amount(-9_200L),
                 originalCurrencyId = usdId,
-                originalFromAmount = -10_000L,
+                originalFromAmount = Amount(-10_000L),
                 datetime = t2,
             ),
         )
@@ -287,7 +288,7 @@ class BlotterQuickSearchTest {
             Transaction(
                 fromAccountId = usdWalletId,
                 categoryId = catTravel,
-                fromAmount = -2_500L,
+                fromAmount = Amount(-2_500L),
                 datetime = t3,
             ),
         )
@@ -316,7 +317,7 @@ class BlotterQuickSearchTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = -12_500L, currency = storedUsd),
+            BlotterTotalResult.Value(amount = Amount(-12_500L), currency = storedUsd),
             total,
         )
 

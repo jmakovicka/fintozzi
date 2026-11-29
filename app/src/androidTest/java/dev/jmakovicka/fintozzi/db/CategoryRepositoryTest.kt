@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -190,7 +191,7 @@ class CategoryRepositoryTest {
             Transaction(
                 fromAccountId = accountId,
                 categoryId = groceriesId,
-                fromAmount = -2500L,
+                fromAmount = Amount(-2500L),
                 datetime = t0,
             ),
         )

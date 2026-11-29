@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.csv
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -94,9 +95,9 @@ class CsvTransactionExporterTest {
             categoryId = organic.id,
             projectId = project.id,
             payeeId = payee.id,
-            fromAmount = -1250L,
+            fromAmount = Amount(-1250L),
             originalCurrencyId = eur.id,
-            originalFromAmount = -1105L,
+            originalFromAmount = Amount(-1105L),
             datetime = instant(11, 25, 9, 5, 3),
             note = "Apples,\n\"fresh\" batch",
             status = TransactionStatus.CLEARED,
@@ -134,8 +135,8 @@ class CsvTransactionExporterTest {
             id = TransactionId(2),
             fromAccountId = checking.id,
             toAccountId = euroWallet.id,
-            fromAmount = -100_00L,
-            toAmount = 92_50L,
+            fromAmount = Amount(-100_00L),
+            toAmount = Amount(92_50L),
             datetime = instant(11, 24, 14, 30, 0),
             projectId = project.id,
             payeeId = payee.id,
@@ -188,7 +189,7 @@ class CsvTransactionExporterTest {
         val parent = Transaction(
             id = TransactionId(3),
             fromAccountId = checking.id,
-            fromAmount = -75_00L,
+            fromAmount = Amount(-75_00L),
             datetime = parentDt,
             isSplitParent = true,
             payeeId = payee.id,
@@ -200,7 +201,7 @@ class CsvTransactionExporterTest {
             parentId = parent.id,
             fromAccountId = checking.id,
             categoryId = groceries.id,
-            fromAmount = -50_00L,
+            fromAmount = Amount(-50_00L),
             datetime = parentDt,
             note = "Produce",
             status = TransactionStatus.UNRECONCILED,
@@ -210,8 +211,8 @@ class CsvTransactionExporterTest {
             parentId = parent.id,
             fromAccountId = checking.id,
             toAccountId = euroWallet.id,
-            fromAmount = -25_00L,
-            toAmount = 23_00L,
+            fromAmount = Amount(-25_00L),
+            toAmount = Amount(23_00L),
             datetime = parentDt,
             note = null,
             status = TransactionStatus.UNRECONCILED,
@@ -264,9 +265,9 @@ class CsvTransactionExporterTest {
             categoryId = organic.id,
             projectId = project.id,
             payeeId = payee.id,
-            fromAmount = -42_75L,
+            fromAmount = Amount(-42_75L),
             originalCurrencyId = eur.id,
-            originalFromAmount = -39_10L,
+            originalFromAmount = Amount(-39_10L),
             datetime = instant(10, 15, 11, 22, 33),
             note = "Weekly order",
             status = TransactionStatus.RECONCILED,
@@ -286,8 +287,8 @@ class CsvTransactionExporterTest {
         assertEquals(1, parsed.size)
         val row = parsed.single()
         assertEquals(tx.datetime, row.datetime)
-        assertEquals(-42_75L, row.fromAmount)
-        assertEquals(-39_10L, row.originalFromAmount)
+        assertEquals(Amount(-42_75L), row.fromAmount)
+        assertEquals(Amount(-39_10L), row.originalFromAmount)
         assertEquals("EUR", row.originalCurrencyName)
         assertEquals(listOf("Food", "Groceries", "Organic"), row.categoryPath)
         assertEquals("Acme, \"Market\"", row.payeeTitle)

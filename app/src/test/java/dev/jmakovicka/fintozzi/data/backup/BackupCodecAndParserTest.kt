@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.backup
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -439,7 +440,7 @@ class BackupCodecAndParserTest {
                     title = "Pocket Cash",
                     creationDatetime = Instant.fromEpochMilliseconds(1_700_000_000_000),
                     currencyId = CurrencyId(1),
-                    totalAmount = -450,
+                    totalAmount = Amount(-450),
                     type = AccountType.CASH,
                     lastCategoryId = CategoryId(2),
                     lastTransactionDatetime = Instant.fromEpochMilliseconds(1_700_000_500_000),
@@ -464,7 +465,7 @@ class BackupCodecAndParserTest {
                     projectId = ProjectId(1),
                     payeeId = PayeeId(1),
                     note = "Line one\nLine two",
-                    fromAmount = -450,
+                    fromAmount = Amount(-450),
                     datetime = Instant.fromEpochMilliseconds(1_700_000_500_000),
                     type = TransactionType.REGULAR,
                     isSplitParent = false,
@@ -488,7 +489,7 @@ class BackupCodecAndParserTest {
                     title = "Coffee Budget",
                     currencyId = null,
                     budgetAccountId = AccountId(1),
-                    amount = 5000,
+                    amount = Amount(5000),
                     startDate = Instant.fromEpochMilliseconds(1_700_000_000_000),
                     endDate = Instant.fromEpochMilliseconds(1_702_592_000_000),
                 ),

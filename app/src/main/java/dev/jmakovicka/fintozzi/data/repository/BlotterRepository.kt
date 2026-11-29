@@ -8,11 +8,13 @@ import dev.jmakovicka.fintozzi.data.totals.CurrencyTotalsBreakdown
 import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
+import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.TotalByCurrency
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -21,6 +23,8 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.db.entities.sumAmounts
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,7 +36,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 data class BlotterFilter(
@@ -44,7 +47,7 @@ data class BlotterFilter(
 
 sealed interface BlotterTotalResult {
     data object Empty : BlotterTotalResult
-    data class Value(val amount: Long, val currency: Currency) : BlotterTotalResult
+    data class Value(val amount: Amount, val currency: Currency) : BlotterTotalResult
     data object MissingExchangeRate : BlotterTotalResult
 }
 
@@ -133,17 +136,17 @@ class BlotterRepository @Inject constructor(
         return sums.flatten()
             .groupBy { it.currencyId }
             .map { (currId, transactions) ->
-                TotalByCurrency(currId, transactions.sumOf { it.total })
+                TotalByCurrency(currId, transactions.sumOfAmount { it.total })
             }
     }
 
-    suspend fun getAccountBalance(toCurrencyId: CurrencyId, accountId: AccountId): Long? {
+    suspend fun getAccountBalance(toCurrencyId: CurrencyId, accountId: AccountId): Amount? {
         val transactions = blotterDao.getTransactionsForAccount(accountId)
 
         return calculateTotalBalance(toCurrencyId, transactions, accountId)
     }
 
-    suspend fun getBlotterBalance(toCurrencyId: CurrencyId): Long? {
+    suspend fun getBlotterBalance(toCurrencyId: CurrencyId): Amount? {
         val transactions = blotterDao.getAllTransactionsExcludeSplits()
 
         return calculateTotalBalance(toCurrencyId, transactions)
@@ -255,7 +258,7 @@ class BlotterRepository @Inject constructor(
         if (entries.isEmpty()) {
             return CurrencyTotalsBreakdown(
                 entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
             )
         }
 
@@ -287,7 +290,7 @@ class BlotterRepository @Inject constructor(
         )
     }
 
-    suspend fun getBlotterBalanceInHomeCurrency(): Long? {
+    suspend fun getBlotterBalanceInHomeCurrency(): Amount? {
         val homeCurrency = blotterDao.getHomeCurrency() ?: return null
         val transactions = blotterDao.getAllTransactionsExcludeSplits()
 
@@ -441,7 +444,7 @@ class BlotterRepository @Inject constructor(
         targetCurrencyId: CurrencyId,
         transactions: List<BlotterEntry>,
         accountId: AccountId? = null
-    ): Long? {
+    ): Amount? {
         val transactionsNeedingConversion = groupTransactionsNeedingConversion(
             targetCurrencyId = targetCurrencyId,
             transactions = transactions,
@@ -449,7 +452,7 @@ class BlotterRepository @Inject constructor(
         )
 
         if (transactionsNeedingConversion.isEmpty()) {
-            return transactions.sumOf { getConvertedAmount(targetCurrencyId, accountId, it)!! }
+            return transactions.sumOfAmount { getConvertedAmount(targetCurrencyId, accountId, it)!! }
         }
 
         val rateTable = loadRateTable(transactionsNeedingConversion)
@@ -464,7 +467,7 @@ class BlotterRepository @Inject constructor(
             return null
         }
 
-        return amounts.sum()
+        return amounts.sumAmounts()
     }
 
     private suspend fun loadRateTable(
@@ -485,7 +488,7 @@ class BlotterRepository @Inject constructor(
     private data class IncludedBlotterSide(
         val isFromAccount: Boolean,
         val nativeCurrencyId: CurrencyId,
-        val nativeAmount: Long,
+        val nativeAmount: Amount,
     )
 
     private data class IncludedBlotterEntry(
@@ -554,7 +557,7 @@ class BlotterRepository @Inject constructor(
             if (included.isEmpty()) {
                 return CurrencyTotalsBreakdown(
                     entries = emptyList(),
-                    homeTotal = HomeTotalSummary.Value(amount = 0L, currency = homeCurrency),
+                    homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
                 )
             }
 
@@ -563,7 +566,7 @@ class BlotterRepository @Inject constructor(
                 .map { (currencyId, group) ->
                     val currency = currencies[currencyId]
                         ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
-                    val nativeSum = group.sumOf { it.side.nativeAmount }
+                    val nativeSum = group.sumOfAmount { it.side.nativeAmount }
                     val isHome = currencyId == homeCurrency.id
                     if (isHome) {
                         CurrencyTotalEntry(
@@ -575,7 +578,7 @@ class BlotterRepository @Inject constructor(
                             exchangeRate = null,
                         )
                     } else {
-                        var convertedSum = 0L
+                        var convertedSum = Amount.ZERO
                         var allConverted = true
                         for (item in group) {
                             val converted = getConvertedAmount(
@@ -609,8 +612,8 @@ class BlotterRepository @Inject constructor(
             accountId: AccountId?,
             entry: BlotterEntry,
             rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)? = null,
-        ): Long? {
-            val side = resolveIncludedSide(entry, accountId) ?: return 0L
+        ): Amount? {
+            val side = resolveIncludedSide(entry, accountId) ?: return Amount.ZERO
             val transaction = entry.transaction
 
             // Handle cases where no conversion is needed
@@ -641,7 +644,7 @@ class BlotterRepository @Inject constructor(
             side: IncludedBlotterSide,
             datetime: Instant,
             rateGetter: ((fromCurrencyId: CurrencyId, toCurrencyId: CurrencyId, rateDate: LocalDate) -> Double?)?,
-        ): Long? {
+        ): Amount? {
             if (rateGetter == null) return null
 
             val transactionDate = datetime
@@ -655,7 +658,7 @@ class BlotterRepository @Inject constructor(
             )
 
             return exchangeRate?.let { rate ->
-                (side.nativeAmount * rate).roundToLong()
+                ExchangeRateMath.convertAmount(side.nativeAmount, rate)
             }
         }
     }

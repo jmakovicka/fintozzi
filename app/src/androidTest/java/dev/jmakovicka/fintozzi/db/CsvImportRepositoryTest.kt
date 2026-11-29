@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -116,7 +117,7 @@ class CsvImportRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountId,
-                fromAmount = 100_00L,
+                fromAmount = Amount(100_00L),
                 datetime = instant(2026, 3, 10, 12),
                 note = "Initial deposit",
             ),
@@ -180,14 +181,14 @@ class CsvImportRepositoryTest {
         assertEquals(4, transactions.size)
 
         val breadTx = transactions[0]
-        assertEquals(-25_00L, breadTx.fromAmount)
+        assertEquals(Amount(-25_00L), breadTx.fromAmount)
         assertEquals(groceries.id, breadTx.categoryId)
         assertNull(breadTx.projectId)
         assertEquals(TransactionStatus.CLEARED, breadTx.status)
 
         val hotelTx = transactions[2]
-        assertEquals(-40_00L, hotelTx.fromAmount)
-        assertEquals(-45_00L, hotelTx.originalFromAmount)
+        assertEquals(Amount(-40_00L), hotelTx.fromAmount)
+        assertEquals(Amount(-45_00L), hotelTx.originalFromAmount)
         assertEquals(usd!!.id.value, hotelTx.originalCurrencyId?.value)
         assertEquals(TransactionStatus.RECONCILED, hotelTx.status)
 
@@ -197,11 +198,11 @@ class CsvImportRepositoryTest {
         // Mar 15 (-40.00) -> +35.00
         // Mar 20 (+200.00) -> +235.00
         val updatedAccount = accountDao.getById(accountId)!!
-        assertEquals(235_00L, updatedAccount.totalAmount)
+        assertEquals(Amount(235_00L), updatedAccount.totalAmount)
         assertEquals(transactions.last().datetime, updatedAccount.lastTransactionDatetime)
 
         val runningBalances = runningBalanceDao.getAll().sortedBy { it.datetime }
-        assertEquals(listOf(-25_00L, 75_00L, 35_00L, 235_00L), runningBalances.map { it.balance })
+        assertEquals(listOf(Amount(-25_00L), Amount(75_00L), Amount(35_00L), Amount(235_00L)), runningBalances.map { it.balance })
     }
 
     @Test
@@ -243,7 +244,7 @@ class CsvImportRepositoryTest {
         assertTrue(categoryDao.getAll().isEmpty())
         assertTrue(payeeDao.getAll().isEmpty())
         assertTrue(projectDao.getAll().isEmpty())
-        assertEquals(0L, accountDao.getById(accountId)!!.totalAmount)
+        assertEquals(Amount.ZERO, accountDao.getById(accountId)!!.totalAmount)
     }
 
     @Test
@@ -287,7 +288,7 @@ class CsvImportRepositoryTest {
         val savingsIn = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = savingsId,
-                fromAmount = 500_00L,
+                fromAmount = Amount(500_00L),
                 datetime = instant(2026, 3, 10, 9),
                 note = "Deposit from checking",
             ),
@@ -296,7 +297,7 @@ class CsvImportRepositoryTest {
         val savingsOut = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = savingsId,
-                fromAmount = -120_00L,
+                fromAmount = Amount(-120_00L),
                 datetime = instant(2026, 3, 12, 15),
                 note = "Back to checking",
             ),
@@ -305,7 +306,7 @@ class CsvImportRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = usdAccountId,
-                fromAmount = 80_00L,
+                fromAmount = Amount(80_00L),
                 datetime = instant(2026, 3, 14, 10),
             ),
         )
@@ -316,7 +317,7 @@ class CsvImportRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = savingsId,
-                fromAmount = 50_00L,
+                fromAmount = Amount(50_00L),
                 datetime = instant(2026, 3, 15, 10),
                 payeeId = friendId,
             ),
@@ -346,35 +347,38 @@ class CsvImportRepositoryTest {
         val transferOut = transactionDao.getTransaction(savingsIn.id)!!
         assertEquals(checkingId.value, transferOut.fromAccountId.value)
         assertEquals(savingsId.value, transferOut.toAccountId?.value)
-        assertEquals(-500_00L, transferOut.fromAmount)
-        assertEquals(500_00L, transferOut.toAmount)
+        assertEquals(Amount(-500_00L), transferOut.fromAmount)
+        assertEquals(Amount(500_00L), transferOut.toAmount)
         assertEquals("Deposit from checking\nMove to savings", transferOut.note)
         assertEquals(TransactionStatus.CLEARED, transferOut.status)
 
         val transferIn = transactionDao.getTransaction(savingsOut.id)!!
         assertEquals(savingsId.value, transferIn.fromAccountId.value)
         assertEquals(checkingId.value, transferIn.toAccountId?.value)
-        assertEquals(-120_00L, transferIn.fromAmount)
-        assertEquals(120_00L, transferIn.toAmount)
+        assertEquals(Amount(-120_00L), transferIn.fromAmount)
+        assertEquals(Amount(120_00L), transferIn.toAmount)
         assertEquals("Back to checking\nWithdraw from savings", transferIn.note)
         assertEquals(TransactionStatus.RECONCILED, transferIn.status)
 
         // Checking total: -500 + 120 - 80 - 50 - 20 = -530.00
-        assertEquals(-530_00L, accountDao.getById(checkingId)!!.totalAmount)
+        assertEquals(Amount(-530_00L), accountDao.getById(checkingId)!!.totalAmount)
         // Savings total unchanged: +500 - 120 + 50 = +430.00
-        assertEquals(430_00L, accountDao.getById(savingsId)!!.totalAmount)
+        assertEquals(Amount(430_00L), accountDao.getById(savingsId)!!.totalAmount)
 
         val checkingBalances = runningBalanceDao.getAll()
             .filter { it.accountId == checkingId }
             .sortedBy { it.datetime }
             .map { it.balance }
-        assertEquals(listOf(-500_00L, -380_00L, -460_00L, -510_00L, -530_00L), checkingBalances)
+        assertEquals(
+            listOf(Amount(-500_00L), Amount(-380_00L), Amount(-460_00L), Amount(-510_00L), Amount(-530_00L)),
+            checkingBalances,
+        )
 
         val savingsBalances = runningBalanceDao.getAll()
             .filter { it.accountId == savingsId }
             .sortedBy { it.datetime }
             .map { it.balance }
-        assertEquals(listOf(500_00L, 380_00L, 430_00L), savingsBalances)
+        assertEquals(listOf(Amount(500_00L), Amount(380_00L), Amount(430_00L)), savingsBalances)
     }
 
     @Test

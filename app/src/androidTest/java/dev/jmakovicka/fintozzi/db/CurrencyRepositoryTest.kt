@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -272,8 +273,8 @@ class CurrencyRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = accountId,
-                fromAmount = -1000L,
-                originalFromAmount = -1100L,
+                fromAmount = Amount(-1000L),
+                originalFromAmount = Amount(-1100L),
                 originalCurrencyId = usdId,
                 datetime = t0,
             ),
@@ -287,7 +288,7 @@ class CurrencyRepositoryTest {
                 title = "GBP Budget",
                 currencyId = gbpId,
                 budgetCurrencyId = gbpId,
-                amount = 50_000L,
+                amount = Amount(50_000L),
                 recur = "2026-01-01~MONTHLY~0~INDEFINITELY~null",
             ),
         )

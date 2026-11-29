@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import kotlin.time.Instant
 
 data class TransactionAccountPair(
@@ -73,7 +74,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
         }
 
         // The sum of split amounts must equal the parent transaction's amount.
-        val fromAmountTotal = splits.sumOf { it.fromAmount }
+        val fromAmountTotal = splits.sumOfAmount { it.fromAmount }
         require(fromAmountTotal == transaction.fromAmount) {
             "Total of split amounts ($fromAmountTotal) does not match parent transaction amount (${transaction.fromAmount})."
         }

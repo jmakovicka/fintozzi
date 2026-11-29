@@ -105,6 +105,7 @@ import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -1229,8 +1230,8 @@ private fun TransactionModeFields(
 
     if (uiState.isUpdateBalanceMode) {
         BalanceAdjustmentSummaryCard(
-            currentBalanceMinorUnits = uiState.currentBalanceMinorUnits,
-            differenceMinorUnits = uiState.balanceDifferenceMinorUnits,
+            currentBalance = uiState.currentBalance,
+            difference = uiState.balanceDifference,
             currency = primaryCurrency,
         )
     }
@@ -1274,28 +1275,28 @@ private fun TransactionModeFields(
 
 @Composable
 private fun BalanceAdjustmentSummaryCard(
-    currentBalanceMinorUnits: Long,
-    differenceMinorUnits: Long?,
+    currentBalance: Amount,
+    difference: Amount?,
     currency: Currency?,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
     val formattedCurrent = MoneyFormatter.formatAmount(
-        amountMinorUnits = currentBalanceMinorUnits,
+        amount = currentBalance,
         currency = currency,
         addPlus = false,
         locale = locale,
     )
-    val formattedDiff = differenceMinorUnits?.let { diff ->
+    val formattedDiff = difference?.let { diff ->
         MoneyFormatter.formatAmount(
-            amountMinorUnits = diff,
+            amount = diff,
             currency = currency,
             addPlus = true,
             locale = locale,
         )
     } ?: "—"
-    val diffColor = if (differenceMinorUnits != null) {
-        blotterAmountColor(BlotterAmountTone.ofAmount(differenceMinorUnits))
+    val diffColor = if (difference != null) {
+        blotterAmountColor(BlotterAmountTone.ofAmount(difference))
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -1491,7 +1492,7 @@ private fun SplitsSection(
     val primaryCurrency = uiState.primaryCurrency
     val currenciesById = uiState.currenciesById
     val accountsById = uiState.accountsById
-    val unsplitAmount = uiState.unsplitAmountMinorUnits
+    val unsplitAmount = uiState.unsplitAmount
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -1524,7 +1525,7 @@ private fun SplitsSection(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (unsplitAmount == 0L) {
+                    color = if (unsplitAmount.isZero) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         MaterialTheme.colorScheme.errorContainer
@@ -1535,7 +1536,7 @@ private fun SplitsSection(
                             MoneyFormatter.formatAmount(unsplitAmount, primaryCurrency, locale = locale)
                         }",
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = if (unsplitAmount == 0L) {
+                        color = if (unsplitAmount.isZero) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
@@ -1545,7 +1546,7 @@ private fun SplitsSection(
                 }
             }
 
-            if (unsplitAmount != 0L && uiState.splits.isNotEmpty()) {
+            if (!unsplitAmount.isZero && uiState.splits.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1596,7 +1597,7 @@ private fun SplitsSection(
                     )
                 } else {
                     MoneyFormatter.formatAmount(
-                        amountMinorUnits = split.fromAmount,
+                        amount = split.fromAmount,
                         currency = primaryCurrency,
                         addPlus = true,
                         locale = locale,
@@ -1605,8 +1606,8 @@ private fun SplitsSection(
 
                 val amountColor = when {
                     split.isTransfer -> LocalFintozziColors.current.transferAmount
-                    split.fromAmount > 0L -> LocalFintozziColors.current.positiveAmount
-                    split.fromAmount < 0L -> LocalFintozziColors.current.negativeAmount
+                    split.fromAmount.isPositive -> LocalFintozziColors.current.positiveAmount
+                    split.fromAmount.isNegative -> LocalFintozziColors.current.negativeAmount
                     else -> MaterialTheme.colorScheme.onSurface
                 }
 
@@ -1753,7 +1754,7 @@ private val previewChecking = Account(
     title = "Main Checking",
     creationDatetime = previewInstant,
     currencyId = CurrencyId(1),
-    totalAmount = 245_000L,
+    totalAmount = Amount(245_000L),
 )
 
 private val previewEuroCard = Account(
@@ -1761,7 +1762,7 @@ private val previewEuroCard = Account(
     title = "Euro Travel Card",
     creationDatetime = previewInstant,
     currencyId = CurrencyId(2),
-    totalAmount = 82_000L,
+    totalAmount = Amount(82_000L),
 )
 
 private val previewGroceries = Category(
@@ -1951,13 +1952,13 @@ private fun TransactionEditSplitPreview() {
                         SplitItemDraft(
                             localId = -1L,
                             categoryId = previewGroceries.id,
-                            fromAmount = -6500L,
+                            fromAmount = Amount(-6500L),
                             note = "Produce",
                         ),
                         SplitItemDraft(
                             localId = -2L,
                             categoryId = previewDining.id,
-                            fromAmount = -2500L,
+                            fromAmount = Amount(-2500L),
                         ),
                     ),
                     accounts = listOf(previewChecking, previewEuroCard),
@@ -2086,7 +2087,7 @@ private fun TransactionEditUpdateBalancePreview() {
                     isLoading = false,
                     isEditMode = false,
                     isUpdateBalanceMode = true,
-                    currentBalanceMinorUnits = 125_00L,
+                    currentBalance = Amount(125_00L),
                     mode = TransactionEditorMode.TRANSACTION,
                     transactionType = TransactionType.REGULAR,
                     status = TransactionStatus.RECONCILED,

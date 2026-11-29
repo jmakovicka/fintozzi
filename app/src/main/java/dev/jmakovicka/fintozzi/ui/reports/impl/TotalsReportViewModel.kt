@@ -19,6 +19,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ internal data class TotalsReportUiState(
     val selection: TotalsSeriesSelection = TotalsSeriesSelection.TotalNetWorth,
     val range: TotalsTimeRange = TotalsTimeRange.ONE_YEAR,
     val chartData: TotalsChartData = TotalsChartData.empty(),
-    val netWorthAmount: Long? = null,
+    val netWorthAmount: Amount? = null,
     val netWorthCurrency: Currency? = null,
     val includedActiveAccountCount: Int = 0,
     val accounts: List<TotalsAccountOption> = emptyList(),

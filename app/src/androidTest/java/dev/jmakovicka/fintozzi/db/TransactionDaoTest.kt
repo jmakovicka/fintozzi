@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -113,7 +114,7 @@ class TransactionDaoTest {
             Transaction(
                 fromAccountId = accountIds["Cash"]!!,
                 categoryId = categoryIds["A"],
-                fromAmount = -1000
+                fromAmount = Amount(-1000)
             )
         )
 
@@ -138,7 +139,7 @@ class TransactionDaoTest {
             Transaction(
                 fromAccountId = cash,
                 categoryId = categoryIds["A"],
-                fromAmount = -500L,
+                fromAmount = Amount(-500L),
                 status = TransactionStatus.UNRECONCILED,
                 datetime = Instant.fromEpochMilliseconds(1_000L),
             ),
@@ -146,7 +147,7 @@ class TransactionDaoTest {
 
         assertTrue(transactionRepository.updateTransactionStatus(regular.id, TransactionStatus.CLEARED))
         assertEquals(TransactionStatus.CLEARED, transactionDao.getTransaction(regular.id)!!.status)
-        assertEquals(-500L, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(-500L), accountDao.getTotalAmountForAccount(cash))
 
         assertTrue(transactionRepository.updateTransactionStatus(regular.id, TransactionStatus.RECONCILED))
         assertEquals(TransactionStatus.RECONCILED, transactionDao.getTransaction(regular.id)!!.status)
@@ -154,7 +155,7 @@ class TransactionDaoTest {
         val splitParent = transactionDao.insertTransaction(
             transaction = Transaction(
                 fromAccountId = cash,
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 status = TransactionStatus.UNRECONCILED,
                 datetime = Instant.fromEpochMilliseconds(2_000L),
             ),
@@ -162,14 +163,14 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     categoryId = categoryIds["A"],
-                    fromAmount = -400L,
+                    fromAmount = Amount(-400L),
                     status = TransactionStatus.UNRECONCILED,
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                 ),
                 Transaction(
                     fromAccountId = cash,
                     categoryId = categoryIds["A"],
-                    fromAmount = -600L,
+                    fromAmount = Amount(-600L),
                     status = TransactionStatus.UNRECONCILED,
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                 ),
@@ -227,9 +228,9 @@ class TransactionDaoTest {
                 payeeId = payeeId,
                 projectId = projectId,
                 note = "Groceries",
-                fromAmount = -920L,
+                fromAmount = Amount(-920L),
                 originalCurrencyId = usdId,
-                originalFromAmount = -1_000L,
+                originalFromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(1_000L),
                 status = TransactionStatus.RECONCILED,
             ),
@@ -250,9 +251,9 @@ class TransactionDaoTest {
         assertEquals(payeeId.value, dupRegular.payeeId!!.value)
         assertEquals(projectId.value, dupRegular.projectId!!.value)
         assertEquals("Groceries", dupRegular.note)
-        assertEquals(-920L, dupRegular.fromAmount)
+        assertEquals(Amount(-920L), dupRegular.fromAmount)
         assertEquals(usdId.value, dupRegular.originalCurrencyId!!.value)
-        assertEquals(-1_000L, dupRegular.originalFromAmount)
+        assertEquals(Amount(-1_000L), dupRegular.originalFromAmount)
         assertEquals(dupRegularNow, dupRegular.datetime)
         assertEquals(dupRegularNow, dupRegular.updateDatetime)
         assertEquals(TransactionType.REGULAR, dupRegular.type)
@@ -265,16 +266,16 @@ class TransactionDaoTest {
 
         // Original remains untouched
         assertEquals(TransactionStatus.RECONCILED, transactionDao.getTransaction(originalRegular.id)!!.status)
-        assertEquals(-1_840L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(-1_840L, transactionDao.getAccountRunningBalance(cash, dupRegularNow, dupRegularId))
+        assertEquals(Amount(-1_840L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(-1_840L), transactionDao.getAccountRunningBalance(cash, dupRegularNow, dupRegularId))
 
         // 2. Multi-currency transfer
         val originalTransfer = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = cash,
                 toAccountId = savings,
-                fromAmount = -500L,
-                toAmount = 550L,
+                fromAmount = Amount(-500L),
+                toAmount = Amount(550L),
                 note = "FX transfer",
                 datetime = Instant.fromEpochMilliseconds(2_000L),
                 status = TransactionStatus.CLEARED,
@@ -285,13 +286,13 @@ class TransactionDaoTest {
         val dupTransfer = transactionDao.getTransaction(dupTransferId)!!
         assertEquals(cash.value, dupTransfer.fromAccountId.value)
         assertEquals(savings.value, dupTransfer.toAccountId!!.value)
-        assertEquals(-500L, dupTransfer.fromAmount)
-        assertEquals(550L, dupTransfer.toAmount)
+        assertEquals(Amount(-500L), dupTransfer.fromAmount)
+        assertEquals(Amount(550L), dupTransfer.toAmount)
         assertEquals("FX transfer", dupTransfer.note)
         assertEquals(dupTransferNow, dupTransfer.datetime)
         assertEquals(TransactionStatus.UNRECONCILED, dupTransfer.status)
-        assertEquals(-2_840L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(1_100L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount(-2_840L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(1_100L), accountDao.getTotalAmountForAccount(savings))
 
         // 3. Split transaction (including a split transfer + per-split attribute), duplicated via split child
         val originalSplitParent = transactionDao.insertTransaction(
@@ -299,7 +300,7 @@ class TransactionDaoTest {
                 fromAccountId = cash,
                 payeeId = payeeId,
                 note = "Mixed split",
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(3_000L),
                 status = TransactionStatus.RECONCILED,
             ),
@@ -309,7 +310,7 @@ class TransactionDaoTest {
                     categoryId = categoryIds["A"],
                     projectId = projectId,
                     note = "Food part",
-                    fromAmount = -600L,
+                    fromAmount = Amount(-600L),
                     datetime = Instant.fromEpochMilliseconds(3_000L),
                     status = TransactionStatus.RECONCILED,
                 ),
@@ -317,8 +318,8 @@ class TransactionDaoTest {
                     fromAccountId = cash,
                     toAccountId = savings,
                     note = "Savings part",
-                    fromAmount = -400L,
-                    toAmount = 440L,
+                    fromAmount = Amount(-400L),
+                    toAmount = Amount(440L),
                     datetime = Instant.fromEpochMilliseconds(3_000L),
                     status = TransactionStatus.RECONCILED,
                 ),
@@ -340,7 +341,7 @@ class TransactionDaoTest {
         assertTrue(dupSplitParent.isSplitParent)
         assertNull(dupSplitParent.parentId)
         assertNull(dupSplitParent.toAccountId)
-        assertEquals(-1_000L, dupSplitParent.fromAmount)
+        assertEquals(Amount(-1_000L), dupSplitParent.fromAmount)
         assertEquals("Mixed split", dupSplitParent.note)
         assertEquals(dupSplitNow, dupSplitParent.datetime)
         assertEquals(TransactionStatus.UNRECONCILED, dupSplitParent.status)
@@ -355,7 +356,7 @@ class TransactionDaoTest {
         assertEquals(categoryIds["A"]!!.value, dupCategorySplit.categoryId!!.value)
         assertEquals(projectId.value, dupCategorySplit.projectId!!.value)
         assertEquals("Food part", dupCategorySplit.note)
-        assertEquals(-600L, dupCategorySplit.fromAmount)
+        assertEquals(Amount(-600L), dupCategorySplit.fromAmount)
         val dupSplitAttrs = transactionAttributeDao.getForTransactions(listOf(dupCategorySplit.id))
         assertEquals(1, dupSplitAttrs.size)
         assertEquals("Split-Attr", dupSplitAttrs.single().value)
@@ -363,16 +364,16 @@ class TransactionDaoTest {
         val dupTransferSplit = dupSplits.first { it.toAccountId != null }
         assertEquals(savings.value, dupTransferSplit.toAccountId!!.value)
         assertEquals("Savings part", dupTransferSplit.note)
-        assertEquals(-400L, dupTransferSplit.fromAmount)
-        assertEquals(440L, dupTransferSplit.toAmount)
+        assertEquals(Amount(-400L), dupTransferSplit.fromAmount)
+        assertEquals(Amount(440L), dupTransferSplit.toAmount)
 
         // Final balances:
         // Cash: -920*2 (-1840) + -500*2 (-1000) + -1000*2 (-2000) = -4840
         // Savings: 550*2 (1100) + 440*2 (880) = 1980
-        assertEquals(-4_840L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(1_980L, accountDao.getTotalAmountForAccount(savings))
-        assertEquals(-4_840L, transactionDao.getAccountRunningBalance(cash, dupSplitNow, dupSplitParentId))
-        assertEquals(1_980L, transactionDao.getAccountRunningBalance(savings, dupSplitNow, dupTransferSplit.id))
+        assertEquals(Amount(-4_840L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(1_980L), accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount(-4_840L), transactionDao.getAccountRunningBalance(cash, dupSplitNow, dupSplitParentId))
+        assertEquals(Amount(1_980L), transactionDao.getAccountRunningBalance(savings, dupSplitNow, dupTransferSplit.id))
 
         // 4. Non-existent transaction returns null
         assertNull(transactionRepository.duplicateTransaction(TransactionId(999_999L), now = dupSplitNow))
@@ -409,9 +410,9 @@ class TransactionDaoTest {
                 payeeId = payeeId,
                 projectId = projectId,
                 note = "Monthly rent",
-                fromAmount = -100_00L,
+                fromAmount = Amount(-100_00L),
                 originalCurrencyId = usdId,
-                originalFromAmount = -110_00L,
+                originalFromAmount = Amount(-110_00L),
                 datetime = Instant.fromEpochMilliseconds(1_000L),
                 status = TransactionStatus.RECONCILED,
             ),
@@ -437,9 +438,9 @@ class TransactionDaoTest {
         assertEquals("Rent Template", regularTemplate.templateName)
         assertEquals(TransactionStatus.UNRECONCILED, regularTemplate.status)
         assertEquals(tplNow, regularTemplate.datetime)
-        assertEquals(-100_00L, regularTemplate.fromAmount)
+        assertEquals(Amount(-100_00L), regularTemplate.fromAmount)
         assertEquals(usdId.value, regularTemplate.originalCurrencyId!!.value)
-        assertEquals(-110_00L, regularTemplate.originalFromAmount)
+        assertEquals(Amount(-110_00L), regularTemplate.originalFromAmount)
         assertEquals(payeeId.value, regularTemplate.payeeId!!.value)
         assertEquals(projectId.value, regularTemplate.projectId!!.value)
         assertEquals("Monthly rent", regularTemplate.note)
@@ -459,7 +460,7 @@ class TransactionDaoTest {
                 fromAccountId = cash,
                 payeeId = payeeId,
                 note = "Split bill",
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(2_000L),
                 status = TransactionStatus.CLEARED,
             ),
@@ -467,7 +468,7 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     categoryId = categoryIds["A"],
-                    fromAmount = -700L,
+                    fromAmount = Amount(-700L),
                     note = "Utilities",
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                     status = TransactionStatus.CLEARED,
@@ -475,8 +476,8 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     toAccountId = savings,
-                    fromAmount = -300L,
-                    toAmount = 330L,
+                    fromAmount = Amount(-300L),
+                    toAmount = Amount(330L),
                     note = "Reserve",
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                     status = TransactionStatus.CLEARED,
@@ -517,7 +518,7 @@ class TransactionDaoTest {
 
         val templateTransferSplit = templateSplits.first { it.toAccountId != null }
         assertEquals(savings.value, templateTransferSplit.toAccountId!!.value)
-        assertEquals(330L, templateTransferSplit.toAmount)
+        assertEquals(Amount(330L), templateTransferSplit.toAmount)
 
         // Account balances & regular blotter remain completely unchanged after saving split template
         assertEquals(cashAfterSplit, accountDao.getTotalAmountForAccount(cash))
@@ -549,7 +550,7 @@ class TransactionDaoTest {
             transaction = Transaction(
                 fromAccountId = cash,
                 note = "Monthly bills",
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(2_000L),
                 type = TransactionType.TEMPLATE,
                 templateName = "Bills",
@@ -558,7 +559,7 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     categoryId = categoryIds["A"],
-                    fromAmount = -600L,
+                    fromAmount = Amount(-600L),
                     note = "Power",
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                     type = TransactionType.TEMPLATE,
@@ -566,8 +567,8 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     toAccountId = savings,
-                    fromAmount = -400L,
-                    toAmount = 400L,
+                    fromAmount = Amount(-400L),
+                    toAmount = Amount(400L),
                     note = "Rainy day",
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                     type = TransactionType.TEMPLATE,
@@ -585,7 +586,7 @@ class TransactionDaoTest {
             Transaction(
                 fromAccountId = cash,
                 categoryId = categoryIds["A"],
-                fromAmount = 0L,
+                fromAmount = Amount.ZERO,
                 datetime = Instant.fromEpochMilliseconds(3_000L),
                 type = TransactionType.TEMPLATE,
                 templateName = "Coffee",
@@ -593,8 +594,8 @@ class TransactionDaoTest {
         )
 
         // Templates do not affect balances and observeTemplates lists only parent templates newest-first
-        assertEquals(0L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(0L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(savings))
         val observedTemplates = blotterDao.observeTemplates().first()
         assertEquals(2, observedTemplates.size)
         assertEquals("Coffee", observedTemplates[0].transaction.templateName)
@@ -608,7 +609,7 @@ class TransactionDaoTest {
         assertEquals(TransactionType.REGULAR, createdParent.type)
         assertNull(createdParent.templateName)
         assertTrue(createdParent.isSplitParent)
-        assertEquals(-1_000L, createdParent.fromAmount)
+        assertEquals(Amount(-1_000L), createdParent.fromAmount)
         assertEquals(now1, createdParent.datetime)
         assertEquals(TransactionStatus.UNRECONCILED, createdParent.status)
 
@@ -619,8 +620,8 @@ class TransactionDaoTest {
         assertEquals("AUTO", transactionAttributeDao.getForTransactions(listOf(createdCatSplit.id)).single().value)
 
         // Balances updated for both accounts
-        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(400L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount(-1_000L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(savings))
 
         // Create regular transaction from zero-amount template -> flagged isZeroAmount = true
         val now2 = Instant.fromEpochMilliseconds(11_000L)
@@ -629,7 +630,7 @@ class TransactionDaoTest {
         val createdZeroTx = transactionDao.getTransaction(createdFromZero.transactionId)!!
         assertEquals(TransactionType.REGULAR, createdZeroTx.type)
         assertNull(createdZeroTx.templateName)
-        assertEquals(0L, createdZeroTx.fromAmount)
+        assertEquals(Amount.ZERO, createdZeroTx.fromAmount)
         assertEquals(now2, createdZeroTx.datetime)
 
         // Original templates remain untouched
@@ -641,8 +642,8 @@ class TransactionDaoTest {
         assertNull(transactionDao.getTransaction(splitTemplate.id))
         assertTrue(transactionDao.getSplitsForTransaction(splitTemplate.id).isEmpty())
         assertEquals(1, blotterDao.observeTemplates().first().size)
-        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(cash))
-        assertEquals(400L, accountDao.getTotalAmountForAccount(savings))
+        assertEquals(Amount(-1_000L), accountDao.getTotalAmountForAccount(cash))
+        assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(savings))
         assertEquals(2, transactionDao.getSplitsForTransaction(createdParent.id).size)
     }
 }

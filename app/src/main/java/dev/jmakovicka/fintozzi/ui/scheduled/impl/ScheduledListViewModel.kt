@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -349,7 +348,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
         )
     } else {
         MoneyFormatter.formatAmount(
-            amountMinorUnits = tx.fromAmount,
+            amount = tx.fromAmount,
             currency = fromCurrency,
             addPlus = true,
         )
@@ -389,7 +388,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
             )
         } else {
             MoneyFormatter.formatAmount(
-                amountMinorUnits = splitTx.fromAmount,
+                amount = splitTx.fromAmount,
                 currency = splitFromCurrency,
                 addPlus = true,
             )
@@ -418,13 +417,13 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
         status = tx.status,
         fromAccountTitle = entry.fromAccount.title,
         formattedFromAmount = if (isTransfer) {
-            MoneyFormatter.formatAmount(abs(tx.fromAmount), fromCurrency, addPlus = false)
+            MoneyFormatter.formatAmount(tx.fromAmount.abs(), fromCurrency, addPlus = false)
         } else {
             null
         },
         toAccountTitle = entry.toAccount?.title,
         formattedToAmount = if (isTransfer) {
-            MoneyFormatter.formatAmount(abs(tx.toAmount), toCurrency, addPlus = false)
+            MoneyFormatter.formatAmount(tx.toAmount.abs(), toCurrency, addPlus = false)
         } else {
             null
         },

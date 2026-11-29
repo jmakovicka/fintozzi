@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.reports
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -60,7 +61,7 @@ class TotalsTimeSeriesCalculatorTest {
         title = title,
         creationDatetime = epoch,
         currencyId = currencyId,
-        totalAmount = totalAmount,
+        totalAmount = Amount(totalAmount),
         type = type,
         isActive = isActive,
         isIncludeIntoTotals = isIncludeIntoTotals,
@@ -75,7 +76,7 @@ class TotalsTimeSeriesCalculatorTest {
         accountId = AccountId(accountId),
         transactionId = TransactionId(txId),
         datetime = date.atTime(12, 0).toInstant(utc),
-        balance = balance,
+        balance = Amount(balance),
     )
 
     @Test
@@ -151,11 +152,11 @@ class TotalsTimeSeriesCalculatorTest {
         assertEquals(2, chart.includedAccountCount)
         // Start (Dec 31, 2025): 0 before first tx; Jan points: 100_000 + 25_000 = 125_000
         // Today (Mar 31, 2026): 100_000 + 26_000 = 126_000
-        assertEquals(126_000L, chart.currentAmount)
+        assertEquals(Amount(126_000L), chart.currentAmount)
         val midFebPoint = chart.points.first { it.date >= LocalDate(2026, 2, 15) && it.date < LocalDate(2026, 3, 15) }
-        assertEquals(125_000L, midFebPoint.amount)
+        assertEquals(Amount(125_000L), midFebPoint.amount)
         val janPoint = chart.points.first { it.date >= LocalDate(2026, 1, 2) && it.date < LocalDate(2026, 2, 1) }
-        assertEquals(125_000L, janPoint.amount)
+        assertEquals(Amount(125_000L), janPoint.amount)
     }
 
     @Test
@@ -201,9 +202,9 @@ class TotalsTimeSeriesCalculatorTest {
 
         assertEquals(eur, chart.currency)
         assertFalse(chart.hasMissingExchangeRates)
-        assertEquals(-200_000_00L, chart.startAmount)
-        assertEquals(-180_000_00L, chart.currentAmount)
-        assertEquals(20_000_00L, chart.deltaAmount)
+        assertEquals(Amount(-200_000_00L), chart.startAmount)
+        assertEquals(Amount(-180_000_00L), chart.currentAmount)
+        assertEquals(Amount(20_000_00L), chart.deltaAmount)
         assertEquals(10.0, chart.deltaPercent!!, 0.01)
     }
 
@@ -259,6 +260,6 @@ class TotalsTimeSeriesCalculatorTest {
         )
 
         assertTrue(chart.hasMissingExchangeRates)
-        assertTrue(chart.points.all { it.amount == 0L })
+        assertTrue(chart.points.all { it.amount.isZero })
     }
 }

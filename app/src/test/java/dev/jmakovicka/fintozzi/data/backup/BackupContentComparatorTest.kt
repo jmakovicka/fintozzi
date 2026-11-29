@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.backup
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -44,7 +45,7 @@ class BackupContentComparatorTest {
         val tx = Transaction(
             id = TransactionId(1),
             fromAccountId = account.id,
-            fromAmount = -450L,
+            fromAmount = Amount(-450L),
             datetime = epoch,
             note = note,
         )

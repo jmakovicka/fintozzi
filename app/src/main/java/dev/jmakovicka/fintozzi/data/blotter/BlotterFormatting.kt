@@ -2,9 +2,9 @@ package dev.jmakovicka.fintozzi.data.blotter
 
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import java.util.Locale
-import kotlin.math.abs
 
 object BlotterFormatting {
 
@@ -58,21 +58,21 @@ object BlotterFormatting {
     }
 
     fun formatRegularAmount(
-        fromAmount: Long,
+        fromAmount: Amount,
         fromCurrency: Currency?,
-        originalFromAmount: Long,
+        originalFromAmount: Amount,
         originalCurrency: Currency?,
         locale: Locale = Locale.getDefault(),
     ): String {
         val primary = MoneyFormatter.formatAmount(
-            amountMinorUnits = fromAmount,
+            amount = fromAmount,
             currency = fromCurrency,
             addPlus = true,
             locale = locale,
         )
         return if (originalCurrency != null) {
             val original = MoneyFormatter.formatAmount(
-                amountMinorUnits = originalFromAmount,
+                amount = originalFromAmount,
                 currency = originalCurrency,
                 addPlus = true,
                 locale = locale,
@@ -84,29 +84,29 @@ object BlotterFormatting {
     }
 
     fun formatTransferAmount(
-        fromAmount: Long,
+        fromAmount: Amount,
         fromCurrency: Currency?,
-        toAmount: Long,
+        toAmount: Amount,
         toCurrency: Currency?,
         locale: Locale = Locale.getDefault(),
     ): String {
         val sameCurrency = fromCurrency != null && toCurrency != null && fromCurrency.id == toCurrency.id
         return if (sameCurrency) {
             MoneyFormatter.formatAmount(
-                amountMinorUnits = abs(fromAmount),
+                amount = fromAmount.abs(),
                 currency = fromCurrency,
                 addPlus = false,
                 locale = locale,
             )
         } else {
             val fromText = MoneyFormatter.formatAmount(
-                amountMinorUnits = abs(fromAmount),
+                amount = fromAmount.abs(),
                 currency = fromCurrency,
                 addPlus = false,
                 locale = locale,
             )
             val toText = MoneyFormatter.formatAmount(
-                amountMinorUnits = abs(toAmount),
+                amount = toAmount.abs(),
                 currency = toCurrency,
                 addPlus = false,
                 locale = locale,
@@ -116,9 +116,9 @@ object BlotterFormatting {
     }
 
     fun formatTransferBalance(
-        fromBalance: Long?,
+        fromBalance: Amount?,
         fromCurrency: Currency?,
-        toBalance: Long?,
+        toBalance: Amount?,
         toCurrency: Currency?,
         locale: Locale = Locale.getDefault(),
     ): String? {

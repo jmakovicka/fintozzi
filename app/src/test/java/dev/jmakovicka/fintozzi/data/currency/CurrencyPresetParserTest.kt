@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.data.currency
 
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -99,15 +100,15 @@ class CurrencyPresetParserTest {
         val now = Instant.fromEpochMilliseconds(0)
         assertEquals(
             "$1,000.00",
-            MoneyFormatter.formatAmount(100_000L, byCode.getValue("USD").toCurrency(false, now), locale = Locale.US),
+            MoneyFormatter.formatAmount(Amount(100_000L), byCode.getValue("USD").toCurrency(false, now), locale = Locale.US),
         )
         assertEquals(
             "1 000,00 Kč",
-            MoneyFormatter.formatAmount(100_000L, byCode.getValue("CZK").toCurrency(false, now), locale = Locale.US),
+            MoneyFormatter.formatAmount(Amount(100_000L), byCode.getValue("CZK").toCurrency(false, now), locale = Locale.US),
         )
         assertEquals(
             "¥1,000",
-            MoneyFormatter.formatAmount(100_000L, byCode.getValue("JPY").toCurrency(false, now), locale = Locale.US),
+            MoneyFormatter.formatAmount(Amount(100_000L), byCode.getValue("JPY").toCurrency(false, now), locale = Locale.US),
         )
     }
 }

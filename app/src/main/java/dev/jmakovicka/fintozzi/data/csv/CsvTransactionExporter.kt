@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.csv
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -219,7 +220,7 @@ object CsvTransactionExporter {
 
         val fromCurrencyName = dataset.currenciesById[fromAccount.currencyId]?.name.orEmpty()
         val originalCurrency = transaction.originalCurrencyId
-            ?.takeIf { transaction.originalFromAmount != 0L }
+            ?.takeIf { !transaction.originalFromAmount.isZero }
             ?.let { dataset.currenciesById[it] }
         val originalAmountText = if (originalCurrency != null) {
             formatMinorUnits(transaction.originalFromAmount)
@@ -255,8 +256,8 @@ object CsvTransactionExporter {
         writer.write(CsvTransactionSchema.CRLF)
     }
 
-    internal fun formatMinorUnits(minorUnits: Long): String =
-        BigDecimal.valueOf(minorUnits, Currency.MAX_DECIMALS).toPlainString()
+    internal fun formatMinorUnits(amount: Amount): String =
+        BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS).toPlainString()
 
     private fun formatDate(date: LocalDate): String =
         "%04d-%02d-%02d".format(Locale.ROOT, date.year, date.month.ordinal + 1, date.day)

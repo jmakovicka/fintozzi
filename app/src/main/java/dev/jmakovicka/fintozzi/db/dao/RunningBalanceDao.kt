@@ -5,6 +5,7 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
 import kotlin.time.Instant
 
@@ -25,8 +26,8 @@ interface RunningBalanceDao {
     @Query("SELECT * FROM RunningBalance")
     suspend fun getAll(): List<RunningBalance>
 
-    @Query("SELECT balance FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
-    suspend fun getLastAccountRunningBalance(accountId: AccountId): Long
+    @Query("SELECT COALESCE((SELECT balance FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC LIMIT 1), 0)")
+    suspend fun getLastAccountRunningBalance(accountId: AccountId): Amount
 
     @Query("SELECT datetime FROM RunningBalance WHERE accountId=:accountId ORDER BY datetime DESC, transactionId DESC limit 1")
     suspend fun getLastAccountTransactionDatetime(accountId: AccountId): Instant?

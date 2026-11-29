@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.BudgetProject
@@ -145,13 +146,13 @@ class ProjectRepositoryTest {
                 fromAccountId = accountId,
                 categoryId = categoryId,
                 projectId = projectId,
-                fromAmount = -10_000L,
+                fromAmount = Amount(-10_000L),
                 datetime = t0,
             ),
         )
         val budgetId = BudgetId(
             budgetDao.insertAll(
-                Budget(title = "Vacation Budget", currencyId = currencyId, amount = 50_000L),
+                Budget(title = "Vacation Budget", currencyId = currencyId, amount = Amount(50_000L)),
             ).single(),
         )
         budgetProjectDao.insertAll(BudgetProject(budgetId = budgetId, projectId = projectId))

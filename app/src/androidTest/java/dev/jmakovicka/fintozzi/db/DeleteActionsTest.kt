@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -102,7 +103,7 @@ class DeleteActionsTest {
             Transaction(
                 fromAccountId = accountA,
                 categoryId = categoryIds["A"],
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(1_000L),
             ),
         )
@@ -115,8 +116,8 @@ class DeleteActionsTest {
             Transaction(
                 fromAccountId = accountA,
                 toAccountId = accountB,
-                fromAmount = -500L,
-                toAmount = 500L,
+                fromAmount = Amount(-500L),
+                toAmount = Amount(500L),
                 datetime = Instant.fromEpochMilliseconds(2_000L),
             ),
         )
@@ -126,8 +127,8 @@ class DeleteActionsTest {
             Transaction(
                 fromAccountId = accountB,
                 toAccountId = accountA,
-                fromAmount = -200L,
-                toAmount = 200L,
+                fromAmount = Amount(-200L),
+                toAmount = Amount(200L),
                 datetime = Instant.fromEpochMilliseconds(3_000L),
             ),
         )
@@ -136,21 +137,21 @@ class DeleteActionsTest {
         val splitOnA = transactionDao.insertTransaction(
             transaction = Transaction(
                 fromAccountId = accountA,
-                fromAmount = -800L,
+                fromAmount = Amount(-800L),
                 datetime = Instant.fromEpochMilliseconds(4_000L),
             ),
             splits = listOf(
                 Transaction(
                     fromAccountId = accountA,
                     categoryId = categoryIds["A"],
-                    fromAmount = -300L,
+                    fromAmount = Amount(-300L),
                     datetime = Instant.fromEpochMilliseconds(4_000L),
                 ),
                 Transaction(
                     fromAccountId = accountA,
                     toAccountId = accountB,
-                    fromAmount = -500L,
-                    toAmount = 500L,
+                    fromAmount = Amount(-500L),
+                    toAmount = Amount(500L),
                     datetime = Instant.fromEpochMilliseconds(4_000L),
                 ),
             ),
@@ -162,21 +163,21 @@ class DeleteActionsTest {
         val splitOnB = transactionDao.insertTransaction(
             transaction = Transaction(
                 fromAccountId = accountB,
-                fromAmount = -400L,
+                fromAmount = Amount(-400L),
                 datetime = Instant.fromEpochMilliseconds(5_000L),
             ),
             splits = listOf(
                 Transaction(
                     fromAccountId = accountB,
                     categoryId = categoryIds["A"],
-                    fromAmount = -150L,
+                    fromAmount = Amount(-150L),
                     datetime = Instant.fromEpochMilliseconds(5_000L),
                 ),
                 Transaction(
                     fromAccountId = accountB,
                     toAccountId = accountA,
-                    fromAmount = -250L,
-                    toAmount = 250L,
+                    fromAmount = Amount(-250L),
+                    toAmount = Amount(250L),
                     datetime = Instant.fromEpochMilliseconds(5_000L),
                 ),
             ),
@@ -185,7 +186,7 @@ class DeleteActionsTest {
             .single { it.toAccountId == accountA }
 
         // Before deletion: B has +500 - 200 + 500 - 400 = +400
-        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(accountB))
 
         // Delete Account A
         val deleted = accountRepository.deleteAccount(accountA)
@@ -193,8 +194,8 @@ class DeleteActionsTest {
         assertNull(accountDao.getById(accountA))
 
         // Account B balance and running balance must be completely unchanged
-        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
-        assertEquals(400L, transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(10_000L)))
+        assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(Amount(400L), transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(10_000L)))
 
         // Regular tx and split parent on A are deleted, along with A's attributes
         assertNull(transactionDao.getTransaction(regularOnA.id))
@@ -205,24 +206,24 @@ class DeleteActionsTest {
         val orphanedAtoB = transactionDao.getTransaction(transferAtoB.id)
         assertNotNull(orphanedAtoB)
         assertEquals(accountB, orphanedAtoB!!.fromAccountId)
-        assertEquals(500L, orphanedAtoB.fromAmount)
+        assertEquals(Amount(500L), orphanedAtoB.fromAmount)
         assertNull(orphanedAtoB.toAccountId)
-        assertEquals(0L, orphanedAtoB.toAmount)
+        assertEquals(Amount.ZERO, orphanedAtoB.toAmount)
         assertNull(orphanedAtoB.parentId)
 
         // Transfer B -> A became regular -200 on B
         val orphanedBtoA = transactionDao.getTransaction(transferBtoA.id)
         assertNotNull(orphanedBtoA)
         assertEquals(accountB, orphanedBtoA!!.fromAccountId)
-        assertEquals(-200L, orphanedBtoA.fromAmount)
+        assertEquals(Amount(-200L), orphanedBtoA.fromAmount)
         assertNull(orphanedBtoA.toAccountId)
-        assertEquals(0L, orphanedBtoA.toAmount)
+        assertEquals(Amount.ZERO, orphanedBtoA.toAmount)
 
         // Split-transfer A -> B became standalone +500 regular transaction on B
         val orphanedSplitAtoB = transactionDao.getTransaction(splitTransferFromAToB.id)
         assertNotNull(orphanedSplitAtoB)
         assertEquals(accountB, orphanedSplitAtoB!!.fromAccountId)
-        assertEquals(500L, orphanedSplitAtoB.fromAmount)
+        assertEquals(Amount(500L), orphanedSplitAtoB.fromAmount)
         assertNull(orphanedSplitAtoB.toAccountId)
         assertNull(orphanedSplitAtoB.parentId)
 
@@ -230,9 +231,9 @@ class DeleteActionsTest {
         val orphanedSplitBtoA = transactionDao.getTransaction(splitTransferFromBToA.id)
         assertNotNull(orphanedSplitBtoA)
         assertEquals(accountB, orphanedSplitBtoA!!.fromAccountId)
-        assertEquals(-250L, orphanedSplitBtoA.fromAmount)
+        assertEquals(Amount(-250L), orphanedSplitBtoA.fromAmount)
         assertNull(orphanedSplitBtoA.toAccountId)
-        assertEquals(0L, orphanedSplitBtoA.toAmount)
+        assertEquals(Amount.ZERO, orphanedSplitBtoA.toAmount)
         assertEquals(splitOnB.id, orphanedSplitBtoA.parentId!!)
 
         // Account B's blotter still loads cleanly with all 4 top-level entries
@@ -262,21 +263,21 @@ class DeleteActionsTest {
         val splitParent = transactionDao.insertTransaction(
             transaction = Transaction(
                 fromAccountId = accountA,
-                fromAmount = -1_000L,
+                fromAmount = Amount(-1_000L),
                 datetime = Instant.fromEpochMilliseconds(2_000L),
             ),
             splits = listOf(
                 Transaction(
                     fromAccountId = accountA,
                     categoryId = categoryIds["A"],
-                    fromAmount = -600L,
+                    fromAmount = Amount(-600L),
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                 ),
                 Transaction(
                     fromAccountId = accountA,
                     toAccountId = accountB,
-                    fromAmount = -400L,
-                    toAmount = 400L,
+                    fromAmount = Amount(-400L),
+                    toAmount = Amount(400L),
                     datetime = Instant.fromEpochMilliseconds(2_000L),
                 ),
             ),
@@ -289,8 +290,8 @@ class DeleteActionsTest {
             TransactionAttribute(transactionId = firstChild.id, attributeId = attrId, value = "R1"),
         )
 
-        assertEquals(-1_000L, accountDao.getTotalAmountForAccount(accountA))
-        assertEquals(400L, accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(Amount(-1_000L), accountDao.getTotalAmountForAccount(accountA))
+        assertEquals(Amount(400L), accountDao.getTotalAmountForAccount(accountB))
 
         // Delete via a split child ID -> must delete parent + all splits + revert both accounts
         val deleted = transactionRepository.deleteTransaction(firstChild.id)
@@ -299,10 +300,10 @@ class DeleteActionsTest {
         assertNull(transactionDao.getTransaction(splitParent.id))
         assertTrue(transactionDao.getSplitsForTransaction(splitParent.id).isEmpty())
         assertTrue(transactionAttributeDao.getAll().isEmpty())
-        assertEquals(0L, accountDao.getTotalAmountForAccount(accountA))
-        assertEquals(0L, accountDao.getTotalAmountForAccount(accountB))
-        assertEquals(0L, transactionDao.getAccountRunningBalance(accountA, Instant.fromEpochMilliseconds(5_000L)))
-        assertEquals(0L, transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(5_000L)))
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(accountA))
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(accountB))
+        assertEquals(Amount.ZERO, transactionDao.getAccountRunningBalance(accountA, Instant.fromEpochMilliseconds(5_000L)))
+        assertEquals(Amount.ZERO, transactionDao.getAccountRunningBalance(accountB, Instant.fromEpochMilliseconds(5_000L)))
 
         // Deleting a non-existent transaction returns false
         assertFalse(transactionRepository.deleteTransaction(splitParent.id))

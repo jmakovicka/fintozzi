@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate
@@ -20,9 +21,9 @@ enum class AmountSign {
     ZERO;
 
     companion object {
-        fun of(amount: Long): AmountSign = when {
-            amount > 0L -> POSITIVE
-            amount < 0L -> NEGATIVE
+        fun of(amount: Amount): AmountSign = when {
+            amount.isPositive -> POSITIVE
+            amount.isNegative -> NEGATIVE
             else -> ZERO
         }
     }

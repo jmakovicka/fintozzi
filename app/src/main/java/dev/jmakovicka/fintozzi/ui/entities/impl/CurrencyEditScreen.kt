@@ -52,12 +52,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
-private const val EDIT_PREVIEW_AMOUNT_MINOR_UNITS: Long = 123_456L
+private val EDIT_PREVIEW_AMOUNT: Amount = Amount(123_456L)
 
 @StringRes
 private fun CurrencySeparator.labelRes(): Int = when (this) {
@@ -133,7 +134,7 @@ internal fun CurrencyEditScreenContent(
         locale,
     ) {
         MoneyFormatter.formatAmount(
-            amountMinorUnits = EDIT_PREVIEW_AMOUNT_MINOR_UNITS,
+            amount = EDIT_PREVIEW_AMOUNT,
             currency = uiState.toPreviewCurrency(),
             locale = locale,
         )

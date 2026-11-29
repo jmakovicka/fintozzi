@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.budget.BudgetRecurPeriod
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Project
@@ -38,7 +39,7 @@ class BudgetEditValidationTest {
         title = "Checking",
         creationDatetime = Instant.fromEpochMilliseconds(0),
         currencyId = eur.id,
-        totalAmount = 100_00L,
+        totalAmount = Amount(100_00L),
     )
 
     private fun baseState(): BudgetEditUiState = BudgetEditUiState(
@@ -64,7 +65,7 @@ class BudgetEditValidationTest {
         assertFalse(result.scopeError)
         assertFalse(result.amountError)
         assertFalse(result.recurrenceError)
-        assertEquals(250_50L, result.signedAmountMinorUnits)
+        assertEquals(Amount(250_50L), result.signedAmount)
         assertEquals(usd.id.value, result.budgetCurrencyId?.value)
         assertNull(result.budgetAccountId)
         assertEquals(usd.id.value, result.effectiveCurrencyId?.value)
@@ -80,7 +81,7 @@ class BudgetEditValidationTest {
         val result = validateBudgetEditState(state)
 
         assertTrue(result.isValid)
-        assertEquals(-500_00L, result.signedAmountMinorUnits)
+        assertEquals(Amount(-500_00L), result.signedAmount)
         assertNull(result.budgetCurrencyId)
         assertEquals(checking.id.value, result.budgetAccountId?.value)
         assertEquals(eur.id.value, result.effectiveCurrencyId?.value)
@@ -100,7 +101,7 @@ class BudgetEditValidationTest {
         val result = validateBudgetEditState(baseState().copy(amountText = ""))
 
         assertTrue(result.isValid)
-        assertEquals(0L, result.signedAmountMinorUnits)
+        assertEquals(Amount.ZERO, result.signedAmount)
     }
 
     @Test

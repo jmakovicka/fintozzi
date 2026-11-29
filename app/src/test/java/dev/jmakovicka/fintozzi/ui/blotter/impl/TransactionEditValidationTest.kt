@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.ui.blotter.impl
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -18,6 +19,7 @@ import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
@@ -83,9 +85,9 @@ class TransactionEditValidationTest {
         assertEquals(checkingUsd.id, result.draft.fromAccountId)
         assertNull(result.draft.toAccountId)
         assertEquals(eur.id.value, result.draft.originalCurrencyId?.value)
-        assertEquals(-50_00L, result.draft.originalFromAmount)
-        assertEquals(-54_25L, result.draft.fromAmount)
-        assertEquals(0L, result.draft.toAmount)
+        assertEquals(Amount(-50_00L), result.draft.originalFromAmount)
+        assertEquals(Amount(-54_25L), result.draft.fromAmount)
+        assertEquals(Amount.ZERO, result.draft.toAmount)
         assertEquals(mapOf(attrTax.id to "true"), result.draft.attributes)
         assertEquals("DAILY:interval=1", result.draft.preservedRecurrence)
         assertEquals("DEFAULT", result.draft.preservedNotificationOptions)
@@ -103,8 +105,8 @@ class TransactionEditValidationTest {
             showPayeeInTransfer = false,
         )
         val sameResult = validateTransactionEditState(sameCurrencyState) as TransactionValidationResult.Valid
-        assertEquals(-250_00L, sameResult.draft.fromAmount)
-        assertEquals(250_00L, sameResult.draft.toAmount)
+        assertEquals(Amount(-250_00L), sameResult.draft.fromAmount)
+        assertEquals(Amount(250_00L), sameResult.draft.toAmount)
         assertNull(sameResult.draft.payeeId)
         assertNull(sameResult.draft.originalCurrencyId)
 
@@ -116,8 +118,8 @@ class TransactionEditValidationTest {
             secondaryAmountText = "462.50",
         )
         val crossResult = validateTransactionEditState(crossCurrencyState) as TransactionValidationResult.Valid
-        assertEquals(-500_00L, crossResult.draft.fromAmount)
-        assertEquals(462_50L, crossResult.draft.toAmount)
+        assertEquals(Amount(-500_00L), crossResult.draft.fromAmount)
+        assertEquals(Amount(462_50L), crossResult.draft.toAmount)
         assertEquals(cardEur.id.value, crossResult.draft.toAccountId?.value)
     }
 
@@ -156,7 +158,7 @@ class TransactionEditValidationTest {
             isSplitMode = true,
             primaryAmountText = "100.00",
             splits = listOf(
-                SplitItemDraft(localId = -1L, categoryId = groceries.id, fromAmount = -60_00L),
+                SplitItemDraft(localId = -1L, categoryId = groceries.id, fromAmount = Amount(-60_00L)),
             ),
         )
         val unbalancedResult = validateTransactionEditState(unbalancedSplits) as TransactionValidationResult.Invalid
@@ -169,19 +171,19 @@ class TransactionEditValidationTest {
             secondaryAmountText = "11.00",
             isExpense = true,
             splits = listOf(
-                SplitItemDraft(localId = -1L, categoryId = groceries.id, fromAmount = -333L),
-                SplitItemDraft(localId = -2L, categoryId = groceries.id, fromAmount = -333L),
-                SplitItemDraft(localId = -3L, categoryId = groceries.id, fromAmount = -334L),
+                SplitItemDraft(localId = -1L, categoryId = groceries.id, fromAmount = Amount(-333L)),
+                SplitItemDraft(localId = -2L, categoryId = groceries.id, fromAmount = Amount(-333L)),
+                SplitItemDraft(localId = -3L, categoryId = groceries.id, fromAmount = Amount(-334L)),
             ),
         )
         val validResult = validateTransactionEditState(validMultiCurrencySplit) as TransactionValidationResult.Valid
-        assertEquals(-11_00L, validResult.draft.fromAmount)
-        assertEquals(-10_00L, validResult.draft.originalFromAmount)
+        assertEquals(Amount(-11_00L), validResult.draft.fromAmount)
+        assertEquals(Amount(-10_00L), validResult.draft.originalFromAmount)
         assertEquals(eur.id.value, validResult.draft.originalCurrencyId?.value)
         assertNull(validResult.draft.categoryId)
         assertNull(validResult.draft.projectId)
-        assertEquals(-11_00L, validResult.draft.splits.sumOf { it.fromAmount })
-        assertEquals(-10_00L, validResult.draft.splits.sumOf { it.originalFromAmount })
+        assertEquals(Amount(-11_00L), validResult.draft.splits.sumOfAmount { it.fromAmount })
+        assertEquals(Amount(-10_00L), validResult.draft.splits.sumOfAmount { it.originalFromAmount })
     }
 
     @Test
@@ -210,19 +212,19 @@ class TransactionEditValidationTest {
         // 1. Positive balance increase: +100.00 -> +125.50 => diff = +25.50
         val increaseState = baseState().copy(
             isUpdateBalanceMode = true,
-            currentBalanceMinorUnits = 100_00L,
+            currentBalance = Amount(100_00L),
             primaryAmountText = "125.50",
             isExpense = false,
             categoryId = salary.id,
             note = "Reconcile cash",
         )
-        assertEquals(25_50L, increaseState.balanceDifferenceMinorUnits)
+        assertEquals(Amount(25_50L), increaseState.balanceDifference)
         val increaseResult = validateTransactionEditState(increaseState) as TransactionValidationResult.Valid
-        assertEquals(25_50L, increaseResult.draft.fromAmount)
-        assertEquals(0L, increaseResult.draft.toAmount)
+        assertEquals(Amount(25_50L), increaseResult.draft.fromAmount)
+        assertEquals(Amount.ZERO, increaseResult.draft.toAmount)
         assertNull(increaseResult.draft.toAccountId)
         assertNull(increaseResult.draft.originalCurrencyId)
-        assertEquals(0L, increaseResult.draft.originalFromAmount)
+        assertEquals(Amount.ZERO, increaseResult.draft.originalFromAmount)
         assertEquals(salary.id.value, increaseResult.draft.categoryId?.value)
 
         // 2. Positive balance decrease: +100.00 -> +80.00 => diff = -20.00
@@ -230,40 +232,40 @@ class TransactionEditValidationTest {
             primaryAmountText = "80.00",
             isExpense = false,
         )
-        assertEquals(-20_00L, decreaseState.balanceDifferenceMinorUnits)
+        assertEquals(Amount(-20_00L), decreaseState.balanceDifference)
         val decreaseResult = validateTransactionEditState(decreaseState) as TransactionValidationResult.Valid
-        assertEquals(-20_00L, decreaseResult.draft.fromAmount)
+        assertEquals(Amount(-20_00L), decreaseResult.draft.fromAmount)
 
         // 3. Positive balance dropping into negative overdraft: +50.00 -> -20.00 => diff = -70.00
         val overdraftState = baseState().copy(
             isUpdateBalanceMode = true,
-            currentBalanceMinorUnits = 50_00L,
+            currentBalance = Amount(50_00L),
             primaryAmountText = "20.00",
             isExpense = true,
         )
-        assertEquals(-70_00L, overdraftState.balanceDifferenceMinorUnits)
+        assertEquals(Amount(-70_00L), overdraftState.balanceDifference)
         val overdraftResult = validateTransactionEditState(overdraftState) as TransactionValidationResult.Valid
-        assertEquals(-70_00L, overdraftResult.draft.fromAmount)
+        assertEquals(Amount(-70_00L), overdraftResult.draft.fromAmount)
 
         // 4. Negative credit card debt paid off to zero (empty input): -150.00 -> 0.00 => diff = +150.00
         val payoffState = baseState().copy(
             isUpdateBalanceMode = true,
-            currentBalanceMinorUnits = -150_00L,
+            currentBalance = Amount(-150_00L),
             primaryAmountText = "",
             isExpense = true,
         )
-        assertEquals(150_00L, payoffState.balanceDifferenceMinorUnits)
+        assertEquals(Amount(150_00L), payoffState.balanceDifference)
         val payoffResult = validateTransactionEditState(payoffState) as TransactionValidationResult.Valid
-        assertEquals(150_00L, payoffResult.draft.fromAmount)
+        assertEquals(Amount(150_00L), payoffResult.draft.fromAmount)
 
         // 5. Invalid amount text reports null difference and primaryAmountError
         val invalidState = baseState().copy(
             isUpdateBalanceMode = true,
-            currentBalanceMinorUnits = 100_00L,
+            currentBalance = Amount(100_00L),
             primaryAmountText = "12..34",
             isExpense = false,
         )
-        assertNull(invalidState.balanceDifferenceMinorUnits)
+        assertNull(invalidState.balanceDifference)
         val invalidResult = validateTransactionEditState(invalidState) as TransactionValidationResult.Invalid
         assertTrue(invalidResult.primaryAmountError)
     }

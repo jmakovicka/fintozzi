@@ -31,6 +31,7 @@ import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -81,9 +82,9 @@ internal enum class BlotterAmountTone {
     TRANSFER;
 
     companion object {
-        fun ofAmount(amount: Long): BlotterAmountTone = when {
-            amount > 0L -> POSITIVE
-            amount < 0L -> NEGATIVE
+        fun ofAmount(amount: Amount): BlotterAmountTone = when {
+            amount.isPositive -> POSITIVE
+            amount.isNegative -> NEGATIVE
             else -> ZERO
         }
     }
@@ -945,14 +946,14 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
             amountTone = BlotterAmountTone.TRANSFER,
             fromAccountTitle = entry.fromAccount.title,
             formattedFromAmount = MoneyFormatter.formatAmount(
-                amountMinorUnits = tx.fromAmount,
+                amount = tx.fromAmount,
                 currency = fromCurrency,
                 addPlus = true,
                 locale = locale,
             ),
             toAccountTitle = toAccountRef.title,
             formattedToAmount = MoneyFormatter.formatAmount(
-                amountMinorUnits = tx.toAmount,
+                amount = tx.toAmount,
                 currency = toCurrency,
                 addPlus = true,
                 locale = locale,
@@ -1012,7 +1013,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
                 id = splitTx.id,
                 label = label,
                 formattedAmount = MoneyFormatter.formatAmount(
-                    amountMinorUnits = splitTx.fromAmount,
+                    amount = splitTx.fromAmount,
                     currency = splitFromCurrency,
                     addPlus = true,
                     locale = locale,
@@ -1029,7 +1030,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         datetime = tx.datetime,
         headerTitle = if (tx.isSplitParent) null else trimmedCategory,
         formattedPrimaryAmount = MoneyFormatter.formatAmount(
-            amountMinorUnits = tx.fromAmount,
+            amount = tx.fromAmount,
             currency = fromCurrency,
             addPlus = true,
             locale = locale,
@@ -1037,7 +1038,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         amountTone = BlotterAmountTone.ofAmount(tx.fromAmount),
         formattedOriginalAmount = originalCurrency?.let { currency ->
             MoneyFormatter.formatAmount(
-                amountMinorUnits = tx.originalFromAmount,
+                amount = tx.originalFromAmount,
                 currency = currency,
                 addPlus = true,
                 locale = locale,
@@ -1102,7 +1103,7 @@ internal fun BlotterEntry.toBlotterTemplateUiModel(
         kind = listItem.kind,
         formattedAmount = listItem.formattedAmount,
         amountTone = listItem.amountTone,
-        isZeroAmount = tx.fromAmount == 0L,
+        isZeroAmount = tx.fromAmount.isZero,
         searchMetadata = searchMetadata,
     )
 }

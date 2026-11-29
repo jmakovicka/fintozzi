@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.csv
 
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -79,8 +80,8 @@ class CsvTransactionImportParserTest {
             LocalDateTime(LocalDate(2026, 3, 15), LocalTime(8, 45, 10)).toInstant(utc),
             first.datetime,
         )
-        assertEquals(-4250L, first.fromAmount)
-        assertEquals(-4610L, first.originalFromAmount)
+        assertEquals(Amount(-4250L), first.fromAmount)
+        assertEquals(Amount(-4610L), first.originalFromAmount)
         assertEquals("USD", first.originalCurrencyName)
         assertEquals(listOf("Food", "Daily", "Groceries"), first.categoryPath)
         assertEquals("Market, \"Fresh\"", first.payeeTitle)
@@ -93,8 +94,8 @@ class CsvTransactionImportParserTest {
             LocalDateTime(LocalDate(2026, 3, 16), LocalTime(0, 0, 0)).toInstant(utc),
             second.datetime,
         )
-        assertEquals(150000L, second.fromAmount)
-        assertEquals(0L, second.originalFromAmount)
+        assertEquals(Amount(150000L), second.fromAmount)
+        assertEquals(Amount.ZERO, second.originalFromAmount)
         assertNull(second.originalCurrencyName)
         assertEquals(listOf("Salary"), second.categoryPath)
         assertEquals("Employer", second.payeeTitle)
@@ -107,7 +108,7 @@ class CsvTransactionImportParserTest {
             LocalDateTime(LocalDate(2026, 3, 17), LocalTime(19, 20, 0)).toInstant(utc),
             third.datetime,
         )
-        assertEquals(-1200L, third.fromAmount)
+        assertEquals(Amount(-1200L), third.fromAmount)
         assertEquals(listOf("Transport", "Metro"), third.categoryPath)
         assertEquals(TransactionStatus.PENDING, third.status)
     }
@@ -132,9 +133,9 @@ class CsvTransactionImportParserTest {
         assertEquals(baseInstant, parsed[0].datetime)
         assertEquals(baseInstant + 1.milliseconds, parsed[1].datetime)
         assertEquals(baseInstant + 2.milliseconds, parsed[2].datetime)
-        assertEquals(-1025L, parsed[0].fromAmount)
-        assertEquals(-2000L, parsed[1].fromAmount)
-        assertEquals(0L, parsed[2].fromAmount)
+        assertEquals(Amount(-1025L), parsed[0].fromAmount)
+        assertEquals(Amount(-2000L), parsed[1].fromAmount)
+        assertEquals(Amount.ZERO, parsed[2].fromAmount)
         assertEquals(TransactionStatus.UNRECONCILED, parsed[0].status)
     }
 
@@ -283,7 +284,7 @@ class CsvTransactionImportParserTest {
 
             val rows = CsvTransactionImportParser.parse(csv, accountCurrencyName = "EUR", timeZone = utc)
             assertEquals(1, rows.size)
-            assertEquals(-1200L, rows[0].originalFromAmount)
+            assertEquals(Amount(-1200L), rows[0].originalFromAmount)
             assertEquals("USD", rows[0].originalCurrencyName)
             assertEquals(TransactionStatus.RECONCILED, rows[0].status)
         } finally {

@@ -1,13 +1,15 @@
 package dev.jmakovicka.fintozzi.data.totals
 
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 
 sealed interface HomeTotalSummary {
     data object Unavailable : HomeTotalSummary
 
     data class Value(
-        val amount: Long,
+        val amount: Amount,
         val currency: Currency,
     ) : HomeTotalSummary
 
@@ -19,10 +21,10 @@ sealed interface HomeTotalSummary {
 
 data class CurrencyTotalEntry(
     val currency: Currency,
-    val amount: Long,
+    val amount: Amount,
     val itemCount: Int,
     val isHomeCurrency: Boolean,
-    val convertedAmount: Long? = null,
+    val convertedAmount: Amount? = null,
     val exchangeRate: Double? = null,
 )
 
@@ -64,7 +66,7 @@ data class CurrencyTotalsBreakdown(
                 )
             } else {
                 HomeTotalSummary.Value(
-                    amount = sorted.sumOf { it.convertedAmount ?: 0L },
+                    amount = sorted.sumOfAmount { it.convertedAmount ?: Amount.ZERO },
                     currency = homeCurrency,
                 )
             }

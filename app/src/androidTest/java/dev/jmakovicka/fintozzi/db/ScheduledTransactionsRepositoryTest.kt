@@ -21,6 +21,7 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -107,7 +108,7 @@ class ScheduledTransactionsRepositoryTest {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(
             accountDao.insert(
-                Account(title = "Checking", creationDatetime = t1, currencyId = currencyId, totalAmount = 0L),
+                Account(title = "Checking", creationDatetime = t1, currencyId = currencyId, totalAmount = Amount.ZERO),
             ),
         )
         val rentCategory = CategoryId(categoryDao.insert(Category(title = "Rent")))
@@ -123,22 +124,22 @@ class ScheduledTransactionsRepositoryTest {
         val scheduledId = transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = accountId,
-                fromAmount = -120_000L,
+                fromAmount = Amount(-120_000L),
                 datetime = t1,
                 type = TransactionType.SCHEDULED,
                 note = "Monthly housing",
                 preservedRecurrence = recurrenceWire,
                 preservedNotificationOptions = ScheduledNotificationOptions.OFF_WIRE_VALUE,
                 splits = listOf(
-                    SplitDraftForSave(categoryId = rentCategory, fromAmount = -100_000L),
-                    SplitDraftForSave(categoryId = utilsCategory, fromAmount = -20_000L),
+                    SplitDraftForSave(categoryId = rentCategory, fromAmount = Amount(-100_000L)),
+                    SplitDraftForSave(categoryId = utilsCategory, fromAmount = Amount(-20_000L)),
                 ),
             ),
             now = t1,
         )
 
         // Account balance must remain untouched by scheduled transactions
-        assertEquals(0L, accountDao.getById(accountId)?.totalAmount)
+        assertEquals(Amount.ZERO, accountDao.getById(accountId)?.totalAmount)
 
         // Observe scheduled transactions returns our parent entry with recurrence metadata
         val scheduledList = blotterRepository.observeScheduledTransactions().first()
@@ -158,12 +159,12 @@ class ScheduledTransactionsRepositoryTest {
         assertEquals(TransactionType.REGULAR, posted!!.type)
         assertNull(posted.recurrence)
         assertEquals(2, transactionDao.getSplitsForTransaction(postedId).size)
-        assertEquals(-120_000L, accountDao.getById(accountId)?.totalAmount)
+        assertEquals(Amount(-120_000L), accountDao.getById(accountId)?.totalAmount)
 
         // 3. Deleting the scheduled transaction removes it without affecting posted balance
         transactionRepository.deleteTransaction(scheduledId)
         assertTrue(blotterRepository.observeScheduledTransactions().first().isEmpty())
-        assertEquals(-120_000L, accountDao.getById(accountId)?.totalAmount)
+        assertEquals(Amount(-120_000L), accountDao.getById(accountId)?.totalAmount)
     }
 
     @Test
@@ -172,12 +173,12 @@ class ScheduledTransactionsRepositoryTest {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val checkingId = AccountId(
             accountDao.insert(
-                Account(title = "Checking", creationDatetime = t1, currencyId = currencyId, totalAmount = 0L),
+                Account(title = "Checking", creationDatetime = t1, currencyId = currencyId, totalAmount = Amount.ZERO),
             ),
         )
         val savingsId = AccountId(
             accountDao.insert(
-                Account(title = "Savings", creationDatetime = t1, currencyId = currencyId, totalAmount = 0L),
+                Account(title = "Savings", creationDatetime = t1, currencyId = currencyId, totalAmount = Amount.ZERO),
             ),
         )
         val rentCategory = CategoryId(categoryDao.insert(Category(title = "Rent")))
@@ -197,7 +198,7 @@ class ScheduledTransactionsRepositoryTest {
         val recurringSplitId = transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = checkingId,
-                fromAmount = -15_000L,
+                fromAmount = Amount(-15_000L),
                 datetime = june1,
                 type = TransactionType.SCHEDULED,
                 status = TransactionStatus.PENDING,
@@ -207,13 +208,13 @@ class ScheduledTransactionsRepositoryTest {
                 splits = listOf(
                     SplitDraftForSave(
                         categoryId = rentCategory,
-                        fromAmount = -10_000L,
+                        fromAmount = Amount(-10_000L),
                         attributes = mapOf(attrId to "INV-42"),
                     ),
                     SplitDraftForSave(
                         toAccountId = savingsId,
-                        fromAmount = -5_000L,
-                        toAmount = 5_000L,
+                        fromAmount = Amount(-5_000L),
+                        toAmount = Amount(5_000L),
                     ),
                 ),
             ),
@@ -223,7 +224,7 @@ class ScheduledTransactionsRepositoryTest {
         val silentOneTimeId = transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = checkingId,
-                fromAmount = -2_000L,
+                fromAmount = Amount(-2_000L),
                 datetime = june1,
                 type = TransactionType.SCHEDULED,
                 note = "Silent one-time",
@@ -259,8 +260,8 @@ class ScheduledTransactionsRepositoryTest {
         assertEquals("INV-42", copiedAttrs.single().value)
 
         // Account balances reflect both posted transactions + split transfer
-        assertEquals(-17_000L, accountDao.getById(checkingId)?.totalAmount)
-        assertEquals(5_000L, accountDao.getById(savingsId)?.totalAmount)
+        assertEquals(Amount(-17_000L), accountDao.getById(checkingId)?.totalAmount)
+        assertEquals(Amount(5_000L), accountDao.getById(savingsId)?.totalAmount)
         assertEquals(june1.toEpochMilliseconds(), transactionDao.getTransaction(recurringSplitId)?.lastRecurrence)
         assertEquals(june1.toEpochMilliseconds(), transactionDao.getTransaction(silentOneTimeId)?.lastRecurrence)
 
@@ -272,7 +273,7 @@ class ScheduledTransactionsRepositoryTest {
         )
         assertTrue(replayReport.postedTransactions.isEmpty())
         assertEquals(june2, replayReport.nextWakeUpInstant)
-        assertEquals(-17_000L, accountDao.getById(checkingId)?.totalAmount)
+        assertEquals(Amount(-17_000L), accountDao.getById(checkingId)?.totalAmount)
 
         // Catch up June 2 and June 3 in RESTORE_MISSED mode
         val restoreReport = scheduledTransactionRepository.executeDueScheduledTransactions(
@@ -288,7 +289,7 @@ class ScheduledTransactionsRepositoryTest {
             assertEquals(TransactionStatus.RESTORED, transactionDao.getTransaction(posted.createdTransactionId)?.status)
         }
         assertFalse(restoreReport.normalNotifiable.isNotEmpty())
-        assertEquals(-47_000L, accountDao.getById(checkingId)?.totalAmount)
-        assertEquals(15_000L, accountDao.getById(savingsId)?.totalAmount)
+        assertEquals(Amount(-47_000L), accountDao.getById(checkingId)?.totalAmount)
+        assertEquals(Amount(15_000L), accountDao.getById(savingsId)?.totalAmount)
     }
 }

@@ -21,6 +21,7 @@ import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -236,7 +237,7 @@ class CsvImportRepository @Inject constructor(
                 var createdProjectsCount = 0
                 var createdCurrenciesCount = 0
 
-                suspend fun resolveCategory(path: List<String>, fromAmount: Long): CategoryId? {
+                suspend fun resolveCategory(path: List<String>, fromAmount: Amount): CategoryId? {
                     if (path.isEmpty()) return null
                     var parent: Category? = null
                     for (segment in path) {
@@ -247,7 +248,7 @@ class CsvImportRepository @Inject constructor(
                         } else {
                             val effectiveParentId = parent?.id
                             val effectiveType = parent?.type
-                                ?: if (fromAmount > 0L) CategoryType.INCOME else CategoryType.EXPENSE
+                                ?: if (fromAmount.isPositive) CategoryType.INCOME else CategoryType.EXPENSE
                             val sortOrder = nextCategorySortOrder[effectiveParentId] ?: 0
                             nextCategorySortOrder[effectiveParentId] = sortOrder + 1
                             val newCategory = Category(
@@ -381,7 +382,7 @@ class CsvImportRepository @Inject constructor(
                         val categoryId = resolveCategory(row.categoryPath, row.fromAmount)
                         val payeeId = resolvePayee(row.payeeTitle)
                         val projectId = resolveProject(row.projectTitle)
-                        val originalCurrencyId = if (row.originalFromAmount != 0L) {
+                        val originalCurrencyId = if (!row.originalFromAmount.isZero) {
                             resolveCurrency(row.originalCurrencyName)
                         } else {
                             null
@@ -399,7 +400,7 @@ class CsvImportRepository @Inject constructor(
                                 status = row.status,
                                 updateDatetime = now,
                                 originalCurrencyId = originalCurrencyId,
-                                originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else 0L,
+                                originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else Amount.ZERO,
                             ),
                         )
                     }

@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
@@ -71,7 +72,7 @@ data class BudgetDraftForSave(
     val budgetCurrencyId: CurrencyId?,
     val budgetAccountId: AccountId?,
     val effectiveCurrencyId: CurrencyId?,
-    val amount: Long,
+    val amount: Amount,
     val includeSubcategories: Boolean,
     val includeCredit: Boolean,
     val expanded: Boolean,
@@ -83,7 +84,7 @@ data class BudgetDraftForSave(
 
 data class BudgetBlotterTransactionItem(
     val entry: BlotterEntry,
-    val budgetSignedAmount: Long,
+    val budgetSignedAmount: Amount,
     val isIncomingLeg: Boolean,
 )
 

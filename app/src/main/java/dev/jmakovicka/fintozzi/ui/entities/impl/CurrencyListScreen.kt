@@ -70,6 +70,7 @@ import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -84,7 +85,7 @@ import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
-private const val SAMPLE_PREVIEW_AMOUNT_MINOR_UNITS: Long = 100_000L
+private val SAMPLE_PREVIEW_AMOUNT: Amount = Amount(100_000L)
 private val EPOCH_INSTANT: Instant = Instant.fromEpochMilliseconds(0)
 
 @Composable
@@ -245,7 +246,7 @@ internal fun CurrencyListScreenContent(
                         ) { index, currency ->
                             val formattedSample = remember(currency, locale) {
                                 MoneyFormatter.formatAmount(
-                                    amountMinorUnits = SAMPLE_PREVIEW_AMOUNT_MINOR_UNITS,
+                                    amount = SAMPLE_PREVIEW_AMOUNT,
                                     currency = currency,
                                     locale = locale,
                                 )
@@ -291,7 +292,7 @@ internal fun CurrencyListScreenContent(
     selectedCurrencyForSheet?.let { currency ->
         val sampleText = remember(currency, locale) {
             MoneyFormatter.formatAmount(
-                amountMinorUnits = SAMPLE_PREVIEW_AMOUNT_MINOR_UNITS,
+                amount = SAMPLE_PREVIEW_AMOUNT,
                 currency = currency,
                 locale = locale,
             )
@@ -677,7 +678,7 @@ private fun CurrencyPresetPickerBottomSheet(
                             val alreadyAdded = preset.code in existingCodes
                             val formattedPreview = remember(preset, locale) {
                                 MoneyFormatter.formatAmount(
-                                    amountMinorUnits = SAMPLE_PREVIEW_AMOUNT_MINOR_UNITS,
+                                    amount = SAMPLE_PREVIEW_AMOUNT,
                                     currency = preset.toCurrency(isDefault = false, now = EPOCH_INSTANT),
                                     locale = locale,
                                 )

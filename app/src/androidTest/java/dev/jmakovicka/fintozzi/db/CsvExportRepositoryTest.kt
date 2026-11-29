@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -118,7 +119,7 @@ class CsvExportRepositoryTest {
                 fromAccountId = checkingId,
                 categoryId = groceriesId,
                 payeeId = payeeId,
-                fromAmount = -10_00L,
+                fromAmount = Amount(-10_00L),
                 datetime = instant(10, 31, 23, 59, 59),
                 note = "October expense",
                 status = TransactionStatus.CLEARED,
@@ -130,8 +131,8 @@ class CsvExportRepositoryTest {
             Transaction(
                 fromAccountId = checkingId,
                 toAccountId = savingsId,
-                fromAmount = -200_00L,
-                toAmount = 200_00L,
+                fromAmount = Amount(-200_00L),
+                toAmount = Amount(200_00L),
                 datetime = instant(11, 10, 8, 0, 0),
                 projectId = projectId,
                 note = "Monthly save",
@@ -144,7 +145,7 @@ class CsvExportRepositoryTest {
         transactionDao.insertTransaction(
             transaction = Transaction(
                 fromAccountId = checkingId,
-                fromAmount = -35_00L,
+                fromAmount = Amount(-35_00L),
                 datetime = splitDt,
                 payeeId = payeeId,
                 note = "Receipt",
@@ -154,14 +155,14 @@ class CsvExportRepositoryTest {
                 Transaction(
                     fromAccountId = checkingId,
                     categoryId = groceriesId,
-                    fromAmount = -20_00L,
+                    fromAmount = Amount(-20_00L),
                     datetime = splitDt,
                     note = "Fruit",
                 ),
                 Transaction(
                     fromAccountId = checkingId,
                     categoryId = foodId,
-                    fromAmount = -15_00L,
+                    fromAmount = Amount(-15_00L),
                     datetime = splitDt,
                     note = null,
                 ),
@@ -172,7 +173,7 @@ class CsvExportRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = checkingId,
-                fromAmount = -99_00L,
+                fromAmount = Amount(-99_00L),
                 datetime = instant(11, 15, 10, 0, 0),
                 type = TransactionType.TEMPLATE,
                 templateName = "Rent",
@@ -181,7 +182,7 @@ class CsvExportRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = checkingId,
-                fromAmount = -50_00L,
+                fromAmount = Amount(-50_00L),
                 datetime = instant(11, 16, 10, 0, 0),
                 type = TransactionType.SCHEDULED,
                 templateName = "Gym",

@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.reports
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -23,7 +24,7 @@ sealed interface TotalsSeriesSelection {
 
 data class BalancePoint(
     val date: LocalDate,
-    val amount: Long,
+    val amount: Amount,
 )
 
 data class TotalsAccountOption(
@@ -37,19 +38,19 @@ data class TotalsChartData(
     val range: TotalsTimeRange,
     val currency: Currency?,
     val points: List<BalancePoint>,
-    val currentAmount: Long,
-    val startAmount: Long,
+    val currentAmount: Amount,
+    val startAmount: Amount,
     val hasMissingExchangeRates: Boolean,
     val includedAccountCount: Int,
 ) {
-    val deltaAmount: Long
+    val deltaAmount: Amount
         get() = currentAmount - startAmount
 
     val deltaPercent: Double?
-        get() = if (startAmount == 0L) {
+        get() = if (startAmount.isZero) {
             null
         } else {
-            (deltaAmount.toDouble() / kotlin.math.abs(startAmount.toDouble())) * 100.0
+            (deltaAmount.value.toDouble() / kotlin.math.abs(startAmount.value.toDouble())) * 100.0
         }
 
     companion object {
@@ -62,8 +63,8 @@ data class TotalsChartData(
             range = range,
             currency = currency,
             points = emptyList(),
-            currentAmount = 0L,
-            startAmount = 0L,
+            currentAmount = Amount.ZERO,
+            startAmount = Amount.ZERO,
             hasMissingExchangeRates = false,
             includedAccountCount = 0,
         )

@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.account.impl
 
 import dev.jmakovicka.fintozzi.db.entities.AccountType
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -63,11 +64,11 @@ class AccountEditValidationTest {
         assertEquals(CurrencyId(1), result.fields.currencyId)
         assertEquals("Demo Bank", result.fields.issuer)
         assertEquals("9012", result.fields.number)
-        assertEquals(-200050L, result.fields.creditLimitMinorUnits)
+        assertEquals(Amount(-200050L), result.fields.creditLimit)
         assertEquals("Foreign spend", result.fields.note)
         assertEquals(15, result.fields.sortOrder)
         assertTrue(result.fields.isIncludeIntoTotals)
-        assertEquals(-15025L, result.openingAmountMinorUnits)
+        assertEquals(Amount(-15025L), result.openingAmount)
     }
 
     @Test
@@ -90,11 +91,11 @@ class AccountEditValidationTest {
         val result = validateAccountEditState(state) as AccountValidationResult.Valid
         assertNull(result.fields.issuer)
         assertNull(result.fields.number)
-        assertEquals(0L, result.fields.creditLimitMinorUnits)
+        assertEquals(Amount.ZERO, result.fields.creditLimit)
         assertNull(result.fields.note)
         assertEquals(0, result.fields.sortOrder)
         assertFalse(result.fields.isIncludeIntoTotals)
-        assertEquals(0L, result.openingAmountMinorUnits)
+        assertEquals(Amount.ZERO, result.openingAmount)
     }
 
     @Test
@@ -113,7 +114,7 @@ class AccountEditValidationTest {
         val result = validateAccountEditState(state) as AccountValidationResult.Valid
         assertEquals("PayPal", result.fields.issuer)
         assertNull(result.fields.number)
-        assertEquals(0L, result.fields.creditLimitMinorUnits)
+        assertEquals(Amount.ZERO, result.fields.creditLimit)
     }
 
     @Test

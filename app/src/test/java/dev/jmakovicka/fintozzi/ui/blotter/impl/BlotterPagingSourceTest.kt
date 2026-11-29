@@ -4,6 +4,7 @@ import androidx.paging.PagingSource
 import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
@@ -158,7 +159,7 @@ class BlotterPagingSourceTest {
             transaction = Transaction(
                 id = TransactionId(10),
                 fromAccountId = AccountId(1),
-                fromAmount = -4_250,
+                fromAmount = Amount(-4_250),
                 datetime = timestamp,
                 status = TransactionStatus.CLEARED,
                 note = "Lunch",
@@ -168,7 +169,7 @@ class BlotterPagingSourceTest {
             category = BlotterEntry.Companion.Category("Food", null, CategoryType.EXPENSE),
             projectTitle = null,
             payeeTitle = "Bistro",
-            fromAccountBalance = 15_750,
+            fromAccountBalance = Amount(15_750),
             toAccountBalance = null,
         )
 
@@ -198,8 +199,8 @@ class BlotterPagingSourceTest {
                 id = TransactionId(12),
                 fromAccountId = AccountId(1),
                 toAccountId = AccountId(2),
-                fromAmount = -20_000,
-                toAmount = 20_000,
+                fromAmount = Amount(-20_000),
+                toAmount = Amount(20_000),
                 datetime = timestamp,
                 status = TransactionStatus.RECONCILED,
             ),
@@ -208,8 +209,8 @@ class BlotterPagingSourceTest {
             category = null,
             projectTitle = null,
             payeeTitle = null,
-            fromAccountBalance = 80_000,
-            toAccountBalance = 120_000,
+            fromAccountBalance = Amount(80_000),
+            toAccountBalance = Amount(120_000),
         )
         val transferUi = transferEntry.toBlotterListItemUiModel(currencies, Locale.US)
         assertNull(transferUi.accountTitle)
@@ -265,9 +266,9 @@ class BlotterPagingSourceTest {
             transaction = Transaction(
                 id = TransactionId(20),
                 fromAccountId = AccountId(1),
-                fromAmount = -1_710,
+                fromAmount = Amount(-1_710),
                 originalCurrencyId = usd.id,
-                originalFromAmount = -1_850,
+                originalFromAmount = Amount(-1_850),
                 datetime = timestamp,
                 status = TransactionStatus.CLEARED,
                 note = "  Coffee before flight  ",
@@ -277,7 +278,7 @@ class BlotterPagingSourceTest {
             category = BlotterEntry.Companion.Category("Dining", null, CategoryType.EXPENSE),
             projectTitle = "Autumn Trip",
             payeeTitle = "Airport Cafe",
-            fromAccountBalance = -70_000,
+            fromAccountBalance = Amount(-70_000),
             toAccountBalance = null,
         )
         val expenseInfo = BlotterTransactionDetails(
@@ -313,8 +314,8 @@ class BlotterPagingSourceTest {
                 id = TransactionId(21),
                 fromAccountId = AccountId(1),
                 toAccountId = AccountId(2),
-                fromAmount = -10_000,
-                toAmount = 10_850,
+                fromAmount = Amount(-10_000),
+                toAmount = Amount(10_850),
                 datetime = timestamp,
                 status = TransactionStatus.RECONCILED,
             ),
@@ -323,8 +324,8 @@ class BlotterPagingSourceTest {
             category = null,
             projectTitle = null,
             payeeTitle = null,
-            fromAccountBalance = 90_000,
-            toAccountBalance = 10_850,
+            fromAccountBalance = Amount(90_000),
+            toAccountBalance = Amount(10_850),
         )
         val transferInfo = BlotterTransactionDetails(
             entry = transferEntry,
@@ -345,7 +346,7 @@ class BlotterPagingSourceTest {
             transaction = Transaction(
                 id = TransactionId(22),
                 fromAccountId = AccountId(1),
-                fromAmount = -12_000,
+                fromAmount = Amount(-12_000),
                 datetime = timestamp,
                 status = TransactionStatus.UNRECONCILED,
                 isSplitParent = true,
@@ -359,7 +360,7 @@ class BlotterPagingSourceTest {
                 id = TransactionId(23),
                 parentId = TransactionId(22),
                 fromAccountId = AccountId(1),
-                fromAmount = -8_000,
+                fromAmount = Amount(-8_000),
                 datetime = timestamp,
                 note = "Produce",
             ),
@@ -377,8 +378,8 @@ class BlotterPagingSourceTest {
                 parentId = TransactionId(22),
                 fromAccountId = AccountId(1),
                 toAccountId = AccountId(3),
-                fromAmount = -4_000,
-                toAmount = 4_000,
+                fromAmount = Amount(-4_000),
+                toAmount = Amount(4_000),
                 datetime = timestamp,
             ),
             fromAccount = splitParent.fromAccount,
@@ -422,7 +423,7 @@ class BlotterPagingSourceTest {
             transaction = Transaction(
                 id = TransactionId(30),
                 fromAccountId = AccountId(1),
-                fromAmount = -350,
+                fromAmount = Amount(-350),
                 categoryId = livingTravelId,
                 datetime = timestamp,
                 status = TransactionStatus.CLEARED,
@@ -433,7 +434,7 @@ class BlotterPagingSourceTest {
             category = BlotterEntry.Companion.Category("Travel", CategoryId(10), CategoryType.EXPENSE),
             projectTitle = null,
             payeeTitle = null,
-            fromAccountBalance = 9_650,
+            fromAccountBalance = Amount(9_650),
             toAccountBalance = null,
         )
 
@@ -457,7 +458,7 @@ class BlotterPagingSourceTest {
                 id = TransactionId(31),
                 parentId = TransactionId(30),
                 fromAccountId = AccountId(1),
-                fromAmount = -15_000,
+                fromAmount = Amount(-15_000),
                 categoryId = funTravelId,
                 datetime = timestamp,
             ),

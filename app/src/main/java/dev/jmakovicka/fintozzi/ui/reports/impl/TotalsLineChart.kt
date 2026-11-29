@@ -47,6 +47,7 @@ import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.reports.BalancePoint
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import java.time.format.DateTimeFormatter
@@ -333,5 +334,5 @@ private fun formatCompactDecimal(value: Double): String {
     }
 }
 
-private fun Long.toMajorUnits(): Double =
-    toDouble() / Currency.MINOR_UNIT_MULTIPLIER.toDouble()
+private fun Amount.toMajorUnits(): Double =
+    value.toDouble() / Currency.MINOR_UNIT_MULTIPLIER.toDouble()

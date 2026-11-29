@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.csv
 
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.datetime.LocalTime
@@ -17,8 +18,8 @@ import kotlin.time.Instant
 data class ParsedCsvTransaction(
     val rowNumber: Int,
     val datetime: Instant,
-    val fromAmount: Long,
-    val originalFromAmount: Long,
+    val fromAmount: Amount,
+    val originalFromAmount: Amount,
     val originalCurrencyName: String?,
     val categoryPath: List<String>,
     val payeeTitle: String?,
@@ -150,7 +151,7 @@ object CsvTransactionImportParser {
             )
             val rawOriginalCurrency = cell(CsvTransactionSchema.COL_ORIGINAL_CURRENCY).trim()
                 .takeIf { it.isNotEmpty() }
-            if (originalFromAmount != 0L && rawOriginalCurrency == null) {
+            if (!originalFromAmount.isZero && rawOriginalCurrency == null) {
                 throw CsvImportException(
                     error = CsvImportError.MissingOriginalCurrency(rowNumber = rowNumber),
                     message = "Row $rowNumber: original currency is required when original amount is non-zero",
@@ -187,8 +188,8 @@ object CsvTransactionImportParser {
                     rowNumber = rowNumber,
                     datetime = datetime,
                     fromAmount = fromAmount,
-                    originalFromAmount = if (originalFromAmount != 0L) originalFromAmount else 0L,
-                    originalCurrencyName = if (originalFromAmount != 0L) rawOriginalCurrency else null,
+                    originalFromAmount = if (!originalFromAmount.isZero) originalFromAmount else Amount.ZERO,
+                    originalCurrencyName = if (!originalFromAmount.isZero) rawOriginalCurrency else null,
                     categoryPath = categoryPath,
                     payeeTitle = payeeTitle,
                     projectTitle = projectTitle,
@@ -222,14 +223,16 @@ object CsvTransactionImportParser {
         rawValue: String,
         rowNumber: Int,
         columnName: String,
-    ): Long {
+    ): Amount {
         val trimmed = rawValue.trim()
-        if (trimmed.isEmpty()) return 0L
+        if (trimmed.isEmpty()) return Amount.ZERO
         return try {
-            BigDecimal(trimmed)
-                .movePointRight(Currency.MAX_DECIMALS)
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact()
+            Amount(
+                BigDecimal(trimmed)
+                    .movePointRight(Currency.MAX_DECIMALS)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact(),
+            )
         } catch (e: NumberFormatException) {
             throw CsvImportException(
                 error = CsvImportError.InvalidAmount(

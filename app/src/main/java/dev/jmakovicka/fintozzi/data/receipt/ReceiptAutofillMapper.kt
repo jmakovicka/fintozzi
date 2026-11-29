@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.receipt
 
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -13,7 +14,6 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlin.math.abs
 import kotlin.time.Instant
 
 /**
@@ -82,9 +82,9 @@ object ReceiptAutofillMapper {
         val effectiveOriginalCurrencyId: CurrencyId? = if (isForeignCurrency) matchedCurrency.id else null
         val targetAmountCurrency = matchedCurrency ?: fromAccountCurrency
 
-        val parsedAmountMinorUnits = parseAmountMinorUnits(extracted.totalAmount)
-        val primaryAmountText = parsedAmountMinorUnits?.let { minorUnits ->
-            MoneyFormatter.formatEditableAmount(abs(minorUnits), targetAmountCurrency)
+        val parsedAmount = parseAmountMinorUnits(extracted.totalAmount)
+        val primaryAmountText = parsedAmount?.let { amount ->
+            MoneyFormatter.formatEditableAmount(amount.abs(), targetAmountCurrency)
         }
 
         val matchedPayee = matchPayee(
@@ -114,7 +114,7 @@ object ReceiptAutofillMapper {
             hasMatchedPayee = matchedPayee != null,
         )
 
-        val effectiveIsExpense = if (parsedAmountMinorUnits != null || matchedCategory != null) {
+        val effectiveIsExpense = if (parsedAmount != null || matchedCategory != null) {
             extracted.isExpense
         } else {
             null
@@ -132,15 +132,15 @@ object ReceiptAutofillMapper {
         )
     }
 
-    internal fun parseAmountMinorUnits(rawAmount: String): Long? {
+    internal fun parseAmountMinorUnits(rawAmount: String): Amount? {
         val trimmed = rawAmount.trim()
         if (trimmed.isEmpty()) return null
         val cleaned = AMOUNT_CLEANUP_REGEX.replace(trimmed, "")
         if (cleaned.isEmpty()) return null
 
         val normalized = normalizeDecimalSeparators(cleaned)
-        val minorUnits = MoneyFormatter.parseAmountToMinorUnits(normalized) ?: return null
-        return minorUnits.takeIf { it > 0L }
+        val amount = MoneyFormatter.parseAmountToMinorUnits(normalized) ?: return null
+        return amount.takeIf { it.isPositive }
     }
 
     private fun normalizeDecimalSeparators(raw: String): String {

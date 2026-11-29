@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -42,7 +43,7 @@ class ReportCalculatorTest {
         projectId: Long? = null,
     ) = ReportTransactionInput(
         datetime = date.atTime(12, 0).toInstant(utc),
-        convertedAmount = amount,
+        convertedAmount = amount?.let(::Amount),
         categoryId = categoryId?.let(::CategoryId),
         payeeId = payeeId?.let(::PayeeId),
         projectId = projectId?.let(::ProjectId),
@@ -74,8 +75,8 @@ class ReportCalculatorTest {
 
         assertEquals(BarReportKind.BY_PERIOD, report.kind)
         assertFalse(report.showTotals)
-        assertEquals(0L, report.totalIncome)
-        assertEquals(0L, report.totalExpense)
+        assertEquals(Amount.ZERO, report.totalIncome)
+        assertEquals(Amount.ZERO, report.totalExpense)
         assertEquals(
             listOf(
                 PeriodPreset.TODAY,
@@ -91,16 +92,16 @@ class ReportCalculatorTest {
         )
 
         val byPreset = report.items.associateBy { it.periodPreset }
-        assertEquals(-1_000L, byPreset[PeriodPreset.TODAY]?.expense)
-        assertEquals(5_000L, byPreset[PeriodPreset.YESTERDAY]?.income)
-        assertEquals(5_000L, byPreset[PeriodPreset.THIS_WEEK]?.income)
-        assertEquals(-1_000L, byPreset[PeriodPreset.THIS_WEEK]?.expense)
-        assertEquals(-2_500L, byPreset[PeriodPreset.LAST_WEEK]?.expense)
-        assertEquals(5_000L, byPreset[PeriodPreset.THIS_AND_LAST_WEEK]?.income)
-        assertEquals(-3_500L, byPreset[PeriodPreset.THIS_AND_LAST_WEEK]?.expense)
-        assertEquals(-3_500L, byPreset[PeriodPreset.THIS_MONTH]?.expense)
-        assertEquals(-4_000L, byPreset[PeriodPreset.LAST_MONTH]?.expense)
-        assertEquals(-7_500L, byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.expense)
+        assertEquals(Amount(-1_000L), byPreset[PeriodPreset.TODAY]?.expense)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.YESTERDAY]?.income)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_WEEK]?.income)
+        assertEquals(Amount(-1_000L), byPreset[PeriodPreset.THIS_WEEK]?.expense)
+        assertEquals(Amount(-2_500L), byPreset[PeriodPreset.LAST_WEEK]?.expense)
+        assertEquals(Amount(5_000L), byPreset[PeriodPreset.THIS_AND_LAST_WEEK]?.income)
+        assertEquals(Amount(-3_500L), byPreset[PeriodPreset.THIS_AND_LAST_WEEK]?.expense)
+        assertEquals(Amount(-3_500L), byPreset[PeriodPreset.THIS_MONTH]?.expense)
+        assertEquals(Amount(-4_000L), byPreset[PeriodPreset.LAST_MONTH]?.expense)
+        assertEquals(Amount(-7_500L), byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.expense)
         assertEquals(4, byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.transactionCount)
     }
 
@@ -168,9 +169,9 @@ class ReportCalculatorTest {
         )
 
         assertTrue(topLevel.showTotals)
-        assertEquals(5_000L, topLevel.totalIncome)
-        assertEquals(-4_000L, topLevel.totalExpense)
-        assertEquals(1_000L, topLevel.totalNet)
+        assertEquals(Amount(5_000L), topLevel.totalIncome)
+        assertEquals(Amount(-4_000L), topLevel.totalExpense)
+        assertEquals(Amount(1_000L), topLevel.totalNet)
         assertEquals(listOf("Salary", "Food"), topLevel.items.map { it.label })
         assertFalse(topLevel.items[0].hasSubCategories)
         assertTrue(topLevel.items[1].hasSubCategories)
@@ -186,9 +187,9 @@ class ReportCalculatorTest {
         )
 
         assertEquals(listOf("Groceries", "Dining", "Food"), subLevel.items.map { it.label })
-        assertEquals(listOf(-2_000L, -1_500L, -500L), subLevel.items.map { it.expense })
+        assertEquals(listOf(Amount(-2_000L), Amount(-1_500L), Amount(-500L)), subLevel.items.map { it.expense })
         assertEquals(listOf(true, false, false), subLevel.items.map { it.hasSubCategories })
-        assertEquals(-4_000L, subLevel.totalExpense)
+        assertEquals(Amount(-4_000L), subLevel.totalExpense)
     }
 
     @Test
@@ -218,11 +219,11 @@ class ReportCalculatorTest {
         )
 
         assertEquals(listOf("Employer", "Supermarket"), summary.items.map { it.label })
-        assertEquals(4_000L, summary.items[0].income)
-        assertEquals(0L, summary.items[0].expense)
-        assertEquals(0L, summary.items[1].income)
-        assertEquals(-2_500L, summary.items[1].expense)
-        assertEquals(1_500L, summary.totalNet)
+        assertEquals(Amount(4_000L), summary.items[0].income)
+        assertEquals(Amount.ZERO, summary.items[0].expense)
+        assertEquals(Amount.ZERO, summary.items[1].income)
+        assertEquals(Amount(-2_500L), summary.items[1].expense)
+        assertEquals(Amount(1_500L), summary.totalNet)
     }
 
     @Test
@@ -246,8 +247,8 @@ class ReportCalculatorTest {
         )
         assertTrue(projReport.hasMissingExchangeRates)
         assertEquals(listOf("Renovation", "Vacation"), projReport.items.map { it.label })
-        assertEquals(-5_000L, projReport.items[0].expense)
-        assertEquals(-1_500L, projReport.items[1].expense)
+        assertEquals(Amount(-5_000L), projReport.items[0].expense)
+        assertEquals(Amount(-1_500L), projReport.items[1].expense)
         assertTrue(projReport.items[1].missingExchangeRate)
     }
 
@@ -296,8 +297,8 @@ class ReportCalculatorTest {
             item = ReportBarItem(
                 key = "period:THIS_MONTH",
                 periodPreset = PeriodPreset.THIS_MONTH,
-                income = 0L,
-                expense = -1_000L,
+                income = Amount.ZERO,
+                expense = Amount(-1_000L),
                 transactionCount = 2,
             ),
         )
@@ -311,8 +312,8 @@ class ReportCalculatorTest {
                 key = "category:42",
                 entityId = 42L,
                 label = "Groceries",
-                income = 0L,
-                expense = -1_000L,
+                income = Amount.ZERO,
+                expense = Amount(-1_000L),
                 transactionCount = 2,
             ),
         )

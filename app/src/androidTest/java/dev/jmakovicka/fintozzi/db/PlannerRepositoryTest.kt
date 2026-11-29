@@ -18,6 +18,7 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -111,7 +112,7 @@ class PlannerRepositoryTest {
         transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = checkingEur,
-                fromAmount = -50_00L,
+                fromAmount = Amount(-50_00L),
                 datetime = instant(2026, 11, 10, 9),
                 type = TransactionType.REGULAR,
             ),
@@ -122,7 +123,7 @@ class PlannerRepositoryTest {
         transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = checkingEur,
-                fromAmount = 100_00L,
+                fromAmount = Amount(100_00L),
                 datetime = instant(2026, 12, 5, 10),
                 type = TransactionType.REGULAR,
             ),
@@ -133,7 +134,7 @@ class PlannerRepositoryTest {
         transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = checkingEur,
-                fromAmount = -60_00L,
+                fromAmount = Amount(-60_00L),
                 datetime = instant(2026, 1, 1, 8),
                 type = TransactionType.SCHEDULED,
                 preservedRecurrence = ScheduledRecurrence(
@@ -151,8 +152,8 @@ class PlannerRepositoryTest {
             TransactionDraftForSave(
                 fromAccountId = checkingEur,
                 toAccountId = savingsEur,
-                fromAmount = -200_00L,
-                toAmount = 200_00L,
+                fromAmount = Amount(-200_00L),
+                toAmount = Amount(200_00L),
                 datetime = instant(2026, 12, 10, 9),
                 type = TransactionType.SCHEDULED,
             ),
@@ -163,7 +164,7 @@ class PlannerRepositoryTest {
         transactionRepository.saveTransaction(
             TransactionDraftForSave(
                 fromAccountId = walletUsd,
-                fromAmount = 100_00L,
+                fromAmount = Amount(100_00L),
                 datetime = instant(2026, 12, 15, 12),
                 type = TransactionType.SCHEDULED,
             ),
@@ -193,6 +194,6 @@ class PlannerRepositoryTest {
         assertTrue(breakdown.homeTotal is HomeTotalSummary.Value)
         val homeTotal = breakdown.homeTotal as HomeTotalSummary.Value
         assertEquals(eurId, homeTotal.currency.id)
-        assertEquals(130_00L, homeTotal.amount)
+        assertEquals(Amount(130_00L), homeTotal.amount)
     }
 }

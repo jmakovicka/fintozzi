@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.format
 
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import java.math.BigDecimal
@@ -11,13 +12,13 @@ import java.util.Locale
 object MoneyFormatter {
 
     fun formatAmount(
-        amountMinorUnits: Long,
+        amount: Amount,
         currency: Currency?,
         addPlus: Boolean = false,
         locale: Locale = Locale.getDefault(),
     ): String {
         val decimals = Currency.clampDecimals(currency?.decimals ?: Currency.MAX_DECIMALS)
-        val rawValue = BigDecimal.valueOf(amountMinorUnits, Currency.MAX_DECIMALS)
+        val rawValue = BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS)
         val scaled = rawValue.setScale(decimals, RoundingMode.HALF_UP)
         val normalized = if (scaled.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO.setScale(decimals, RoundingMode.UNNECESSARY)
@@ -90,16 +91,16 @@ object MoneyFormatter {
     }
 
     fun formatEditableAmount(
-        amountMinorUnits: Long,
+        amount: Amount,
         currency: Currency?,
-    ): String = formatEditableAmount(amountMinorUnits, currency?.decimals)
+    ): String = formatEditableAmount(amount, currency?.decimals)
 
     fun formatEditableAmount(
-        amountMinorUnits: Long,
+        amount: Amount,
         decimals: Int? = Currency.MAX_DECIMALS,
     ): String {
         val effectiveDecimals = Currency.clampDecimals(decimals ?: Currency.MAX_DECIMALS)
-        val rawValue = BigDecimal.valueOf(amountMinorUnits, Currency.MAX_DECIMALS)
+        val rawValue = BigDecimal.valueOf(amount.value, Currency.MAX_DECIMALS)
         val scaled = rawValue.setScale(effectiveDecimals, RoundingMode.HALF_UP)
         return if (scaled.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO.setScale(effectiveDecimals, RoundingMode.UNNECESSARY).toPlainString()
@@ -113,11 +114,11 @@ object MoneyFormatter {
      * (`amount * [Currency.MINOR_UNIT_MULTIPLIER]`, with scale [Currency.MAX_DECIMALS]).
      * Blank input returns `0L`; malformed or overflowing input returns `null`.
      */
-    fun parseAmountToMinorUnits(rawInput: String): Long? {
+    fun parseAmountToMinorUnits(rawInput: String): Amount? {
         val stripped = rawInput
             .replace('\u2212', '-')
             .filterNot { it.isWhitespace() || it == '_' }
-        if (stripped.isEmpty()) return 0L
+        if (stripped.isEmpty()) return Amount.ZERO
 
         val sign = when {
             stripped.startsWith('-') -> -1
@@ -177,7 +178,7 @@ object MoneyFormatter {
                 .movePointRight(Currency.MAX_DECIMALS)
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact()
-            if (sign < 0) Math.negateExact(minorUnits) else minorUnits
+            Amount(if (sign < 0) Math.negateExact(minorUnits) else minorUnits)
         } catch (_: NumberFormatException) {
             null
         } catch (_: ArithmeticException) {

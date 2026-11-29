@@ -70,6 +70,7 @@ import dev.jmakovicka.fintozzi.data.transaction.CategoryAttributeResolver
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
@@ -438,7 +439,7 @@ internal fun AccountPickerSheet(
                         val isSelected = account.id == selectedAccountId
                         val currency = currenciesById[account.currencyId]
                         val balanceText = MoneyFormatter.formatAmount(
-                            amountMinorUnits = account.totalAmount,
+                            amount = account.totalAmount,
                             currency = currency,
                             locale = locale,
                         )
@@ -1042,15 +1043,15 @@ internal fun SplitEditorBottomSheet(
         primaryCurrency.id != toCurrency.id
 
     val currentSignedFrom = MoneyFormatter.parseAmountToMinorUnits(editor.fromAmountText)
-        ?.takeIf { it >= 0L }
+        ?.takeIf { !it.isNegative }
         ?.let { mag ->
             when {
-                mag == 0L -> 0L
+                mag.isZero -> Amount.ZERO
                 editor.isTransfer -> -mag
                 editor.isExpense -> -mag
                 else -> mag
             }
-        } ?: 0L
+        } ?: Amount.ZERO
     val remainingUnsplit = editor.baseUnsplitAmount - currentSignedFrom
 
     val splitAttributes = remember(
@@ -1100,7 +1101,7 @@ internal fun SplitEditorBottomSheet(
                 )
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (remainingUnsplit == 0L) {
+                    color = if (remainingUnsplit.isZero) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         MaterialTheme.colorScheme.errorContainer
@@ -1111,7 +1112,7 @@ internal fun SplitEditorBottomSheet(
                             MoneyFormatter.formatAmount(remainingUnsplit, primaryCurrency, locale = locale)
                         }",
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = if (remainingUnsplit == 0L) {
+                        color = if (remainingUnsplit.isZero) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
