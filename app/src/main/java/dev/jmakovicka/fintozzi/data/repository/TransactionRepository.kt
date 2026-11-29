@@ -9,17 +9,19 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,11 +31,13 @@ import kotlin.time.Instant
 data class LoadedSplitForEdit(
     val transaction: Transaction,
     val attributes: Map<AttributeId, String?>,
+    val tagIds: Set<TagId> = emptySet(),
 )
 
 data class LoadedTransactionForEdit(
     val transaction: Transaction,
     val attributes: Map<AttributeId, String?>,
+    val tagIds: Set<TagId> = emptySet(),
     val splits: List<LoadedSplitForEdit>,
 )
 
@@ -47,7 +51,7 @@ data class SplitDraftForSave(
      */
     val fromAccountId: AccountId? = null,
     val toAccountId: AccountId? = null,
-    val projectId: ProjectId? = null,
+    val tagIds: Set<TagId> = emptySet(),
     val note: String? = null,
     val fromAmount: Amount = Amount.ZERO,
     val toAmount: Amount = Amount.ZERO,
@@ -62,7 +66,7 @@ data class TransactionDraftForSave(
     val toAccountId: AccountId? = null,
     val categoryId: CategoryId? = null,
     val payeeId: PayeeId? = null,
-    val projectId: ProjectId? = null,
+    val tagIds: Set<TagId> = emptySet(),
     val note: String? = null,
     val fromAmount: Amount = Amount.ZERO,
     val toAmount: Amount = Amount.ZERO,
@@ -89,6 +93,7 @@ class TransactionRepository @Inject constructor(
     private val database: MainDatabase,
     private val transactionDao: TransactionDao,
     private val transactionAttributeDao: TransactionAttributeDao,
+    private val transactionTagDao: TransactionTagDao,
     private val exchangeRateDao: CurrencyExchangeRateDao,
     private val currencyDao: CurrencyDao,
     private val accountDao: AccountDao,
@@ -103,7 +108,7 @@ class TransactionRepository @Inject constructor(
 
     /**
      * Loads a transaction (redirecting a split child to its parent, matching Financisto) together
-     * with its splits and transaction attributes.
+     * with its splits, tags, and transaction attributes.
      */
     suspend fun loadTransactionForEdit(transactionId: TransactionId): LoadedTransactionForEdit? {
         val parent = resolveParentTransaction(transactionId) ?: return null
@@ -116,14 +121,19 @@ class TransactionRepository @Inject constructor(
         val attrsByTxId = transactionAttributeDao.getForTransactions(allIds)
             .groupBy { it.transactionId }
             .mapValues { (_, list) -> list.associate { it.attributeId to it.value } }
+        val tagsByTxId = transactionTagDao.getByTransactionIds(allIds)
+            .groupBy({ it.transactionId }, { it.tagId })
+            .mapValues { (_, list) -> list.toSet() }
 
         return LoadedTransactionForEdit(
             transaction = parent,
             attributes = attrsByTxId[parent.id].orEmpty(),
+            tagIds = tagsByTxId[parent.id].orEmpty(),
             splits = splits.map { split ->
                 LoadedSplitForEdit(
                     transaction = split,
                     attributes = attrsByTxId[split.id].orEmpty(),
+                    tagIds = tagsByTxId[split.id].orEmpty(),
                 )
             },
         )
@@ -165,7 +175,6 @@ class TransactionRepository @Inject constructor(
             fromAccountId = draft.fromAccountId,
             toAccountId = if (isSplit) null else draft.toAccountId,
             categoryId = if (isSplit) null else draft.categoryId,
-            projectId = if (isSplit) null else draft.projectId,
             note = draft.note?.trim()?.takeIf(String::isNotEmpty),
             fromAmount = draft.fromAmount,
             toAmount = if (isSplit) Amount.ZERO else draft.toAmount,
@@ -195,7 +204,6 @@ class TransactionRepository @Inject constructor(
                 fromAccountId = effectiveFromAccountId,
                 toAccountId = split.toAccountId,
                 categoryId = if (split.toAccountId != null) null else split.categoryId,
-                projectId = split.projectId,
                 note = split.note?.trim()?.takeIf(String::isNotEmpty),
                 fromAmount = split.fromAmount,
                 toAmount = if (split.toAccountId != null) split.toAmount else Amount.ZERO,
@@ -218,24 +226,40 @@ class TransactionRepository @Inject constructor(
                     splits = splitEntities,
                 )
 
-                // Replace parent transaction attributes
+                // Replace parent transaction attributes & tags
                 transactionAttributeDao.deleteForTransaction(savedParent.id)
+                transactionTagDao.deleteByTransactionId(savedParent.id)
                 if (!isSplit) {
                     val parentAttrs = draft.attributes.toTransactionAttributes(savedParent.id)
                     if (parentAttrs.isNotEmpty()) {
                         transactionAttributeDao.insertAll(parentAttrs)
                     }
+                    if (draft.tagIds.isNotEmpty()) {
+                        transactionTagDao.insertAll(
+                            draft.tagIds.map { tagId ->
+                                TransactionTag(transactionId = savedParent.id, tagId = tagId)
+                            },
+                        )
+                    }
                 }
 
-                // Replace attributes for each persisted split
+                // Replace attributes & tags for each persisted split
                 savedSplits.forEachIndexed { index, savedSplit ->
                     transactionAttributeDao.deleteForTransaction(savedSplit.id)
+                    transactionTagDao.deleteByTransactionId(savedSplit.id)
                     val splitDraft = draft.splits.getOrNull(index) ?: return@forEachIndexed
                     if (splitDraft.toAccountId == null) {
                         val splitAttrs = splitDraft.attributes.toTransactionAttributes(savedSplit.id)
                         if (splitAttrs.isNotEmpty()) {
                             transactionAttributeDao.insertAll(splitAttrs)
                         }
+                    }
+                    if (splitDraft.tagIds.isNotEmpty()) {
+                        transactionTagDao.insertAll(
+                            splitDraft.tagIds.map { tagId ->
+                                TransactionTag(transactionId = savedSplit.id, tagId = tagId)
+                            },
+                        )
                     }
                 }
 
@@ -246,7 +270,7 @@ class TransactionRepository @Inject constructor(
 
     /**
      * Deletes a transaction (redirecting a split child to its parent, matching Financisto),
-     * reverting affected account balances and running balances and removing any splits and
+     * reverting affected account balances and running balances and removing any splits, tags, and
      * transaction attributes atomically.
      */
     suspend fun deleteTransaction(transactionId: TransactionId): Boolean =
@@ -260,7 +284,7 @@ class TransactionRepository @Inject constructor(
     /**
      * Duplicates a transaction (redirecting a split child to its parent, matching Financisto)
      * as a new [TransactionType.REGULAR] transaction stamped with [now] and reset to
-     * [TransactionStatus.UNRECONCILED]. Copies all splits (including split transfers) and
+     * [TransactionStatus.UNRECONCILED]. Copies all splits (including split transfers), tags, and
      * transaction attributes for both parent and splits, and updates affected account balances
      * and running balances atomically.
      *
@@ -279,7 +303,8 @@ class TransactionRepository @Inject constructor(
     /**
      * Saves a copy of [transactionId] (redirecting a split child to its parent) as a new
      * [TransactionType.TEMPLATE] named [templateName], preserving all splits (including split
-     * transfers) and transaction attributes without affecting account balances or running balances.
+     * transfers), tags, and transaction attributes without affecting account balances or running
+     * balances.
      *
      * @return the newly created template [TransactionId], or `null` if [transactionId] does not exist.
      */
@@ -296,9 +321,9 @@ class TransactionRepository @Inject constructor(
 
     /**
      * Creates a new [TransactionType.REGULAR] transaction from template [templateId], copying all
-     * splits (including split transfers) and transaction attributes, stamped with [now] and reset
-     * to [TransactionStatus.UNRECONCILED], updating affected account balances and running balances
-     * atomically.
+     * splits (including split transfers), tags, and transaction attributes, stamped with [now] and
+     * reset to [TransactionStatus.UNRECONCILED], updating affected account balances and running
+     * balances atomically.
      *
      * @return [CreatedFromTemplate] containing the new transaction ID and whether the template has
      * a zero amount (indicating the caller should open the editor, matching Financisto), or `null`
@@ -353,13 +378,17 @@ class TransactionRepository @Inject constructor(
         }
         val attrsByTxId = transactionAttributeDao.getForTransactions(allOriginalIds)
             .groupBy { it.transactionId }
+        val tagsByTxId = transactionTagDao.getByTransactionIds(allOriginalIds)
+            .groupBy { it.transactionId }
 
         return TransactionCopyHelper.insertCopiedTransactionWithSplits(
             transactionDao = transactionDao,
             transactionAttributeDao = transactionAttributeDao,
+            transactionTagDao = transactionTagDao,
             parent = parent,
             originalSplits = originalSplits,
             attrsByOriginalTxId = attrsByTxId,
+            tagsByOriginalTxId = tagsByTxId,
             targetType = targetType,
             datetime = now,
             updateDatetime = now,
@@ -419,7 +448,7 @@ class TransactionRepository @Inject constructor(
 
     /**
      * Resolves [transactionIds] (redirecting split children to their parent transactions),
-     * deletes every distinct parent transaction together with its splits and attributes, and
+     * deletes every distinct parent transaction together with its splits, tags, and attributes, and
      * rebuilds [dev.jmakovicka.fintozzi.db.entities.RunningBalance] rows and account totals for
      * all affected accounts atomically in O(N log N) time.
      *
@@ -450,7 +479,7 @@ class TransactionRepository @Inject constructor(
                 }
 
                 // Delete split children before parent transactions to satisfy Transaction.parentId RESTRICT FK.
-                // TransactionAttribute rows cascade automatically via ON DELETE CASCADE.
+                // TransactionAttribute and TransactionTag rows cascade automatically via ON DELETE CASCADE.
                 parentIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
                     transactionDao.deleteSplitsByParentIds(chunk)
                 }

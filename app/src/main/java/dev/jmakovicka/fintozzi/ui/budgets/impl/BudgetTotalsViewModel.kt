@@ -46,7 +46,7 @@ internal class BudgetTotalsViewModel @AssistedInject constructor(
                 accounts = workspace.accounts,
                 currencies = workspace.currencies,
                 categories = workspace.categories,
-                projects = workspace.projects,
+                tags = workspace.tags,
                 period = period,
                 sortOrder = BudgetSortOrder.DATE,
                 today = today,

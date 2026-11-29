@@ -11,8 +11,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -36,7 +36,8 @@ data class CsvExportDataset(
     val currenciesById: Map<CurrencyId, Currency>,
     val categoriesById: Map<CategoryId, Category> = emptyMap(),
     val payeesById: Map<PayeeId, Payee> = emptyMap(),
-    val projectsById: Map<ProjectId, Project> = emptyMap(),
+    val tagsById: Map<TagId, Tag> = emptyMap(),
+    val tagIdsByTransactionId: Map<TransactionId, List<TagId>> = emptyMap(),
 )
 
 /**
@@ -57,7 +58,7 @@ data class CsvExportSummary(
  * - Transfers emit two rows (outgoing `fromAccount` leg and incoming `toAccount` leg) with empty
  *   payee so they match Fintozzi's transfer pairing rules on re-import.
  * - Split transactions expand into their leaf split children (inheriting the parent's timestamp,
- *   status, payee, and fallback note) so account totals are never double-counted.
+ *   status, payee, fallback tags, and fallback note) so account totals are never double-counted.
  */
 object CsvTransactionExporter {
 
@@ -84,6 +85,7 @@ object CsvTransactionExporter {
             if (transaction.isSplitParent) {
                 val splits = dataset.splitsByParentId[transaction.id].orEmpty()
                 if (splits.isNotEmpty()) {
+                    val parentTagIds = dataset.tagIdsByTransactionId[transaction.id].orEmpty()
                     for (split in splits) {
                         val effectiveNote = split.note?.takeIf { it.isNotBlank() } ?: transaction.note
                         val effectivePayeeId = if (split.toAccountId != null) {
@@ -91,11 +93,15 @@ object CsvTransactionExporter {
                         } else {
                             split.payeeId ?: transaction.payeeId
                         }
+                        val effectiveTagIds = dataset.tagIdsByTransactionId[split.id]
+                            .orEmpty()
+                            .ifEmpty { parentTagIds }
                         exportedRows += writeTransactionRows(
                             writer = writer,
                             transaction = split,
                             datetime = transaction.datetime,
                             payeeId = effectivePayeeId,
+                            tagIds = effectiveTagIds,
                             note = effectiveNote,
                             status = transaction.status,
                             dataset = dataset,
@@ -108,6 +114,7 @@ object CsvTransactionExporter {
                         transaction = transaction,
                         datetime = transaction.datetime,
                         payeeId = transaction.payeeId,
+                        tagIds = dataset.tagIdsByTransactionId[transaction.id].orEmpty(),
                         note = transaction.note,
                         status = transaction.status,
                         dataset = dataset,
@@ -120,6 +127,7 @@ object CsvTransactionExporter {
                     transaction = transaction,
                     datetime = transaction.datetime,
                     payeeId = transaction.payeeId,
+                    tagIds = dataset.tagIdsByTransactionId[transaction.id].orEmpty(),
                     note = transaction.note,
                     status = transaction.status,
                     dataset = dataset,
@@ -143,6 +151,7 @@ object CsvTransactionExporter {
         transaction: Transaction,
         datetime: Instant,
         payeeId: PayeeId?,
+        tagIds: List<TagId>,
         note: String?,
         status: TransactionStatus,
         dataset: CsvExportDataset,
@@ -159,7 +168,12 @@ object CsvTransactionExporter {
             categoriesById = dataset.categoriesById,
             separator = CsvTransactionSchema.CATEGORY_PATH_SEPARATOR,
         ).orEmpty()
-        val projectTitle = transaction.projectId?.let { dataset.projectsById[it]?.title }.orEmpty()
+        val tagsText = tagIds
+            .asSequence()
+            .mapNotNull { dataset.tagsById[it]?.title?.trim()?.takeIf { title -> title.isNotEmpty() } }
+            .distinct()
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+            .joinToString(CsvTransactionSchema.TAG_SEPARATOR)
         val noteText = note.orEmpty()
         val statusCode = status.code
 
@@ -184,7 +198,7 @@ object CsvTransactionExporter {
                         categoryTitle,
                         parentPath,
                         "",
-                        projectTitle,
+                        tagsText,
                         noteText,
                         statusCode,
                     ),
@@ -208,7 +222,7 @@ object CsvTransactionExporter {
                         categoryTitle,
                         parentPath,
                         "",
-                        projectTitle,
+                        tagsText,
                         noteText,
                         statusCode,
                     ),
@@ -246,7 +260,7 @@ object CsvTransactionExporter {
                 categoryTitle,
                 parentPath,
                 payeeTitle,
-                projectTitle,
+                tagsText,
                 noteText,
                 statusCode,
             ),

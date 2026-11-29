@@ -12,8 +12,10 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +39,8 @@ class CsvExportRepository @Inject constructor(
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
     private val payeeDao: PayeeDao,
-    private val projectDao: ProjectDao,
+    private val tagDao: TagDao,
+    private val transactionTagDao: TransactionTagDao,
     private val transactionDao: TransactionDao,
 ) {
 
@@ -102,11 +105,29 @@ class CsvExportRepository @Inject constructor(
                 .groupBy { it.parentId!! }
         }
 
+        val allTransactionIds = buildList(topLevelTransactions.size + splitsByParentId.values.sumOf { it.size }) {
+            topLevelTransactions.forEach { add(it.id) }
+            splitsByParentId.values.forEach { splits ->
+                splits.forEach { add(it.id) }
+            }
+        }
+        val tagIdsByTransactionId: Map<TransactionId, List<TagId>> = if (allTransactionIds.isEmpty()) {
+            emptyMap()
+        } else {
+            allTransactionIds
+                .chunked(SQLITE_BIND_CHUNK_SIZE)
+                .flatMap { chunk -> transactionTagDao.getByTransactionIds(chunk) }
+                .groupBy(
+                    keySelector = { it.transactionId },
+                    valueTransform = { it.tagId },
+                )
+        }
+
         val accountsById = accountDao.getAll().associateBy { it.id }
         val currenciesById = currencyDao.getAll().associateBy { it.id }
         val categoriesById = categoryDao.getAll().associateBy { it.id }
         val payeesById = payeeDao.getAll().associateBy { it.id }
-        val projectsById = projectDao.getAll().associateBy { it.id }
+        val tagsById = tagDao.getAll().associateBy { it.id }
 
         return CsvExportDataset(
             topLevelTransactions = topLevelTransactions,
@@ -115,7 +136,8 @@ class CsvExportRepository @Inject constructor(
             currenciesById = currenciesById,
             categoriesById = categoriesById,
             payeesById = payeesById,
-            projectsById = projectsById,
+            tagsById = tagsById,
+            tagIdsByTransactionId = tagIdsByTransactionId,
         )
     }
 

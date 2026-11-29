@@ -72,12 +72,14 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.TagColorDot
+import dev.jmakovicka.fintozzi.ui.common.displayTitle
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
@@ -459,18 +461,18 @@ internal fun BudgetCategoryMultiPickerSheet(
 }
 
 @Composable
-internal fun BudgetProjectMultiPickerSheet(
-    projects: List<Project>,
-    initialSelectedIds: Set<ProjectId>,
-    onConfirm: (Set<ProjectId>) -> Unit,
+internal fun BudgetTagMultiPickerSheet(
+    tags: List<Tag>,
+    initialSelectedIds: Set<TagId>,
+    onConfirm: (Set<TagId>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var selectedIds by remember(initialSelectedIds) { mutableStateOf(initialSelectedIds) }
     var query by remember { mutableStateOf("") }
 
-    val filteredProjects = remember(projects, query) {
+    val filteredTags = remember(tags, query) {
         FuzzySearchMatcher.filterAndRank(
-            items = projects,
+            items = tags,
             query = query,
             primaryText = { it.title.orEmpty() },
         )
@@ -491,13 +493,13 @@ internal fun BudgetProjectMultiPickerSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.budget_edit_projects_picker_title),
+                        text = stringResource(R.string.budget_edit_tags_picker_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (selectedIds.isEmpty()) {
-                            stringResource(R.string.budget_edit_projects_all)
+                            stringResource(R.string.budget_edit_tags_all)
                         } else {
                             pluralStringResource(
                                 R.plurals.budget_edit_selected_count,
@@ -524,7 +526,7 @@ internal fun BudgetProjectMultiPickerSheet(
                 }
             }
 
-            if (projects.size >= 6) {
+            if (tags.size >= 6) {
                 PickerSearchField(
                     query = query,
                     onQueryChange = { query = it },
@@ -532,7 +534,7 @@ internal fun BudgetProjectMultiPickerSheet(
             }
             HorizontalDivider(thickness = Dp.Hairline)
 
-            if (filteredProjects.isEmpty()) {
+            if (filteredTags.isEmpty()) {
                 Text(
                     text = stringResource(R.string.blotter_filter_empty_options),
                     style = MaterialTheme.typography.bodyMedium,
@@ -545,14 +547,14 @@ internal fun BudgetProjectMultiPickerSheet(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp),
                 ) {
-                    items(filteredProjects, key = { it.id.value }) { project ->
-                        val isChecked = project.id in selectedIds
+                    items(filteredTags, key = { it.id.value }) { tag ->
+                        val isChecked = tag.id in selectedIds
                         ListItem(
                             onClick = {
                                 selectedIds = if (isChecked) {
-                                    selectedIds - project.id
+                                    selectedIds - tag.id
                                 } else {
-                                    selectedIds + project.id
+                                    selectedIds + tag.id
                                 }
                             },
                             leadingContent = {
@@ -561,10 +563,15 @@ internal fun BudgetProjectMultiPickerSheet(
                                     onCheckedChange = null,
                                 )
                             },
+                            trailingContent = if (tag.color != null) {
+                                { TagColorDot(colorArgb = tag.color) }
+                            } else {
+                                null
+                            },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         ) {
                             Text(
-                                text = project.title.orEmpty().ifBlank { "#${project.id.value}" },
+                                text = tag.displayTitle(),
                                 fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

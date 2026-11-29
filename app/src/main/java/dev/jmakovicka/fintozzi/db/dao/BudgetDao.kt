@@ -9,9 +9,10 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.db.entities.parseTagIdsCsv
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
@@ -20,11 +21,14 @@ data class BudgetTransactionSlice(
     val fromAccountId: AccountId,
     val toAccountId: AccountId?,
     val categoryId: CategoryId?,
-    val projectId: ProjectId?,
+    val tagIdsCsv: String? = null,
     val fromAmount: Amount,
     val toAmount: Amount,
     val datetime: Instant,
-)
+) {
+    val tagIds: Set<TagId>
+        get() = parseTagIdsCsv(tagIdsCsv).toSet()
+}
 
 @Dao
 interface BudgetDao {
@@ -60,7 +64,20 @@ interface BudgetDao {
 
     @Query(
         """
-        SELECT id, fromAccountId, toAccountId, categoryId, projectId, fromAmount, toAmount, datetime
+        SELECT
+            id,
+            fromAccountId,
+            toAccountId,
+            categoryId,
+            (
+                SELECT GROUP_CONCAT(DISTINCT bt_tt.tagId)
+                FROM TransactionTag AS bt_tt
+                WHERE bt_tt.transactionId = `Transaction`.id
+                   OR (`Transaction`.parentId IS NOT NULL AND bt_tt.transactionId = `Transaction`.parentId)
+            ) AS tagIdsCsv,
+            fromAmount,
+            toAmount,
+            datetime
         FROM `Transaction`
         WHERE type = :type AND isSplitParent = 0
         """

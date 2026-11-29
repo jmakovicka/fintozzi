@@ -73,12 +73,13 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.ui.blotter.impl.ActiveFilterChipRow
 import dev.jmakovicka.fintozzi.ui.blotter.impl.BlotterFilterBottomSheet
 import dev.jmakovicka.fintozzi.ui.blotter.impl.BlotterFilterOptions
 import dev.jmakovicka.fintozzi.ui.blotter.impl.BlotterFilterPage
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.TagColorDot
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.labelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
@@ -171,9 +172,9 @@ internal fun buildDrillDownFilter(
         val id = item.entityId
         if (id != null) baseFilter.copy(payeeIds = setOf(PayeeId(id))) else baseFilter
     }
-    BarReportKind.BY_PROJECT -> {
+    BarReportKind.BY_TAG -> {
         val id = item.entityId
-        if (id != null) baseFilter.copy(projectIds = setOf(ProjectId(id))) else baseFilter
+        if (id != null) baseFilter.copy(tagIds = setOf(TagId(id))) else baseFilter
     }
 }
 
@@ -527,13 +528,21 @@ private fun ReportBreakdownRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (item.color != null) {
+                    TagColorDot(colorArgb = item.color, size = 10.dp)
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(modifier = Modifier.height(2.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,

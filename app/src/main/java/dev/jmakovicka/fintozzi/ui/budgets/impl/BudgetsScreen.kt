@@ -782,11 +782,11 @@ private fun buildBudgetRowSubtitle(item: BudgetListItemUiModel): String {
         categoryTitles = item.categoryTitles,
         includeSubcategories = item.includeSubcategories,
     )
-    val projects = item.projectTitles.joinToString(", ").takeIf(String::isNotEmpty)
+    val tags = item.tagTitles.joinToString(", ").takeIf(String::isNotEmpty)
     val owner = if (!item.isCurrencyScope) item.scopeAccountTitle else null
     return buildList {
         add(categories)
-        if (projects != null) add(projects)
+        if (tags != null) add(tags)
         if (owner != null) add(owner)
     }.joinToString(" · ")
 }
@@ -823,7 +823,7 @@ private val previewSampleBudgets = listOf(
         scopeCurrencyCode = "USD",
         isCurrencyScope = true,
         categoryTitles = listOf("Groceries", "Bakery"),
-        projectTitles = emptyList(),
+        tagTitles = emptyList(),
         includeSubcategories = true,
         includeCredit = true,
         easeConditions = false,
@@ -849,7 +849,7 @@ private val previewSampleBudgets = listOf(
         scopeCurrencyCode = "USD",
         isCurrencyScope = false,
         categoryTitles = listOf("Restaurants"),
-        projectTitles = listOf("Autumn Trip"),
+        tagTitles = listOf("Autumn Trip"),
         includeSubcategories = false,
         includeCredit = true,
         easeConditions = false,
@@ -875,7 +875,7 @@ private val previewSampleBudgets = listOf(
         scopeCurrencyCode = "USD",
         isCurrencyScope = false,
         categoryTitles = emptyList(),
-        projectTitles = emptyList(),
+        tagTitles = emptyList(),
         includeSubcategories = true,
         includeCredit = true,
         easeConditions = false,

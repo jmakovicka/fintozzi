@@ -5,8 +5,8 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import kotlin.time.Instant
@@ -74,16 +74,16 @@ class EntityFilterUtilsTest {
     }
 
     @Test
-    fun `filterVisibleProjects keeps active and pinned projects and sorts by sortOrder ascending`() {
-        val projects = listOf(
-            Project(id = ProjectId(1), title = "Zeta", isActive = true, sortOrder = 2),
-            Project(id = ProjectId(2), title = "Alpha", isActive = false, sortOrder = 1),
-            Project(id = ProjectId(3), title = "Hidden", isActive = false, sortOrder = 0),
+    fun `filterVisibleTags keeps active and pinned tags and sorts by sortOrder ascending`() {
+        val tags = listOf(
+            Tag(id = TagId(1), title = "Zeta", isActive = true, sortOrder = 2),
+            Tag(id = TagId(2), title = "Alpha", isActive = false, sortOrder = 1),
+            Tag(id = TagId(3), title = "Hidden", isActive = false, sortOrder = 0),
         )
 
         val visible = EntityFilterUtils
-            .filterVisibleProjects(projects, pinnedIds = setOf(ProjectId(2)))
-            .sortedWith(EntityFilterUtils.PROJECT_COMPARATOR)
-        assertEquals(listOf(ProjectId(2), ProjectId(1)), visible.map { it.id })
+            .filterVisibleTags(tags, pinnedIds = setOf(TagId(2)))
+            .sortedWith(EntityFilterUtils.TAG_COMPARATOR)
+        assertEquals(listOf(TagId(2), TagId(1)), visible.map { it.id })
     }
 }

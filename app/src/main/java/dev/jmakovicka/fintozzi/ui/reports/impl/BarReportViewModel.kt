@@ -20,13 +20,13 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.ui.blotter.impl.BlotterFilterOptions
 import dev.jmakovicka.fintozzi.ui.blotter.impl.buildBlotterFilterOptions
 import dev.jmakovicka.fintozzi.ui.reports.api.BarReportNavKey
@@ -61,7 +61,7 @@ private data class ReportReferenceEntities(
     val currencies: List<Currency>,
     val categories: List<Category>,
     val payees: List<Payee>,
-    val projects: List<Project>,
+    val tags: List<Tag>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,7 +74,7 @@ internal class BarReportViewModel @AssistedInject constructor(
     currencyDao: CurrencyDao,
     categoryDao: CategoryDao,
     payeeDao: PayeeDao,
-    projectDao: ProjectDao,
+    tagDao: TagDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
     @Assisted private val navKey: BarReportNavKey,
 ) : ViewModel() {
@@ -122,21 +122,21 @@ internal class BarReportViewModel @AssistedInject constructor(
 
     private val secondaryReferenceEntities = combine(
         payeeDao.observeAll(),
-        projectDao.observeAll(),
-    ) { payees, projects ->
-        payees to projects
+        tagDao.observeAll(),
+    ) { payees, tags ->
+        payees to tags
     }
 
     private val referenceEntities: Flow<ReportReferenceEntities> = combine(
         primaryReferenceEntities,
         secondaryReferenceEntities,
-    ) { (accounts, currencies, categories), (payees, projects) ->
+    ) { (accounts, currencies, categories), (payees, tags) ->
         ReportReferenceEntities(
             accounts = accounts,
             currencies = currencies,
             categories = categories,
             payees = payees,
-            projects = projects,
+            tags = tags,
         )
     }
 
@@ -148,7 +148,7 @@ internal class BarReportViewModel @AssistedInject constructor(
                     currencies = refs.currencies,
                     categories = refs.categories,
                     payees = refs.payees,
-                    projects = refs.projects,
+                    tags = refs.tags,
                 )
             }
         }
@@ -191,7 +191,7 @@ internal class BarReportViewModel @AssistedInject constructor(
                     categories = refs.categories,
                     currencies = refs.currencies.associateBy { it.id },
                     payees = refs.payees.associateBy { it.id },
-                    projects = refs.projects.associateBy { it.id },
+                    tags = refs.tags.associateBy { it.id },
                     today = today,
                     timeZone = timeZone,
                 )

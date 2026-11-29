@@ -19,7 +19,7 @@ value class CurrencyId(val value: Long)
 value class PayeeId(val value: Long)
 
 @JvmInline
-value class ProjectId(val value: Long)
+value class TagId(val value: Long)
 
 @JvmInline
 value class TransactionId(val value: Long)

@@ -56,7 +56,7 @@ class PlannerCalculatorTest {
         toAccount = null,
         category = null,
         payeeTitle = null,
-        projectTitle = null,
+        tagIdsCsv = null,
         fromAccountBalance = null,
         toAccountBalance = null,
     )

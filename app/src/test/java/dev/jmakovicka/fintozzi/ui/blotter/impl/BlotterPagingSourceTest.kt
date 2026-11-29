@@ -11,7 +11,10 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.ui.common.TagBadgeUiModel
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
@@ -167,7 +170,7 @@ class BlotterPagingSourceTest {
             fromAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
             toAccount = null,
             category = BlotterEntry.Companion.Category("Food", null, CategoryType.EXPENSE),
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = "Bistro",
             fromAccountBalance = Amount(15_750),
             toAccountBalance = null,
@@ -207,7 +210,7 @@ class BlotterPagingSourceTest {
             fromAccount = BlotterEntry.Companion.Account("Checking", eur.id, true),
             toAccount = BlotterEntry.Companion.Account("Savings", eur.id, true),
             category = null,
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = null,
             fromAccountBalance = Amount(80_000),
             toAccountBalance = Amount(120_000),
@@ -261,6 +264,9 @@ class BlotterPagingSourceTest {
         val currencies = mapOf(eur.id to eur, usd.id to usd)
         val timestamp = Instant.fromEpochMilliseconds(1_763_683_200_000L)
 
+        val tripTag = Tag(id = TagId(10), title = "Autumn Trip", color = 0xFF039BE5.toInt())
+        val tagsById = mapOf(tripTag.id to tripTag)
+
         // Regular multi-currency expense with attributes
         val expenseEntry = BlotterEntry(
             transaction = Transaction(
@@ -276,7 +282,7 @@ class BlotterPagingSourceTest {
             fromAccount = BlotterEntry.Companion.Account("Travel Card", eur.id, true),
             toAccount = null,
             category = BlotterEntry.Companion.Category("Dining", null, CategoryType.EXPENSE),
-            projectTitle = "Autumn Trip",
+            tagIdsCsv = "10",
             payeeTitle = "Airport Cafe",
             fromAccountBalance = Amount(-70_000),
             toAccountBalance = null,
@@ -290,14 +296,17 @@ class BlotterPagingSourceTest {
                 TransactionAttributeDetail("Seat", AttributeType.TEXT, null, "14A"),
                 TransactionAttributeDetail("Empty", AttributeType.TEXT, null, "   "),
             ),
-        ).toTransactionInfoUiModel(currencies, Locale.US)
+        ).toTransactionInfoUiModel(currencies, Locale.US, tagsById = tagsById)
 
         assertEquals("Dining", expenseInfo.headerTitle)
         assertEquals("-17.10 €", expenseInfo.formattedPrimaryAmount)
         assertEquals("-$18.50", expenseInfo.formattedOriginalAmount)
         assertEquals("Travel Card", expenseInfo.fromAccountTitle)
         assertEquals("Airport Cafe", expenseInfo.payeeTitle)
-        assertEquals("Autumn Trip", expenseInfo.projectTitle)
+        assertEquals(
+            listOf(TagBadgeUiModel(id = tripTag.id, title = "Autumn Trip", color = tripTag.color)),
+            expenseInfo.tags,
+        )
         assertEquals("Coffee before flight", expenseInfo.note)
         assertEquals(
             listOf(
@@ -322,7 +331,7 @@ class BlotterPagingSourceTest {
             fromAccount = BlotterEntry.Companion.Account("Checking", eur.id, true),
             toAccount = BlotterEntry.Companion.Account("USD Card", usd.id, true),
             category = null,
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = null,
             fromAccountBalance = Amount(90_000),
             toAccountBalance = Amount(10_850),
@@ -353,7 +362,7 @@ class BlotterPagingSourceTest {
             ),
             category = null,
             payeeTitle = "Superstore",
-            projectTitle = null,
+            tagIdsCsv = null,
         )
         val regularSplit = BlotterEntry(
             transaction = Transaction(
@@ -367,7 +376,7 @@ class BlotterPagingSourceTest {
             fromAccount = splitParent.fromAccount,
             toAccount = null,
             category = BlotterEntry.Companion.Category("Groceries", null, CategoryType.EXPENSE),
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = null,
             fromAccountBalance = null,
             toAccountBalance = null,
@@ -385,7 +394,7 @@ class BlotterPagingSourceTest {
             fromAccount = splitParent.fromAccount,
             toAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
             category = null,
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = null,
             fromAccountBalance = null,
             toAccountBalance = null,
@@ -432,7 +441,7 @@ class BlotterPagingSourceTest {
             fromAccount = BlotterEntry.Companion.Account("Wallet", eur.id, true),
             toAccount = null,
             category = BlotterEntry.Companion.Category("Travel", CategoryId(10), CategoryType.EXPENSE),
-            projectTitle = null,
+            tagIdsCsv = null,
             payeeTitle = null,
             fromAccountBalance = Amount(9_650),
             toAccountBalance = null,

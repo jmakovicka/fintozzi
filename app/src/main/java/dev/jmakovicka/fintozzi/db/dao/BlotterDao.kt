@@ -9,10 +9,11 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
+import dev.jmakovicka.fintozzi.db.entities.parseTagIdsCsv
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
@@ -46,8 +47,11 @@ data class ReportTransactionRow(
     val originalFromAmount: Amount,
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
-    val projectId: ProjectId?,
-)
+    val tagIdsCsv: String? = null,
+) {
+    val tagIds: Set<TagId>
+        get() = parseTagIdsCsv(tagIdsCsv).toSet()
+}
 
 @Dao
 interface BlotterDao {
@@ -87,7 +91,12 @@ interface BlotterDao {
             (:currencyId IS NULL OR a1.currencyId = :currencyId OR COALESCE(`Transaction`.originalCurrencyId, parent_tx.originalCurrencyId) = :currencyId) AND
             (:hasCategoryFilter = 0 OR `Transaction`.categoryId IN (:categoryIds)) AND
             (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
-            (:hasProjectFilter = 0 OR `Transaction`.projectId IN (:projectIds)) AND
+            (:hasTagFilter = 0 OR EXISTS (
+                SELECT 1 FROM TransactionTag AS filter_tt
+                WHERE (filter_tt.transactionId = `Transaction`.id
+                    OR (`Transaction`.parentId IS NOT NULL AND filter_tt.transactionId = `Transaction`.parentId))
+                  AND filter_tt.tagId IN (:tagIds)
+            )) AND
             (:notePattern IS NULL OR
                 LOWER(COALESCE(`Transaction`.note, '')) LIKE :notePattern ESCAPE '\' OR
                 LOWER(COALESCE(parent_tx.note, '')) LIKE :notePattern ESCAPE '\'
@@ -116,7 +125,6 @@ interface BlotterDao {
             LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
             LEFT OUTER JOIN Account AS a2 ON a2.id = `Transaction`.toAccountId
             LEFT OUTER JOIN Category AS cat ON cat.id = `Transaction`.categoryId
-            LEFT OUTER JOIN Project AS p ON p.id = `Transaction`.projectId
             LEFT OUTER JOIN Payee AS pp ON pp.id = `Transaction`.payeeId
             LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
         """
@@ -129,25 +137,38 @@ interface BlotterDao {
                     COALESCE(cat.title, '') || ' ' ||
                     COALESCE(pp.title, '') || ' ' ||
                     COALESCE(parent_pp.title, '') || ' ' ||
-                    COALESCE(p.title, '') || ' ' ||
                     COALESCE(`Transaction`.note, '') || ' ' ||
                     COALESCE(parent_tx.note, '')
                 ) LIKE :searchPattern ESCAPE '\' OR
+                EXISTS (
+                    SELECT 1
+                    FROM TransactionTag AS search_tt
+                    INNER JOIN Tag AS search_tag ON search_tag.id = search_tt.tagId
+                    WHERE (search_tt.transactionId = `Transaction`.id
+                        OR (`Transaction`.parentId IS NOT NULL AND search_tt.transactionId = `Transaction`.parentId))
+                      AND LOWER(COALESCE(search_tag.title, '')) LIKE :searchPattern ESCAPE '\'
+                ) OR
                 (`Transaction`.isSplitParent = 1 AND EXISTS (
                     SELECT 1
                     FROM `Transaction` AS split_tx
                     LEFT OUTER JOIN Category AS split_cat ON split_cat.id = split_tx.categoryId
                     LEFT OUTER JOIN Account AS split_a1 ON split_a1.id = split_tx.fromAccountId
                     LEFT OUTER JOIN Account AS split_a2 ON split_a2.id = split_tx.toAccountId
-                    LEFT OUTER JOIN Project AS split_p ON split_p.id = split_tx.projectId
-                    WHERE split_tx.parentId = `Transaction`.id AND
+                    WHERE split_tx.parentId = `Transaction`.id AND (
                         LOWER(
                             COALESCE(split_cat.title, '') || ' ' ||
                             COALESCE(split_a1.title, '') || ' ' ||
                             COALESCE(split_a2.title, '') || ' ' ||
-                            COALESCE(split_p.title, '') || ' ' ||
                             COALESCE(split_tx.note, '')
-                        ) LIKE :searchPattern ESCAPE '\'
+                        ) LIKE :searchPattern ESCAPE '\' OR
+                        EXISTS (
+                            SELECT 1
+                            FROM TransactionTag AS split_tt
+                            INNER JOIN Tag AS split_tag ON split_tag.id = split_tt.tagId
+                            WHERE split_tt.transactionId = split_tx.id
+                              AND LOWER(COALESCE(split_tag.title, '')) LIKE :searchPattern ESCAPE '\'
+                        )
+                    )
                 ))
             )
         """
@@ -219,8 +240,8 @@ interface BlotterDao {
         categoryIds: List<CategoryId>,
         hasPayeeFilter: Boolean,
         payeeIds: List<PayeeId>,
-        hasProjectFilter: Boolean,
-        projectIds: List<ProjectId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
@@ -249,8 +270,8 @@ interface BlotterDao {
         categoryIds: List<CategoryId>,
         hasPayeeFilter: Boolean,
         payeeIds: List<PayeeId>,
-        hasProjectFilter: Boolean,
-        projectIds: List<ProjectId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
@@ -278,8 +299,8 @@ interface BlotterDao {
         categoryIds: List<CategoryId>,
         hasPayeeFilter: Boolean,
         payeeIds: List<PayeeId>,
-        hasProjectFilter: Boolean,
-        projectIds: List<ProjectId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
         notePattern: String?,
         status: TransactionStatus?,
         expandSplits: Boolean,
@@ -311,8 +332,8 @@ interface BlotterDao {
         categoryIds: List<CategoryId>,
         hasPayeeFilter: Boolean,
         payeeIds: List<PayeeId>,
-        hasProjectFilter: Boolean,
-        projectIds: List<ProjectId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
         notePattern: String?,
         status: TransactionStatus?,
         searchPattern: String? = null,
@@ -332,7 +353,12 @@ interface BlotterDao {
             `Transaction`.originalFromAmount,
             `Transaction`.categoryId,
             COALESCE(`Transaction`.payeeId, parent_tx.payeeId) AS payeeId,
-            `Transaction`.projectId
+            (
+                SELECT GROUP_CONCAT(DISTINCT rt_tt.tagId)
+                FROM TransactionTag AS rt_tt
+                WHERE rt_tt.transactionId = `Transaction`.id
+                   OR (`Transaction`.parentId IS NOT NULL AND rt_tt.transactionId = `Transaction`.parentId)
+            ) AS tagIdsCsv
         FROM `Transaction`
         INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
         LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
@@ -353,8 +379,8 @@ interface BlotterDao {
         categoryIds: List<CategoryId>,
         hasPayeeFilter: Boolean,
         payeeIds: List<PayeeId>,
-        hasProjectFilter: Boolean,
-        projectIds: List<ProjectId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
         notePattern: String?,
         status: TransactionStatus?,
         includeTransfers: Boolean = false,
@@ -368,7 +394,8 @@ interface BlotterDao {
             + CASE WHEN EXISTS(SELECT 1 FROM Account) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM Category) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM RunningBalance) THEN 0 ELSE 0 END
-            + CASE WHEN EXISTS(SELECT 1 FROM Project) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM Tag) THEN 0 ELSE 0 END
+            + CASE WHEN EXISTS(SELECT 1 FROM TransactionTag) THEN 0 ELSE 0 END
             + CASE WHEN EXISTS(SELECT 1 FROM Payee) THEN 0 ELSE 0 END
         """
     )

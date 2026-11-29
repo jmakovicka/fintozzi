@@ -8,8 +8,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -22,7 +22,7 @@ data class ReportTransactionInput(
     val convertedAmount: Amount?,
     val categoryId: CategoryId?,
     val payeeId: PayeeId?,
-    val projectId: ProjectId?,
+    val tagIds: Set<TagId> = emptySet(),
 )
 
 object ReportCalculator {
@@ -43,6 +43,7 @@ object ReportCalculator {
         val entityId: Long? = null,
         val periodPreset: PeriodPreset? = null,
         val label: String = "",
+        val color: Int? = null,
         var hasSubCategories: Boolean = false,
     ) {
         var income: Amount = Amount.ZERO
@@ -73,6 +74,7 @@ object ReportCalculator {
                 entityId = entityId,
                 periodPreset = periodPreset,
                 label = label,
+                color = color,
                 income = filteredIncome,
                 expense = filteredExpense,
                 hasSubCategories = hasSubCategories,
@@ -238,21 +240,69 @@ object ReportCalculator {
         labelSelector = { payees[it]?.title },
     )
 
-    fun buildProjectReport(
+    /**
+     * Builds a tag bar report. A transaction with multiple tags contributes to each tag's bar,
+     * while the report-level [BarReportData.totalIncome] / [BarReportData.totalExpense] are
+     * deduplicated across unique transactions belonging to at least one displayed tag bar.
+     */
+    fun buildTagReport(
         transactions: List<ReportTransactionInput>,
-        projects: Map<ProjectId, Project>,
+        tags: Map<TagId, Tag>,
         mode: ReportIncomeExpenseMode,
         currency: Currency?,
-    ): BarReportData = buildEntityReport(
-        kind = BarReportKind.BY_PROJECT,
-        keyPrefix = "project",
-        transactions = transactions,
-        mode = mode,
-        currency = currency,
-        idSelector = { it.projectId },
-        rawId = { it.value },
-        labelSelector = { projects[it]?.title },
-    )
+    ): BarReportData {
+        val buckets = LinkedHashMap<TagId, BucketAccumulator>()
+        val txTagsForTotals = ArrayList<Pair<ReportTransactionInput, List<TagId>>>()
+
+        for (tx in transactions) {
+            val validTagIds = tx.tagIds.filter { id ->
+                id.value > 0L && !tags[id]?.title?.trim().isNullOrEmpty()
+            }
+            if (validTagIds.isEmpty()) continue
+
+            for (tagId in validTagIds) {
+                val tag = tags[tagId] ?: continue
+                val label = tag.title?.trim()?.takeIf(String::isNotEmpty) ?: continue
+                val bucket = buckets.getOrPut(tagId) {
+                    BucketAccumulator(
+                        key = "tag:${tagId.value}",
+                        entityId = tagId.value,
+                        label = label,
+                        color = tag.color,
+                    )
+                }
+                bucket.add(tx.convertedAmount)
+            }
+            txTagsForTotals.add(tx to validTagIds)
+        }
+
+        val items = buckets.values.mapNotNull { it.toBarItem(mode) }
+            .sortedWith(
+                compareByDescending<ReportBarItem> { it.maxMagnitude }
+                    .thenBy { it.label.lowercase() }
+                    .thenBy { it.key },
+            )
+        val displayedTagIds = items.mapNotNull { it.entityId?.let(::TagId) }.toHashSet()
+
+        val uniqueTotals = BucketAccumulator(key = "totals")
+        for ((tx, txTags) in txTagsForTotals) {
+            if (txTags.any { it in displayedTagIds }) {
+                uniqueTotals.add(tx.convertedAmount)
+            }
+        }
+        val (totalIncome, totalExpense) = applyMode(uniqueTotals.income, uniqueTotals.expense, mode)
+
+        return BarReportData(
+            kind = BarReportKind.BY_TAG,
+            mode = mode,
+            currency = currency,
+            items = items,
+            totalIncome = totalIncome,
+            totalExpense = totalExpense,
+            showTotals = true,
+            hasMissingExchangeRates = items.any { it.missingExchangeRate },
+        )
+    }
 
     private inline fun <ID> buildEntityReport(
         kind: BarReportKind,

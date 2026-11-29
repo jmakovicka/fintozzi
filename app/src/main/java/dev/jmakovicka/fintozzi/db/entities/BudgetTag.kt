@@ -5,27 +5,27 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 
 @Entity(
-    primaryKeys = ["budgetId", "projectId"],
+    primaryKeys = ["budgetId", "tagId"],
     foreignKeys = [
         ForeignKey(
             entity = Budget::class,
             parentColumns = ["id"],
             childColumns = ["budgetId"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
-            entity = Project::class,
+            entity = Tag::class,
             parentColumns = ["id"],
-            childColumns = ["projectId"],
-            onDelete = ForeignKey.CASCADE
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE,
         ),
     ],
     indices = [
         Index(value = ["budgetId"]),
-        Index(value = ["projectId"]),
-    ]
+        Index(value = ["tagId"]),
+    ],
 )
-data class BudgetProject(
+data class BudgetTag(
     val budgetId: BudgetId,
-    val projectId: ProjectId,
+    val tagId: TagId,
 )

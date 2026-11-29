@@ -9,8 +9,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -53,7 +53,8 @@ class CsvTransactionExporterTest {
     private val organic = Category(id = CategoryId(102), title = "Organic", parentId = groceries.id)
 
     private val payee = Payee(id = PayeeId(200), title = "Acme, \"Market\"")
-    private val project = Project(id = ProjectId(300), title = "Summer Trip")
+    private val tagTrip = Tag(id = TagId(300), title = "Summer Trip")
+    private val tagFamily = Tag(id = TagId(301), title = "Family")
 
     private fun instant(month: Int, day: Int, hour: Int, minute: Int, second: Int = 0) =
         LocalDateTime(LocalDate(2026, month, day), LocalTime(hour, minute, second)).toInstant(utc)
@@ -61,6 +62,7 @@ class CsvTransactionExporterTest {
     private fun baseDataset(
         transactions: List<Transaction>,
         splitsByParentId: Map<TransactionId, List<Transaction>> = emptyMap(),
+        tagIdsByTransactionId: Map<TransactionId, List<TagId>> = emptyMap(),
     ) = CsvExportDataset(
         topLevelTransactions = transactions,
         splitsByParentId = splitsByParentId,
@@ -68,7 +70,8 @@ class CsvTransactionExporterTest {
         currenciesById = mapOf(usd.id to usd, eur.id to eur),
         categoriesById = mapOf(food.id to food, groceries.id to groceries, organic.id to organic),
         payeesById = mapOf(payee.id to payee),
-        projectsById = mapOf(project.id to project),
+        tagsById = mapOf(tagTrip.id to tagTrip, tagFamily.id to tagFamily),
+        tagIdsByTransactionId = tagIdsByTransactionId,
     )
 
     @Test
@@ -82,7 +85,7 @@ class CsvTransactionExporterTest {
 
         assertEquals(CsvExportSummary(exportedTransactionsCount = 0, exportedRowsCount = 0), summary)
         assertEquals(
-            "date,time,account,amount,currency,original amount,original currency,category,parent,payee,project,note,status\r\n",
+            "date,time,account,amount,currency,original amount,original currency,category,parent,payee,tags,note,status\r\n",
             writer.toString(),
         )
     }
@@ -93,7 +96,6 @@ class CsvTransactionExporterTest {
             id = TransactionId(1),
             fromAccountId = checking.id,
             categoryId = organic.id,
-            projectId = project.id,
             payeeId = payee.id,
             fromAmount = Amount(-1250L),
             originalCurrencyId = eur.id,
@@ -104,7 +106,10 @@ class CsvTransactionExporterTest {
         )
 
         val csv = CsvTransactionExporter.exportToString(
-            dataset = baseDataset(listOf(tx)),
+            dataset = baseDataset(
+                transactions = listOf(tx),
+                tagIdsByTransactionId = mapOf(tx.id to listOf(tagTrip.id, tagFamily.id)),
+            ),
             timeZone = utc,
         )
 
@@ -124,7 +129,7 @@ class CsvTransactionExporterTest {
         assertEquals("Organic", row["category"])
         assertEquals("Food:Groceries", row["parent"])
         assertEquals("Acme, \"Market\"", row["payee"])
-        assertEquals("Summer Trip", row["project"])
+        assertEquals("Family;Summer Trip", row["tags"])
         assertEquals("Apples,\n\"fresh\" batch", row["note"])
         assertEquals("CL", row["status"])
     }
@@ -138,7 +143,6 @@ class CsvTransactionExporterTest {
             fromAmount = Amount(-100_00L),
             toAmount = Amount(92_50L),
             datetime = instant(11, 24, 14, 30, 0),
-            projectId = project.id,
             payeeId = payee.id,
             note = "ATM withdrawal",
             status = TransactionStatus.RECONCILED,
@@ -147,7 +151,10 @@ class CsvTransactionExporterTest {
         val writer = StringWriter()
         val summary = CsvTransactionExporter.export(
             writer = writer,
-            dataset = baseDataset(listOf(transfer)),
+            dataset = baseDataset(
+                transactions = listOf(transfer),
+                tagIdsByTransactionId = mapOf(transfer.id to listOf(tagTrip.id)),
+            ),
             timeZone = utc,
         )
 
@@ -165,7 +172,7 @@ class CsvTransactionExporterTest {
         assertEquals("", outRow["original amount"])
         assertEquals("", outRow["original currency"])
         assertEquals("", outRow["payee"])
-        assertEquals("Summer Trip", outRow["project"])
+        assertEquals("Summer Trip", outRow["tags"])
         assertEquals("ATM withdrawal", outRow["note"])
         assertEquals("RC", outRow["status"])
 
@@ -178,7 +185,7 @@ class CsvTransactionExporterTest {
         assertEquals("", inRow["original amount"])
         assertEquals("", inRow["original currency"])
         assertEquals("", inRow["payee"])
-        assertEquals("Summer Trip", inRow["project"])
+        assertEquals("Summer Trip", inRow["tags"])
         assertEquals("ATM withdrawal", inRow["note"])
         assertEquals("RC", inRow["status"])
     }
@@ -263,7 +270,6 @@ class CsvTransactionExporterTest {
             id = TransactionId(10),
             fromAccountId = checking.id,
             categoryId = organic.id,
-            projectId = project.id,
             payeeId = payee.id,
             fromAmount = Amount(-42_75L),
             originalCurrencyId = eur.id,
@@ -274,7 +280,10 @@ class CsvTransactionExporterTest {
         )
 
         val csv = CsvTransactionExporter.exportToString(
-            dataset = baseDataset(listOf(tx)),
+            dataset = baseDataset(
+                transactions = listOf(tx),
+                tagIdsByTransactionId = mapOf(tx.id to listOf(tagTrip.id, tagFamily.id)),
+            ),
             timeZone = utc,
         )
 
@@ -292,7 +301,7 @@ class CsvTransactionExporterTest {
         assertEquals("EUR", row.originalCurrencyName)
         assertEquals(listOf("Food", "Groceries", "Organic"), row.categoryPath)
         assertEquals("Acme, \"Market\"", row.payeeTitle)
-        assertEquals("Summer Trip", row.projectTitle)
+        assertEquals(listOf("Family", "Summer Trip"), row.tagTitles)
         assertEquals("Weekly order", row.note)
         assertEquals(TransactionStatus.RECONCILED, row.status)
     }

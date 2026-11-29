@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -72,12 +72,13 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.CustomDateRangeSelector
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.TagColorDot
 import dev.jmakovicka.fintozzi.ui.common.STANDARD_PERIOD_PRESETS
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
@@ -101,7 +102,7 @@ internal enum class BlotterFilterPage {
     CURRENCY,
     CATEGORIES,
     PAYEES,
-    PROJECTS,
+    TAGS,
     NOTE,
     STATUS,
 }
@@ -261,18 +262,19 @@ internal fun BlotterFilterSheetContent(
                 onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
 
-            BlotterFilterPage.PROJECTS -> MultiChoiceSearchPickerPage(
-                title = stringResource(R.string.blotter_filter_projects),
-                items = options.projects,
-                selectedKeys = draft.projectIds,
+            BlotterFilterPage.TAGS -> MultiChoiceSearchPickerPage(
+                title = stringResource(R.string.blotter_filter_tags),
+                items = options.tags,
+                selectedKeys = draft.tagIds,
                 keyOf = { it.id },
                 labelOf = { it.title },
                 isActiveOf = { it.isActive },
+                colorOf = { it.color },
                 onToggle = { id ->
-                    val next = if (id in draft.projectIds) draft.projectIds - id else draft.projectIds + id
-                    draft = draft.copy(projectIds = next)
+                    val next = if (id in draft.tagIds) draft.tagIds - id else draft.tagIds + id
+                    draft = draft.copy(tagIds = next)
                 },
-                onClear = { draft = draft.copy(projectIds = emptySet()) },
+                onClear = { draft = draft.copy(tagIds = emptySet()) },
                 onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
 
@@ -332,8 +334,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     val payeesSummary = formatMultiSelectSummary(
         options.payees.filter { it.id in draft.payeeIds }.map { it.title },
     )
-    val projectsSummary = formatMultiSelectSummary(
-        options.projects.filter { it.id in draft.projectIds }.map { it.title },
+    val tagsSummary = formatMultiSelectSummary(
+        options.tags.filter { it.id in draft.tagIds }.map { it.title },
     )
     val noteSummary = draft.normalizedNoteQuery?.let {
         stringResource(R.string.blotter_filter_note_summary, it)
@@ -414,12 +416,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             onClear = { onUpdateDraft(draft.copy(payeeIds = emptySet())) },
         )
         FilterOverviewRow(
-            icon = Icons.Default.Folder,
-            label = stringResource(R.string.blotter_filter_projects),
-            value = projectsSummary ?: noFilterLabel,
-            isActive = projectsSummary != null,
-            onClick = { onOpenPage(BlotterFilterPage.PROJECTS) },
-            onClear = { onUpdateDraft(draft.copy(projectIds = emptySet())) },
+            icon = Icons.AutoMirrored.Filled.Label,
+            label = stringResource(R.string.blotter_filter_tags),
+            value = tagsSummary ?: noFilterLabel,
+            isActive = tagsSummary != null,
+            onClick = { onOpenPage(BlotterFilterPage.TAGS) },
+            onClear = { onUpdateDraft(draft.copy(tagIds = emptySet())) },
         )
         FilterOverviewRow(
             icon = Icons.AutoMirrored.Filled.Notes,
@@ -888,6 +890,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
     keyOf: (T) -> K,
     labelOf: (T) -> String,
     isActiveOf: (T) -> Boolean,
+    colorOf: (T) -> Int? = { null },
     onToggle: (K) -> Unit,
     onClear: () -> Unit,
     onDone: () -> Unit,
@@ -928,6 +931,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
             items(filtered, key = { keyOf(it).toString() }) { item ->
                 val itemKey = keyOf(item)
                 val checked = itemKey in selectedKeys
+                val itemColor = colorOf(item)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -945,6 +949,10 @@ private fun <T, K> MultiChoiceSearchPickerPage(
                         onCheckedChange = null,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    if (itemColor != null) {
+                        TagColorDot(colorArgb = itemColor, size = 10.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text(
                         text = labelOf(item),
                         style = MaterialTheme.typography.bodyLarge,
@@ -1119,8 +1127,8 @@ private val previewFilterOptions = BlotterFilterOptions(
         PayeeFilterOption(PayeeId(1), "Fresh Market", true),
         PayeeFilterOption(PayeeId(2), "Acme Corp", true),
     ),
-    projects = listOf(
-        ProjectFilterOption(ProjectId(1), "Home Renovation", true),
+    tags = listOf(
+        TagFilterOption(TagId(1), "Home Renovation", null, true),
     ),
 )
 

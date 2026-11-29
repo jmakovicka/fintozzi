@@ -11,21 +11,23 @@ import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.flow.first
@@ -71,13 +73,16 @@ class TransactionDaoTest {
     lateinit var payeeDao: PayeeDao
 
     @Inject
-    lateinit var projectDao: ProjectDao
+    lateinit var tagDao: TagDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
 
     @Inject
     lateinit var transactionAttributeDao: TransactionAttributeDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Inject
     lateinit var blotterDao: BlotterDao
@@ -217,16 +222,15 @@ class TransactionDaoTest {
         val savings = accountIds["Savings"]!!
         val categoryIds = createDefaultCategories(categoryDao)
         val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Supermarket")).single())
-        val projectId = ProjectId(projectDao.insertAll(Project(title = "Trip")).single())
+        val tagId = TagId(tagDao.insertAll(Tag(title = "Trip")).single())
         val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Receipt")).single())
 
-        // 1. Regular foreign-currency expense with attributes and RECONCILED status
+        // 1. Regular foreign-currency expense with attributes, tags, and RECONCILED status
         val originalRegular = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = cash,
                 categoryId = categoryIds["A"],
                 payeeId = payeeId,
-                projectId = projectId,
                 note = "Groceries",
                 fromAmount = Amount(-920L),
                 originalCurrencyId = usdId,
@@ -237,6 +241,9 @@ class TransactionDaoTest {
         )
         transactionAttributeDao.insertAll(
             TransactionAttribute(transactionId = originalRegular.id, attributeId = attrId, value = "R-42"),
+        )
+        transactionTagDao.insertAll(
+            TransactionTag(transactionId = originalRegular.id, tagId = tagId),
         )
 
         val dupRegularNow = Instant.fromEpochMilliseconds(5_000L)
@@ -249,7 +256,7 @@ class TransactionDaoTest {
         assertNull(dupRegular.toAccountId)
         assertEquals(categoryIds["A"]!!.value, dupRegular.categoryId!!.value)
         assertEquals(payeeId.value, dupRegular.payeeId!!.value)
-        assertEquals(projectId.value, dupRegular.projectId!!.value)
+        assertEquals(listOf(tagId), transactionTagDao.getByTransactionId(dupRegularId).map { it.tagId })
         assertEquals("Groceries", dupRegular.note)
         assertEquals(Amount(-920L), dupRegular.fromAmount)
         assertEquals(usdId.value, dupRegular.originalCurrencyId!!.value)
@@ -308,7 +315,6 @@ class TransactionDaoTest {
                 Transaction(
                     fromAccountId = cash,
                     categoryId = categoryIds["A"],
-                    projectId = projectId,
                     note = "Food part",
                     fromAmount = Amount(-600L),
                     datetime = Instant.fromEpochMilliseconds(3_000L),
@@ -330,6 +336,9 @@ class TransactionDaoTest {
         val originalTransferSplit = originalSplits.first { it.toAccountId != null }
         transactionAttributeDao.insertAll(
             TransactionAttribute(transactionId = originalCategorySplit.id, attributeId = attrId, value = "Split-Attr"),
+        )
+        transactionTagDao.insertAll(
+            TransactionTag(transactionId = originalCategorySplit.id, tagId = tagId),
         )
 
         val dupSplitNow = Instant.fromEpochMilliseconds(7_000L)
@@ -354,7 +363,7 @@ class TransactionDaoTest {
 
         val dupCategorySplit = dupSplits.first { it.toAccountId == null }
         assertEquals(categoryIds["A"]!!.value, dupCategorySplit.categoryId!!.value)
-        assertEquals(projectId.value, dupCategorySplit.projectId!!.value)
+        assertEquals(listOf(tagId), transactionTagDao.getByTransactionId(dupCategorySplit.id).map { it.tagId })
         assertEquals("Food part", dupCategorySplit.note)
         assertEquals(Amount(-600L), dupCategorySplit.fromAmount)
         val dupSplitAttrs = transactionAttributeDao.getForTransactions(listOf(dupCategorySplit.id))
@@ -399,16 +408,15 @@ class TransactionDaoTest {
         val savings = accountIds["Savings"]!!
         val categoryIds = createDefaultCategories(categoryDao)
         val payeeId = PayeeId(payeeDao.insertAll(Payee(title = "Landlord")).single())
-        val projectId = ProjectId(projectDao.insertAll(Project(title = "Home")).single())
+        val tagId = TagId(tagDao.insertAll(Tag(title = "Home")).single())
         val attrId = AttributeId(attributeDao.insertAll(Attribute(title = "Ref")).single())
 
-        // 1. Regular foreign-currency transaction with attributes
+        // 1. Regular foreign-currency transaction with attributes and tags
         val regular = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = cash,
                 categoryId = categoryIds["A"],
                 payeeId = payeeId,
-                projectId = projectId,
                 note = "Monthly rent",
                 fromAmount = Amount(-100_00L),
                 originalCurrencyId = usdId,
@@ -419,6 +427,9 @@ class TransactionDaoTest {
         )
         transactionAttributeDao.insertAll(
             TransactionAttribute(transactionId = regular.id, attributeId = attrId, value = "INV-1"),
+        )
+        transactionTagDao.insertAll(
+            TransactionTag(transactionId = regular.id, tagId = tagId),
         )
 
         val cashBalanceBefore = accountDao.getTotalAmountForAccount(cash)
@@ -442,7 +453,7 @@ class TransactionDaoTest {
         assertEquals(usdId.value, regularTemplate.originalCurrencyId!!.value)
         assertEquals(Amount(-110_00L), regularTemplate.originalFromAmount)
         assertEquals(payeeId.value, regularTemplate.payeeId!!.value)
-        assertEquals(projectId.value, regularTemplate.projectId!!.value)
+        assertEquals(listOf(tagId), transactionTagDao.getByTransactionId(regularTemplateId).map { it.tagId })
         assertEquals("Monthly rent", regularTemplate.note)
 
         val regularTemplateAttrs = transactionAttributeDao.getForTransactions(listOf(regularTemplateId))

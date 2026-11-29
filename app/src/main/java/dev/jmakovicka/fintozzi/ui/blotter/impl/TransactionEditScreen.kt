@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Repeat
@@ -117,16 +117,19 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
+import dev.jmakovicka.fintozzi.ui.common.TagPill
+import dev.jmakovicka.fintozzi.ui.common.displayTitle
 import dev.jmakovicka.fintozzi.ui.common.formatScheduledRecurrenceFull
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.resolveTagBadges
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -308,7 +311,7 @@ internal fun TransactionEditScreen(
         onSecondaryAmountChanged = viewModel::onSecondaryAmountChanged,
         onRateChanged = viewModel::onRateChanged,
         onNoteChanged = viewModel::onNoteChanged,
-        onProjectSelected = viewModel::onProjectSelected,
+        onTagsSelected = viewModel::onTagsSelected,
         onAttributeValueChanged = viewModel::onAttributeValueChanged,
         onAddSplitClick = viewModel::onAddSplitClick,
         onEditSplitClick = viewModel::onEditSplitClick,
@@ -323,7 +326,7 @@ internal fun TransactionEditScreen(
         onSplitExpenseSignChanged = viewModel::onSplitExpenseSignChanged,
         onSplitToAmountChanged = viewModel::onSplitToAmountChanged,
         onSplitRateChanged = viewModel::onSplitRateChanged,
-        onSplitProjectSelected = viewModel::onSplitProjectSelected,
+        onSplitTagsSelected = viewModel::onSplitTagsSelected,
         onSplitNoteChanged = viewModel::onSplitNoteChanged,
         onSplitAttributeValueChanged = viewModel::onSplitAttributeValueChanged,
         onSaveSplit = viewModel::onSaveSplit,
@@ -366,7 +369,7 @@ internal fun TransactionEditScreenContent(
     onSecondaryAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
-    onProjectSelected: (ProjectId?) -> Unit,
+    onTagsSelected: (Set<TagId>) -> Unit,
     onAttributeValueChanged: (AttributeId, String?) -> Unit,
     onAddSplitClick: (Boolean) -> Unit,
     onEditSplitClick: (Long) -> Unit,
@@ -381,7 +384,7 @@ internal fun TransactionEditScreenContent(
     onSplitExpenseSignChanged: (Boolean) -> Unit,
     onSplitToAmountChanged: (String) -> Unit,
     onSplitRateChanged: (String) -> Unit,
-    onSplitProjectSelected: (ProjectId?) -> Unit,
+    onSplitTagsSelected: (Set<TagId>) -> Unit,
     onSplitNoteChanged: (String) -> Unit,
     onSplitAttributeValueChanged: (AttributeId, String?) -> Unit,
     onSaveSplit: () -> Unit,
@@ -397,7 +400,7 @@ internal fun TransactionEditScreenContent(
     var showPayeePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showOriginalCurrencyPicker by remember { mutableStateOf(false) }
-    var showProjectPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
@@ -724,7 +727,7 @@ internal fun TransactionEditScreenContent(
                             onValueChanged = onAttributeValueChanged,
                         )
 
-                        // Common nodes in Financisto default order: Note, Project
+                        // Common nodes: Note, Tags
                         OutlinedTextField(
                             value = uiState.note,
                             onValueChange = onNoteChanged,
@@ -738,20 +741,25 @@ internal fun TransactionEditScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
 
-                        if (uiState.showProjectField) {
-                            val selectedProject = uiState.projectId?.let { id ->
-                                uiState.projects.firstOrNull { it.id == id }
+                        if (uiState.showTagField) {
+                            val selectedTagNames = remember(uiState.tags, uiState.tagIds) {
+                                uiState.tags
+                                    .filter { it.id in uiState.tagIds }
+                                    .map { it.displayTitle() }
                             }
                             EntitySelectorField(
-                                label = stringResource(R.string.transaction_edit_project_label),
-                                value = selectedProject?.title.orEmpty().ifBlank {
-                                    stringResource(R.string.transaction_edit_no_project)
+                                label = stringResource(R.string.transaction_edit_tags_label),
+                                value = if (selectedTagNames.isEmpty()) {
+                                    stringResource(R.string.transaction_edit_no_tags)
+                                } else {
+                                    selectedTagNames.joinToString(", ")
                                 },
-                                leadingIcon = Icons.Default.Folder,
-                                isPlaceholder = selectedProject == null,
-                                onClick = { showProjectPicker = true },
-                                onClear = if (selectedProject != null) {
-                                    { onProjectSelected(null) }
+                                leadingIcon = Icons.AutoMirrored.Filled.Label,
+                                isPlaceholder = selectedTagNames.isEmpty(),
+                                valueMaxLines = 2,
+                                onClick = { showTagPicker = true },
+                                onClear = if (uiState.tagIds.isNotEmpty()) {
+                                    { onTagsSelected(emptySet()) }
                                 } else {
                                     null
                                 },
@@ -874,20 +882,12 @@ internal fun TransactionEditScreenContent(
         )
     }
 
-    if (showProjectPicker && uiState.showProjectField) {
-        val projectOptions = remember(uiState.projects) {
-            uiState.projects.map { SimplePickerOption(id = it.id, title = it.title.orEmpty()) }
-        }
-        SimpleEntityPickerSheet(
-            title = stringResource(R.string.transaction_edit_project_label),
-            noneLabel = stringResource(R.string.transaction_edit_no_project),
-            options = projectOptions,
-            selectedId = uiState.projectId,
-            onSelect = { id ->
-                onProjectSelected(id)
-                showProjectPicker = false
-            },
-            onDismiss = { showProjectPicker = false },
+    if (showTagPicker && uiState.showTagField) {
+        TransactionTagMultiPickerSheet(
+            tags = uiState.tags,
+            initialSelectedIds = uiState.tagIds,
+            onConfirm = onTagsSelected,
+            onDismiss = { showTagPicker = false },
         )
     }
 
@@ -902,7 +902,7 @@ internal fun TransactionEditScreenContent(
             onExpenseSignChanged = onSplitExpenseSignChanged,
             onToAmountChanged = onSplitToAmountChanged,
             onRateChanged = onSplitRateChanged,
-            onProjectSelected = onSplitProjectSelected,
+            onTagsSelected = onSplitTagsSelected,
             onNoteChanged = onSplitNoteChanged,
             onAttributeValueChanged = onSplitAttributeValueChanged,
             onSave = onSaveSplit,
@@ -1661,6 +1661,23 @@ private fun SplitsSection(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (split.tagIds.isNotEmpty()) {
+                                val tagsById = remember(uiState.tags) { uiState.tags.associateBy { it.id } }
+                                val splitTags = remember(split.tagIds, tagsById) {
+                                    resolveTagBadges(split.tagIds.toList(), tagsById)
+                                }
+                                if (splitTags.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    ) {
+                                        splitTags.forEach { tag ->
+                                            TagPill(title = tag.title, colorArgb = tag.color)
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         Text(
@@ -1823,14 +1840,17 @@ internal fun TransactionEditRegularPreviewBody(modifier: Modifier = Modifier) {
             primaryAmountText = "42.50",
             isExpense = true,
             note = "Weekly groceries",
-            projectId = ProjectId(1),
+            tagIds = setOf(TagId(1), TagId(2)),
             attributeValues = mapOf(previewReceiptAttr.id to "true"),
             accounts = listOf(previewChecking, previewEuroCard),
             currencies = listOf(previewUsd, previewEur),
             categories = categories,
             categoryTree = BlotterFilterUtils.flattenCategoryTree(categories),
             payees = listOf(Payee(id = PayeeId(1), title = "Trader Joe's")),
-            projects = listOf(Project(id = ProjectId(1), title = "Household")),
+            tags = listOf(
+                Tag(id = TagId(1), title = "Household", color = 0xFF43A047.toInt()),
+                Tag(id = TagId(2), title = "Essentials", color = 0xFF039BE5.toInt()),
+            ),
             attributes = listOf(previewReceiptAttr),
             categoryAttributes = listOf(
                 CategoryAttribute(previewGroceries.id, previewReceiptAttr.id),
@@ -1855,7 +1875,7 @@ internal fun TransactionEditRegularPreviewBody(modifier: Modifier = Modifier) {
         onSecondaryAmountChanged = {},
         onRateChanged = {},
         onNoteChanged = {},
-        onProjectSelected = {},
+        onTagsSelected = {},
         onAttributeValueChanged = { _, _ -> },
         onAddSplitClick = {},
         onEditSplitClick = {},
@@ -1869,7 +1889,7 @@ internal fun TransactionEditRegularPreviewBody(modifier: Modifier = Modifier) {
         onSplitExpenseSignChanged = {},
         onSplitToAmountChanged = {},
         onSplitRateChanged = {},
-        onSplitProjectSelected = {},
+        onSplitTagsSelected = {},
         onSplitNoteChanged = {},
         onSplitAttributeValueChanged = { _, _ -> },
         onSaveSplit = {},
@@ -1930,7 +1950,7 @@ private fun TransactionEditMultiCurrencyTransferPreview() {
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
                 onNoteChanged = {},
-                onProjectSelected = {},
+                onTagsSelected = {},
                 onAttributeValueChanged = { _, _ -> },
                 onAddSplitClick = {},
                 onEditSplitClick = {},
@@ -1944,7 +1964,7 @@ private fun TransactionEditMultiCurrencyTransferPreview() {
                 onSplitExpenseSignChanged = {},
                 onSplitToAmountChanged = {},
                 onSplitRateChanged = {},
-                onSplitProjectSelected = {},
+                onSplitTagsSelected = {},
                 onSplitNoteChanged = {},
                 onSplitAttributeValueChanged = { _, _ -> },
                 onSaveSplit = {},
@@ -2008,7 +2028,7 @@ private fun TransactionEditSplitPreview() {
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
                 onNoteChanged = {},
-                onProjectSelected = {},
+                onTagsSelected = {},
                 onAttributeValueChanged = { _, _ -> },
                 onAddSplitClick = {},
                 onEditSplitClick = {},
@@ -2022,7 +2042,7 @@ private fun TransactionEditSplitPreview() {
                 onSplitExpenseSignChanged = {},
                 onSplitToAmountChanged = {},
                 onSplitRateChanged = {},
-                onSplitProjectSelected = {},
+                onSplitTagsSelected = {},
                 onSplitNoteChanged = {},
                 onSplitAttributeValueChanged = { _, _ -> },
                 onSaveSplit = {},
@@ -2075,7 +2095,7 @@ private fun TransactionEditTemplatePreview() {
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
                 onNoteChanged = {},
-                onProjectSelected = {},
+                onTagsSelected = {},
                 onAttributeValueChanged = { _, _ -> },
                 onAddSplitClick = {},
                 onEditSplitClick = {},
@@ -2089,7 +2109,7 @@ private fun TransactionEditTemplatePreview() {
                 onSplitExpenseSignChanged = {},
                 onSplitToAmountChanged = {},
                 onSplitRateChanged = {},
-                onSplitProjectSelected = {},
+                onSplitTagsSelected = {},
                 onSplitNoteChanged = {},
                 onSplitAttributeValueChanged = { _, _ -> },
                 onSaveSplit = {},
@@ -2142,7 +2162,7 @@ private fun TransactionEditUpdateBalancePreview() {
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
                 onNoteChanged = {},
-                onProjectSelected = {},
+                onTagsSelected = {},
                 onAttributeValueChanged = { _, _ -> },
                 onAddSplitClick = {},
                 onEditSplitClick = {},
@@ -2156,7 +2176,7 @@ private fun TransactionEditUpdateBalancePreview() {
                 onSplitExpenseSignChanged = {},
                 onSplitToAmountChanged = {},
                 onSplitRateChanged = {},
-                onSplitProjectSelected = {},
+                onSplitTagsSelected = {},
                 onSplitNoteChanged = {},
                 onSplitAttributeValueChanged = { _, _ -> },
                 onSaveSplit = {},
@@ -2217,7 +2237,7 @@ private fun TransactionEditScheduledPreview() {
                 onSecondaryAmountChanged = {},
                 onRateChanged = {},
                 onNoteChanged = {},
-                onProjectSelected = {},
+                onTagsSelected = {},
                 onAttributeValueChanged = { _, _ -> },
                 onAddSplitClick = {},
                 onEditSplitClick = {},
@@ -2231,7 +2251,7 @@ private fun TransactionEditScheduledPreview() {
                 onSplitExpenseSignChanged = {},
                 onSplitToAmountChanged = {},
                 onSplitRateChanged = {},
-                onSplitProjectSelected = {},
+                onSplitTagsSelected = {},
                 onSplitNoteChanged = {},
                 onSplitAttributeValueChanged = { _, _ -> },
                 onSaveSplit = {},

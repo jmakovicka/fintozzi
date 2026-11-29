@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
@@ -90,6 +91,7 @@ internal data class SimpleEntityListItem(
     val isActive: Boolean,
     val transactionCount: Int,
     val budgetCount: Int = 0,
+    val colorArgb: Int? = null,
 )
 
 @Immutable
@@ -572,17 +574,19 @@ private fun formatSimpleEntityUsageSummary(
 private fun SimpleEntityIconBadge(
     icon: ImageVector,
     isActive: Boolean,
+    colorArgb: Int? = null,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = if (isActive) {
-        MaterialTheme.colorScheme.surfaceVariant
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val accent = colorArgb?.let { Color(it) }
+    val containerColor = when {
+        accent != null -> accent.copy(alpha = if (isActive) 0.16f else 0.10f)
+        isActive -> MaterialTheme.colorScheme.surfaceVariant
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val iconTint = if (isActive) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val iconTint = when {
+        accent != null -> accent.copy(alpha = if (isActive) 1f else 0.6f)
+        isActive -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     }
     Box(
         modifier = modifier
@@ -614,7 +618,11 @@ private fun SimpleEntityListRow(
     ListItem(
         onClick = onClick,
         leadingContent = {
-            SimpleEntityIconBadge(icon = config.icon, isActive = isActive)
+            SimpleEntityIconBadge(
+                icon = config.icon,
+                isActive = isActive,
+                colorArgb = item.colorArgb,
+            )
         },
         supportingContent = {
             Text(

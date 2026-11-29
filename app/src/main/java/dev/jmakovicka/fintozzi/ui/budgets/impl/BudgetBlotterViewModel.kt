@@ -15,6 +15,8 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
@@ -77,7 +79,7 @@ internal class BudgetBlotterViewModel @AssistedInject constructor(
                     budget = data.computed.toUiModel(),
                     preselectedAccountId = data.computed.targetAccount?.id,
                     transactions = data.transactions.map {
-                        it.toRowUiModel(currency, data.categoryDisplayNames)
+                        it.toRowUiModel(currency, data.categoryDisplayNames, data.tagsById)
                     },
                 )
             }
@@ -93,6 +95,7 @@ internal class BudgetBlotterViewModel @AssistedInject constructor(
 private fun BudgetBlotterTransactionItem.toRowUiModel(
     currency: Currency?,
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
 ): BudgetBlotterRowUiModel {
     val tx = entry.transaction
     val isTransfer = tx.toAccountId != null
@@ -105,7 +108,12 @@ private fun BudgetBlotterTransactionItem.toRowUiModel(
     val categoryTitle = resolvedCategory?.trim()?.takeIf(String::isNotEmpty)
     val payeeTitle = entry.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
     val note = tx.note?.trim()?.takeIf(String::isNotEmpty)
-    val projectTitle = entry.projectTitle?.trim()?.takeIf(String::isNotEmpty)
+    val tagTitles = entry.tagIds
+        .mapNotNull { tagsById[it]?.title?.trim()?.takeIf(String::isNotEmpty) }
+        .distinct()
+        .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        .joinToString(", ")
+        .takeIf(String::isNotEmpty)
 
     val title = when {
         payeeTitle != null -> payeeTitle
@@ -116,7 +124,7 @@ private fun BudgetBlotterTransactionItem.toRowUiModel(
 
     val subtitleParts = buildList {
         if (categoryTitle != null && categoryTitle != title) add(categoryTitle)
-        if (projectTitle != null) add(projectTitle)
+        if (tagTitles != null) add(tagTitles)
         if (note != null && note != title) add(note)
     }
 

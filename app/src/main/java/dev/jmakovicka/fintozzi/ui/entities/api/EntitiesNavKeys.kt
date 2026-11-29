@@ -50,9 +50,9 @@ data class PayeeEditNavKey(
 ) : NavKey
 
 @Serializable
-data object ProjectListNavKey : NavKey
+data object TagListNavKey : NavKey
 
 @Serializable
-data class ProjectEditNavKey(
-    val projectId: Long? = null,
+data class TagEditNavKey(
+    val tagId: Long? = null,
 ) : NavKey

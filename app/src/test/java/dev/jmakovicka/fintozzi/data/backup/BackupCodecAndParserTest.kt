@@ -10,7 +10,7 @@ import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -20,13 +20,14 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -236,6 +237,7 @@ class BackupCodecAndParserTest {
             _id:1002
             from_account_id:100
             category_id:2
+            project_id:20
             from_amount:-3000
             datetime:1704067200000
             is_template:0
@@ -311,8 +313,12 @@ class BackupCodecAndParserTest {
         assertEquals("'.'", snapshot.currencies[0].decimalSeparator)
         assertNull(snapshot.currencies[0].updateDatetime)
 
-        // Legacy locations are discarded; system id=0 project excluded
-        assertEquals(2, snapshot.projects.size)
+        // Legacy locations are discarded; system id=0 project excluded; remaining projects converted to Tags
+        assertEquals(2, snapshot.tags.size)
+        assertEquals(
+            mapOf(TagId(20) to "Home Renovation", TagId(21) to "Trip"),
+            snapshot.tags.associate { it.id to it.title },
+        )
 
         // Nested-set categories converted to adjacency list with sibling sortOrder
         val categoriesById = snapshot.categories.associateBy { it.id }
@@ -321,7 +327,6 @@ class BackupCodecAndParserTest {
         assertEquals(0, categoriesById[CategoryId(1)]?.sortOrder)
         assertEquals(1L, categoriesById[CategoryId(2)]?.parentId?.value)
         assertEquals(0, categoriesById[CategoryId(2)]?.sortOrder)
-        assertEquals(20L, categoriesById[CategoryId(2)]?.lastProjectId?.value)
         assertEquals(1L, categoriesById[CategoryId(3)]?.parentId?.value)
         assertEquals(1, categoriesById[CategoryId(3)]?.sortOrder)
         assertNull(categoriesById[CategoryId(4)]?.parentId)
@@ -356,7 +361,6 @@ class BackupCodecAndParserTest {
         assertTrue(parentTx.isSplitParent)
         assertNull(parentTx.categoryId)
         assertNull(parentTx.toAccountId)
-        assertNull(parentTx.projectId)
         assertNull(parentTx.originalCurrencyId)
         assertEquals(TransactionType.TEMPLATE, parentTx.type)
         assertEquals(TransactionStatus.CLEARED, parentTx.status)
@@ -366,6 +370,12 @@ class BackupCodecAndParserTest {
         assertEquals(1001L, child1.parentId?.value)
         assertEquals(TransactionType.TEMPLATE, child1.type)
         assertEquals(TransactionType.TEMPLATE, child2.type)
+
+        // Legacy transaction project_id=20 converted to TransactionTag; project_id=0 skipped
+        assertEquals(
+            listOf(TransactionTag(TransactionId(1002), TagId(20))),
+            snapshot.transactionTags,
+        )
 
         // TransactionAttribute skipped system attribute -1
         assertEquals(
@@ -391,10 +401,10 @@ class BackupCodecAndParserTest {
         )
         assertEquals(
             listOf(
-                BudgetProject(BudgetId(500), ProjectId(20)),
-                BudgetProject(BudgetId(500), ProjectId(21)),
+                BudgetTag(BudgetId(500), TagId(20)),
+                BudgetTag(BudgetId(500), TagId(21)),
             ),
-            snapshot.budgetProjects,
+            snapshot.budgetTags,
         )
     }
 
@@ -417,8 +427,9 @@ class BackupCodecAndParserTest {
                     isActive = true,
                 ),
             ),
-            projects = listOf(
-                Project(id = ProjectId(1), title = "Everyday"),
+            tags = listOf(
+                Tag(id = TagId(1), title = "Everyday", color = 0xFF43A047.toInt()),
+                Tag(id = TagId(2), title = "Work"),
             ),
             categories = listOf(
                 Category(id = CategoryId(1), title = "Food", parentId = null, sortOrder = 0),
@@ -426,7 +437,6 @@ class BackupCodecAndParserTest {
                     id = CategoryId(2),
                     title = "Coffee",
                     parentId = CategoryId(1),
-                    lastProjectId = ProjectId(1),
                     sortOrder = 0,
                     type = CategoryType.EXPENSE,
                 ),
@@ -462,7 +472,6 @@ class BackupCodecAndParserTest {
                     id = TransactionId(1),
                     fromAccountId = AccountId(1),
                     categoryId = CategoryId(2),
-                    projectId = ProjectId(1),
                     payeeId = PayeeId(1),
                     note = "Line one\nLine two",
                     fromAmount = Amount(-450),
@@ -474,6 +483,10 @@ class BackupCodecAndParserTest {
             ),
             transactionAttributes = listOf(
                 TransactionAttribute(TransactionId(1), AttributeId(1), "1"),
+            ),
+            transactionTags = listOf(
+                TransactionTag(TransactionId(1), TagId(1)),
+                TransactionTag(TransactionId(1), TagId(2)),
             ),
             exchangeRates = listOf(
                 CurrencyExchangeRate(
@@ -497,8 +510,9 @@ class BackupCodecAndParserTest {
             budgetCategories = listOf(
                 BudgetCategory(BudgetId(1), CategoryId(2)),
             ),
-            budgetProjects = listOf(
-                BudgetProject(BudgetId(1), ProjectId(1)),
+            budgetTags = listOf(
+                BudgetTag(BudgetId(1), TagId(1)),
+                BudgetTag(BudgetId(1), TagId(2)),
             ),
         )
 
@@ -515,17 +529,19 @@ class BackupCodecAndParserTest {
         val plainText = plainBytes.toString(StandardCharsets.UTF_8.name())
         assertTrue(plainText.contains("PACKAGE:dev.jmakovicka.fintozzi"))
         assertTrue(plainText.contains("ESCAPED_NEWLINES:1"))
+        assertTrue(plainText.contains("\$ENTITY:tag"))
         assertTrue(plainText.contains("\$ENTITY:transaction"))
+        assertTrue(plainText.contains("\$ENTITY:transaction_tag"))
         assertTrue(plainText.contains("creation_datetime:"))
         assertTrue(plainText.contains("is_split_parent:0"))
         assertTrue(plainText.contains("note:Line one\\nLine two"))
         assertTrue(plainText.contains("rate_date:2025-03-15"))
         assertTrue(plainText.contains("\$ENTITY:budget_category"))
-        assertTrue(plainText.contains("\$ENTITY:budget_project"))
+        assertTrue(plainText.contains("\$ENTITY:budget_tag"))
         assertFalse(plainText.contains("\$ENTITY:location"))
         assertFalse(plainText.contains("location_id:"))
 
-        // GZIP round-trip preserves multiline note losslessly
+        // GZIP round-trip preserves multiline note and tags losslessly
         val gzipBytes = ByteArrayOutputStream()
         serializer.write(gzipBytes, original, header, useGzip = true)
         val parsed = parser.parse(ByteArrayInputStream(gzipBytes.toByteArray()))
@@ -534,6 +550,98 @@ class BackupCodecAndParserTest {
         assertEquals(header, parsed.header)
         assertEquals(original, parsed.snapshot)
         assertFalse(parsed.snapshot.transactions.single().isSplitParent)
+    }
+
+    @Test
+    fun `merges hybrid backup with both tags and legacy projects without ID collisions or duplicates`() {
+        val hybridBackup = """
+            PACKAGE:ru.orangesoftware.financisto
+            VERSION_CODE:100
+            VERSION_NAME:1.0
+            DATABASE_VERSION:220
+            #START
+            ${"$"}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${"$$"}
+            ${"$"}ENTITY:account
+            _id:1
+            title:Wallet
+            creation_date:1700000000000
+            currency_id:1
+            ${"$$"}
+            ${"$"}ENTITY:tag
+            _id:1
+            title:Vacation
+            color:-16540699
+            ${"$$"}
+            ${"$"}ENTITY:project
+            _id:1
+            title:Renovation
+            ${"$$"}
+            ${"$"}ENTITY:project
+            _id:2
+            title:vacation
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:10
+            from_account_id:1
+            from_amount:-5000
+            datetime:1704067200000
+            project_id:1
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:11
+            from_account_id:1
+            from_amount:-2500
+            datetime:1704067200000
+            project_id:2
+            ${"$$"}
+            ${"$"}ENTITY:transaction_tag
+            transaction_id:10
+            tag_id:1
+            ${"$$"}
+            ${"$"}ENTITY:budget
+            _id:50
+            title:Combined
+            budget_currency_id:1
+            amount:10000
+            project_id:1,2
+            ${"$$"}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(hybridBackup.toByteArray(StandardCharsets.UTF_8)))
+        val snapshot = parsed.snapshot
+
+        // Project 2 ("vacation") merged into existing Tag 1 ("Vacation"); Project 1 ("Renovation") remapped to Tag 2
+        assertEquals(2, snapshot.tags.size)
+        val vacation = snapshot.tags.single { it.title == "Vacation" }
+        val renovation = snapshot.tags.single { it.title == "Renovation" }
+        assertEquals(TagId(1), vacation.id)
+        assertEquals(-16540699, vacation.color)
+        assertEquals(TagId(2), renovation.id)
+
+        // Transaction 10 has both native tag 1 (Vacation) and converted project 1 -> tag 2 (Renovation)
+        // Transaction 11's project 2 ("vacation") deduplicated onto tag 1 (Vacation)
+        assertEquals(
+            setOf(
+                TransactionTag(TransactionId(10), TagId(1)),
+                TransactionTag(TransactionId(10), TagId(2)),
+                TransactionTag(TransactionId(11), TagId(1)),
+            ),
+            snapshot.transactionTags.toSet(),
+        )
+        assertEquals(
+            setOf(
+                BudgetTag(BudgetId(50), TagId(1)),
+                BudgetTag(BudgetId(50), TagId(2)),
+            ),
+            snapshot.budgetTags.toSet(),
+        )
     }
 
     @Test

@@ -473,7 +473,7 @@ private fun BudgetBlotterScreenPreview() {
         scopeCurrencyCode = "USD",
         isCurrencyScope = true,
         categoryTitles = listOf("Groceries"),
-        projectTitles = emptyList(),
+        tagTitles = emptyList(),
         includeSubcategories = true,
         includeCredit = true,
         easeConditions = false,

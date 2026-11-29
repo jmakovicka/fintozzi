@@ -11,9 +11,10 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -23,7 +24,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.di.AppModule
@@ -75,7 +77,10 @@ class CsvImportRepositoryTest {
     lateinit var payeeDao: PayeeDao
 
     @Inject
-    lateinit var projectDao: ProjectDao
+    lateinit var tagDao: TagDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
@@ -122,17 +127,17 @@ class CsvImportRepositoryTest {
                 note = "Initial deposit",
             ),
         )
-        // Seed existing root category, payee, and project to verify reuse without duplication.
+        // Seed existing root category, payee, and tag to verify reuse without duplication.
         val existingFoodId = CategoryId(
             categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
         )
         payeeDao.insert(Payee(title = "Bakery"))
-        projectDao.insert(Project(title = "Vacation"))
+        val existingVacationTagId = TagId(tagDao.insert(Tag(title = "Vacation")))
 
         val csv = """
             date,time,amount,currency,original amount,original currency,category,parent,payee,project,note,status
             2026-03-05,09:00:00,-25.00,EUR,,,Groceries,Food,Bakery,No project,Morning bread,CL
-            03/15/2026,14:30,-40.00,EUR,-45.00,USD,Hotels:City,,Booking,Vacation,Hotel stay,4
+            03/15/2026,14:30,-40.00,EUR,-45.00,USD,Hotels:City,,Booking,Vacation;Business,Hotel stay,4
             20.03.2026,,200.00,EUR,,,Salary,,Employer,,Bonus,PN
         """.trimIndent()
 
@@ -149,8 +154,8 @@ class CsvImportRepositoryTest {
         assertEquals(4, summary.createdCategoriesCount)
         // Created payees: Booking, Employer (Bakery reused)
         assertEquals(2, summary.createdPayeesCount)
-        // Created projects: 0 (Vacation reused, "No project" ignored)
-        assertEquals(0, summary.createdProjectsCount)
+        // Created tags: 1 ("Business" created; "Vacation" reused, "No project" ignored)
+        assertEquals(1, summary.createdTagsCount)
         // Created currencies: USD (EUR already exists)
         assertEquals(1, summary.createdCurrenciesCount)
 
@@ -174,22 +179,28 @@ class CsvImportRepositoryTest {
         assertNull(salary!!.parentId)
         assertEquals(CategoryType.INCOME, salary.type)
 
-        // Verify foreign currency transaction details
+        // Verify foreign currency transaction details & tags
         val usd = currencyDao.getAll().firstOrNull { it.name == "USD" }
         assertNotNull(usd)
+        val businessTag = tagDao.getAll().firstOrNull { it.title == "Business" }
+        assertNotNull(businessTag)
         val transactions = transactionDao.getAll().sortedBy { it.datetime }
         assertEquals(4, transactions.size)
 
         val breadTx = transactions[0]
         assertEquals(Amount(-25_00L), breadTx.fromAmount)
         assertEquals(groceries.id, breadTx.categoryId)
-        assertNull(breadTx.projectId)
+        assertTrue(transactionTagDao.getByTransactionId(breadTx.id).isEmpty())
         assertEquals(TransactionStatus.CLEARED, breadTx.status)
 
         val hotelTx = transactions[2]
         assertEquals(Amount(-40_00L), hotelTx.fromAmount)
         assertEquals(Amount(-45_00L), hotelTx.originalFromAmount)
         assertEquals(usd!!.id.value, hotelTx.originalCurrencyId?.value)
+        assertEquals(
+            setOf(existingVacationTagId, businessTag!!.id),
+            transactionTagDao.getByTransactionId(hotelTx.id).map { it.tagId }.toSet(),
+        )
         assertEquals(TransactionStatus.RECONCILED, hotelTx.status)
 
         // Verify account total and chronological running balances:
@@ -243,7 +254,7 @@ class CsvImportRepositoryTest {
         assertTrue(transactionDao.getAll().isEmpty())
         assertTrue(categoryDao.getAll().isEmpty())
         assertTrue(payeeDao.getAll().isEmpty())
-        assertTrue(projectDao.getAll().isEmpty())
+        assertTrue(tagDao.getAll().isEmpty())
         assertEquals(Amount.ZERO, accountDao.getById(accountId)!!.totalAmount)
     }
 

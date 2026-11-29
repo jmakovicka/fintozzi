@@ -14,8 +14,8 @@ import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -46,11 +46,11 @@ class BudgetDaoTest {
             database = db,
             budgetDao = db.budgetDao(),
             budgetCategoryDao = db.budgetCategoryDao(),
-            budgetProjectDao = db.budgetProjectDao(),
+            budgetTagDao = db.budgetTagDao(),
             accountDao = db.accountDao(),
             currencyDao = db.currencyDao(),
             categoryDao = db.categoryDao(),
-            projectDao = db.projectDao(),
+            tagDao = db.tagDao(),
             exchangeRateDao = db.currencyExchangeRateDao(),
             blotterDao = db.blotterDao(),
         )
@@ -189,7 +189,7 @@ class BudgetDaoTest {
         val usdId = currencyIds.getValue("USD")
         val categoryIds = createDefaultCategories(db.categoryDao())
         val catA = categoryIds.getValue("A")
-        val projectId = ProjectId(db.projectDao().insertAll(Project(title = "Home")).single())
+        val tagId = TagId(db.tagDao().insertAll(Tag(title = "Home")).single())
 
         val recurrence = BudgetRecurrence(
             interval = BudgetRecurInterval.NO_RECUR,
@@ -208,7 +208,7 @@ class BudgetDaoTest {
                 includeCredit = false,
                 expanded = true,
                 categoryIds = setOf(catA),
-                projectIds = setOf(projectId),
+                tagIds = setOf(tagId),
                 recurrence = recurrence,
             ),
             now = Instant.parse("2026-11-01T12:00:00Z"),
@@ -231,7 +231,7 @@ class BudgetDaoTest {
         assertNotNull(loaded)
         assertFalse(loaded!!.isRecurringSeries)
         assertEquals(setOf(catA), loaded.categoryIds)
-        assertEquals(setOf(projectId), loaded.projectIds)
+        assertEquals(setOf(tagId), loaded.tagIds)
     }
 
     @Test
@@ -246,7 +246,7 @@ class BudgetDaoTest {
         val categoryIds = createDefaultCategories(db.categoryDao())
         val catA = categoryIds.getValue("A")
         val catB = categoryIds.getValue("B")
-        val projectId = ProjectId(db.projectDao().insertAll(Project(title = "Trip")).single())
+        val tagId = TagId(db.tagDao().insertAll(Tag(title = "Trip")).single())
 
         val initialRootId = budgetRepository.saveBudget(
             draft = BudgetDraftForSave(
@@ -259,7 +259,7 @@ class BudgetDaoTest {
                 includeCredit = true,
                 expanded = false,
                 categoryIds = setOf(catA),
-                projectIds = setOf(projectId),
+                tagIds = setOf(tagId),
                 recurrence = BudgetRecurrence(
                     interval = BudgetRecurInterval.MONTHLY,
                     startDate = LocalDate(2026, 1, 1),
@@ -278,7 +278,7 @@ class BudgetDaoTest {
         assertEquals(initialRootId.value, initialRows[2].parentBudgetId?.value)
         initialRows.forEach { row ->
             assertEquals(listOf(catA), db.budgetCategoryDao().getByBudgetId(row.id).map { it.categoryId })
-            assertEquals(listOf(projectId), db.budgetProjectDao().getByBudgetId(row.id).map { it.projectId })
+            assertEquals(listOf(tagId), db.budgetTagDao().getByBudgetId(row.id).map { it.tagId })
         }
 
         // Loading from a child entry redirects to root and flags recurring series
@@ -301,7 +301,7 @@ class BudgetDaoTest {
                 includeCredit = true,
                 expanded = false,
                 categoryIds = setOf(catB),
-                projectIds = emptySet(),
+                tagIds = emptySet(),
                 recurrence = BudgetRecurrence(
                     interval = BudgetRecurInterval.MONTHLY,
                     startDate = LocalDate(2026, 4, 1),
@@ -321,7 +321,7 @@ class BudgetDaoTest {
             assertEquals("Updated Savings", row.title)
             assertEquals(Amount(-500_00L), row.amount)
             assertEquals(listOf(catB), db.budgetCategoryDao().getByBudgetId(row.id).map { it.categoryId })
-            assertTrue(db.budgetProjectDao().getByBudgetId(row.id).isEmpty())
+            assertTrue(db.budgetTagDao().getByBudgetId(row.id).isEmpty())
         }
     }
 }

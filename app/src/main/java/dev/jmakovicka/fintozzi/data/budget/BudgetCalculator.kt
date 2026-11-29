@@ -16,8 +16,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import kotlinx.datetime.LocalDate
@@ -34,7 +34,7 @@ enum class BudgetSortOrder {
 data class BudgetWithRelations(
     val budget: Budget,
     val categoryIds: Set<CategoryId>,
-    val projectIds: Set<ProjectId>,
+    val tagIds: Set<TagId>,
 )
 
 data class BudgetTransactionMatch(
@@ -47,7 +47,7 @@ data class BudgetTransactionMatch(
 data class BudgetComputedItem(
     val budget: Budget,
     val categoryIds: Set<CategoryId>,
-    val projectIds: Set<ProjectId>,
+    val tagIds: Set<TagId>,
     val effectiveCurrency: Currency?,
     val targetAccount: Account?,
     val isCurrencyScope: Boolean,
@@ -59,7 +59,7 @@ data class BudgetComputedItem(
     val isOverBudget: Boolean,
     val isGoalReached: Boolean,
     val categoryTitles: List<String>,
-    val projectTitles: List<String>,
+    val tagTitles: List<String>,
 )
 
 object BudgetCalculator {
@@ -123,7 +123,7 @@ object BudgetCalculator {
             item.categoryIds
         }
         val hasCategories = item.categoryIds.isNotEmpty()
-        val hasProjects = item.projectIds.isNotEmpty()
+        val hasTags = item.tagIds.isNotEmpty()
         val targetCurrencyId = budget.budgetCurrencyId
             ?: if (budget.budgetAccountId == null) budget.currencyId else null
         val targetAccountId = if (budget.budgetCurrencyId == null) budget.budgetAccountId else null
@@ -133,12 +133,12 @@ object BudgetCalculator {
             if (budget.startDate != null && tx.datetime < budget.startDate) continue
             if (budget.endDate != null && tx.datetime > budget.endDate) continue
 
-            if (!matchesCategoryAndProject(
+            if (!matchesCategoryAndTag(
                     tx = tx,
                     hasCategories = hasCategories,
                     effectiveCategoryIds = effectiveCategoryIds,
-                    hasProjects = hasProjects,
-                    projectIds = item.projectIds,
+                    hasTags = hasTags,
+                    tagIds = item.tagIds,
                     easeConditions = budget.expanded,
                 )
             ) {
@@ -194,7 +194,7 @@ object BudgetCalculator {
         currenciesById: Map<CurrencyId, Currency>,
         allCategories: List<Category>,
         categoriesById: Map<CategoryId, Category>,
-        projectsById: Map<ProjectId, Project>,
+        tagsById: Map<TagId, Tag>,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         categoryDisplayNames: Map<CategoryId, String> = CategoryTreeHelper.buildDisambiguatedNames(allCategories),
     ): BudgetComputedItem {
@@ -245,14 +245,14 @@ object BudgetCalculator {
                     ?.takeIf(String::isNotEmpty)
             }
             .sortedBy { it.lowercase() }
-        val projectTitles = item.projectIds
-            .mapNotNull { projectsById[it]?.title?.trim()?.takeIf(String::isNotEmpty) }
+        val tagTitles = item.tagIds
+            .mapNotNull { tagsById[it]?.title?.trim()?.takeIf(String::isNotEmpty) }
             .sortedBy { it.lowercase() }
 
         return BudgetComputedItem(
             budget = budget,
             categoryIds = item.categoryIds,
-            projectIds = item.projectIds,
+            tagIds = item.tagIds,
             effectiveCurrency = effectiveCurrency,
             targetAccount = targetAccount,
             isCurrencyScope = isCurrencyScope,
@@ -264,7 +264,7 @@ object BudgetCalculator {
             isOverBudget = isOverBudget,
             isGoalReached = isGoalReached,
             categoryTitles = categoryTitles,
-            projectTitles = projectTitles,
+            tagTitles = tagTitles,
         )
     }
 
@@ -274,7 +274,7 @@ object BudgetCalculator {
         accounts: List<Account>,
         currencies: List<Currency>,
         categories: List<Category>,
-        projects: List<Project>,
+        tags: List<Tag>,
         period: BlotterPeriod?,
         sortOrder: BudgetSortOrder,
         today: LocalDate,
@@ -287,7 +287,7 @@ object BudgetCalculator {
         val currenciesById = currencies.associateBy { it.id }
         val categoriesById = categories.associateBy { it.id }
         val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
-        val projectsById = projects.associateBy { it.id }
+        val tagsById = tags.associateBy { it.id }
 
         val computed = filtered.map { item ->
             computeBudget(
@@ -297,7 +297,7 @@ object BudgetCalculator {
                 currenciesById = currenciesById,
                 allCategories = categories,
                 categoriesById = categoriesById,
-                projectsById = projectsById,
+                tagsById = tagsById,
                 timeZone = timeZone,
                 categoryDisplayNames = categoryDisplayNames,
             )
@@ -395,22 +395,22 @@ object BudgetCalculator {
         )
     }
 
-    private fun matchesCategoryAndProject(
+    private fun matchesCategoryAndTag(
         tx: BudgetTransactionSlice,
         hasCategories: Boolean,
         effectiveCategoryIds: Set<CategoryId>,
-        hasProjects: Boolean,
-        projectIds: Set<ProjectId>,
+        hasTags: Boolean,
+        tagIds: Set<TagId>,
         easeConditions: Boolean,
     ): Boolean {
         val matchesCategory = tx.categoryId != null && tx.categoryId in effectiveCategoryIds
-        val matchesProject = tx.projectId != null && tx.projectId in projectIds
+        val matchesTag = tx.tagIds.any { it in tagIds }
         return when {
-            hasCategories && hasProjects -> {
-                if (easeConditions) matchesCategory || matchesProject else matchesCategory && matchesProject
+            hasCategories && hasTags -> {
+                if (easeConditions) matchesCategory || matchesTag else matchesCategory && matchesTag
             }
             hasCategories -> matchesCategory
-            hasProjects -> matchesProject
+            hasTags -> matchesTag
             else -> true
         }
     }

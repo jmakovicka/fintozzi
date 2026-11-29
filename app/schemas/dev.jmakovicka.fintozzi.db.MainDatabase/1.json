@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "6b4c9a30858a906a40638bddaf4c8eb5",
+    "identityHash": "7d81299ba90b81ec0f6e70c620f893a7",
     "entities": [
       {
         "tableName": "Account",
@@ -482,8 +482,8 @@
         ]
       },
       {
-        "tableName": "BudgetProject",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`budgetId` INTEGER NOT NULL, `projectId` INTEGER NOT NULL, PRIMARY KEY(`budgetId`, `projectId`), FOREIGN KEY(`budgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "BudgetTag",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`budgetId` INTEGER NOT NULL, `tagId` INTEGER NOT NULL, PRIMARY KEY(`budgetId`, `tagId`), FOREIGN KEY(`budgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`tagId`) REFERENCES `Tag`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "budgetId",
@@ -492,8 +492,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "projectId",
-            "columnName": "projectId",
+            "fieldPath": "tagId",
+            "columnName": "tagId",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -502,27 +502,27 @@
           "autoGenerate": false,
           "columnNames": [
             "budgetId",
-            "projectId"
+            "tagId"
           ]
         },
         "indices": [
           {
-            "name": "index_BudgetProject_budgetId",
+            "name": "index_BudgetTag_budgetId",
             "unique": false,
             "columnNames": [
               "budgetId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_BudgetProject_budgetId` ON `${TABLE_NAME}` (`budgetId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_BudgetTag_budgetId` ON `${TABLE_NAME}` (`budgetId`)"
           },
           {
-            "name": "index_BudgetProject_projectId",
+            "name": "index_BudgetTag_tagId",
             "unique": false,
             "columnNames": [
-              "projectId"
+              "tagId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_BudgetProject_projectId` ON `${TABLE_NAME}` (`projectId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_BudgetTag_tagId` ON `${TABLE_NAME}` (`tagId`)"
           }
         ],
         "foreignKeys": [
@@ -538,11 +538,11 @@
             ]
           },
           {
-            "table": "Project",
+            "table": "Tag",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "projectId"
+              "tagId"
             ],
             "referencedColumns": [
               "id"
@@ -621,7 +621,7 @@
       },
       {
         "tableName": "Category",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `lastProjectId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`lastProjectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `parentId` INTEGER, `sortOrder` INTEGER NOT NULL, `type` INTEGER NOT NULL, `updateDatetime` INTEGER, `isActive` INTEGER NOT NULL, FOREIGN KEY(`parentId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -638,11 +638,6 @@
           {
             "fieldPath": "parentId",
             "columnName": "parentId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "lastProjectId",
-            "columnName": "lastProjectId",
             "affinity": "INTEGER"
           },
           {
@@ -684,15 +679,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_parentId` ON `${TABLE_NAME}` (`parentId`)"
-          },
-          {
-            "name": "index_Category_lastProjectId",
-            "unique": false,
-            "columnNames": [
-              "lastProjectId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_Category_lastProjectId` ON `${TABLE_NAME}` (`lastProjectId`)"
           }
         ],
         "foreignKeys": [
@@ -702,17 +688,6 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "parentId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "Project",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "lastProjectId"
             ],
             "referencedColumns": [
               "id"
@@ -958,46 +933,6 @@
         ]
       },
       {
-        "tableName": "Project",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "isActive",
-            "columnName": "isActive",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updateDatetime",
-            "columnName": "updateDatetime",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "sortOrder",
-            "columnName": "sortOrder",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        }
-      },
-      {
         "tableName": "RunningBalance",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `transactionId` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `balance` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `transactionId`), FOREIGN KEY(`accountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`transactionId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
@@ -1081,6 +1016,51 @@
         ]
       },
       {
+        "tableName": "Tag",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `color` INTEGER, `isActive` INTEGER NOT NULL, `updateDatetime` INTEGER, `sortOrder` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "isActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updateDatetime",
+            "columnName": "updateDatetime",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
         "tableName": "TransactionAttribute",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `attributeId` INTEGER NOT NULL, `value` TEXT, PRIMARY KEY(`transactionId`, `attributeId`), FOREIGN KEY(`transactionId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`attributeId`) REFERENCES `Attribute`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
@@ -1156,7 +1136,7 @@
       },
       {
         "tableName": "Transaction",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`projectId`) REFERENCES `Project`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`originalCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER, `categoryId` INTEGER, `note` TEXT, `fromAmount` INTEGER NOT NULL, `toAmount` INTEGER NOT NULL, `datetime` INTEGER NOT NULL, `type` INTEGER NOT NULL, `isSplitParent` INTEGER NOT NULL, `templateName` TEXT, `recurrence` TEXT, `notificationOptions` TEXT, `status` TEXT NOT NULL, `lastRecurrence` INTEGER, `payeeId` INTEGER, `parentId` INTEGER, `updateDatetime` INTEGER, `originalCurrencyId` INTEGER, `originalFromAmount` INTEGER NOT NULL, FOREIGN KEY(`fromAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`originalCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1178,11 +1158,6 @@
           {
             "fieldPath": "categoryId",
             "columnName": "categoryId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "projectId",
-            "columnName": "projectId",
             "affinity": "INTEGER"
           },
           {
@@ -1319,15 +1294,6 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
           },
           {
-            "name": "index_Transaction_projectId",
-            "unique": false,
-            "columnNames": [
-              "projectId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_Transaction_projectId` ON `${TABLE_NAME}` (`projectId`)"
-          },
-          {
             "name": "index_Transaction_payeeId",
             "unique": false,
             "columnNames": [
@@ -1390,17 +1356,6 @@
             ]
           },
           {
-            "table": "Project",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "projectId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
             "table": "Payee",
             "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
@@ -1434,11 +1389,80 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "TransactionTag",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `tagId` INTEGER NOT NULL, PRIMARY KEY(`transactionId`, `tagId`), FOREIGN KEY(`transactionId`) REFERENCES `Transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`tagId`) REFERENCES `Tag`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "transactionId",
+            "columnName": "transactionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tagId",
+            "columnName": "tagId",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "transactionId",
+            "tagId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_TransactionTag_transactionId",
+            "unique": false,
+            "columnNames": [
+              "transactionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_TransactionTag_transactionId` ON `${TABLE_NAME}` (`transactionId`)"
+          },
+          {
+            "name": "index_TransactionTag_tagId",
+            "unique": false,
+            "columnNames": [
+              "tagId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_TransactionTag_tagId` ON `${TABLE_NAME}` (`tagId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Transaction",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "transactionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Tag",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tagId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6b4c9a30858a906a40638bddaf4c8eb5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7d81299ba90b81ec0f6e70c620f893a7')"
     ]
   }
 }

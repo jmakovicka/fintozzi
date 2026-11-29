@@ -4,7 +4,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -22,7 +22,7 @@ data class SerializedBlotterFilter(
     val currencyId: Long? = null,
     val categoryIds: List<Long> = emptyList(),
     val payeeIds: List<Long> = emptyList(),
-    val projectIds: List<Long> = emptyList(),
+    val tagIds: List<Long> = emptyList(),
     val noteQuery: String? = null,
     val status: TransactionStatus? = null,
 ) {
@@ -50,7 +50,7 @@ data class SerializedBlotterFilter(
             currencyId = currencyId?.let(::CurrencyId),
             categoryIds = categoryIds.map(::CategoryId).toSet(),
             payeeIds = payeeIds.map(::PayeeId).toSet(),
-            projectIds = projectIds.map(::ProjectId).toSet(),
+            tagIds = tagIds.map(::TagId).toSet(),
             noteQuery = noteQuery,
             status = status,
         )
@@ -68,7 +68,7 @@ data class SerializedBlotterFilter(
                 currencyId = criteria.currencyId?.value,
                 categoryIds = criteria.categoryIds.map { it.value }.sorted(),
                 payeeIds = criteria.payeeIds.map { it.value }.sorted(),
-                projectIds = criteria.projectIds.map { it.value }.sorted(),
+                tagIds = criteria.tagIds.map { it.value }.sorted(),
                 noteQuery = criteria.normalizedNoteQuery,
                 status = criteria.status,
             )

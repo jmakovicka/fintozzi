@@ -19,30 +19,32 @@ import dev.jmakovicka.fintozzi.db.dao.BackupDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetCategoryDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
-import dev.jmakovicka.fintozzi.db.dao.BudgetProjectDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetTagDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
+import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 
 @Database(
     entities = [
@@ -50,16 +52,17 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
         Attribute::class,
         Budget::class,
         BudgetCategory::class,
-        BudgetProject::class,
+        BudgetTag::class,
         CategoryAttribute::class,
         Category::class,
         Currency::class,
         CurrencyExchangeRate::class,
         Payee::class,
-        Project::class,
         RunningBalance::class,
+        Tag::class,
         TransactionAttribute::class,
-        Transaction::class],
+        Transaction::class,
+        TransactionTag::class],
     version = MainDatabase.SCHEMA_VERSION
 )
 @ColumnTypeConverters(
@@ -78,17 +81,18 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
     abstract fun budgetDao(): BudgetDao
     abstract fun budgetCategoryDao(): BudgetCategoryDao
-    abstract fun budgetProjectDao(): BudgetProjectDao
+    abstract fun budgetTagDao(): BudgetTagDao
     abstract fun blotterDao(): BlotterDao
     abstract fun categoryAttributeDao(): CategoryAttributeDao
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao
     abstract fun currencyExchangeRateDao(): CurrencyExchangeRateDao
     abstract fun payeeDao(): PayeeDao
-    abstract fun projectDao(): ProjectDao
     abstract fun runningBalanceDao(): RunningBalanceDao
+    abstract fun tagDao(): TagDao
     abstract fun transactionAttributeDao(): TransactionAttributeDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun transactionTagDao(): TransactionTagDao
 
     companion object {
         const val SCHEMA_VERSION = 1

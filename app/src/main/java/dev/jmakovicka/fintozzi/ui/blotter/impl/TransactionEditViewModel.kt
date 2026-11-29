@@ -34,7 +34,7 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -49,9 +49,9 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -98,7 +98,7 @@ internal data class SplitItemDraft(
      * Positive amount magnitude in the counterparty account's currency when [isTransfer] is true.
      */
     val toAmount: Amount = Amount.ZERO,
-    val projectId: ProjectId? = null,
+    val tagIds: Set<TagId> = emptySet(),
     val note: String = "",
     val attributes: Map<AttributeId, String?> = emptyMap(),
 )
@@ -115,7 +115,7 @@ internal data class SplitEditorDialogState(
     val isExpense: Boolean = true,
     val toAmountText: String = "",
     val rateText: String = "",
-    val projectId: ProjectId? = null,
+    val tagIds: Set<TagId> = emptySet(),
     val note: String = "",
     val attributeValues: Map<AttributeId, String?> = emptyMap(),
     /**
@@ -178,7 +178,7 @@ internal data class TransactionEditUiState(
     val secondaryAmountText: String = "",
     val rateText: String = "",
     val note: String = "",
-    val projectId: ProjectId? = null,
+    val tagIds: Set<TagId> = emptySet(),
     val attributeValues: Map<AttributeId, String?> = emptyMap(),
     val splits: List<SplitItemDraft> = emptyList(),
     val splitEditor: SplitEditorDialogState? = null,
@@ -192,7 +192,7 @@ internal data class TransactionEditUiState(
     val categories: List<Category> = emptyList(),
     val categoryTree: List<CategoryTreeNode> = emptyList(),
     val payees: List<Payee> = emptyList(),
-    val projects: List<Project> = emptyList(),
+    val tags: List<Tag> = emptyList(),
     val attributes: List<Attribute> = emptyList(),
     val categoryAttributes: List<CategoryAttribute> = emptyList(),
     // Validation errors
@@ -246,11 +246,11 @@ internal data class TransactionEditUiState(
             TransactionEditorMode.TRANSFER -> showPayeeInTransfer && payees.isNotEmpty()
         }
 
-    val showProjectField: Boolean
-        get() = !isSplitMode && projects.isNotEmpty()
+    val showTagField: Boolean
+        get() = !isSplitMode && tags.isNotEmpty()
 
-    val showSplitProjectField: Boolean
-        get() = projects.isNotEmpty()
+    val showSplitTagField: Boolean
+        get() = tags.isNotEmpty()
 
     val currenciesById: Map<CurrencyId, Currency>
         get() = currencies.associateBy { it.id }
@@ -552,7 +552,7 @@ internal fun validateTransactionEditState(
                 categoryId = if (split.isTransfer) null else split.categoryId,
                 fromAccountId = splitFromAccountId,
                 toAccountId = splitToAccountId,
-                projectId = split.projectId,
+                tagIds = split.tagIds,
                 note = split.note,
                 fromAmount = splitFromAmount,
                 toAmount = splitToAmount,
@@ -611,7 +611,7 @@ internal fun validateTransactionEditState(
             toAccountId = toAccountId,
             categoryId = if (isSplit) null else state.categoryId,
             payeeId = finalPayeeId,
-            projectId = if (isSplit) null else state.projectId,
+            tagIds = if (isSplit) emptySet() else state.tagIds,
             note = state.note,
             fromAmount = finalFromAmount,
             toAmount = finalToAmount,
@@ -638,7 +638,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
     private val payeeDao: PayeeDao,
-    private val projectDao: ProjectDao,
+    private val tagDao: TagDao,
     private val attributeDao: AttributeDao,
     private val categoryAttributeDao: CategoryAttributeDao,
     receiptScannerSessionFactory: ReceiptScannerSessionFactory,
@@ -919,7 +919,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             val currenciesDeferred = async { currencyDao.getAll() }
             val categoriesDeferred = async { categoryDao.getAll() }
             val payeesDeferred = async { payeeDao.getAll() }
-            val projectsDeferred = async { projectDao.getAll() }
+            val tagsDeferred = async { tagDao.getAll() }
             val attributesDeferred = async { attributeDao.getAll() }
             val categoryAttributesDeferred = async { categoryAttributeDao.getAll() }
             val editTxDeferred = async {
@@ -933,7 +933,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 currencies = currenciesDeferred.await(),
                 categories = categoriesDeferred.await(),
                 payees = payeesDeferred.await(),
-                projects = projectsDeferred.await(),
+                tags = tagsDeferred.await(),
                 attributes = attributesDeferred.await(),
                 categoryAttributes = categoryAttributesDeferred.await(),
                 loadedTransaction = editTxDeferred.await(),
@@ -950,7 +950,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             compareBy<Payee> { it.sortOrder }
                 .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
         )
-        val sortedProjects = loaded.projects.sortedWith(EntityFilterUtils.PROJECT_COMPARATOR)
+        val sortedTags = loaded.tags.sortedWith(EntityFilterUtils.TAG_COMPARATOR)
 
         if (editingTransactionId != null) {
             val existing = loaded.loadedTransaction
@@ -1057,6 +1057,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 }
                 val counterpartyAccountId = if (isIncomingTransfer) splitTx.fromAccountId else splitTx.toAccountId
                 val counterpartyAmount = if (isIncomingTransfer) splitTx.fromAmount.abs() else splitTx.toAmount.abs()
+                val inheritedParentTagIds = if (existing.splits.all { it.tagIds.isEmpty() }) {
+                    existing.tagIds
+                } else {
+                    emptySet()
+                }
                 SplitItemDraft(
                     localId = splitTx.id.value,
                     existingId = splitTx.id,
@@ -1066,7 +1071,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     toAccountId = counterpartyAccountId,
                     fromAmount = splitFromAmount,
                     toAmount = counterpartyAmount,
-                    projectId = splitTx.projectId,
+                    tagIds = loadedSplit.tagIds.ifEmpty { inheritedParentTagIds },
                     note = splitTx.note.orEmpty(),
                     attributes = loadedSplit.attributes,
                 )
@@ -1117,7 +1122,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     secondaryAmountText = secondaryAmountText,
                     rateText = rateText,
                     note = tx.note.orEmpty(),
-                    projectId = if (isSplitMode) null else tx.projectId,
+                    tagIds = if (isSplitMode) emptySet() else existing.tagIds,
                     attributeValues = initialAttrValues,
                     splits = splitDrafts,
                     scheduledRecurrence = parsedRecurrence,
@@ -1136,11 +1141,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     categories = visibleCategories,
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
                     payees = filterVisiblePayees(sortedPayees, tx.payeeId),
-                    projects = filterVisibleProjects(
-                        sortedProjects,
+                    tags = filterVisibleTags(
+                        sortedTags,
                         buildSet {
-                            tx.projectId?.let(::add)
-                            splitDrafts.mapNotNullTo(this) { it.projectId }
+                            addAll(existing.tagIds)
+                            splitDrafts.flatMapTo(this) { it.tagIds }
                         },
                     ),
                     attributes = loaded.attributes,
@@ -1202,7 +1207,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     categories = visibleCategories,
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
                     payees = filterVisiblePayees(sortedPayees, null),
-                    projects = filterVisibleProjects(sortedProjects, emptySet()),
+                    tags = filterVisibleTags(sortedTags, emptySet()),
                     attributes = loaded.attributes,
                     categoryAttributes = loaded.categoryAttributes,
                 )
@@ -1315,7 +1320,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             state.copy(
                 categoryId = null,
                 isSplitMode = true,
-                projectId = null,
+                tagIds = emptySet(),
                 splitsEmptyError = false,
                 unsplitAmountError = false,
             )
@@ -1493,8 +1498,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(note = note) }
     }
 
-    fun onProjectSelected(projectId: ProjectId?) {
-        _uiState.update { it.copy(projectId = projectId) }
+    fun onTagsSelected(tagIds: Set<TagId>) {
+        _uiState.update { it.copy(tagIds = tagIds) }
     }
 
     fun onAttributeValueChanged(attributeId: AttributeId, value: String?) {
@@ -1594,7 +1599,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     } else {
                         ""
                     },
-                    projectId = split.projectId,
+                    tagIds = split.tagIds,
                     note = split.note,
                     attributeValues = initialAttrs,
                     baseUnsplitAmount = split.fromAmount + state.unsplitAmount,
@@ -1878,10 +1883,10 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         }
     }
 
-    fun onSplitProjectSelected(projectId: ProjectId?) {
+    fun onSplitTagsSelected(tagIds: Set<TagId>) {
         _uiState.update { state ->
             val editor = state.splitEditor ?: return@update state
-            state.copy(splitEditor = editor.copy(projectId = projectId))
+            state.copy(splitEditor = editor.copy(tagIds = tagIds))
         }
     }
 
@@ -1966,7 +1971,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             toAccountId = if (editor.isTransfer) editor.toAccountId else null,
             fromAmount = signedFromAmount,
             toAmount = finalToAmount,
-            projectId = editor.projectId,
+            tagIds = editor.tagIds,
             note = editor.note,
             attributes = if (editor.isTransfer) emptyMap() else editor.attributeValues,
         )
@@ -2034,7 +2039,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                     secondaryAmountText = "",
                                     rateText = "",
                                     note = "",
-                                    projectId = null,
+                                    tagIds = emptySet(),
                                     attributeValues = emptyMap(),
                                     splits = emptyList(),
                                     splitEditor = null,
@@ -2246,7 +2251,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         val currencies: List<Currency>,
         val categories: List<Category>,
         val payees: List<Payee>,
-        val projects: List<Project>,
+        val tags: List<Tag>,
         val attributes: List<Attribute>,
         val categoryAttributes: List<CategoryAttribute>,
         val loadedTransaction: dev.jmakovicka.fintozzi.data.repository.LoadedTransactionForEdit?,
@@ -2275,10 +2280,10 @@ private fun filterVisiblePayees(
     selectedId: PayeeId?,
 ): List<Payee> = all.filter { it.isActive || it.id == selectedId }
 
-private fun filterVisibleProjects(
-    all: List<Project>,
-    selectedIds: Set<ProjectId>,
-): List<Project> = EntityFilterUtils.filterVisibleProjects(all, selectedIds)
+private fun filterVisibleTags(
+    all: List<Tag>,
+    selectedIds: Set<TagId>,
+): List<Tag> = EntityFilterUtils.filterVisibleTags(all, selectedIds)
 
 private fun initializeAttributeValues(
     categoryId: CategoryId?,

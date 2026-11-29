@@ -21,8 +21,8 @@ import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeListNavKey
-import dev.jmakovicka.fintozzi.ui.entities.api.ProjectEditNavKey
-import dev.jmakovicka.fintozzi.ui.entities.api.ProjectListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.TagEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.TagListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 
@@ -39,7 +39,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                     EntityMenuItem.CATEGORIES -> navigator.navigate(CategoryListNavKey)
                     EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
                     EntityMenuItem.PAYEES -> navigator.navigate(PayeeListNavKey)
-                    EntityMenuItem.PROJECTS -> navigator.navigate(ProjectListNavKey)
+                    EntityMenuItem.TAGS -> navigator.navigate(TagListNavKey)
                 }
             },
         )
@@ -186,30 +186,30 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
             onNavigateBack = navigator::navigateBack,
         )
     }
-    entry<ProjectListNavKey> {
-        ProjectListScreen(
+    entry<TagListNavKey> {
+        TagListScreen(
             onNavigateBack = navigator::navigateBack,
-            onAddProject = {
-                navigator.navigate(ProjectEditNavKey(projectId = null))
+            onAddTag = {
+                navigator.navigate(TagEditNavKey(tagId = null))
             },
-            onEditProject = { projectId ->
-                navigator.navigate(ProjectEditNavKey(projectId = projectId.value))
+            onEditTag = { tagId ->
+                navigator.navigate(TagEditNavKey(tagId = tagId.value))
             },
-            onViewTransactions = { projectId, title ->
+            onViewTransactions = { tagId, title ->
                 navigator.navigate(
                     FilteredBlotterNavKey.from(
-                        criteria = BlotterFilterCriteria(projectIds = setOf(projectId)),
+                        criteria = BlotterFilterCriteria(tagIds = setOf(tagId)),
                         title = title,
                     ),
                 )
             },
         )
     }
-    entry<ProjectEditNavKey> { key ->
-        val viewModel = hiltViewModel<ProjectEditViewModel, ProjectEditViewModel.Factory>(
-            creationCallback = { factory -> factory.create(projectId = key.projectId) },
+    entry<TagEditNavKey> { key ->
+        val viewModel = hiltViewModel<TagEditViewModel, TagEditViewModel.Factory>(
+            creationCallback = { factory -> factory.create(tagId = key.tagId) },
         )
-        ProjectEditScreen(
+        TagEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
         )

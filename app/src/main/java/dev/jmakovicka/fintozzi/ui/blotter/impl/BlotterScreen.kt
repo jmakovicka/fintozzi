@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -121,6 +122,7 @@ import dev.jmakovicka.fintozzi.data.setup.SetupBootstrapSnapshot
 import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
 import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
+import dev.jmakovicka.fintozzi.ui.common.TagPill
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
@@ -1151,16 +1153,16 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
-        if (filter.projectIds.isNotEmpty()) {
+        if (filter.tagIds.isNotEmpty()) {
             val label = formatMultiSelectSummary(
-                options.projects.filter { it.id in filter.projectIds }.map { it.title },
-            ) ?: stringResource(R.string.blotter_filter_projects)
+                options.tags.filter { it.id in filter.tagIds }.map { it.title },
+            ) ?: stringResource(R.string.blotter_filter_tags)
             add(
                 ActiveFilterChipModel(
-                    key = "projects",
+                    key = "tags",
                     label = label,
-                    page = BlotterFilterPage.PROJECTS,
-                    onRemove = { onUpdateFilter(filter.copy(projectIds = emptySet())) },
+                    page = BlotterFilterPage.TAGS,
+                    onRemove = { onUpdateFilter(filter.copy(tagIds = emptySet())) },
                 ),
             )
         }
@@ -1367,6 +1369,20 @@ private fun BlotterListRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (item.tags.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.padding(top = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    item.tags.forEach { tag ->
+                        TagPill(
+                            title = tag.title,
+                            colorArgb = tag.color,
+                        )
+                    }
+                }
+            }
         }
 
         Column(

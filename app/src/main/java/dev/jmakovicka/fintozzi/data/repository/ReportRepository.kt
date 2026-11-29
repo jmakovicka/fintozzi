@@ -29,8 +29,8 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -55,7 +55,7 @@ class ReportRepository @Inject constructor(
         categories: List<Category>,
         currencies: Map<CurrencyId, Currency>,
         payees: Map<PayeeId, Payee>,
-        projects: Map<ProjectId, Project>,
+        tags: Map<TagId, Tag>,
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         includeTransfers: Boolean = false,
@@ -94,7 +94,7 @@ class ReportRepository @Inject constructor(
         }
 
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
-        val hasProjectFilter = criteria.projectIds.isNotEmpty()
+        val hasTagFilter = criteria.tagIds.isNotEmpty()
 
         val rows = blotterDao.getFilteredTransactionsForReport(
             periodStart = periodStart,
@@ -105,8 +105,8 @@ class ReportRepository @Inject constructor(
             categoryIds = if (hasCategoryFilter) effectiveCategoryIds.toList() else BlotterRepository.SENTINEL_CATEGORY_IDS,
             hasPayeeFilter = hasPayeeFilter,
             payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else BlotterRepository.SENTINEL_PAYEE_IDS,
-            hasProjectFilter = hasProjectFilter,
-            projectIds = if (hasProjectFilter) criteria.projectIds.toList() else BlotterRepository.SENTINEL_PROJECT_IDS,
+            hasTagFilter = hasTagFilter,
+            tagIds = if (hasTagFilter) criteria.tagIds.toList() else BlotterRepository.SENTINEL_TAG_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
             includeTransfers = includeTransfers,
@@ -129,7 +129,7 @@ class ReportRepository @Inject constructor(
                 convertedAmount = converted,
                 categoryId = row.categoryId,
                 payeeId = row.payeeId,
-                projectId = row.projectId,
+                tagIds = row.tagIds,
             )
         }
 
@@ -154,9 +154,9 @@ class ReportRepository @Inject constructor(
                 mode = mode,
                 currency = targetCurrency,
             )
-            BarReportKind.BY_PROJECT -> ReportCalculator.buildProjectReport(
+            BarReportKind.BY_TAG -> ReportCalculator.buildTagReport(
                 transactions = inputs,
-                projects = projects,
+                tags = tags,
                 mode = mode,
                 currency = targetCurrency,
             )

@@ -11,8 +11,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.reports.impl.buildDrillDownFilter
 import kotlinx.datetime.LocalDate
@@ -40,13 +40,13 @@ class ReportCalculatorTest {
         amount: Long?,
         categoryId: Long? = null,
         payeeId: Long? = null,
-        projectId: Long? = null,
+        tagIds: Set<Long> = emptySet(),
     ) = ReportTransactionInput(
         datetime = date.atTime(12, 0).toInstant(utc),
         convertedAmount = amount?.let(::Amount),
         categoryId = categoryId?.let(::CategoryId),
         payeeId = payeeId?.let(::PayeeId),
-        projectId = projectId?.let(::ProjectId),
+        tagIds = tagIds.mapTo(LinkedHashSet(), ::TagId),
     )
 
     @Test
@@ -227,29 +227,33 @@ class ReportCalculatorTest {
     }
 
     @Test
-    fun `buildProjectReport aggregates and propagates missing rates`() {
-        val projects = mapOf(
-            ProjectId(100L) to Project(id = ProjectId(100L), title = "Vacation"),
-            ProjectId(200L) to Project(id = ProjectId(200L), title = "Renovation"),
+    fun `buildTagReport aggregates multi-tag transactions without double-counting report totals`() {
+        val tags = mapOf(
+            TagId(100L) to Tag(id = TagId(100L), title = "Vacation", color = 0xFF039BE5.toInt()),
+            TagId(200L) to Tag(id = TagId(200L), title = "Renovation", color = 0xFF43A047.toInt()),
         )
         val date = LocalDate(2026, 4, 10)
         val transactions = listOf(
-            tx(date, -1_500L, projectId = 100L),
-            tx(date, null, projectId = 100L), // Missing exchange rate
-            tx(date, -5_000L, projectId = 200L),
+            tx(date, -1_500L, tagIds = setOf(100L)),
+            tx(date, null, tagIds = setOf(100L)),            // Missing exchange rate
+            tx(date, -5_000L, tagIds = setOf(100L, 200L)),   // Tagged with both Vacation & Renovation
         )
 
-        val projReport = ReportCalculator.buildProjectReport(
+        val tagReport = ReportCalculator.buildTagReport(
             transactions = transactions,
-            projects = projects,
+            tags = tags,
             mode = ReportIncomeExpenseMode.EXPENSE,
             currency = eur,
         )
-        assertTrue(projReport.hasMissingExchangeRates)
-        assertEquals(listOf("Renovation", "Vacation"), projReport.items.map { it.label })
-        assertEquals(Amount(-5_000L), projReport.items[0].expense)
-        assertEquals(Amount(-1_500L), projReport.items[1].expense)
-        assertTrue(projReport.items[1].missingExchangeRate)
+        assertTrue(tagReport.hasMissingExchangeRates)
+        assertEquals(listOf("Vacation", "Renovation"), tagReport.items.map { it.label })
+        assertEquals(Amount(-6_500L), tagReport.items[0].expense)
+        assertEquals(0xFF039BE5.toInt(), tagReport.items[0].color)
+        assertTrue(tagReport.items[0].missingExchangeRate)
+        assertEquals(Amount(-5_000L), tagReport.items[1].expense)
+        assertEquals(0xFF43A047.toInt(), tagReport.items[1].color)
+        // Overall total must count the shared -5_000L transaction only once (-1_500L + -5_000L = -6_500L)
+        assertEquals(Amount(-6_500L), tagReport.totalExpense)
     }
 
     @Test
@@ -261,7 +265,7 @@ class ReportCalculatorTest {
                 currencyId = CurrencyId(1L),
                 categoryIds = setOf(CategoryId(10L), CategoryId(20L)),
                 payeeIds = setOf(PayeeId(5L)),
-                projectIds = setOf(ProjectId(8L)),
+                tagIds = setOf(TagId(8L)),
                 noteQuery = "coffee",
                 status = TransactionStatus.CLEARED,
             ),
@@ -319,5 +323,20 @@ class ReportCalculatorTest {
         )
         assertEquals(setOf(CategoryId(42L)), categoryFilter.categoryIds)
         assertEquals(7L, categoryFilter.accountId?.value)
+
+        val tagFilter = buildDrillDownFilter(
+            kind = BarReportKind.BY_TAG,
+            baseFilter = base,
+            item = ReportBarItem(
+                key = "tag:99",
+                entityId = 99L,
+                label = "Vacation",
+                income = Amount.ZERO,
+                expense = Amount(-2_000L),
+                transactionCount = 1,
+            ),
+        )
+        assertEquals(setOf(TagId(99L)), tagFilter.tagIds)
+        assertEquals(7L, tagFilter.accountId?.value)
     }
 }

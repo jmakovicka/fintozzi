@@ -12,12 +12,14 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import kotlinx.datetime.TimeZone
@@ -70,6 +72,7 @@ class ScheduledTransactionRepository @Inject constructor(
     private val database: MainDatabase,
     private val transactionDao: TransactionDao,
     private val transactionAttributeDao: TransactionAttributeDao,
+    private val transactionTagDao: TransactionTagDao,
     private val blotterDao: BlotterDao,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
@@ -126,6 +129,14 @@ class ScheduledTransactionRepository @Inject constructor(
                             .flatMap { chunk -> transactionAttributeDao.getForTransactions(chunk) }
                             .groupBy { it.transactionId }
                     }
+                val tagsByTemplateTxId: Map<TransactionId, List<TransactionTag>> =
+                    if (allTemplateIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        allTemplateIds.chunked(SQLITE_BIND_CHUNK_SIZE)
+                            .flatMap { chunk -> transactionTagDao.getByTransactionIds(chunk) }
+                            .groupBy { it.transactionId }
+                    }
 
                 val createdList = ArrayList<PostedScheduledTransaction>(plan.dueOccurrences.size)
 
@@ -136,9 +147,11 @@ class ScheduledTransactionRepository @Inject constructor(
                     val savedParentId = TransactionCopyHelper.insertCopiedTransactionWithSplits(
                         transactionDao = transactionDao,
                         transactionAttributeDao = transactionAttributeDao,
+                        transactionTagDao = transactionTagDao,
                         parent = templateParent,
                         originalSplits = templateSplits,
                         attrsByOriginalTxId = attrsByTemplateTxId,
+                        tagsByOriginalTxId = tagsByTemplateTxId,
                         targetType = TransactionType.REGULAR,
                         datetime = due.occurrenceDatetime,
                         updateDatetime = now,

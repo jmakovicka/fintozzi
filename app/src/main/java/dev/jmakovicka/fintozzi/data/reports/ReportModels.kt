@@ -10,7 +10,7 @@ enum class BarReportKind {
     BY_PERIOD,
     BY_CATEGORY,
     BY_PAYEE,
-    BY_PROJECT,
+    BY_TAG,
 }
 
 @Serializable
@@ -26,6 +26,7 @@ data class ReportBarItem(
     val entityId: Long? = null,
     val periodPreset: PeriodPreset? = null,
     val label: String = "",
+    val color: Int? = null,
     val income: Amount,
     val expense: Amount,
     val hasSubCategories: Boolean = false,

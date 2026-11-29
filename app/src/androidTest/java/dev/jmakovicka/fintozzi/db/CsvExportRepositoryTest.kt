@@ -12,8 +12,9 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -24,10 +25,11 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
@@ -72,7 +74,10 @@ class CsvExportRepositoryTest {
     lateinit var payeeDao: PayeeDao
 
     @Inject
-    lateinit var projectDao: ProjectDao
+    lateinit var tagDao: TagDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
@@ -111,7 +116,7 @@ class CsvExportRepositoryTest {
             categoryDao.insert(Category(title = "Groceries", parentId = foodId, type = CategoryType.EXPENSE)),
         )
         val payeeId = PayeeId(payeeDao.insert(Payee(title = "Corner Shop")))
-        val projectId = ProjectId(projectDao.insert(Project(title = "Home")))
+        val tagId = TagId(tagDao.insert(Tag(title = "Home")))
 
         // October regular transaction (outside THIS_MONTH for Nov 2026)
         transactionDao.insertTransaction(
@@ -127,18 +132,18 @@ class CsvExportRepositoryTest {
         )
 
         // November regular transfer
-        transactionDao.insertTransaction(
+        val transfer = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = checkingId,
                 toAccountId = savingsId,
                 fromAmount = Amount(-200_00L),
                 toAmount = Amount(200_00L),
                 datetime = instant(11, 10, 8, 0, 0),
-                projectId = projectId,
                 note = "Monthly save",
                 status = TransactionStatus.RECONCILED,
             ),
         )
+        transactionTagDao.insertAll(TransactionTag(transfer.id, tagId))
 
         // November split transaction
         val splitDt = instant(11, 20, 12, 30, 0)
@@ -217,10 +222,12 @@ class CsvExportRepositoryTest {
         assertEquals("2026-11-10", novTable.rows[2]["date"])
         assertEquals("Checking", novTable.rows[2]["account"])
         assertEquals("-200.00", novTable.rows[2]["amount"])
+        assertEquals("Home", novTable.rows[2]["tags"])
 
         assertEquals("2026-11-10", novTable.rows[3]["date"])
         assertEquals("Savings", novTable.rows[3]["account"])
         assertEquals("200.00", novTable.rows[3]["amount"])
+        assertEquals("Home", novTable.rows[3]["tags"])
 
         // 2. Export All time (period = null) includes October transaction too
         val allWriter = StringWriter()

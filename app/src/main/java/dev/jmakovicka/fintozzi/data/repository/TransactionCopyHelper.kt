@@ -2,17 +2,19 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlin.time.Instant
 
 /**
- * Persists a deep copy of a parent [Transaction] together with its splits and
- * [TransactionAttribute] rows under newly generated IDs.
+ * Persists a deep copy of a parent [Transaction] together with its splits, [TransactionTag] rows,
+ * and [TransactionAttribute] rows under newly generated IDs.
  *
  * Must be called within an active database transaction.
  */
@@ -21,9 +23,11 @@ internal object TransactionCopyHelper {
     suspend fun insertCopiedTransactionWithSplits(
         transactionDao: TransactionDao,
         transactionAttributeDao: TransactionAttributeDao,
+        transactionTagDao: TransactionTagDao,
         parent: Transaction,
         originalSplits: List<Transaction>,
         attrsByOriginalTxId: Map<TransactionId, List<TransactionAttribute>>,
+        tagsByOriginalTxId: Map<TransactionId, List<TransactionTag>>,
         targetType: TransactionType,
         datetime: Instant,
         updateDatetime: Instant,
@@ -89,6 +93,21 @@ internal object TransactionCopyHelper {
         }
         if (copiedAttributes.isNotEmpty()) {
             transactionAttributeDao.insertAll(copiedAttributes)
+        }
+
+        val copiedTags = buildList {
+            tagsByOriginalTxId[parent.id].orEmpty().forEach { tag ->
+                add(tag.copy(transactionId = savedParent.id))
+            }
+            savedSplits.forEachIndexed { index, savedSplit ->
+                val originalSplit = originalSplits.getOrNull(index) ?: return@forEachIndexed
+                tagsByOriginalTxId[originalSplit.id].orEmpty().forEach { tag ->
+                    add(tag.copy(transactionId = savedSplit.id))
+                }
+            }
+        }
+        if (copiedTags.isNotEmpty()) {
+            transactionTagDao.insertAll(copiedTags)
         }
 
         return savedParent.id

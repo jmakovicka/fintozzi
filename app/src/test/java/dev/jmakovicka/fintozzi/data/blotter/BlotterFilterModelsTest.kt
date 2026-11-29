@@ -6,7 +6,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -189,7 +189,7 @@ class BlotterFilterModelsTest {
             currencyId = CurrencyId(1),
             categoryIds = setOf(CategoryId(2)),
             payeeIds = setOf(PayeeId(3)),
-            projectIds = setOf(ProjectId(4)),
+            tagIds = setOf(TagId(4)),
             noteQuery = "trip",
             status = TransactionStatus.RECONCILED,
         )

@@ -27,12 +27,6 @@ import kotlin.time.Instant
             onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
-            entity = Project::class,
-            parentColumns = ["id"],
-            childColumns = ["projectId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
-        ForeignKey(
             entity = Payee::class,
             parentColumns = ["id"],
             childColumns = ["payeeId"],
@@ -59,7 +53,6 @@ import kotlin.time.Instant
         Index(value = ["datetime"], orders = [Index.Order.DESC]),
         // Foreign keys
         Index(value = ["categoryId"]),
-        Index(value = ["projectId"]),
         Index(value = ["payeeId"]),
         Index(value = ["parentId"]),
         Index(value = ["originalCurrencyId"]),
@@ -70,7 +63,6 @@ data class Transaction(
     val fromAccountId: AccountId,
     val toAccountId: AccountId? = null,
     val categoryId: CategoryId? = null,
-    val projectId: ProjectId? = null,
     val note: String? = null,
     val fromAmount: Amount = Amount.ZERO,
     val toAmount: Amount = Amount.ZERO,

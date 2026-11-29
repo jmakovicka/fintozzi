@@ -3,10 +3,10 @@ package dev.jmakovicka.fintozzi.data.repository
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.db.MainDatabase
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectWithUsage
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.dao.TagDao
+import dev.jmakovicka.fintozzi.db.dao.TagWithUsage
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,27 +14,29 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Singleton
-class ProjectRepository @Inject constructor(
+class TagRepository @Inject constructor(
     private val database: MainDatabase,
-    private val projectDao: ProjectDao,
+    private val tagDao: TagDao,
 ) {
-    fun observeAllWithUsage(): Flow<List<ProjectWithUsage>> = projectDao.observeAllWithUsage()
+    fun observeAllWithUsage(): Flow<List<TagWithUsage>> = tagDao.observeAllWithUsage()
 
-    suspend fun getProject(projectId: ProjectId): Project? = projectDao.getById(projectId)
+    suspend fun getTag(tagId: TagId): Tag? = tagDao.getById(tagId)
 
-    suspend fun createProject(
+    suspend fun createTag(
         title: String,
+        color: Int? = null,
         isActive: Boolean = true,
         now: Instant = Clock.System.now(),
-    ): ProjectId {
+    ): TagId {
         val normalizedTitle = title.trim().take(MAX_TITLE_LENGTH)
-        require(normalizedTitle.isNotEmpty()) { "Project title must not be blank" }
+        require(normalizedTitle.isNotEmpty()) { "Tag title must not be blank" }
         return database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                ProjectId(
-                    projectDao.insert(
-                        Project(
+                TagId(
+                    tagDao.insert(
+                        Tag(
                             title = normalizedTitle,
+                            color = color,
                             isActive = isActive,
                             updateDatetime = now,
                         ),
@@ -44,19 +46,21 @@ class ProjectRepository @Inject constructor(
         }
     }
 
-    suspend fun updateProject(
-        projectId: ProjectId,
+    suspend fun updateTag(
+        tagId: TagId,
         title: String,
+        color: Int?,
         isActive: Boolean,
         now: Instant = Clock.System.now(),
     ) {
         val normalizedTitle = title.trim().take(MAX_TITLE_LENGTH)
-        require(normalizedTitle.isNotEmpty()) { "Project title must not be blank" }
+        require(normalizedTitle.isNotEmpty()) { "Tag title must not be blank" }
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                projectDao.updateEditableFields(
-                    projectId = projectId,
+                tagDao.updateEditableFields(
+                    tagId = tagId,
                     title = normalizedTitle,
+                    color = color,
                     isActive = isActive,
                     updateDatetime = now,
                 )
@@ -65,14 +69,14 @@ class ProjectRepository @Inject constructor(
     }
 
     suspend fun setActive(
-        projectId: ProjectId,
+        tagId: TagId,
         isActive: Boolean,
         now: Instant = Clock.System.now(),
     ) {
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                projectDao.setActive(
-                    projectId = projectId,
+                tagDao.setActive(
+                    tagId = tagId,
                     isActive = isActive,
                     updateDatetime = now,
                 )
@@ -81,14 +85,13 @@ class ProjectRepository @Inject constructor(
     }
 
     /**
-     * Deletes the project; Room foreign keys clear `Transaction.projectId` and
-     * `Category.lastProjectId` (`ON DELETE SET NULL`) and remove `BudgetProject` links
+     * Deletes the tag; Room foreign keys remove `TransactionTag` and `BudgetTag` links
      * (`ON DELETE CASCADE`).
      */
-    suspend fun deleteProject(projectId: ProjectId): Boolean =
+    suspend fun deleteTag(tagId: TagId): Boolean =
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                projectDao.deleteById(projectId) > 0
+                tagDao.deleteById(tagId) > 0
             }
         }
 

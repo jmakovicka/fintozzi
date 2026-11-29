@@ -16,8 +16,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -42,13 +42,13 @@ class BudgetCalculatorTest {
     private val groceries = Category(id = CategoryId(11), title = "Groceries", parentId = food.id, type = CategoryType.EXPENSE)
     private val transport = Category(id = CategoryId(12), title = "Transport", type = CategoryType.EXPENSE)
 
-    private val projTrip = Project(id = ProjectId(20), title = "Trip")
-    private val projHome = Project(id = ProjectId(21), title = "Home")
+    private val tagTrip = Tag(id = TagId(20), title = "Trip")
+    private val tagHome = Tag(id = TagId(21), title = "Home")
 
     private val accounts = listOf(checkingUsd, savingsUsd, euroCard)
     private val currencies = listOf(usd, eur)
     private val categories = listOf(food, groceries, transport)
-    private val projects = listOf(projTrip, projHome)
+    private val tags = listOf(tagTrip, tagHome)
 
     private val novStart = Instant.parse("2026-11-01T00:00:00Z")
     private val novEnd = Instant.parse("2026-11-30T23:59:59.999Z")
@@ -62,7 +62,7 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-120_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-05T12:00:00Z"),
@@ -73,7 +73,7 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = food.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(20_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-06T12:00:00Z"),
@@ -84,7 +84,7 @@ class BudgetCalculatorTest {
                 fromAccountId = euroCard.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-50_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-07T12:00:00Z"),
@@ -95,7 +95,7 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-90_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-10-31T23:59:59Z"),
@@ -114,7 +114,7 @@ class BudgetCalculatorTest {
                 budgetCurrencyId = usd.id,
             ),
             categoryIds = setOf(food.id),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
 
         val computed = BudgetCalculator.computeBudgets(
@@ -123,7 +123,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
             sortOrder = BudgetSortOrder.DATE,
             today = LocalDate(2026, 11, 15),
@@ -146,7 +146,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.DATE,
             today = LocalDate(2026, 11, 15),
@@ -165,7 +165,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.DATE,
             today = LocalDate(2026, 11, 15),
@@ -176,7 +176,7 @@ class BudgetCalculatorTest {
     }
 
     @Test
-    fun `expanded flag switches category and project combination from AND to OR`() {
+    fun `expanded flag switches category and tag combination from AND to OR and matches multi-tag transactions`() {
         val transactions = listOf(
             // Matches category only
             BudgetTransactionSlice(
@@ -184,18 +184,18 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = projHome.id,
+                tagIdsCsv = "${tagHome.id.value}",
                 fromAmount = Amount(-30_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-10T10:00:00Z"),
             ),
-            // Matches project only
+            // Matches tag only (via multi-tag CSV)
             BudgetTransactionSlice(
                 id = TransactionId(2),
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = transport.id,
-                projectId = projTrip.id,
+                tagIdsCsv = "${tagHome.id.value},${tagTrip.id.value}",
                 fromAmount = Amount(-40_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-11T10:00:00Z"),
@@ -206,7 +206,7 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = projTrip.id,
+                tagIdsCsv = "${tagTrip.id.value}",
                 fromAmount = Amount(-50_00L),
                 toAmount = Amount.ZERO,
                 datetime = Instant.parse("2026-11-12T10:00:00Z"),
@@ -224,7 +224,7 @@ class BudgetCalculatorTest {
                 budgetCurrencyId = usd.id,
             ),
             categoryIds = setOf(groceries.id),
-            projectIds = setOf(projTrip.id),
+            tagIds = setOf(tagTrip.id),
         )
         val easedOr = strictAnd.copy(budget = strictAnd.budget.copy(id = BudgetId(2), expanded = true))
 
@@ -234,7 +234,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.DATE,
             today = LocalDate(2026, 11, 15),
@@ -253,7 +253,7 @@ class BudgetCalculatorTest {
             fromAccountId = checkingUsd.id,
             toAccountId = savingsUsd.id,
             categoryId = null,
-            projectId = null,
+            tagIdsCsv = null,
             fromAmount = Amount(-350_00L),
             toAmount = Amount(350_00L),
             datetime = Instant.parse("2026-11-10T10:00:00Z"),
@@ -269,7 +269,7 @@ class BudgetCalculatorTest {
                 budgetAccountId = savingsUsd.id,
             ),
             categoryIds = emptySet(),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
 
         val computed = BudgetCalculator.computeBudgets(
@@ -278,7 +278,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.DATE,
             today = LocalDate(2026, 11, 15),
@@ -304,7 +304,7 @@ class BudgetCalculatorTest {
                 budgetCurrencyId = usd.id,
             ),
             categoryIds = emptySet(),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
         val eurBudget = BudgetWithRelations(
             budget = Budget(
@@ -316,7 +316,7 @@ class BudgetCalculatorTest {
                 budgetCurrencyId = eur.id,
             ),
             categoryIds = emptySet(),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
 
         val computed = BudgetCalculator.computeBudgets(
@@ -325,7 +325,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories,
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.NAME,
             today = LocalDate(2026, 11, 15),
@@ -374,7 +374,7 @@ class BudgetCalculatorTest {
                 endDate = novEnd,
             ),
             categoryIds = setOf(groceries.id),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
         val txs = listOf(
             BudgetTransactionSlice(
@@ -382,7 +382,7 @@ class BudgetCalculatorTest {
                 fromAccountId = checkingUsd.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-40_00L),
                 toAmount = Amount.ZERO,
                 datetime = novMid,
@@ -392,7 +392,7 @@ class BudgetCalculatorTest {
                 fromAccountId = euroCard.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-30_00L),
                 toAmount = Amount.ZERO,
                 datetime = novMid,
@@ -402,7 +402,7 @@ class BudgetCalculatorTest {
                 fromAccountId = euroCard.id,
                 toAccountId = null,
                 categoryId = groceries.id,
-                projectId = null,
+                tagIdsCsv = null,
                 fromAmount = Amount(-20_00L),
                 toAmount = Amount.ZERO,
                 datetime = novMid,
@@ -493,7 +493,7 @@ class BudgetCalculatorTest {
                 endDate = novEnd,
             ),
             categoryIds = setOf(livingTravel.id, groceries.id),
-            projectIds = emptySet(),
+            tagIds = emptySet(),
         )
 
         val computed = BudgetCalculator.computeBudgets(
@@ -502,7 +502,7 @@ class BudgetCalculatorTest {
             accounts = accounts,
             currencies = currencies,
             categories = categories + listOf(living, livingTravel, funRoot, funTravel),
-            projects = projects,
+            tags = tags,
             period = null,
             sortOrder = BudgetSortOrder.NAME,
             today = LocalDate(2026, 11, 15),

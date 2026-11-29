@@ -85,7 +85,7 @@ class CsvTransactionImportParserTest {
         assertEquals("USD", first.originalCurrencyName)
         assertEquals(listOf("Food", "Daily", "Groceries"), first.categoryPath)
         assertEquals("Market, \"Fresh\"", first.payeeTitle)
-        assertNull(first.projectTitle)
+        assertEquals(emptyList<String>(), first.tagTitles)
         assertEquals("Line 1\nLine 2", first.note)
         assertEquals(TransactionStatus.CLEARED, first.status)
 
@@ -99,7 +99,7 @@ class CsvTransactionImportParserTest {
         assertNull(second.originalCurrencyName)
         assertEquals(listOf("Salary"), second.categoryPath)
         assertEquals("Employer", second.payeeTitle)
-        assertEquals("Work", second.projectTitle)
+        assertEquals(listOf("Work"), second.tagTitles)
         assertEquals("Monthly pay", second.note)
         assertEquals(TransactionStatus.RECONCILED, second.status)
 
@@ -110,7 +110,27 @@ class CsvTransactionImportParserTest {
         )
         assertEquals(Amount(-1200L), third.fromAmount)
         assertEquals(listOf("Transport", "Metro"), third.categoryPath)
+        assertEquals(listOf("Trip"), third.tagTitles)
         assertEquals(TransactionStatus.PENDING, third.status)
+    }
+
+    @Test
+    fun `parses multi-value tags column and merges with legacy project column`() {
+        val csv = """
+            date,amount,tags,project
+            2026-04-01,-10.00,"Work; Travel, urgent; No tag; work",Work
+            2026-04-02,-20.00,"Family;No project",Vacation
+        """.trimIndent()
+
+        val parsed = CsvTransactionImportParser.parse(
+            text = csv,
+            accountCurrencyName = "EUR",
+            timeZone = utc,
+        )
+
+        assertEquals(2, parsed.size)
+        assertEquals(listOf("Work", "Travel", "urgent"), parsed[0].tagTitles)
+        assertEquals(listOf("Family", "Vacation"), parsed[1].tagTitles)
     }
 
     @Test

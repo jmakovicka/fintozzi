@@ -14,14 +14,19 @@ import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
+import dev.jmakovicka.fintozzi.ui.common.TagBadgeUiModel
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
+import dev.jmakovicka.fintozzi.ui.common.resolveTagBadges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -82,7 +87,7 @@ internal data class ScheduledTransactionDetailsUiModel(
     val formattedOriginalAmount: String?,
     val categoryTitle: String?,
     val payeeTitle: String?,
-    val projectTitle: String?,
+    val tags: List<TagBadgeUiModel>,
     val note: String?,
     val splits: List<ScheduledSplitInfoUiModel>,
 )
@@ -108,6 +113,7 @@ internal class ScheduledListViewModel @Inject constructor(
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
+    private val tagDao: TagDao,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -120,18 +126,23 @@ internal class ScheduledListViewModel @Inject constructor(
 
     val uiState: StateFlow<ScheduledListUiState> = combine(
         blotterRepository.observeScheduledTransactions(),
-        combine(currencyDao.observeAll(), categoryDao.observeAll()) { currencies, categories ->
-            currencies to categories
+        combine(
+            currencyDao.observeAll(),
+            categoryDao.observeAll(),
+            tagDao.observeAll(),
+        ) { currencies, categories, tags ->
+            Triple(currencies, categories, tags)
         },
         searchQuery,
         isSearchVisible,
         combine(selectedDetails, isMutating) { details, mutating -> details to mutating },
-    ) { entries, (currencies, categories), query, searchOpen, (details, mutating) ->
+    ) { entries, (currencies, categories, tags), query, searchOpen, (details, mutating) ->
         val currencyMap = currencies.associateBy { it.id }
         val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
+        val tagsById = tags.associateBy { it.id }
         val now = Clock.System.now()
         val mapped = entries.map { entry ->
-            entry.toScheduledListItem(currencyMap, now, categoryDisplayNames)
+            entry.toScheduledListItem(currencyMap, now, categoryDisplayNames, tagsById)
         }
             .sortedWith(
                 compareBy<ScheduledListItemUiModel> { !it.isUpcoming }
@@ -172,8 +183,14 @@ internal class ScheduledListViewModel @Inject constructor(
                 val details = blotterRepository.getTransactionDetails(transactionId) ?: return@launch
                 val currencyMap = currencyDao.getAll().associateBy { it.id }
                 val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categoryDao.getAll())
+                val tagsById = tagDao.getAll().associateBy { it.id }
                 val now = Clock.System.now()
-                selectedDetails.value = details.toDetailsUiModel(currencyMap, now, categoryDisplayNames)
+                selectedDetails.value = details.toDetailsUiModel(
+                    currencyMap,
+                    now,
+                    categoryDisplayNames,
+                    tagsById,
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
@@ -235,6 +252,7 @@ private fun BlotterEntry.toScheduledListItem(
     currenciesById: Map<CurrencyId, Currency>,
     now: Instant,
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
 ): ScheduledListItemUiModel {
     val tx = transaction
     val isTransfer = toAccount != null
@@ -286,14 +304,14 @@ private fun BlotterEntry.toScheduledListItem(
     )
     val isUpcoming = nextOccurrence != null && nextOccurrence >= now
 
-    val searchMetadata = listOfNotNull(
+    val resolvedTagTitles = resolveTagBadges(tagIds, tagsById).map { it.title }
+    val searchMetadata = (listOfNotNull(
         fromAccount.title,
         toAccount?.title,
         resolvedCategoryTitle,
         payeeTitle,
-        projectTitle,
         tx.note,
-    ).joinToString(separator = " ")
+    ) + resolvedTagTitles).joinToString(separator = " ")
 
     return ScheduledListItemUiModel(
         id = tx.id,
@@ -317,6 +335,7 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
     currenciesById: Map<CurrencyId, Currency>,
     now: Instant,
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
 ): ScheduledTransactionDetailsUiModel {
     val tx = entry.transaction
     val isTransfer = entry.toAccount != null
@@ -434,7 +453,14 @@ private fun dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails.to
         },
         categoryTitle = if (isSplit) null else resolvedCategoryTitle,
         payeeTitle = entry.payeeTitle,
-        projectTitle = entry.projectTitle,
+        tags = resolveTagBadges(
+            tagIds = if (tx.isSplitParent && entry.tagIds.isEmpty()) {
+                splits.flatMap { it.tagIds }
+            } else {
+                entry.tagIds
+            },
+            tagsById = tagsById,
+        ),
         note = tx.note?.takeIf(String::isNotBlank),
         splits = splitModels,
     )

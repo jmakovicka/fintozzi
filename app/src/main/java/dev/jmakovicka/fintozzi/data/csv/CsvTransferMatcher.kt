@@ -3,7 +3,6 @@ package dev.jmakovicka.fintozzi.data.csv
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -88,7 +87,6 @@ object CsvTransferMatcher {
         targetAccountId: AccountId,
         csvRow: ParsedCsvTransaction,
         resolvedCsvCategoryId: CategoryId?,
-        resolvedCsvProjectId: ProjectId?,
         now: Instant,
     ): Transaction {
         require(existing.fromAccountId != targetAccountId) {
@@ -119,7 +117,6 @@ object CsvTransferMatcher {
             fromAmount = fromAmount,
             toAmount = toAmount,
             categoryId = existing.categoryId ?: resolvedCsvCategoryId,
-            projectId = existing.projectId ?: resolvedCsvProjectId,
             payeeId = null,
             note = mergeNotes(existing.note, csvRow.note),
             status = mergedStatus,

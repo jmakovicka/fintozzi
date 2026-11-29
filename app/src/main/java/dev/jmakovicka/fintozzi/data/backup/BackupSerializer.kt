@@ -4,15 +4,16 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.time.Instant
@@ -28,18 +29,19 @@ class BackupSerializer {
     ) {
         val records = sequence {
             snapshot.currencies.forEach { yield(serializeCurrency(it)) }
-            snapshot.projects.forEach { yield(serializeProject(it)) }
+            snapshot.tags.forEach { yield(serializeTag(it)) }
             snapshot.categories.forEach { yield(serializeCategory(it)) }
             snapshot.payees.forEach { yield(serializePayee(it)) }
             snapshot.accounts.forEach { yield(serializeAccount(it)) }
             snapshot.attributes.forEach { yield(serializeAttribute(it)) }
             snapshot.categoryAttributes.forEach { yield(serializeCategoryAttribute(it)) }
             snapshot.transactions.forEach { yield(serializeTransaction(it)) }
+            snapshot.transactionTags.forEach { yield(serializeTransactionTag(it)) }
             snapshot.transactionAttributes.forEach { yield(serializeTransactionAttribute(it)) }
             snapshot.exchangeRates.forEach { yield(serializeExchangeRate(it)) }
             snapshot.budgets.forEach { yield(serializeBudget(it)) }
             snapshot.budgetCategories.forEach { yield(serializeBudgetCategory(it)) }
-            snapshot.budgetProjects.forEach { yield(serializeBudgetProject(it)) }
+            snapshot.budgetTags.forEach { yield(serializeBudgetTag(it)) }
         }
         BackupStreamCodec.write(
             outputStream = outputStream,
@@ -64,19 +66,19 @@ class BackupSerializer {
         putBool("is_active", c.isActive)
     }
 
-    private fun serializeProject(p: Project): RawBackupRecord = record(BackupProtocol.ENTITY_PROJECT) {
-        put("id", p.id.value)
-        putOptional("title", p.title)
-        putBool("is_active", p.isActive)
-        putInstant("update_datetime", p.updateDatetime)
-        put("sort_order", p.sortOrder)
+    private fun serializeTag(t: Tag): RawBackupRecord = record(BackupProtocol.ENTITY_TAG) {
+        put("id", t.id.value)
+        putOptional("title", t.title)
+        putOptional("color", t.color)
+        putBool("is_active", t.isActive)
+        putInstant("update_datetime", t.updateDatetime)
+        put("sort_order", t.sortOrder)
     }
 
     private fun serializeCategory(c: Category): RawBackupRecord = record(BackupProtocol.ENTITY_CATEGORY) {
         put("id", c.id.value)
         put("title", c.title)
         putOptional("parent_id", c.parentId?.value)
-        putOptional("last_project_id", c.lastProjectId?.value)
         put("sort_order", c.sortOrder)
         put("type", c.type.code)
         putInstant("update_datetime", c.updateDatetime)
@@ -136,7 +138,6 @@ class BackupSerializer {
             put("from_account_id", t.fromAccountId.value)
             putOptional("to_account_id", t.toAccountId?.value)
             putOptional("category_id", t.categoryId?.value)
-            putOptional("project_id", t.projectId?.value)
             putOptional("note", t.note)
             put("from_amount", t.fromAmount.value)
             put("to_amount", t.toAmount.value)
@@ -153,6 +154,12 @@ class BackupSerializer {
             putInstant("update_datetime", t.updateDatetime)
             putOptional("original_currency_id", t.originalCurrencyId?.value)
             put("original_from_amount", t.originalFromAmount.value)
+        }
+
+    private fun serializeTransactionTag(tt: TransactionTag): RawBackupRecord =
+        record(BackupProtocol.ENTITY_TRANSACTION_TAG) {
+            put("transaction_id", tt.transactionId.value)
+            put("tag_id", tt.tagId.value)
         }
 
     private fun serializeTransactionAttribute(ta: TransactionAttribute): RawBackupRecord =
@@ -198,10 +205,10 @@ class BackupSerializer {
             put("category_id", bc.categoryId.value)
         }
 
-    private fun serializeBudgetProject(bp: BudgetProject): RawBackupRecord =
-        record(BackupProtocol.ENTITY_BUDGET_PROJECT) {
-            put("budget_id", bp.budgetId.value)
-            put("project_id", bp.projectId.value)
+    private fun serializeBudgetTag(bt: BudgetTag): RawBackupRecord =
+        record(BackupProtocol.ENTITY_BUDGET_TAG) {
+            put("budget_id", bt.budgetId.value)
+            put("tag_id", bt.tagId.value)
         }
 
     private inline fun record(

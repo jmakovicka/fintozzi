@@ -16,11 +16,13 @@ object CsvTransactionSchema {
     const val COL_CATEGORY = "category"
     const val COL_PARENT = "parent"
     const val COL_PAYEE = "payee"
-    const val COL_PROJECT = "project"
+    const val COL_TAGS = "tags"
+    const val LEGACY_COL_PROJECT = "project"
     const val COL_NOTE = "note"
     const val COL_STATUS = "status"
 
     const val CATEGORY_PATH_SEPARATOR = ":"
+    const val TAG_SEPARATOR = ";"
     const val CRLF = "\r\n"
 
     val RFC_4180_CONFIG: CsvConfig = CsvConfig()
@@ -38,7 +40,7 @@ object CsvTransactionSchema {
         COL_CATEGORY,
         COL_PARENT,
         COL_PAYEE,
-        COL_PROJECT,
+        COL_TAGS,
         COL_NOTE,
         COL_STATUS,
     )

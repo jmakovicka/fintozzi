@@ -21,14 +21,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CurrencyExchange
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -81,17 +83,20 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
 import dev.jmakovicka.fintozzi.ui.common.CalculatorBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
-import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.TagColorDot
+import dev.jmakovicka.fintozzi.ui.common.displayTitle
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate as KxLocalDate
 import java.time.Instant as JavaInstant
@@ -1016,6 +1021,130 @@ private fun AttributeListPickerSheet(
 }
 
 @Composable
+internal fun TransactionTagMultiPickerSheet(
+    tags: List<Tag>,
+    initialSelectedIds: Set<TagId>,
+    onConfirm: (Set<TagId>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedIds by remember(initialSelectedIds) { mutableStateOf(initialSelectedIds) }
+    var query by remember { mutableStateOf("") }
+
+    val filteredTags = remember(tags, query) {
+        FuzzySearchMatcher.filterAndRank(
+            items = tags,
+            query = query,
+            primaryText = { it.title.orEmpty() },
+        )
+    }
+
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.transaction_edit_tags_picker_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (selectedIds.isEmpty()) {
+                            stringResource(R.string.transaction_edit_no_tags)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.budget_edit_selected_count,
+                                selectedIds.size,
+                                selectedIds.size,
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (selectedIds.isNotEmpty()) {
+                    TextButton(onClick = { selectedIds = emptySet() }) {
+                        Text(text = stringResource(R.string.blotter_filter_clear))
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        onConfirm(selectedIds)
+                        onDismiss()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.blotter_filter_done))
+                }
+            }
+
+            if (tags.size >= 6) {
+                PickerSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+            }
+            HorizontalDivider(thickness = Dp.Hairline)
+
+            if (filteredTags.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.blotter_filter_empty_options),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                ) {
+                    items(filteredTags, key = { it.id.value }) { tag ->
+                        val isChecked = tag.id in selectedIds
+                        ListItem(
+                            onClick = {
+                                selectedIds = if (isChecked) {
+                                    selectedIds - tag.id
+                                } else {
+                                    selectedIds + tag.id
+                                }
+                            },
+                            leadingContent = {
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = null,
+                                )
+                            },
+                            trailingContent = if (tag.color != null) {
+                                { TagColorDot(colorArgb = tag.color) }
+                            } else {
+                                null
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        ) {
+                            Text(
+                                text = tag.displayTitle(),
+                                fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SplitEditorBottomSheet(
     parentState: TransactionEditUiState,
     editor: SplitEditorDialogState,
@@ -1026,7 +1155,7 @@ internal fun SplitEditorBottomSheet(
     onExpenseSignChanged: (Boolean) -> Unit,
     onToAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
-    onProjectSelected: (ProjectId?) -> Unit,
+    onTagsSelected: (Set<TagId>) -> Unit,
     onNoteChanged: (String) -> Unit,
     onAttributeValueChanged: (AttributeId, String?) -> Unit,
     onSave: () -> Unit,
@@ -1034,7 +1163,7 @@ internal fun SplitEditorBottomSheet(
 ) {
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showToAccountPicker by remember { mutableStateOf(false) }
-    var showProjectPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
 
     val locale = LocalLocale.current.platformLocale
     val currenciesById = parentState.currenciesById
@@ -1296,20 +1425,25 @@ internal fun SplitEditorBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                if (parentState.showSplitProjectField) {
-                    val selectedProject = editor.projectId?.let { id ->
-                        parentState.projects.firstOrNull { it.id == id }
+                if (parentState.showSplitTagField) {
+                    val selectedTagNames = remember(parentState.tags, editor.tagIds) {
+                        parentState.tags
+                            .filter { it.id in editor.tagIds }
+                            .map { it.displayTitle() }
                     }
                     EntitySelectorField(
-                        label = stringResource(R.string.transaction_edit_project_label),
-                        value = selectedProject?.title.orEmpty().ifBlank {
-                            stringResource(R.string.transaction_edit_no_project)
+                        label = stringResource(R.string.transaction_edit_tags_label),
+                        value = if (selectedTagNames.isEmpty()) {
+                            stringResource(R.string.transaction_edit_no_tags)
+                        } else {
+                            selectedTagNames.joinToString(", ")
                         },
-                        leadingIcon = Icons.Default.Folder,
-                        isPlaceholder = selectedProject == null,
-                        onClick = { showProjectPicker = true },
-                        onClear = if (selectedProject != null) {
-                            { onProjectSelected(null) }
+                        leadingIcon = Icons.AutoMirrored.Filled.Label,
+                        isPlaceholder = selectedTagNames.isEmpty(),
+                        valueMaxLines = 2,
+                        onClick = { showTagPicker = true },
+                        onClear = if (editor.tagIds.isNotEmpty()) {
+                            { onTagsSelected(emptySet()) }
                         } else {
                             null
                         },
@@ -1376,22 +1510,12 @@ internal fun SplitEditorBottomSheet(
         )
     }
 
-    if (showProjectPicker && parentState.showSplitProjectField) {
-        val projectOptions = remember(parentState.projects) {
-            parentState.projects.map {
-                SimplePickerOption(id = it.id, title = it.title.orEmpty())
-            }
-        }
-        SimpleEntityPickerSheet(
-            title = stringResource(R.string.transaction_edit_project_label),
-            noneLabel = stringResource(R.string.transaction_edit_no_project),
-            options = projectOptions,
-            selectedId = editor.projectId,
-            onSelect = { id ->
-                onProjectSelected(id)
-                showProjectPicker = false
-            },
-            onDismiss = { showProjectPicker = false },
+    if (showTagPicker && parentState.showSplitTagField) {
+        TransactionTagMultiPickerSheet(
+            tags = parentState.tags,
+            initialSelectedIds = editor.tagIds,
+            onConfirm = onTagsSelected,
+            onDismiss = { showTagPicker = false },
         )
     }
 }

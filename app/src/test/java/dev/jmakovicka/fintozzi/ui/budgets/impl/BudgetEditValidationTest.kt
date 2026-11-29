@@ -8,8 +8,8 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -163,12 +163,12 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun showProjectField_hiddenWhenProjectsEmpty_visibleWhenProjectsPresent() {
-        assertFalse(baseState().copy(projects = emptyList()).showProjectField)
+    fun showTagField_hiddenWhenTagsEmpty_visibleWhenTagsPresent() {
+        assertFalse(baseState().copy(tags = emptyList()).showTagField)
         assertTrue(
             baseState().copy(
-                projects = listOf(Project(id = ProjectId(1), title = "Home")),
-            ).showProjectField,
+                tags = listOf(Tag(id = TagId(1), title = "Home")),
+            ).showTagField,
         )
     }
 }

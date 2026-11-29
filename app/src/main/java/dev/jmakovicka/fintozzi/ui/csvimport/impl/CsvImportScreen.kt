@@ -134,8 +134,8 @@ private val CSV_COLUMN_HELP_ITEMS = listOf(
         descriptionRes = R.string.csv_import_help_col_payee,
     ),
     CsvColumnHelpItem(
-        columnNames = listOf(CsvTransactionSchema.COL_PROJECT),
-        descriptionRes = R.string.csv_import_help_col_project,
+        columnNames = listOf(CsvTransactionSchema.COL_TAGS),
+        descriptionRes = R.string.csv_import_help_col_tags,
     ),
     CsvColumnHelpItem(
         columnNames = listOf(CsvTransactionSchema.COL_NOTE),
@@ -839,12 +839,12 @@ private fun formatImportSuccessMessage(
                     ),
                 )
             }
-            if (summary.createdProjectsCount > 0) {
+            if (summary.createdTagsCount > 0) {
                 add(
                     resources.getQuantityString(
-                        R.plurals.csv_import_created_projects,
-                        summary.createdProjectsCount,
-                        summary.createdProjectsCount,
+                        R.plurals.csv_import_created_tags,
+                        summary.createdTagsCount,
+                        summary.createdTagsCount,
                     ),
                 )
             }

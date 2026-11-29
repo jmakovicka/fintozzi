@@ -5,7 +5,9 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.parseTagIdsCsv
 
 /**
  * Represents a single row in the financial blotter (v_blotter_for_account_with_splits).
@@ -33,7 +35,7 @@ data class BlotterEntry(
     @Embedded(prefix = "category_")
     val category: Category?,
 
-    val projectTitle: String?,
+    val tagIdsCsv: String? = null,
     val payeeTitle: String?,
 
     // Include the calculated running balance for the 'from' account.
@@ -42,6 +44,9 @@ data class BlotterEntry(
     // This field from your view seems constant but is included for completeness.
     val toAccountBalance: Amount?,
 ) {
+    val tagIds: List<TagId>
+        get() = parseTagIdsCsv(tagIdsCsv)
+
     companion object {
         data class Account(
             val title: String,
@@ -70,7 +75,7 @@ data class BlotterEntry(
     cat.parentId as category_parentId,
     cat.type as category_type,
 
-    p.title as projectTitle,
+    (SELECT GROUP_CONCAT(DISTINCT tt.tagId) FROM TransactionTag AS tt WHERE tt.transactionId = `Transaction`.id) as tagIdsCsv,
     pp.title as payeeTitle,
 
     frb.balance as fromAccountBalance,
@@ -97,10 +102,7 @@ data class BlotterEntry(
             ELSE `Transaction`.id END
         ) AND trb.accountId=`Transaction`.toAccountId
     LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
-    LEFT OUTER JOIN Project as p ON p.id=`Transaction`.projectId
     LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId
 """
-
-
     }
 }

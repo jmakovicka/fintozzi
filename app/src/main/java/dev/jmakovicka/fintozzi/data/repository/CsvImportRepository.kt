@@ -16,9 +16,10 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -29,9 +30,11 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -59,7 +62,7 @@ data class CsvImportSummary(
     val pairedTransfersCount: Int = 0,
     val createdCategoriesCount: Int,
     val createdPayeesCount: Int,
-    val createdProjectsCount: Int,
+    val createdTagsCount: Int,
     val createdCurrenciesCount: Int,
 )
 
@@ -71,7 +74,8 @@ class CsvImportRepository @Inject constructor(
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
     private val payeeDao: PayeeDao,
-    private val projectDao: ProjectDao,
+    private val tagDao: TagDao,
+    private val transactionTagDao: TransactionTagDao,
     private val transactionDao: TransactionDao,
     private val runningBalanceDao: RunningBalanceDao,
 ) {
@@ -149,7 +153,7 @@ class CsvImportRepository @Inject constructor(
     /**
      * Imports transactions from [reader] into [accountId] inside a single database transaction,
      * pairing unambiguous opposite-side transactions in [counterAccountIds] as transfers,
-     * auto-creating missing categories (preserving hierarchy), payees, projects, and original
+     * auto-creating missing categories (preserving hierarchy), payees, tags, and original
      * currencies, and rebuilding running balances and account totals in O(N log N) time.
      */
     suspend fun importFromReader(
@@ -199,7 +203,7 @@ class CsvImportRepository @Inject constructor(
                         importedTransactionsCount = 0,
                         createdCategoriesCount = 0,
                         createdPayeesCount = 0,
-                        createdProjectsCount = 0,
+                        createdTagsCount = 0,
                         createdCurrenciesCount = 0,
                     )
                 }
@@ -227,11 +231,11 @@ class CsvImportRepository @Inject constructor(
                     }
                 }
 
-                val projectByKey = HashMap<String, ProjectId>()
-                for (project in projectDao.getAll()) {
-                    val key = project.title?.trim()?.lowercase(Locale.ROOT)
+                val tagByKey = HashMap<String, TagId>()
+                for (tag in tagDao.getAll()) {
+                    val key = tag.title?.trim()?.lowercase(Locale.ROOT)
                     if (!key.isNullOrEmpty()) {
-                        projectByKey.putIfAbsent(key, project.id)
+                        tagByKey.putIfAbsent(key, tag.id)
                     }
                 }
 
@@ -245,7 +249,7 @@ class CsvImportRepository @Inject constructor(
 
                 var createdCategoriesCount = 0
                 var createdPayeesCount = 0
-                var createdProjectsCount = 0
+                var createdTagsCount = 0
                 var createdCurrenciesCount = 0
 
                 suspend fun resolveCategory(path: List<String>, fromAmount: Amount): CategoryId? {
@@ -298,22 +302,31 @@ class CsvImportRepository @Inject constructor(
                     return newId
                 }
 
-                suspend fun resolveProject(title: String?): ProjectId? {
-                    if (title.isNullOrEmpty()) return null
-                    val key = title.lowercase(Locale.ROOT)
-                    projectByKey[key]?.let { return it }
-                    val newId = ProjectId(
-                        projectDao.insert(
-                            Project(
-                                title = title,
-                                isActive = true,
-                                updateDatetime = now,
-                            ),
-                        ),
-                    )
-                    projectByKey[key] = newId
-                    createdProjectsCount++
-                    return newId
+                suspend fun resolveTags(titles: List<String>): List<TagId> {
+                    if (titles.isEmpty()) return emptyList()
+                    val resolved = ArrayList<TagId>(titles.size)
+                    for (title in titles) {
+                        if (title.isEmpty()) continue
+                        val key = title.lowercase(Locale.ROOT)
+                        val existingId = tagByKey[key]
+                        if (existingId != null) {
+                            resolved.add(existingId)
+                        } else {
+                            val newId = TagId(
+                                tagDao.insert(
+                                    Tag(
+                                        title = title,
+                                        isActive = true,
+                                        updateDatetime = now,
+                                    ),
+                                ),
+                            )
+                            tagByKey[key] = newId
+                            createdTagsCount++
+                            resolved.add(newId)
+                        }
+                    }
+                    return resolved.distinct()
                 }
 
                 suspend fun resolveCurrency(code: String?): CurrencyId? {
@@ -362,7 +375,9 @@ class CsvImportRepository @Inject constructor(
                 }
 
                 val transactionsToInsert = ArrayList<Transaction>(parsedRows.size)
+                val insertedTransactionTagIds = ArrayList<List<TagId>>(parsedRows.size)
                 val transfersToUpdate = ArrayList<Transaction>(pairedByRowIndex.size)
+                val transactionTagsToInsert = ArrayList<TransactionTag>()
                 val affectedAccountIds = LinkedHashSet<AccountId>().apply { add(account.id) }
 
                 parsedRows.forEachIndexed { index, row ->
@@ -373,10 +388,11 @@ class CsvImportRepository @Inject constructor(
                         } else {
                             null
                         }
-                        val csvProjectId = if (matchedExisting.projectId == null) {
-                            resolveProject(row.projectTitle)
-                        } else {
-                            null
+                        val csvTagIds = resolveTags(row.tagTitles)
+                        for (tagId in csvTagIds) {
+                            transactionTagsToInsert.add(
+                                TransactionTag(transactionId = matchedExisting.id, tagId = tagId),
+                            )
                         }
                         transfersToUpdate.add(
                             CsvTransferMatcher.convertToTransfer(
@@ -384,7 +400,6 @@ class CsvImportRepository @Inject constructor(
                                 targetAccountId = account.id,
                                 csvRow = row,
                                 resolvedCsvCategoryId = csvCategoryId,
-                                resolvedCsvProjectId = csvProjectId,
                                 now = now,
                             ),
                         )
@@ -392,7 +407,7 @@ class CsvImportRepository @Inject constructor(
                     } else {
                         val categoryId = resolveCategory(row.categoryPath, row.fromAmount)
                         val payeeId = resolvePayee(row.payeeTitle)
-                        val projectId = resolveProject(row.projectTitle)
+                        val tagIds = resolveTags(row.tagTitles)
                         val originalCurrencyId = if (!row.originalFromAmount.isZero) {
                             resolveCurrency(row.originalCurrencyName)
                         } else {
@@ -402,7 +417,6 @@ class CsvImportRepository @Inject constructor(
                             Transaction(
                                 fromAccountId = account.id,
                                 categoryId = categoryId,
-                                projectId = projectId,
                                 payeeId = payeeId,
                                 note = row.note,
                                 fromAmount = row.fromAmount,
@@ -414,17 +428,36 @@ class CsvImportRepository @Inject constructor(
                                 originalFromAmount = if (originalCurrencyId != null) row.originalFromAmount else Amount.ZERO,
                             ),
                         )
+                        insertedTransactionTagIds.add(tagIds)
                     }
                 }
 
                 if (transactionsToInsert.isNotEmpty()) {
+                    var offset = 0
                     transactionsToInsert.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
-                        transactionDao.insertRawBatch(chunk)
+                        val insertedIds = transactionDao.insertRawBatch(chunk)
+                        insertedIds.forEachIndexed { localIndex, rawId ->
+                            val tagIds = insertedTransactionTagIds[offset + localIndex]
+                            if (tagIds.isNotEmpty()) {
+                                val txId = TransactionId(rawId)
+                                for (tagId in tagIds) {
+                                    transactionTagsToInsert.add(
+                                        TransactionTag(transactionId = txId, tagId = tagId),
+                                    )
+                                }
+                            }
+                        }
+                        offset += chunk.size
                     }
                 }
                 if (transfersToUpdate.isNotEmpty()) {
                     transfersToUpdate.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
                         transactionDao.updateRawBatch(chunk)
+                    }
+                }
+                if (transactionTagsToInsert.isNotEmpty()) {
+                    transactionTagsToInsert.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
+                        transactionTagDao.insertAll(chunk)
                     }
                 }
 
@@ -445,7 +478,7 @@ class CsvImportRepository @Inject constructor(
                     pairedTransfersCount = transfersToUpdate.size,
                     createdCategoriesCount = createdCategoriesCount,
                     createdPayeesCount = createdPayeesCount,
-                    createdProjectsCount = createdProjectsCount,
+                    createdTagsCount = createdTagsCount,
                     createdCurrenciesCount = createdCurrenciesCount,
                 )
             }

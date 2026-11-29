@@ -8,28 +8,30 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetCategoryDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
-import dev.jmakovicka.fintozzi.db.dao.BudgetProjectDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetTagDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.di.AppModule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
@@ -79,10 +81,13 @@ class ForeignKeyTest {
     lateinit var budgetCategoryDao: BudgetCategoryDao
 
     @Inject
-    lateinit var budgetProjectDao: BudgetProjectDao
+    lateinit var budgetTagDao: BudgetTagDao
 
     @Inject
-    lateinit var projectDao: ProjectDao
+    lateinit var tagDao: TagDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Before
     fun setUp() {
@@ -211,25 +216,55 @@ class ForeignKeyTest {
     }
 
     @Test
-    fun `budget supports multiple projects and cascades deletes`() = runBlocking {
-        val projectIds = projectDao.insertAll(
-            Project(title = "Home"),
-            Project(title = "Vacation"),
-        ).map { ProjectId(it) }
-        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Projects", amount = Amount(120000))).single())
+    fun `budget supports multiple tags and cascades deletes`() = runBlocking {
+        val tagIds = tagDao.insertAll(
+            Tag(title = "Home"),
+            Tag(title = "Vacation"),
+        ).map { TagId(it) }
+        val budgetId = BudgetId(budgetDao.insertAll(Budget(title = "Tags", amount = Amount(120000))).single())
 
-        budgetProjectDao.insertAll(
-            BudgetProject(budgetId = budgetId, projectId = projectIds[0]),
-            BudgetProject(budgetId = budgetId, projectId = projectIds[1]),
+        budgetTagDao.insertAll(
+            BudgetTag(budgetId = budgetId, tagId = tagIds[0]),
+            BudgetTag(budgetId = budgetId, tagId = tagIds[1]),
         )
-        assertThat(budgetProjectDao.getByBudgetId(budgetId).map { it.projectId })
-            .containsExactlyElementsIn(projectIds)
+        assertThat(budgetTagDao.getByBudgetId(budgetId).map { it.tagId })
+            .containsExactlyElementsIn(tagIds)
 
-        projectDao.delete(Project(id = projectIds[1], title = "Vacation"))
-        assertThat(budgetProjectDao.getByBudgetId(budgetId).map { it.projectId })
-            .containsExactly(projectIds[0])
+        tagDao.delete(Tag(id = tagIds[1], title = "Vacation"))
+        assertThat(budgetTagDao.getByBudgetId(budgetId).map { it.tagId })
+            .containsExactly(tagIds[0])
 
-        budgetDao.delete(Budget(id = budgetId, title = "Projects", amount = Amount(120000)))
-        assertThat(budgetProjectDao.getAll()).isEmpty()
+        budgetDao.delete(Budget(id = budgetId, title = "Tags", amount = Amount(120000)))
+        assertThat(budgetTagDao.getAll()).isEmpty()
+    }
+
+    @Test
+    fun `transaction supports multiple tags and cascades deletes`() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(title = "Euro", name = "EUR", symbol = "€"))
+        )
+        val accountIds = createAccounts(accountDao, mapOf("Cash" to "EUR"), currencyIds)
+        val tagIds = tagDao.insertAll(
+            Tag(title = "Work"),
+            Tag(title = "Reimbursable"),
+        ).map { TagId(it) }
+        val tx = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountIds["Cash"]!!, fromAmount = Amount(-2500))
+        )
+
+        transactionTagDao.insertAll(
+            TransactionTag(transactionId = tx.id, tagId = tagIds[0]),
+            TransactionTag(transactionId = tx.id, tagId = tagIds[1]),
+        )
+        assertThat(transactionTagDao.getByTransactionId(tx.id).map { it.tagId })
+            .containsExactlyElementsIn(tagIds)
+
+        tagDao.delete(Tag(id = tagIds[1], title = "Reimbursable"))
+        assertThat(transactionTagDao.getByTransactionId(tx.id).map { it.tagId })
+            .containsExactly(tagIds[0])
+
+        transactionDao.deleteTransaction(tx)
+        assertThat(transactionTagDao.getAll()).isEmpty()
     }
 }

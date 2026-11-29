@@ -17,13 +17,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,8 +65,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.ui.common.AmountInputRow
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
@@ -97,7 +97,7 @@ internal fun BudgetEditScreen(
         onTitleChanged = viewModel::onTitleChanged,
         onScopeSelected = viewModel::onScopeSelected,
         onCategoriesSelected = viewModel::onCategoriesSelected,
-        onProjectsSelected = viewModel::onProjectsSelected,
+        onTagsSelected = viewModel::onTagsSelected,
         onAmountChanged = viewModel::onAmountChanged,
         onRecurrenceChanged = viewModel::onRecurrenceChanged,
         onIncludeSubcategoriesChanged = viewModel::onIncludeSubcategoriesChanged,
@@ -117,7 +117,7 @@ internal fun BudgetEditScreenContent(
     onTitleChanged: (String) -> Unit,
     onScopeSelected: (BudgetScope) -> Unit,
     onCategoriesSelected: (Set<CategoryId>) -> Unit,
-    onProjectsSelected: (Set<ProjectId>) -> Unit,
+    onTagsSelected: (Set<TagId>) -> Unit,
     onAmountChanged: (String) -> Unit,
     onRecurrenceChanged: (BudgetRecurrence) -> Unit,
     onIncludeSubcategoriesChanged: (Boolean) -> Unit,
@@ -128,7 +128,7 @@ internal fun BudgetEditScreenContent(
 ) {
     var showScopePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var showProjectPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
     var showRecurrenceSheet by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
@@ -258,19 +258,19 @@ internal fun BudgetEditScreenContent(
                     selectedCategoryNames.joinToString(", ")
                 }
 
-                val selectedProjectNames = remember(uiState.selectedProjectIds, uiState.projects) {
-                    if (uiState.selectedProjectIds.isEmpty()) {
+                val selectedTagNames = remember(uiState.selectedTagIds, uiState.tags) {
+                    if (uiState.selectedTagIds.isEmpty()) {
                         emptyList()
                     } else {
-                        uiState.projects
-                            .filter { it.id in uiState.selectedProjectIds }
+                        uiState.tags
+                            .filter { it.id in uiState.selectedTagIds }
                             .map { it.title.orEmpty().ifBlank { "#${it.id.value}" } }
                     }
                 }
-                val projectsDisplayValue = if (selectedProjectNames.isEmpty()) {
-                    stringResource(R.string.budget_edit_projects_all)
+                val tagsDisplayValue = if (selectedTagNames.isEmpty()) {
+                    stringResource(R.string.budget_edit_tags_all)
                 } else {
-                    selectedProjectNames.joinToString(", ")
+                    selectedTagNames.joinToString(", ")
                 }
 
                 val recurrenceSummary = remember(uiState.recurrence, dateFormatter, resources) {
@@ -358,17 +358,17 @@ internal fun BudgetEditScreenContent(
                         },
                     )
 
-                    // Projects (multi-select; hidden when no active projects exist)
-                    if (uiState.showProjectField) {
+                    // Tags (multi-select; hidden when no active tags exist)
+                    if (uiState.showTagField) {
                         EntitySelectorField(
-                            label = stringResource(R.string.budget_edit_projects_label),
-                            value = projectsDisplayValue,
-                            leadingIcon = Icons.Default.Folder,
-                            isPlaceholder = selectedProjectNames.isEmpty(),
+                            label = stringResource(R.string.budget_edit_tags_label),
+                            value = tagsDisplayValue,
+                            leadingIcon = Icons.AutoMirrored.Filled.Label,
+                            isPlaceholder = selectedTagNames.isEmpty(),
                             valueMaxLines = 2,
-                            onClick = { showProjectPicker = true },
-                            onClear = if (uiState.selectedProjectIds.isNotEmpty()) {
-                                { onProjectsSelected(emptySet()) }
+                            onClick = { showTagPicker = true },
+                            onClear = if (uiState.selectedTagIds.isNotEmpty()) {
+                                { onTagsSelected(emptySet()) }
                             } else {
                                 null
                             },
@@ -432,7 +432,7 @@ internal fun BudgetEditScreenContent(
                                 onCheckedChange = onIncludeSubcategoriesChanged,
                             )
 
-                            if (uiState.showProjectField || uiState.easeConditions) {
+                            if (uiState.showTagField || uiState.easeConditions) {
                                 HorizontalDivider(
                                     thickness = Dp.Hairline,
                                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -499,12 +499,12 @@ internal fun BudgetEditScreenContent(
         )
     }
 
-    if (showProjectPicker) {
-        BudgetProjectMultiPickerSheet(
-            projects = uiState.projects,
-            initialSelectedIds = uiState.selectedProjectIds,
-            onConfirm = onProjectsSelected,
-            onDismiss = { showProjectPicker = false },
+    if (showTagPicker) {
+        BudgetTagMultiPickerSheet(
+            tags = uiState.tags,
+            initialSelectedIds = uiState.selectedTagIds,
+            onConfirm = onTagsSelected,
+            onDismiss = { showTagPicker = false },
         )
     }
 
@@ -547,7 +547,7 @@ private fun BudgetEditNewPreview() {
                 onTitleChanged = {},
                 onScopeSelected = {},
                 onCategoriesSelected = {},
-                onProjectsSelected = {},
+                onTagsSelected = {},
                 onAmountChanged = {},
                 onRecurrenceChanged = {},
                 onIncludeSubcategoriesChanged = {},
@@ -568,9 +568,9 @@ private fun BudgetEditRecurringPreview() {
         Category(id = CategoryId(2), title = "Groceries", parentId = CategoryId(1), type = CategoryType.EXPENSE),
         Category(id = CategoryId(3), title = "Dining out", parentId = CategoryId(1), type = CategoryType.EXPENSE),
     )
-    val projects = listOf(
-        Project(id = ProjectId(1), title = "Home"),
-        Project(id = ProjectId(2), title = "Summer Trip"),
+    val tags = listOf(
+        Tag(id = TagId(1), title = "Home"),
+        Tag(id = TagId(2), title = "Summer Trip"),
     )
     FintozziTheme {
         Surface {
@@ -582,7 +582,7 @@ private fun BudgetEditRecurringPreview() {
                     title = "Monthly Groceries",
                     selectedScope = BudgetScope.CurrencyScope(usd.id),
                     selectedCategoryIds = setOf(CategoryId(2), CategoryId(3)),
-                    selectedProjectIds = setOf(ProjectId(1)),
+                    selectedTagIds = setOf(TagId(1)),
                     amountText = "600.00",
                     recurrence = BudgetRecurrence(
                         interval = BudgetRecurInterval.MONTHLY,
@@ -594,14 +594,14 @@ private fun BudgetEditRecurringPreview() {
                     currencies = listOf(usd),
                     categories = categories,
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(categories),
-                    projects = projects,
+                    tags = tags,
                 ),
                 onNavigateBack = {},
                 onSaveClick = {},
                 onTitleChanged = {},
                 onScopeSelected = {},
                 onCategoriesSelected = {},
-                onProjectsSelected = {},
+                onTagsSelected = {},
                 onAmountChanged = {},
                 onRecurrenceChanged = {},
                 onIncludeSubcategoriesChanged = {},

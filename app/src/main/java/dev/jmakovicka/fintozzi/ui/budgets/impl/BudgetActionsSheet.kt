@@ -82,7 +82,7 @@ internal fun BudgetActionsSheetContent(
         categoryTitles = budget.categoryTitles,
         includeSubcategories = budget.includeSubcategories,
     )
-    val projectsLabel = budget.projectTitles.joinToString(", ").takeIf(String::isNotEmpty)
+    val tagsLabel = budget.tagTitles.joinToString(", ").takeIf(String::isNotEmpty)
     val optionsSummary = buildList {
         if (budget.includeSubcategories && budget.categoryTitles.isNotEmpty()) {
             add(stringResource(R.string.budget_option_include_subcategories))
@@ -90,7 +90,7 @@ internal fun BudgetActionsSheetContent(
         if (budget.includeCredit) {
             add(stringResource(R.string.budget_option_include_credit))
         }
-        if (budget.easeConditions && budget.categoryTitles.isNotEmpty() && budget.projectTitles.isNotEmpty()) {
+        if (budget.easeConditions && budget.categoryTitles.isNotEmpty() && budget.tagTitles.isNotEmpty()) {
             add(stringResource(R.string.budget_option_ease_conditions))
         }
     }.joinToString(" · ").takeIf(String::isNotEmpty)
@@ -208,10 +208,10 @@ internal fun BudgetActionsSheetContent(
                     label = stringResource(R.string.budget_info_categories),
                     value = categoriesLabel,
                 )
-                if (projectsLabel != null) {
+                if (tagsLabel != null) {
                     BudgetInfoDetailRow(
-                        label = stringResource(R.string.budget_info_projects),
-                        value = projectsLabel,
+                        label = stringResource(R.string.budget_info_tags),
+                        value = tagsLabel,
                     )
                 }
                 if (optionsSummary != null) {
@@ -303,7 +303,7 @@ private fun BudgetActionsSheetPreview() {
         scopeCurrencyCode = "USD",
         isCurrencyScope = true,
         categoryTitles = listOf("Groceries", "Dining"),
-        projectTitles = listOf("Household"),
+        tagTitles = listOf("Household"),
         includeSubcategories = true,
         includeCredit = true,
         easeConditions = false,

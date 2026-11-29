@@ -12,7 +12,7 @@ import androidx.compose.runtime.Immutable
  * 2. `Account` (requires `Currency`; required by `Transaction`, `Budget`, `Scheduled`, `Planner`)
  * 3. `Transaction` (requires `Account`; required by `Reports`)
  *
- * Other root entities (`Category`, `Project`, `Payee`, `Attribute`) are optional foreign keys
+ * Other root entities (`Category`, `Tag`, `Payee`, `Attribute`) are optional foreign keys
  * and do not block creating accounts, transactions, or budgets.
  */
 enum class SetupRequirement {

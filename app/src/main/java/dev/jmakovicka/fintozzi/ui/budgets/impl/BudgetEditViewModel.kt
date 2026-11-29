@@ -23,8 +23,8 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +48,7 @@ data class BudgetEditUiState(
     val title: String = "",
     val selectedScope: BudgetScope? = null,
     val selectedCategoryIds: Set<CategoryId> = emptySet(),
-    val selectedProjectIds: Set<ProjectId> = emptySet(),
+    val selectedTagIds: Set<TagId> = emptySet(),
     val includeSubcategories: Boolean = true,
     val includeCredit: Boolean = true,
     val easeConditions: Boolean = false,
@@ -61,14 +61,14 @@ data class BudgetEditUiState(
     val currencies: List<Currency> = emptyList(),
     val categories: List<Category> = emptyList(),
     val categoryTree: List<CategoryTreeNode> = emptyList(),
-    val projects: List<Project> = emptyList(),
+    val tags: List<Tag> = emptyList(),
     // Validation errors
     val scopeError: Boolean = false,
     val amountError: Boolean = false,
     val recurrenceError: Boolean = false,
 ) {
-    val showProjectField: Boolean
-        get() = projects.isNotEmpty()
+    val showTagField: Boolean
+        get() = tags.isNotEmpty()
 
     val currenciesById: Map<CurrencyId, Currency>
         get() = currencies.associateBy { it.id }
@@ -79,8 +79,8 @@ data class BudgetEditUiState(
     val categoriesById: Map<CategoryId, Category>
         get() = categories.associateBy { it.id }
 
-    val projectsById: Map<ProjectId, Project>
-        get() = projects.associateBy { it.id }
+    val tagsById: Map<TagId, Tag>
+        get() = tags.associateBy { it.id }
 
     val effectiveCurrency: Currency?
         get() = when (val scope = selectedScope) {
@@ -228,9 +228,9 @@ class BudgetEditViewModel @AssistedInject constructor(
                     allCategories = refs.categories,
                     pinnedCategoryIds = loaded.categoryIds,
                 )
-                val visibleProjects = filterProjects(
-                    allProjects = refs.projects,
-                    pinnedProjectIds = loaded.projectIds,
+                val visibleTags = filterTags(
+                    allTags = refs.tags,
+                    pinnedTagIds = loaded.tagIds,
                 )
 
                 val effectiveCurrency = when (initialScope) {
@@ -264,7 +264,7 @@ class BudgetEditViewModel @AssistedInject constructor(
                     title = root.title.orEmpty(),
                     selectedScope = initialScope,
                     selectedCategoryIds = loaded.categoryIds,
-                    selectedProjectIds = loaded.projectIds,
+                    selectedTagIds = loaded.tagIds,
                     includeSubcategories = root.includeSubcategories,
                     includeCredit = root.includeCredit,
                     easeConditions = root.expanded,
@@ -276,7 +276,7 @@ class BudgetEditViewModel @AssistedInject constructor(
                     currencies = sortedCurrencies,
                     categories = visibleCategories,
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
-                    projects = visibleProjects,
+                    tags = visibleTags,
                 )
             } else {
                 val visibleAccounts = filterAccounts(
@@ -287,9 +287,9 @@ class BudgetEditViewModel @AssistedInject constructor(
                     allCategories = refs.categories,
                     pinnedCategoryIds = emptySet(),
                 )
-                val visibleProjects = filterProjects(
-                    allProjects = refs.projects,
-                    pinnedProjectIds = emptySet(),
+                val visibleTags = filterTags(
+                    allTags = refs.tags,
+                    pinnedTagIds = emptySet(),
                 )
                 val defaultScope = sortedCurrencies.firstOrNull()?.let {
                     BudgetScope.CurrencyScope(it.id)
@@ -306,7 +306,7 @@ class BudgetEditViewModel @AssistedInject constructor(
                     currencies = sortedCurrencies,
                     categories = visibleCategories,
                     categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
-                    projects = visibleProjects,
+                    tags = visibleTags,
                 )
             }
         }
@@ -324,8 +324,8 @@ class BudgetEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(selectedCategoryIds = categoryIds) }
     }
 
-    fun onProjectsSelected(projectIds: Set<ProjectId>) {
-        _uiState.update { it.copy(selectedProjectIds = projectIds) }
+    fun onTagsSelected(tagIds: Set<TagId>) {
+        _uiState.update { it.copy(selectedTagIds = tagIds) }
     }
 
     fun onAmountChanged(value: String) {
@@ -389,7 +389,7 @@ class BudgetEditViewModel @AssistedInject constructor(
                 includeCredit = current.includeCredit,
                 expanded = current.easeConditions,
                 categoryIds = current.selectedCategoryIds,
-                projectIds = current.selectedProjectIds,
+                tagIds = current.selectedTagIds,
                 recurrence = current.recurrence,
                 sortOrder = current.preservedSortOrder,
             )
@@ -416,10 +416,10 @@ class BudgetEditViewModel @AssistedInject constructor(
         pinnedCategoryIds: Set<CategoryId>,
     ): List<Category> = EntityFilterUtils.filterVisibleCategories(allCategories, pinnedCategoryIds)
 
-    private fun filterProjects(
-        allProjects: List<Project>,
-        pinnedProjectIds: Set<ProjectId>,
-    ): List<Project> = EntityFilterUtils
-        .filterVisibleProjects(allProjects, pinnedProjectIds)
-        .sortedWith(EntityFilterUtils.PROJECT_COMPARATOR)
+    private fun filterTags(
+        allTags: List<Tag>,
+        pinnedTagIds: Set<TagId>,
+    ): List<Tag> = EntityFilterUtils
+        .filterVisibleTags(allTags, pinnedTagIds)
+        .sortedWith(EntityFilterUtils.TAG_COMPARATOR)
 }

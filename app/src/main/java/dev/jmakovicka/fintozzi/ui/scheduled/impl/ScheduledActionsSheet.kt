@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.TagPill
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import dev.jmakovicka.fintozzi.ui.common.TransactionInfoDetailRow
 import dev.jmakovicka.fintozzi.ui.common.TransactionKindIconBadge
@@ -278,11 +280,28 @@ internal fun ScheduledActionsSheetContent(
                             value = payee,
                         )
                     }
-                    details.projectTitle?.let { project ->
-                        TransactionInfoDetailRow(
-                            label = stringResource(R.string.blotter_info_project),
-                            value = project,
-                        )
+                    if (details.tags.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.blotter_info_tags),
+                                style = MaterialTheme.typography.bodySmall.increaseFontSize(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                            FlowRow(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                details.tags.forEach { tag ->
+                                    TagPill(title = tag.title, colorArgb = tag.color)
+                                }
+                            }
+                        }
                     }
                     details.note?.let { note ->
                         TransactionInfoDetailRow(

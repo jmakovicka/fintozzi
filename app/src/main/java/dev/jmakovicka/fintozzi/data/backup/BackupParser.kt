@@ -12,7 +12,7 @@ import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -22,14 +22,15 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -81,16 +82,17 @@ class BackupParser(
         val currencies = parsedCurrencies.map { it.currency }
         val currencyIds = currencies.mapTo(HashSet()) { it.id }
 
-        // 2. Projects
-        val projects = grouped[BackupProtocol.ENTITY_PROJECT].orEmpty()
-            .mapNotNull { parseProject(it, isLegacy) }
-            .distinctBy { it.id }
-        val projectIds = projects.mapTo(HashSet()) { it.id }
+        // 2. Tags (including legacy `project` records converted to Tags)
+        val (tags, projectIdToTagId) = parseTagsAndLegacyProjects(
+            tagRows = grouped[BackupProtocol.ENTITY_TAG].orEmpty(),
+            projectRows = grouped[BackupProtocol.LEGACY_PROJECT].orEmpty(),
+            isLegacy = isLegacy,
+        )
+        val tagIds = tags.mapTo(HashSet()) { it.id }
 
         // 3. Categories (nested set -> adjacency list for legacy; topological sort for native)
         val categories = parseCategories(
             rows = grouped[BackupProtocol.ENTITY_CATEGORY].orEmpty(),
-            projectIds = projectIds,
             isLegacy = isLegacy,
         )
         val categoryIds = categories.mapTo(HashSet()) { it.id }
@@ -125,16 +127,42 @@ class BackupParser(
             .distinct()
 
         // 8. Transactions (parents first, then split children with template type propagation)
+        val rawTransactions = grouped[BackupProtocol.ENTITY_TRANSACTION].orEmpty()
         val transactions = parseTransactions(
-            rows = grouped[BackupProtocol.ENTITY_TRANSACTION].orEmpty(),
+            rows = rawTransactions,
             accountIds = accountIds,
             categoryIds = categoryIds,
-            projectIds = projectIds,
             payeeIds = payeeIds,
             currencyIds = currencyIds,
             isLegacy = isLegacy,
         )
         val transactionIds = transactions.mapTo(HashSet()) { it.id }
+
+        // 8b. TransactionTags (native + legacy project_id / inline tag_ids)
+        val transactionTags = buildList {
+            for (row in grouped[BackupProtocol.ENTITY_TRANSACTION_TAG].orEmpty()) {
+                val txId = row.positiveLong("transaction_id")?.let(::TransactionId)
+                    ?.takeIf { it in transactionIds } ?: continue
+                val tagId = row.positiveLong("tag_id")?.let(::TagId)
+                    ?.takeIf { it in tagIds } ?: continue
+                add(TransactionTag(transactionId = txId, tagId = tagId))
+            }
+            for (row in rawTransactions) {
+                val txId = row.entityId()?.let(::TransactionId)
+                    ?.takeIf { it in transactionIds } ?: continue
+                row.positiveLong("project_id")?.let { rawProjId ->
+                    projectIdToTagId[rawProjId]?.takeIf { it in tagIds }?.let { mappedTagId ->
+                        add(TransactionTag(transactionId = txId, tagId = mappedTagId))
+                    }
+                }
+                for (rawTagId in parseCommaSeparatedIds(row["tag_ids"] ?: row["tag_id"])) {
+                    val tagId = TagId(rawTagId)
+                    if (tagId in tagIds) {
+                        add(TransactionTag(transactionId = txId, tagId = tagId))
+                    }
+                }
+            }
+        }.distinct()
 
         // 9. TransactionAttributes (skips system attributes like attribute_id = -1)
         val transactionAttributes = grouped[BackupProtocol.ENTITY_TRANSACTION_ATTRIBUTE].orEmpty()
@@ -160,7 +188,7 @@ class BackupParser(
             .values
             .toList()
 
-        // 11. Budgets + BudgetCategory + BudgetProject
+        // 11. Budgets + BudgetCategory + BudgetTag (converting legacy project links)
         val rawBudgets = grouped[BackupProtocol.ENTITY_BUDGET].orEmpty()
         val parsedBudgets = parseBudgets(
             rows = rawBudgets,
@@ -189,22 +217,35 @@ class BackupParser(
             }
         }.distinct()
 
-        val budgetProjects = buildList {
+        val budgetTags = buildList {
             for (row in rawBudgets) {
                 val budgetId = row.entityId()?.let(::BudgetId)?.takeIf { it in budgetIds } ?: continue
                 for (projId in parseCommaSeparatedIds(row["project_id"])) {
-                    val projectId = ProjectId(projId)
-                    if (projectId in projectIds) {
-                        add(BudgetProject(budgetId = budgetId, projectId = projectId))
+                    val tagId = projectIdToTagId[projId] ?: continue
+                    if (tagId in tagIds) {
+                        add(BudgetTag(budgetId = budgetId, tagId = tagId))
+                    }
+                }
+                for (rawTagId in parseCommaSeparatedIds(row["tag_id"] ?: row["tag_ids"])) {
+                    val tagId = TagId(rawTagId)
+                    if (tagId in tagIds) {
+                        add(BudgetTag(budgetId = budgetId, tagId = tagId))
                     }
                 }
             }
-            for (row in grouped[BackupProtocol.ENTITY_BUDGET_PROJECT].orEmpty()) {
+            for (row in grouped[BackupProtocol.LEGACY_BUDGET_PROJECT].orEmpty()) {
                 val budgetId = row.positiveLong("budget_id")?.let(::BudgetId)
                     ?.takeIf { it in budgetIds } ?: continue
-                val projectId = row.positiveLong("project_id")?.let(::ProjectId)
-                    ?.takeIf { it in projectIds } ?: continue
-                add(BudgetProject(budgetId = budgetId, projectId = projectId))
+                val rawProjId = row.positiveLong("project_id") ?: continue
+                val tagId = projectIdToTagId[rawProjId]?.takeIf { it in tagIds } ?: continue
+                add(BudgetTag(budgetId = budgetId, tagId = tagId))
+            }
+            for (row in grouped[BackupProtocol.ENTITY_BUDGET_TAG].orEmpty()) {
+                val budgetId = row.positiveLong("budget_id")?.let(::BudgetId)
+                    ?.takeIf { it in budgetIds } ?: continue
+                val tagId = row.positiveLong("tag_id")?.let(::TagId)
+                    ?.takeIf { it in tagIds } ?: continue
+                add(BudgetTag(budgetId = budgetId, tagId = tagId))
             }
         }.distinct()
 
@@ -239,18 +280,19 @@ class BackupParser(
 
         return BackupSnapshot(
             currencies = currencies,
-            projects = projects,
+            tags = tags,
             categories = categories,
             payees = payees,
             accounts = finalAccounts,
             attributes = attributes,
             categoryAttributes = categoryAttributes,
             transactions = finalTransactions,
+            transactionTags = transactionTags,
             transactionAttributes = transactionAttributes,
             exchangeRates = exchangeRates,
             budgets = finalBudgets,
             budgetCategories = budgetCategories,
-            budgetProjects = budgetProjects,
+            budgetTags = budgetTags,
         )
     }
 
@@ -265,6 +307,9 @@ class BackupParser(
         return when (lower) {
             BackupProtocol.LEGACY_ATTRIBUTES -> BackupProtocol.ENTITY_ATTRIBUTE
             BackupProtocol.LEGACY_TRANSACTIONS -> BackupProtocol.ENTITY_TRANSACTION
+            BackupProtocol.LEGACY_TAGS -> BackupProtocol.ENTITY_TAG
+            BackupProtocol.LEGACY_TRANSACTION_TAGS -> BackupProtocol.ENTITY_TRANSACTION_TAG
+            BackupProtocol.LEGACY_BUDGET_TAGS -> BackupProtocol.ENTITY_BUDGET_TAG
             else -> lower
         }
     }
@@ -296,11 +341,12 @@ class BackupParser(
         )
     }
 
-    private fun parseProject(row: Map<String, String>, isLegacy: Boolean): Project? {
+    private fun parseTag(row: Map<String, String>, isLegacy: Boolean): Tag? {
         val id = row.entityId() ?: return null
-        return Project(
-            id = ProjectId(id),
+        return Tag(
+            id = TagId(id),
             title = row["title"],
+            color = row["color"]?.toIntOrNull(),
             isActive = row.booleanValue("is_active", true),
             updateDatetime = row.optionalInstant(
                 keys = listOf("update_datetime", "updated_on"),
@@ -310,9 +356,72 @@ class BackupParser(
         )
     }
 
+    private fun parseTagsAndLegacyProjects(
+        tagRows: List<Map<String, String>>,
+        projectRows: List<Map<String, String>>,
+        isLegacy: Boolean,
+    ): Pair<List<Tag>, Map<Long, TagId>> {
+        val tags = ArrayList<Tag>()
+        val usedIds = HashSet<Long>()
+        val tagIdByNormalizedTitle = HashMap<String, TagId>()
+
+        for (row in tagRows) {
+            val tag = parseTag(row, isLegacy) ?: continue
+            if (!usedIds.add(tag.id.value)) continue
+            tags.add(tag)
+            val normTitle = tag.title?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
+            if (normTitle != null && normTitle !in tagIdByNormalizedTitle) {
+                tagIdByNormalizedTitle[normTitle] = tag.id
+            }
+        }
+
+        var nextId = (usedIds.maxOrNull() ?: 0L) + 1L
+        val projectIdToTagId = HashMap<Long, TagId>()
+        val seenProjectIds = HashSet<Long>()
+
+        for (row in projectRows) {
+            val rawProjectId = row.entityId() ?: continue
+            if (!seenProjectIds.add(rawProjectId)) continue
+            val title = row["title"]
+            val normTitle = title?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
+            val existingByTitle = normTitle?.let { tagIdByNormalizedTitle[it] }
+            if (existingByTitle != null) {
+                projectIdToTagId[rawProjectId] = existingByTitle
+                continue
+            }
+
+            val assignedId = if (usedIds.add(rawProjectId)) {
+                if (rawProjectId >= nextId) nextId = rawProjectId + 1L
+                TagId(rawProjectId)
+            } else {
+                while (!usedIds.add(nextId)) {
+                    nextId++
+                }
+                TagId(nextId++)
+            }
+            val tag = Tag(
+                id = assignedId,
+                title = title,
+                color = null,
+                isActive = row.booleanValue("is_active", true),
+                updateDatetime = row.optionalInstant(
+                    keys = listOf("update_datetime", "updated_on"),
+                    treatZeroAsNull = isLegacy,
+                ),
+                sortOrder = row.intValue("sort_order", 0),
+            )
+            tags.add(tag)
+            projectIdToTagId[rawProjectId] = assignedId
+            if (normTitle != null && normTitle !in tagIdByNormalizedTitle) {
+                tagIdByNormalizedTitle[normTitle] = assignedId
+            }
+        }
+
+        return tags to projectIdToTagId
+    }
+
     private fun parseCategories(
         rows: List<Map<String, String>>,
-        projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
         val validRows = rows.mapNotNull { row ->
@@ -327,15 +436,14 @@ class BackupParser(
         }
 
         return if (hasNestedSet) {
-            parseLegacyNestedSetCategories(validRows, projectIds, isLegacy)
+            parseLegacyNestedSetCategories(validRows, isLegacy)
         } else {
-            parseAdjacencyListCategories(validRows, projectIds, isLegacy)
+            parseAdjacencyListCategories(validRows, isLegacy)
         }
     }
 
     private fun parseLegacyNestedSetCategories(
         rows: List<Pair<Long, Map<String, String>>>,
-        projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
         data class NestedCategory(
@@ -374,8 +482,6 @@ class BackupParser(
                     id = item.id,
                     title = row["title"].orEmpty(),
                     parentId = parentId,
-                    lastProjectId = row.positiveLong("last_project_id")
-                        ?.let(::ProjectId)?.takeIf { it in projectIds },
                     sortOrder = row["sort_order"]?.toIntOrNull() ?: siblingOrder,
                     type = parseCategoryType(row["type"]),
                     updateDatetime = row.optionalInstant(
@@ -393,7 +499,6 @@ class BackupParser(
 
     private fun parseAdjacencyListCategories(
         rows: List<Pair<Long, Map<String, String>>>,
-        projectIds: Set<ProjectId>,
         isLegacy: Boolean,
     ): List<Category> {
         val allIds = rows.mapTo(HashSet()) { CategoryId(it.first) }
@@ -406,8 +511,6 @@ class BackupParser(
                 id = categoryId,
                 title = row["title"].orEmpty(),
                 parentId = parentId,
-                lastProjectId = row.positiveLong("last_project_id")
-                    ?.let(::ProjectId)?.takeIf { it in projectIds },
                 sortOrder = row.intValue("sort_order", 0),
                 type = parseCategoryType(row["type"]),
                 updateDatetime = row.optionalInstant(
@@ -512,7 +615,6 @@ class BackupParser(
         rows: List<Map<String, String>>,
         accountIds: Set<AccountId>,
         categoryIds: Set<CategoryId>,
-        projectIds: Set<ProjectId>,
         payeeIds: Set<PayeeId>,
         currencyIds: Set<CurrencyId>,
         isLegacy: Boolean,
@@ -545,8 +647,6 @@ class BackupParser(
                 fromAccountId = fromAccountId,
                 toAccountId = toAccountId,
                 categoryId = categoryId,
-                projectId = row.positiveLong("project_id")?.let(::ProjectId)
-                    ?.takeIf { it in projectIds },
                 note = row["note"],
                 fromAmount = Amount(row.longValue("from_amount", 0L)),
                 toAmount = Amount(row.longValue("to_amount", 0L)),

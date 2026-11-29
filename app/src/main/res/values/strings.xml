@@ -101,7 +101,7 @@
     <string name="blotter_info_category">Category</string>
     <string name="blotter_info_original_amount">Original amount</string>
     <string name="blotter_info_splits">Splits</string>
-    <string name="blotter_info_project">Project</string>
+    <string name="blotter_info_tags">Tags</string>
     <string name="blotter_info_note">Note</string>
     <string name="blotter_action_edit">Edit</string>
     <string name="blotter_action_duplicate">Duplicate</string>
@@ -201,8 +201,9 @@
     <string name="transaction_edit_attribute_select">Select value</string>
     <string name="transaction_edit_attribute_clear">None</string>
     <string name="transaction_edit_note_label">Note</string>
-    <string name="transaction_edit_project_label">Project</string>
-    <string name="transaction_edit_no_project">No project</string>
+    <string name="transaction_edit_tags_label">Tags</string>
+    <string name="transaction_edit_no_tags">No tags</string>
+    <string name="transaction_edit_tags_picker_title">Select tags</string>
     <string name="transaction_edit_dialog_confirm">OK</string>
     <string name="transaction_edit_dialog_cancel">Cancel</string>
     <string name="transaction_edit_category_type_expense">Expense</string>
@@ -237,7 +238,7 @@
     <string name="blotter_filter_categories">Categories</string>
     <string name="blotter_filter_categories_hint">Selecting a parent category also includes its subcategories.</string>
     <string name="blotter_filter_payees">Payees</string>
-    <string name="blotter_filter_projects">Projects</string>
+    <string name="blotter_filter_tags">Tags</string>
     <string name="blotter_filter_note">Note</string>
     <string name="blotter_filter_note_placeholder">Text contained in note</string>
     <string name="blotter_filter_note_hint">Matches transactions whose note contains all entered words.</string>
@@ -380,12 +381,12 @@
     <string name="budget_metric_over">Over</string>
     <string name="budget_info_scope">Scope</string>
     <string name="budget_info_categories">Categories</string>
-    <string name="budget_info_projects">Projects</string>
+    <string name="budget_info_tags">Tags</string>
     <string name="budget_info_period">Period</string>
     <string name="budget_info_options">Options</string>
     <string name="budget_option_include_subcategories">Include subcategories</string>
     <string name="budget_option_include_credit">Include credits</string>
-    <string name="budget_option_ease_conditions">Category OR project</string>
+    <string name="budget_option_ease_conditions">Category OR tag</string>
     <string name="budget_action_view_transactions">View transactions</string>
     <string name="budget_action_edit">Edit</string>
     <string name="budget_action_delete">Delete</string>
@@ -429,9 +430,9 @@
     <string name="budget_edit_scope_accounts_header">Accounts</string>
     <string name="budget_edit_categories_label">Categories</string>
     <string name="budget_edit_categories_picker_title">Select categories</string>
-    <string name="budget_edit_projects_label">Projects</string>
-    <string name="budget_edit_projects_all">All projects</string>
-    <string name="budget_edit_projects_picker_title">Select projects</string>
+    <string name="budget_edit_tags_label">Tags</string>
+    <string name="budget_edit_tags_all">All tags</string>
+    <string name="budget_edit_tags_picker_title">Select tags</string>
     <string name="budget_edit_amount_label">Amount</string>
     <string name="budget_edit_amount_error">Enter a valid non-negative amount</string>
     <string name="budget_edit_period_label">Period &amp; recurrence</string>
@@ -439,7 +440,7 @@
     <string name="budget_edit_options_header">Options</string>
     <string name="budget_edit_include_subcategories_summary">Also include transactions in child categories</string>
     <string name="budget_edit_ease_conditions_label">Ease conditions</string>
-    <string name="budget_edit_ease_conditions_summary">Match selected categories OR projects instead of requiring both</string>
+    <string name="budget_edit_ease_conditions_summary">Match selected categories OR tags instead of requiring both</string>
     <string name="budget_edit_include_credit_summary">Include income and refunds in budget total</string>
     <string name="budget_edit_saving_label">Saving budget</string>
     <string name="budget_edit_saving_summary">Track a goal to save money instead of a spending limit</string>
@@ -501,8 +502,8 @@
     <string name="report_by_category_description">Breakdown by top-level categories with subcategory drill-down</string>
     <string name="report_by_payee_title">By payee</string>
     <string name="report_by_payee_description">Spending and income grouped by payee</string>
-    <string name="report_by_project_title">By project</string>
-    <string name="report_by_project_description">Spending and income grouped by project</string>
+    <string name="report_by_tag_title">By tag</string>
+    <string name="report_by_tag_description">Spending and income grouped by tag</string>
     <string name="report_mode_both">Both</string>
     <string name="report_mode_expense">Expense</string>
     <string name="report_mode_income">Income</string>
@@ -536,8 +537,8 @@
     <string name="entity_attributes_description">Custom fields attached to categories</string>
     <string name="entity_payees_title">Payees</string>
     <string name="entity_payees_description">People and merchants you transact with</string>
-    <string name="entity_projects_title">Projects</string>
-    <string name="entity_projects_description">Group transactions by project or goal</string>
+    <string name="entity_tags_title">Tags</string>
+    <string name="entity_tags_description">Label transactions and budgets with custom tags</string>
 
     <!-- Currencies list & editor -->
     <string name="currencies_title">Currencies</string>
@@ -805,42 +806,44 @@
     <string name="payee_edit_active_label">Active</string>
     <string name="payee_edit_active_summary">Show this payee in transaction pickers</string>
 
-    <!-- Projects -->
-    <string name="projects_title">Projects</string>
-    <string name="project_add">Add project</string>
-    <string name="project_search_placeholder">Search projects…</string>
-    <string name="project_search_no_matches">No matching projects</string>
-    <string name="project_show_inactive">Show inactive (%1$d)</string>
-    <string name="project_show_inactive_action">Show inactive</string>
-    <string name="project_inactive_badge">Inactive</string>
-    <string name="project_empty_title">No projects</string>
-    <string name="project_empty_subtitle">Tap + to group transactions and budgets by project or goal.</string>
-    <string name="project_empty_active_title">No active projects</string>
-    <string name="project_empty_active_subtitle">All projects are currently inactive.</string>
-    <plurals name="project_usage_transactions">
+    <!-- Tags -->
+    <string name="tags_title">Tags</string>
+    <string name="tag_add">Add tag</string>
+    <string name="tag_search_placeholder">Search tags…</string>
+    <string name="tag_search_no_matches">No matching tags</string>
+    <string name="tag_show_inactive">Show inactive (%1$d)</string>
+    <string name="tag_show_inactive_action">Show inactive</string>
+    <string name="tag_inactive_badge">Inactive</string>
+    <string name="tag_empty_title">No tags</string>
+    <string name="tag_empty_subtitle">Tap + to label transactions and budgets with tags.</string>
+    <string name="tag_empty_active_title">No active tags</string>
+    <string name="tag_empty_active_subtitle">All tags are currently inactive.</string>
+    <plurals name="tag_usage_transactions">
         <item quantity="one">%d transaction</item>
         <item quantity="other">%d transactions</item>
     </plurals>
-    <plurals name="project_usage_budgets">
+    <plurals name="tag_usage_budgets">
         <item quantity="one">%d budget</item>
         <item quantity="other">%d budgets</item>
     </plurals>
-    <string name="project_usage_none">Unused</string>
-    <string name="project_action_view_transactions">View transactions</string>
-    <string name="project_action_edit">Edit</string>
-    <string name="project_action_deactivate">Deactivate</string>
-    <string name="project_action_activate">Activate</string>
-    <string name="project_action_delete">Delete</string>
-    <string name="project_delete_confirm_title">Delete project?</string>
-    <string name="project_delete_confirm_message">Delete \"%1$s\"?</string>
-    <string name="project_delete_confirm_message_used">Delete \"%1$s\"? It will be unlinked from %2$s.</string>
-    <string name="project_edit_new_title">New project</string>
-    <string name="project_edit_title">Edit project</string>
-    <string name="project_edit_save">Save</string>
-    <string name="project_edit_name_label">Title</string>
-    <string name="project_edit_name_error">Enter a project title</string>
-    <string name="project_edit_active_label">Active</string>
-    <string name="project_edit_active_summary">Show this project in transaction and budget pickers</string>
+    <string name="tag_usage_none">Unused</string>
+    <string name="tag_action_view_transactions">View transactions</string>
+    <string name="tag_action_edit">Edit</string>
+    <string name="tag_action_deactivate">Deactivate</string>
+    <string name="tag_action_activate">Activate</string>
+    <string name="tag_action_delete">Delete</string>
+    <string name="tag_delete_confirm_title">Delete tag?</string>
+    <string name="tag_delete_confirm_message">Delete \"%1$s\"?</string>
+    <string name="tag_delete_confirm_message_used">Delete \"%1$s\"? It will be unlinked from %2$s.</string>
+    <string name="tag_edit_new_title">New tag</string>
+    <string name="tag_edit_title">Edit tag</string>
+    <string name="tag_edit_save">Save</string>
+    <string name="tag_edit_name_label">Title</string>
+    <string name="tag_edit_name_error">Enter a tag title</string>
+    <string name="tag_edit_color_label">Color</string>
+    <string name="tag_edit_color_default">Default</string>
+    <string name="tag_edit_active_label">Active</string>
+    <string name="tag_edit_active_summary">Show this tag in transaction and budget pickers</string>
 
     <!-- Mass Operations -->
     <string name="mass_op_title">Mass operations</string>
@@ -1062,9 +1065,9 @@
         <item quantity="one">%d payee</item>
         <item quantity="other">%d payees</item>
     </plurals>
-    <plurals name="csv_import_created_projects">
-        <item quantity="one">%d project</item>
-        <item quantity="other">%d projects</item>
+    <plurals name="csv_import_created_tags">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
     </plurals>
     <plurals name="csv_import_created_currencies">
         <item quantity="one">%d currency</item>
@@ -1083,7 +1086,7 @@
     <string name="csv_import_error_unknown">An unexpected error occurred while importing the CSV file.</string>
 
     <string name="csv_import_help_title">Supported CSV format</string>
-    <string name="csv_import_help_format_summary">Uses standard RFC 4180 CSV (comma-separated, double quotes, UTF-8) with column names in the first row. Dates are autodetected (yyyy-MM-dd, dd.MM.yyyy, or American MM/dd/yyyy), and amounts use a dot decimal separator. Missing categories, payees, projects, and foreign currencies are created automatically.</string>
+    <string name="csv_import_help_format_summary">Uses standard RFC 4180 CSV (comma-separated, double quotes, UTF-8) with column names in the first row. Dates are autodetected (yyyy-MM-dd, dd.MM.yyyy, or American MM/dd/yyyy), and amounts use a dot decimal separator. Missing categories, payees, tags, and foreign currencies are created automatically.</string>
     <string name="csv_import_help_transfers_heading">Transfer pairing</string>
     <string name="csv_import_help_transfers_summary">Select same-currency counter accounts to convert matching opposite-side transactions into transfers instead of importing duplicates. Pairing requires no payee, no splits, no currency conversion, and an exact unique match on timestamp and opposite amount.</string>
     <string name="csv_import_help_columns_heading">Supported columns</string>
@@ -1095,7 +1098,7 @@
     <string name="csv_import_help_col_original_amount">Foreign currency amount and code (both required for multi-currency rows).</string>
     <string name="csv_import_help_col_category">Category name or colon-separated hierarchy (e.g. Food:Groceries). Combine with optional \"parent\" column.</string>
     <string name="csv_import_help_col_payee">Payee name.</string>
-    <string name="csv_import_help_col_project">Project name.</string>
+    <string name="csv_import_help_col_tags">Semicolon-separated tag names (legacy \"project\" column also supported).</string>
     <string name="csv_import_help_col_note">Transaction note.</string>
     <string name="csv_import_help_col_status">0–4 or RS, PN, UR, CL, RC (defaults to UR).</string>
 

@@ -28,7 +28,7 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -39,12 +39,14 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import dev.jmakovicka.fintozzi.ui.common.TagBadgeUiModel
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
+import dev.jmakovicka.fintozzi.ui.common.resolveTagBadges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,6 +102,7 @@ internal data class BlotterListItemUiModel(
     val formattedAmount: String,
     val amountTone: BlotterAmountTone,
     val formattedBalance: String?,
+    val tags: List<TagBadgeUiModel> = emptyList(),
 )
 
 internal sealed interface AttributeDisplayValue {
@@ -134,7 +137,7 @@ internal data class BlotterTransactionInfoUiModel(
     val formattedToAmount: String? = null,
     val payeeTitle: String? = null,
     val categoryTitle: String? = null,
-    val projectTitle: String? = null,
+    val tags: List<TagBadgeUiModel> = emptyList(),
     val note: String? = null,
     val splits: List<BlotterSplitInfoUiModel> = emptyList(),
     val attributes: List<BlotterTransactionAttributeUiModel> = emptyList(),
@@ -202,9 +205,10 @@ internal data class PayeeFilterOption(
     val isActive: Boolean,
 )
 
-internal data class ProjectFilterOption(
-    val id: ProjectId,
+internal data class TagFilterOption(
+    val id: TagId,
     val title: String,
+    val color: Int?,
     val isActive: Boolean,
 )
 
@@ -213,7 +217,7 @@ internal data class BlotterFilterOptions(
     val currencies: List<CurrencyFilterOption> = emptyList(),
     val categories: List<CategoryFilterOption> = emptyList(),
     val payees: List<PayeeFilterOption> = emptyList(),
-    val projects: List<ProjectFilterOption> = emptyList(),
+    val tags: List<TagFilterOption> = emptyList(),
 )
 
 internal fun buildBlotterFilterOptions(
@@ -221,7 +225,7 @@ internal fun buildBlotterFilterOptions(
     currencies: List<Currency>,
     categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
     payees: List<Payee>,
-    projects: List<Project>,
+    tags: List<Tag>,
 ): BlotterFilterOptions {
     val currencyById = currencies.associateBy { it.id }
 
@@ -272,13 +276,13 @@ internal fun buildBlotterFilterOptions(
                 .thenBy { it.title.lowercase() },
         )
 
-    val projectOptions = projects
-        .mapNotNull { project ->
-            val title = project.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-            ProjectFilterOption(id = project.id, title = title, isActive = project.isActive)
+    val tagOptions = tags
+        .mapNotNull { tag ->
+            val title = tag.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            TagFilterOption(id = tag.id, title = title, color = tag.color, isActive = tag.isActive)
         }
         .sortedWith(
-            compareByDescending<ProjectFilterOption> { it.isActive }
+            compareByDescending<TagFilterOption> { it.isActive }
                 .thenBy { it.title.lowercase() },
         )
 
@@ -287,7 +291,7 @@ internal fun buildBlotterFilterOptions(
         currencies = currencyOptions,
         categories = categoryOptions,
         payees = payeeOptions,
-        projects = projectOptions,
+        tags = tagOptions,
     )
 }
 
@@ -296,7 +300,7 @@ private data class ReferenceEntities(
     val currencies: List<Currency>,
     val categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
     val payees: List<Payee>,
-    val projects: List<Project>,
+    val tags: List<Tag>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -308,7 +312,7 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
     payeeDao: PayeeDao,
-    projectDao: ProjectDao,
+    private val tagDao: TagDao,
     currencyExchangeRateDao: CurrencyExchangeRateDao,
     @Assisted fixedAccountId: Long?,
     @Assisted initialFilter: BlotterFilterCriteria,
@@ -382,21 +386,21 @@ internal class BlotterViewModel @AssistedInject constructor(
 
     private val secondaryReferenceEntities = combine(
         payeeDao.observeAll(),
-        projectDao.observeAll(),
-    ) { payees, projects ->
-        payees to projects
+        tagDao.observeAll(),
+    ) { payees, tags ->
+        payees to tags
     }
 
     private val referenceEntities: Flow<ReferenceEntities> = combine(
         primaryReferenceEntities,
         secondaryReferenceEntities,
-    ) { (accounts, currencies, categories), (payees, projects) ->
+    ) { (accounts, currencies, categories), (payees, tags) ->
         ReferenceEntities(
             accounts = accounts,
             currencies = currencies,
             categories = categories,
             payees = payees,
-            projects = projects,
+            tags = tags,
         )
     }
 
@@ -408,7 +412,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                     currencies = refs.currencies,
                     categories = refs.categories,
                     payees = refs.payees,
-                    projects = refs.projects,
+                    tags = refs.tags,
                 )
             }
         }
@@ -438,6 +442,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                     var cachedAllCategories: List<dev.jmakovicka.fintozzi.db.entities.Category>? = null
                     var cachedCategoryDisplayNames: Map<CategoryId, String>? = null
                     var cachedExpandedCategories: Set<CategoryId>? = null
+                    var cachedTagsById: Map<TagId, Tag>? = null
                     val today = Clock.System.now()
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                         .date
@@ -475,6 +480,9 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 .associateBy { it.id }
                                 .also { cachedCurrencies = it }
                             val displayNames = categoryDisplayNames()
+                            val tagsById = cachedTagsById ?: tagDao.getAll()
+                                .associateBy { it.id }
+                                .also { cachedTagsById = it }
 
                             blotterRepository.getFilteredBlotterPage(
                                 criteria = criteria,
@@ -487,6 +495,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 entry.toBlotterListItemUiModel(
                                     currencies = currencies,
                                     categoryDisplayNames = displayNames,
+                                    tagsById = tagsById,
                                     viewedAccountId = lockedAccountId,
                                 )
                             }
@@ -550,14 +559,17 @@ internal class BlotterViewModel @AssistedInject constructor(
         blotterRepository.observeTemplates(),
         currencyDao.observeAll(),
         categoryDao.observeAll(),
-    ) { entries, currencies, categories ->
+        tagDao.observeAll(),
+    ) { entries, currencies, categories, tags ->
         withContext(Dispatchers.Default) {
             val currencyById = currencies.associateBy { it.id }
             val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categories)
+            val tagsById = tags.associateBy { it.id }
             entries.map { entry ->
                 entry.toBlotterTemplateUiModel(
                     currencies = currencyById,
                     categoryDisplayNames = categoryDisplayNames,
+                    tagsById = tagsById,
                 )
             }
         }
@@ -705,9 +717,11 @@ internal class BlotterViewModel @AssistedInject constructor(
                 val txDetails = blotterRepository.getTransactionDetails(item.id) ?: return@withContext null
                 val currencies = currencyDao.getAll().associateBy { it.id }
                 val categoryDisplayNames = CategoryTreeHelper.buildDisambiguatedNames(categoryDao.getAll())
+                val tagsById = tagDao.getAll().associateBy { it.id }
                 txDetails.toTransactionInfoUiModel(
                     currencies = currencies,
                     categoryDisplayNames = categoryDisplayNames,
+                    tagsById = tagsById,
                 )
             }
             if (details != null) {
@@ -795,6 +809,7 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
     currencies: Map<CurrencyId, Currency>,
     locale: Locale = Locale.getDefault(),
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
     viewedAccountId: AccountId? = null,
 ): BlotterListItemUiModel {
     val tx = transaction
@@ -802,6 +817,7 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
     val toAccountId = tx.toAccountId
     val toAccountRef = toAccount
     val isTransfer = toAccountId != null && toAccountRef != null
+    val resolvedTags = resolveTagBadges(tagIds, tagsById)
 
     if (isTransfer) {
         val toCurrency = currencies[toAccountRef.currencyId]
@@ -833,6 +849,7 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
                 toCurrency = toCurrency,
                 locale = locale,
             ),
+            tags = resolvedTags,
         )
     }
 
@@ -876,6 +893,7 @@ internal fun BlotterEntry.toBlotterListItemUiModel(
         formattedBalance = fromAccountBalance?.let { balance ->
             MoneyFormatter.formatAmount(balance, fromCurrency, addPlus = false, locale = locale)
         },
+        tags = resolvedTags,
     )
 }
 
@@ -892,12 +910,14 @@ internal fun BlotterListItemUiModel.toPlaceholderTransactionInfoUiModel(): Blott
         formattedPrimaryAmount = formattedAmount,
         amountTone = amountTone,
         fromAccountTitle = accountTitle,
+        tags = tags,
     )
 
 internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
     currencies: Map<CurrencyId, Currency>,
     locale: Locale = Locale.getDefault(),
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
 ): BlotterTransactionInfoUiModel {
     val tx = entry.transaction
     val fromCurrency = currencies[entry.fromAccount.currencyId]
@@ -907,7 +927,14 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
     val trimmedPayee = entry.payeeTitle?.trim()?.takeIf(String::isNotEmpty)
     val resolvedCategory = tx.categoryId?.let { categoryDisplayNames[it] } ?: entry.category?.title
     val trimmedCategory = resolvedCategory?.trim()?.takeIf(String::isNotEmpty)
-    val trimmedProject = entry.projectTitle?.trim()?.takeIf(String::isNotEmpty)
+    val resolvedTags = resolveTagBadges(
+        tagIds = if (tx.isSplitParent && entry.tagIds.isEmpty()) {
+            splits.flatMap { it.tagIds }
+        } else {
+            entry.tagIds
+        },
+        tagsById = tagsById,
+    )
     val trimmedNote = tx.note?.trim()?.takeIf(String::isNotEmpty)
 
     val mappedAttributes = attributes.mapNotNull { attr ->
@@ -960,7 +987,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
             ),
             payeeTitle = trimmedPayee,
             categoryTitle = trimmedCategory,
-            projectTitle = trimmedProject,
+            tags = resolvedTags,
             note = trimmedNote,
             attributes = mappedAttributes,
         )
@@ -1046,7 +1073,7 @@ internal fun BlotterTransactionDetails.toTransactionInfoUiModel(
         },
         fromAccountTitle = entry.fromAccount.title,
         payeeTitle = trimmedPayee,
-        projectTitle = trimmedProject,
+        tags = resolvedTags,
         note = trimmedNote,
         splits = mappedSplits,
         attributes = mappedAttributes,
@@ -1057,8 +1084,9 @@ internal fun BlotterEntry.toBlotterTemplateUiModel(
     currencies: Map<CurrencyId, Currency>,
     locale: Locale = Locale.getDefault(),
     categoryDisplayNames: Map<CategoryId, String> = emptyMap(),
+    tagsById: Map<TagId, Tag> = emptyMap(),
 ): BlotterTemplateUiModel {
-    val listItem = toBlotterListItemUiModel(currencies, locale, categoryDisplayNames)
+    val listItem = toBlotterListItemUiModel(currencies, locale, categoryDisplayNames, tagsById)
     val tx = transaction
     val explicitName = tx.templateName?.trim()?.takeIf(String::isNotEmpty)
     val displayName = explicitName ?: listItem.title
@@ -1083,14 +1111,14 @@ internal fun BlotterEntry.toBlotterTemplateUiModel(
     }.distinct()
         .filterNot { it.equals(displayName, ignoreCase = true) }
 
-    val searchMetadata = listOfNotNull(
+    val searchMetadata = (listOfNotNull(
         fromAccount.title,
         toAccountRef?.title,
         resolvedCategoryTitle,
         payeeTitle,
-        projectTitle,
         tx.note,
-    ).map { it.trim() }
+    ) + listItem.tags.map { it.title })
+        .map { it.trim() }
         .filter(String::isNotEmpty)
         .distinct()
         .joinToString(" ")

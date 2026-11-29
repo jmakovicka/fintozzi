@@ -23,7 +23,7 @@ data class ParsedCsvTransaction(
     val originalCurrencyName: String?,
     val categoryPath: List<String>,
     val payeeTitle: String?,
-    val projectTitle: String?,
+    val tagTitles: List<String> = emptyList(),
     val note: String?,
     val status: TransactionStatus,
 )
@@ -64,6 +64,7 @@ class CsvImportException(
 object CsvTransactionImportParser {
 
     private const val NO_PROJECT_SENTINEL = "No project"
+    private const val NO_TAG_SENTINEL = "No tag"
     private const val NO_CATEGORY_SENTINEL = "No category"
 
     fun parse(
@@ -178,8 +179,10 @@ object CsvTransactionImportParser {
                 categoryRaw = cell(CsvTransactionSchema.COL_CATEGORY),
             )
             val payeeTitle = cell(CsvTransactionSchema.COL_PAYEE).trim().takeIf { it.isNotEmpty() }
-            val projectTitle = cell(CsvTransactionSchema.COL_PROJECT).trim()
-                .takeIf { it.isNotEmpty() && !it.equals(NO_PROJECT_SENTINEL, ignoreCase = true) }
+            val tagTitles = parseTagTitles(
+                tagsRaw = cell(CsvTransactionSchema.COL_TAGS),
+                legacyProjectRaw = cell(CsvTransactionSchema.LEGACY_COL_PROJECT),
+            )
             val note = cell(CsvTransactionSchema.COL_NOTE).takeIf { it.isNotBlank() }?.trim()
             val status = parseStatus(rawValue = cell(CsvTransactionSchema.COL_STATUS), rowNumber = rowNumber)
 
@@ -207,7 +210,7 @@ object CsvTransactionImportParser {
                     originalCurrencyName = if (!originalFromAmount.isZero) rawOriginalCurrency else null,
                     categoryPath = categoryPath,
                     payeeTitle = payeeTitle,
-                    projectTitle = projectTitle,
+                    tagTitles = tagTitles,
                     note = note,
                     status = status,
                 ),
@@ -281,6 +284,34 @@ object CsvTransactionImportParser {
         return raw.split(CsvTransactionSchema.CATEGORY_PATH_SEPARATOR)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
+    }
+
+    private fun parseTagTitles(tagsRaw: String, legacyProjectRaw: String): List<String> {
+        val seenKeys = HashSet<String>()
+        val result = mutableListOf<String>()
+
+        fun addTokens(raw: String, splitOnComma: Boolean) {
+            if (raw.isBlank()) return
+            val parts = if (splitOnComma) {
+                raw.split(';', ',')
+            } else {
+                raw.split(CsvTransactionSchema.TAG_SEPARATOR)
+            }
+            for (part in parts) {
+                val trimmed = part.trim()
+                if (trimmed.isEmpty()) continue
+                if (trimmed.equals(NO_PROJECT_SENTINEL, ignoreCase = true)) continue
+                if (trimmed.equals(NO_TAG_SENTINEL, ignoreCase = true)) continue
+                val key = trimmed.lowercase(Locale.ROOT)
+                if (seenKeys.add(key)) {
+                    result.add(trimmed)
+                }
+            }
+        }
+
+        addTokens(tagsRaw, splitOnComma = true)
+        addTokens(legacyProjectRaw, splitOnComma = false)
+        return result
     }
 
     private fun parseStatus(rawValue: String, rowNumber: Int): TransactionStatus {

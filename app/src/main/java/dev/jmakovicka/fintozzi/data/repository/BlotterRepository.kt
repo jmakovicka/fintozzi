@@ -19,7 +19,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -70,8 +70,8 @@ class BlotterRepository @Inject constructor(
         val categoryIds: List<CategoryId>,
         val hasPayeeFilter: Boolean,
         val payeeIds: List<PayeeId>,
-        val hasProjectFilter: Boolean,
-        val projectIds: List<ProjectId>,
+        val hasTagFilter: Boolean,
+        val tagIds: List<TagId>,
         val notePattern: String?,
         val status: TransactionStatus?,
         val searchPattern: String?,
@@ -86,7 +86,7 @@ class BlotterRepository @Inject constructor(
         val (periodStart, periodEndExclusive) = criteria.period?.toDateRange(today).toNullableInstantBounds()
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
-        val hasProjectFilter = criteria.projectIds.isNotEmpty()
+        val hasTagFilter = criteria.tagIds.isNotEmpty()
 
         return PreparedBlotterFilter(
             periodStart = periodStart,
@@ -97,8 +97,8 @@ class BlotterRepository @Inject constructor(
             categoryIds = if (hasCategoryFilter) expandedCategoryIds.toList() else SENTINEL_CATEGORY_IDS,
             hasPayeeFilter = hasPayeeFilter,
             payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else SENTINEL_PAYEE_IDS,
-            hasProjectFilter = hasProjectFilter,
-            projectIds = if (hasProjectFilter) criteria.projectIds.toList() else SENTINEL_PROJECT_IDS,
+            hasTagFilter = hasTagFilter,
+            tagIds = if (hasTagFilter) criteria.tagIds.toList() else SENTINEL_TAG_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
             status = criteria.status,
             searchPattern = BlotterFilterUtils.buildSearchLikePattern(searchQuery),
@@ -171,8 +171,8 @@ class BlotterRepository @Inject constructor(
             categoryIds = filter.categoryIds,
             hasPayeeFilter = filter.hasPayeeFilter,
             payeeIds = filter.payeeIds,
-            hasProjectFilter = filter.hasProjectFilter,
-            projectIds = filter.projectIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
@@ -199,8 +199,8 @@ class BlotterRepository @Inject constructor(
             categoryIds = filter.categoryIds,
             hasPayeeFilter = filter.hasPayeeFilter,
             payeeIds = filter.payeeIds,
-            hasProjectFilter = filter.hasProjectFilter,
-            projectIds = filter.projectIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
@@ -225,8 +225,8 @@ class BlotterRepository @Inject constructor(
             categoryIds = filter.categoryIds,
             hasPayeeFilter = filter.hasPayeeFilter,
             payeeIds = filter.payeeIds,
-            hasProjectFilter = filter.hasProjectFilter,
-            projectIds = filter.projectIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
             notePattern = filter.notePattern,
             status = filter.status,
             expandSplits = criteria.shouldExpandSplits,
@@ -414,8 +414,8 @@ class BlotterRepository @Inject constructor(
             categoryIds = filter.categoryIds,
             hasPayeeFilter = filter.hasPayeeFilter,
             payeeIds = filter.payeeIds,
-            hasProjectFilter = filter.hasProjectFilter,
-            projectIds = filter.projectIds,
+            hasTagFilter = filter.hasTagFilter,
+            tagIds = filter.tagIds,
             notePattern = filter.notePattern,
             status = filter.status,
             searchPattern = filter.searchPattern,
@@ -508,7 +508,7 @@ class BlotterRepository @Inject constructor(
     internal companion object {
         val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
         val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
-        val SENTINEL_PROJECT_IDS = listOf(ProjectId(-1))
+        val SENTINEL_TAG_IDS = listOf(TagId(-1))
 
         private fun resolveIncludedSide(
             entry: BlotterEntry,

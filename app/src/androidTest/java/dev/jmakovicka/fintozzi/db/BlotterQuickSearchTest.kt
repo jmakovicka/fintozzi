@@ -12,8 +12,9 @@ import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
-import dev.jmakovicka.fintozzi.db.dao.ProjectDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -23,10 +24,11 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -69,7 +71,10 @@ class BlotterQuickSearchTest {
     lateinit var payeeDao: PayeeDao
 
     @Inject
-    lateinit var projectDao: ProjectDao
+    lateinit var tagDao: TagDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Inject
     lateinit var transactionDao: TransactionDao
@@ -109,20 +114,21 @@ class BlotterQuickSearchTest {
         val catGarden = CategoryId(categoryDao.insert(Category(title = "Garden")))
         val payeeMarket = PayeeId(payeeDao.insert(Payee(title = "Fresh Market")))
         val payeeHardware = PayeeId(payeeDao.insert(Payee(title = "Superstore")))
-        val projectHome = ProjectId(projectDao.insert(Project(title = "Renovation")))
+        val tagHome = TagId(tagDao.insert(Tag(title = "Renovation")))
+        val tagSpring = TagId(tagDao.insert(Tag(title = "Spring")))
 
         val txRegular = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = walletId,
                 categoryId = catGroceries,
                 payeeId = payeeMarket,
-                projectId = projectHome,
                 note = "50% off organic apples",
                 fromAmount = Amount(-2_500L),
                 datetime = t1,
                 status = TransactionStatus.CLEARED,
             ),
         )
+        transactionTagDao.insertAll(TransactionTag(txRegular.id, tagHome))
         val txTransfer = transactionDao.insertTransaction(
             Transaction(
                 fromAccountId = walletId,
@@ -162,6 +168,7 @@ class BlotterQuickSearchTest {
         )
         val grocerySplitChild = transactionDao.getSplitsForTransaction(txSplitParent.id)
             .first { it.categoryId == catGroceries }
+        transactionTagDao.insertAll(TransactionTag(grocerySplitChild.id, tagSpring))
 
         suspend fun searchIds(
             query: String?,
@@ -193,8 +200,9 @@ class BlotterQuickSearchTest {
         // Matches split child note -> returns split parent in normal blotter
         assertEquals(listOf(txSplitParent.id), searchIds("potting soil"))
 
-        // Matches project title
+        // Matches tag title on regular transaction and split child
         assertEquals(listOf(txRegular.id), searchIds("renovation"))
+        assertEquals(listOf(txSplitParent.id), searchIds("spring"))
 
         // Matches transfer destination account title
         assertEquals(listOf(txTransfer.id), searchIds("vacation savings"))
@@ -330,8 +338,8 @@ class BlotterQuickSearchTest {
             categoryIds = listOf(CategoryId(-1)),
             hasPayeeFilter = false,
             payeeIds = listOf(PayeeId(-1)),
-            hasProjectFilter = false,
-            projectIds = listOf(ProjectId(-1)),
+            hasTagFilter = false,
+            tagIds = listOf(TagId(-1)),
             notePattern = null,
             status = null,
         ).map { it.id }.toSet()

@@ -4,8 +4,8 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 
 object EntityFilterUtils {
 
@@ -14,8 +14,8 @@ object EntityFilterUtils {
             .thenByDescending { it.sortOrder }
             .thenBy { it.title.lowercase() }
 
-    val PROJECT_COMPARATOR: Comparator<Project> =
-        compareBy<Project> { it.sortOrder }
+    val TAG_COMPARATOR: Comparator<Tag> =
+        compareBy<Tag> { it.sortOrder }
             .thenBy { it.title.orEmpty().lowercase() }
 
     fun filterVisibleAccounts(
@@ -44,8 +44,8 @@ object EntityFilterUtils {
         return allCategories.filter { it.id in keptIds }
     }
 
-    fun filterVisibleProjects(
-        allProjects: List<Project>,
-        pinnedIds: Set<ProjectId> = emptySet(),
-    ): List<Project> = allProjects.filter { it.isActive || it.id in pinnedIds }
+    fun filterVisibleTags(
+        allTags: List<Tag>,
+        pinnedIds: Set<TagId> = emptySet(),
+    ): List<Tag> = allTags.filter { it.isActive || it.id in pinnedIds }
 }

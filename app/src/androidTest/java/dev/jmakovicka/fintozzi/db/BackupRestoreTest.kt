@@ -11,18 +11,21 @@ import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetCategoryDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetDao
-import dev.jmakovicka.fintozzi.db.dao.BudgetProjectDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetTagDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
+import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -74,7 +77,13 @@ class BackupRestoreTest {
     lateinit var budgetCategoryDao: BudgetCategoryDao
 
     @Inject
-    lateinit var budgetProjectDao: BudgetProjectDao
+    lateinit var budgetTagDao: BudgetTagDao
+
+    @Inject
+    lateinit var tagDao: TagDao
+
+    @Inject
+    lateinit var transactionTagDao: TransactionTagDao
 
     @Before
     fun setUp() {
@@ -235,8 +244,12 @@ class BackupRestoreTest {
             assertThat(budgetDao.getAll().single().currencyId).isNull()
             assertThat(budgetCategoryDao.getByBudgetId(BudgetId(1)).map { it.categoryId })
                 .containsExactly(CategoryId(1), CategoryId(2))
-            assertThat(budgetProjectDao.getByBudgetId(BudgetId(1)).map { it.projectId })
-                .containsExactly(ProjectId(10))
+            assertThat(tagDao.getAll().map { it.id to it.title })
+                .containsExactly(TagId(10) to "Household")
+            assertThat(transactionTagDao.getByTransactionId(TransactionId(4)).map { it.tagId })
+                .containsExactly(TagId(10))
+            assertThat(budgetTagDao.getByBudgetId(BudgetId(1)).map { it.tagId })
+                .containsExactly(TagId(10))
 
             // Export native Fintozzi backup and restore it back
             val exportedBytes = ByteArrayOutputStream()
@@ -250,6 +263,10 @@ class BackupRestoreTest {
             assertThat(accountDao.getTotalAmountForAccount(AccountId(2))).isEqualTo(Amount(3000L))
             assertThat(budgetCategoryDao.getByBudgetId(BudgetId(1)).map { it.categoryId })
                 .containsExactly(CategoryId(1), CategoryId(2))
+            assertThat(budgetTagDao.getByBudgetId(BudgetId(1)).map { it.tagId })
+                .containsExactly(TagId(10))
+            assertThat(transactionTagDao.getByTransactionId(TransactionId(4)).map { it.tagId })
+                .containsExactly(TagId(10))
             assertThat(transactionDao.getAll()).hasSize(5)
         }
     }

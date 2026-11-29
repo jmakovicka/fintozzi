@@ -10,16 +10,17 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
+import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 
 @Dao
 abstract class BackupDao {
@@ -27,8 +28,8 @@ abstract class BackupDao {
     @Query("SELECT * FROM Currency ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllCurrencies(): List<Currency>
 
-    @Query("SELECT * FROM Project ORDER BY sortOrder ASC, id ASC")
-    protected abstract suspend fun getAllProjects(): List<Project>
+    @Query("SELECT * FROM Tag ORDER BY sortOrder ASC, id ASC")
+    protected abstract suspend fun getAllTags(): List<Tag>
 
     @Query("SELECT * FROM Category ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllCategories(): List<Category>
@@ -58,6 +59,9 @@ abstract class BackupDao {
     )
     protected abstract suspend fun getAllTransactions(): List<Transaction>
 
+    @Query("SELECT * FROM TransactionTag ORDER BY transactionId ASC, tagId ASC")
+    protected abstract suspend fun getAllTransactionTags(): List<TransactionTag>
+
     @Query("SELECT * FROM TransactionAttribute ORDER BY transactionId ASC, attributeId ASC")
     protected abstract suspend fun getAllTransactionAttributes(): List<TransactionAttribute>
 
@@ -70,14 +74,14 @@ abstract class BackupDao {
     @Query("SELECT * FROM BudgetCategory ORDER BY budgetId ASC, categoryId ASC")
     protected abstract suspend fun getAllBudgetCategories(): List<BudgetCategory>
 
-    @Query("SELECT * FROM BudgetProject ORDER BY budgetId ASC, projectId ASC")
-    protected abstract suspend fun getAllBudgetProjects(): List<BudgetProject>
+    @Query("SELECT * FROM BudgetTag ORDER BY budgetId ASC, tagId ASC")
+    protected abstract suspend fun getAllBudgetTags(): List<BudgetTag>
 
     @Query("DELETE FROM RunningBalance")
     protected abstract suspend fun deleteAllRunningBalances()
 
-    @Query("DELETE FROM BudgetProject")
-    protected abstract suspend fun deleteAllBudgetProjects()
+    @Query("DELETE FROM BudgetTag")
+    protected abstract suspend fun deleteAllBudgetTags()
 
     @Query("DELETE FROM BudgetCategory")
     protected abstract suspend fun deleteAllBudgetCategories()
@@ -90,6 +94,9 @@ abstract class BackupDao {
 
     @Query("DELETE FROM CurrencyExchangeRate")
     protected abstract suspend fun deleteAllExchangeRates()
+
+    @Query("DELETE FROM TransactionTag")
+    protected abstract suspend fun deleteAllTransactionTags()
 
     @Query("DELETE FROM TransactionAttribute")
     protected abstract suspend fun deleteAllTransactionAttributes()
@@ -118,8 +125,8 @@ abstract class BackupDao {
     @Query("DELETE FROM Category")
     protected abstract suspend fun deleteAllCategories()
 
-    @Query("DELETE FROM Project")
-    protected abstract suspend fun deleteAllProjects()
+    @Query("DELETE FROM Tag")
+    protected abstract suspend fun deleteAllTags()
 
     @Query("DELETE FROM Currency")
     protected abstract suspend fun deleteAllCurrencies()
@@ -128,7 +135,7 @@ abstract class BackupDao {
     protected abstract suspend fun insertCurrencies(items: List<Currency>)
 
     @Insert
-    protected abstract suspend fun insertProjects(items: List<Project>)
+    protected abstract suspend fun insertTags(items: List<Tag>)
 
     @Insert
     protected abstract suspend fun insertCategories(items: List<Category>)
@@ -149,6 +156,9 @@ abstract class BackupDao {
     protected abstract suspend fun insertTransactions(items: List<Transaction>)
 
     @Insert
+    protected abstract suspend fun insertTransactionTags(items: List<TransactionTag>)
+
+    @Insert
     protected abstract suspend fun insertTransactionAttributes(items: List<TransactionAttribute>)
 
     @Insert
@@ -161,7 +171,7 @@ abstract class BackupDao {
     protected abstract suspend fun insertBudgetCategories(items: List<BudgetCategory>)
 
     @Insert
-    protected abstract suspend fun insertBudgetProjects(items: List<BudgetProject>)
+    protected abstract suspend fun insertBudgetTags(items: List<BudgetTag>)
 
     @Insert
     protected abstract suspend fun insertRunningBalances(items: List<RunningBalance>)
@@ -170,18 +180,19 @@ abstract class BackupDao {
     open suspend fun readAllData(): BackupSnapshot {
         return BackupSnapshot(
             currencies = getAllCurrencies(),
-            projects = getAllProjects(),
+            tags = getAllTags(),
             categories = getAllCategories(),
             payees = getAllPayees(),
             accounts = getAllAccounts(),
             attributes = getAllAttributes(),
             categoryAttributes = getAllCategoryAttributes(),
             transactions = getAllTransactions(),
+            transactionTags = getAllTransactionTags(),
             transactionAttributes = getAllTransactionAttributes(),
             exchangeRates = getAllExchangeRates(),
             budgets = getAllBudgets(),
             budgetCategories = getAllBudgetCategories(),
-            budgetProjects = getAllBudgetProjects(),
+            budgetTags = getAllBudgetTags(),
         )
     }
 
@@ -195,28 +206,30 @@ abstract class BackupDao {
         clearAllTables()
 
         if (snapshot.currencies.isNotEmpty()) insertCurrencies(snapshot.currencies)
-        if (snapshot.projects.isNotEmpty()) insertProjects(snapshot.projects)
+        if (snapshot.tags.isNotEmpty()) insertTags(snapshot.tags)
         if (snapshot.categories.isNotEmpty()) insertCategories(snapshot.categories)
         if (snapshot.payees.isNotEmpty()) insertPayees(snapshot.payees)
         if (rebuilt.accounts.isNotEmpty()) insertAccounts(rebuilt.accounts)
         if (snapshot.attributes.isNotEmpty()) insertAttributes(snapshot.attributes)
         if (snapshot.categoryAttributes.isNotEmpty()) insertCategoryAttributes(snapshot.categoryAttributes)
         if (snapshot.transactions.isNotEmpty()) insertTransactions(snapshot.transactions)
+        if (snapshot.transactionTags.isNotEmpty()) insertTransactionTags(snapshot.transactionTags)
         if (snapshot.transactionAttributes.isNotEmpty()) insertTransactionAttributes(snapshot.transactionAttributes)
         if (snapshot.exchangeRates.isNotEmpty()) insertExchangeRates(snapshot.exchangeRates)
         if (snapshot.budgets.isNotEmpty()) insertBudgets(snapshot.budgets)
         if (snapshot.budgetCategories.isNotEmpty()) insertBudgetCategories(snapshot.budgetCategories)
-        if (snapshot.budgetProjects.isNotEmpty()) insertBudgetProjects(snapshot.budgetProjects)
+        if (snapshot.budgetTags.isNotEmpty()) insertBudgetTags(snapshot.budgetTags)
         if (rebuilt.runningBalances.isNotEmpty()) insertRunningBalances(rebuilt.runningBalances)
     }
 
     private suspend fun clearAllTables() {
         deleteAllRunningBalances()
-        deleteAllBudgetProjects()
+        deleteAllBudgetTags()
         deleteAllBudgetCategories()
         clearBudgetParents()
         deleteAllBudgets()
         deleteAllExchangeRates()
+        deleteAllTransactionTags()
         deleteAllTransactionAttributes()
         deleteAllSplitTransactions()
         deleteAllTransactions()
@@ -226,7 +239,7 @@ abstract class BackupDao {
         deleteAllPayees()
         clearCategoryParents()
         deleteAllCategories()
-        deleteAllProjects()
+        deleteAllTags()
         deleteAllCurrencies()
     }
 }

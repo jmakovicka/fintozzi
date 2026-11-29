@@ -4,15 +4,16 @@ import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetCategory
-import dev.jmakovicka.fintozzi.db.entities.BudgetProject
+import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.Payee
-import dev.jmakovicka.fintozzi.db.entities.Project
+import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
+import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 
 enum class BackupFormat {
     FINANCISTO,
@@ -38,18 +39,19 @@ data class BackupHeader(
 
 data class BackupSnapshot(
     val currencies: List<Currency> = emptyList(),
-    val projects: List<Project> = emptyList(),
+    val tags: List<Tag> = emptyList(),
     val categories: List<Category> = emptyList(),
     val payees: List<Payee> = emptyList(),
     val accounts: List<Account> = emptyList(),
     val attributes: List<Attribute> = emptyList(),
     val categoryAttributes: List<CategoryAttribute> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
+    val transactionTags: List<TransactionTag> = emptyList(),
     val transactionAttributes: List<TransactionAttribute> = emptyList(),
     val exchangeRates: List<CurrencyExchangeRate> = emptyList(),
     val budgets: List<Budget> = emptyList(),
     val budgetCategories: List<BudgetCategory> = emptyList(),
-    val budgetProjects: List<BudgetProject> = emptyList(),
+    val budgetTags: List<BudgetTag> = emptyList(),
 )
 
 data class BackupRestoreSummary(
@@ -77,22 +79,28 @@ internal object BackupProtocol {
 
     // Native Fintozzi entity names (snake_case)
     const val ENTITY_CURRENCY = "currency"
-    const val ENTITY_PROJECT = "project"
+    const val ENTITY_TAG = "tag"
     const val ENTITY_CATEGORY = "category"
     const val ENTITY_PAYEE = "payee"
     const val ENTITY_ACCOUNT = "account"
     const val ENTITY_ATTRIBUTE = "attribute"
     const val ENTITY_CATEGORY_ATTRIBUTE = "category_attribute"
     const val ENTITY_TRANSACTION = "transaction"
+    const val ENTITY_TRANSACTION_TAG = "transaction_tag"
     const val ENTITY_TRANSACTION_ATTRIBUTE = "transaction_attribute"
     const val ENTITY_CURRENCY_EXCHANGE_RATE = "currency_exchange_rate"
     const val ENTITY_BUDGET = "budget"
     const val ENTITY_BUDGET_CATEGORY = "budget_category"
-    const val ENTITY_BUDGET_PROJECT = "budget_project"
+    const val ENTITY_BUDGET_TAG = "budget_tag"
 
-    // Legacy Financisto plural table names
+    // Legacy Financisto / pre-tag entity names converted on restore
+    const val LEGACY_PROJECT = "project"
+    const val LEGACY_BUDGET_PROJECT = "budget_project"
     const val LEGACY_ATTRIBUTES = "attributes"
     const val LEGACY_TRANSACTIONS = "transactions"
+    const val LEGACY_TAGS = "tags"
+    const val LEGACY_TRANSACTION_TAGS = "transaction_tags"
+    const val LEGACY_BUDGET_TAGS = "budget_tags"
 
     val IGNORED_ENTITIES = setOf(
         "location",

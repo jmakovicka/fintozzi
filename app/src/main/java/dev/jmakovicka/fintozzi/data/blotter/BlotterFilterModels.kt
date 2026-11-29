@@ -6,7 +6,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -124,7 +124,7 @@ data class BlotterFilterCriteria(
     val currencyId: CurrencyId? = null,
     val categoryIds: Set<CategoryId> = emptySet(),
     val payeeIds: Set<PayeeId> = emptySet(),
-    val projectIds: Set<ProjectId> = emptySet(),
+    val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
     val status: TransactionStatus? = null,
 ) {
@@ -138,7 +138,7 @@ data class BlotterFilterCriteria(
             currencyId != null,
             categoryIds.isNotEmpty(),
             payeeIds.isNotEmpty(),
-            projectIds.isNotEmpty(),
+            tagIds.isNotEmpty(),
             normalizedNoteQuery != null,
             status != null,
         ).count { it }
@@ -147,11 +147,11 @@ data class BlotterFilterCriteria(
         get() = activeCount > 0
 
     /**
-     * When filtering by category or project, expand split transactions into their child items
-     * because split parents do not carry per-split categories or projects.
+     * When filtering by category or tag, expand split transactions into their child items
+     * because split parents do not carry per-split categories or tags.
      */
     val shouldExpandSplits: Boolean
-        get() = categoryIds.isNotEmpty() || projectIds.isNotEmpty()
+        get() = categoryIds.isNotEmpty() || tagIds.isNotEmpty()
 
     companion object {
         val EMPTY = BlotterFilterCriteria()

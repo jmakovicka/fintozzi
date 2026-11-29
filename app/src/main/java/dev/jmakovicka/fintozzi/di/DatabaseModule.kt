@@ -33,7 +33,7 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideBudgetProjectDao(db: MainDatabase) = db.budgetProjectDao()
+    fun provideBudgetTagDao(db: MainDatabase) = db.budgetTagDao()
 
     @Provides
     @Singleton
@@ -61,11 +61,11 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideProjectDao(db: MainDatabase) = db.projectDao()
+    fun provideRunningBalanceDao(db: MainDatabase) = db.runningBalanceDao()
 
     @Provides
     @Singleton
-    fun provideRunningBalanceDao(db: MainDatabase) = db.runningBalanceDao()
+    fun provideTagDao(db: MainDatabase) = db.tagDao()
 
     @Provides
     @Singleton
@@ -74,4 +74,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideTransactionDao(db: MainDatabase) = db.transactionDao()
+
+    @Provides
+    @Singleton
+    fun provideTransactionTagDao(db: MainDatabase) = db.transactionTagDao()
 }

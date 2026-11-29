@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
@@ -78,11 +78,11 @@ private val REPORT_HUB_ENTRIES = listOf(
         icon = Icons.Default.Person,
     ),
     ReportHubEntry(
-        key = BarReportKind.BY_PROJECT.name,
-        destination = ReportHubDestination.BarReport(BarReportKind.BY_PROJECT),
-        titleRes = R.string.report_by_project_title,
-        descriptionRes = R.string.report_by_project_description,
-        icon = Icons.Default.Folder,
+        key = BarReportKind.BY_TAG.name,
+        destination = ReportHubDestination.BarReport(BarReportKind.BY_TAG),
+        titleRes = R.string.report_by_tag_title,
+        descriptionRes = R.string.report_by_tag_description,
+        icon = Icons.AutoMirrored.Filled.Label,
     ),
 )
 
@@ -91,7 +91,7 @@ internal fun BarReportKind.titleRes(): Int = when (this) {
     BarReportKind.BY_PERIOD -> R.string.report_by_period_title
     BarReportKind.BY_CATEGORY -> R.string.report_by_category_title
     BarReportKind.BY_PAYEE -> R.string.report_by_payee_title
-    BarReportKind.BY_PROJECT -> R.string.report_by_project_title
+    BarReportKind.BY_TAG -> R.string.report_by_tag_title
 }
 
 @Composable

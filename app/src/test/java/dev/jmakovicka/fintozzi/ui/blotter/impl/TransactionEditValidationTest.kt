@@ -14,8 +14,8 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.Project
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
+import dev.jmakovicka.fintozzi.db.entities.Tag
+import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
@@ -69,7 +69,7 @@ class TransactionEditValidationTest {
             isExpense = true,
             secondaryAmountText = "54.25",
             note = "  Dinner in Paris ",
-            projectId = ProjectId(3),
+            tagIds = setOf(TagId(3), TagId(4)),
             attributeValues = mapOf(
                 attrTax.id to "true",
                 attrOther.id to "should be dropped",
@@ -88,6 +88,7 @@ class TransactionEditValidationTest {
         assertEquals(Amount(-50_00L), result.draft.originalFromAmount)
         assertEquals(Amount(-54_25L), result.draft.fromAmount)
         assertEquals(Amount.ZERO, result.draft.toAmount)
+        assertEquals(setOf(TagId(3), TagId(4)), result.draft.tagIds)
         assertEquals(mapOf(attrTax.id to "true"), result.draft.attributes)
         assertEquals("DAILY:interval=1", result.draft.preservedRecurrence)
         assertEquals("DEFAULT", result.draft.preservedNotificationOptions)
@@ -181,7 +182,7 @@ class TransactionEditValidationTest {
         assertEquals(Amount(-10_00L), validResult.draft.originalFromAmount)
         assertEquals(eur.id.value, validResult.draft.originalCurrencyId?.value)
         assertNull(validResult.draft.categoryId)
-        assertNull(validResult.draft.projectId)
+        assertTrue(validResult.draft.tagIds.isEmpty())
         assertEquals(Amount(-11_00L), validResult.draft.splits.sumOfAmount { it.fromAmount })
         assertEquals(Amount(-10_00L), validResult.draft.splits.sumOfAmount { it.originalFromAmount })
     }
@@ -271,27 +272,27 @@ class TransactionEditValidationTest {
     }
 
     @Test
-    fun `payee and project fields are hidden when no entities are defined`() {
+    fun `payee and tag fields are hidden when no entities are defined`() {
         val emptyState = baseState()
         assertFalse(emptyState.showPayeeField)
-        assertFalse(emptyState.showProjectField)
-        assertFalse(emptyState.showSplitProjectField)
+        assertFalse(emptyState.showTagField)
+        assertFalse(emptyState.showSplitTagField)
 
         val payee = Payee(id = PayeeId(1), title = "Market")
-        val project = Project(id = ProjectId(1), title = "Home")
+        val tag = Tag(id = TagId(1), title = "Home")
 
         val populatedState = emptyState.copy(
             payees = listOf(payee),
-            projects = listOf(project),
+            tags = listOf(tag),
         )
         assertTrue(populatedState.showPayeeField)
-        assertTrue(populatedState.showProjectField)
-        assertTrue(populatedState.showSplitProjectField)
+        assertTrue(populatedState.showTagField)
+        assertTrue(populatedState.showSplitTagField)
 
-        // Split mode hides top-level project while keeping split-level project visible
+        // Split mode hides top-level tags while keeping split-level tags visible
         val splitState = populatedState.copy(isSplitMode = true)
-        assertFalse(splitState.showProjectField)
-        assertTrue(splitState.showSplitProjectField)
+        assertFalse(splitState.showTagField)
+        assertTrue(splitState.showSplitTagField)
 
         // Transfer mode only shows payee when showPayeeInTransfer is enabled and payees exist
         val transferDefault = populatedState.copy(mode = TransactionEditorMode.TRANSFER)

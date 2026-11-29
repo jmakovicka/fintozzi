@@ -5,7 +5,6 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
-import dev.jmakovicka.fintozzi.db.entities.ProjectId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -58,7 +57,7 @@ class CsvTransferMatcherTest {
         originalCurrencyName = originalCurrencyName,
         categoryPath = emptyList(),
         payeeTitle = payeeTitle,
-        projectTitle = null,
+        tagTitles = emptyList(),
         note = note,
         status = status,
     )
@@ -74,7 +73,6 @@ class CsvTransferMatcherTest {
         parentId: TransactionId? = null,
         payeeId: PayeeId? = null,
         categoryId: CategoryId? = null,
-        projectId: ProjectId? = null,
         note: String? = null,
         status: TransactionStatus = TransactionStatus.UNRECONCILED,
         originalCurrencyId: CurrencyId? = null,
@@ -84,7 +82,6 @@ class CsvTransferMatcherTest {
         fromAccountId = fromAccountId,
         toAccountId = toAccountId,
         categoryId = categoryId,
-        projectId = projectId,
         note = note,
         fromAmount = Amount(fromAmount),
         toAmount = if (toAccountId != null) Amount(-fromAmount) else Amount.ZERO,
@@ -221,7 +218,6 @@ class CsvTransferMatcherTest {
             targetAccountId = checkingId,
             csvRow = outgoingCsv,
             resolvedCsvCategoryId = CategoryId(5),
-            resolvedCsvProjectId = ProjectId(7),
             now = now,
         )
         assertEquals(TransactionId(11), convertedOutgoing.id)
@@ -230,7 +226,6 @@ class CsvTransferMatcherTest {
         assertEquals(Amount(-150_00L), convertedOutgoing.fromAmount)
         assertEquals(Amount(150_00L), convertedOutgoing.toAmount)
         assertEquals(5L, convertedOutgoing.categoryId?.value)
-        assertEquals(7L, convertedOutgoing.projectId?.value)
         assertEquals("From checking\nTo savings", convertedOutgoing.note)
         assertEquals(TransactionStatus.CLEARED, convertedOutgoing.status)
         assertNull(convertedOutgoing.payeeId)
@@ -246,7 +241,6 @@ class CsvTransferMatcherTest {
             fromAccountId = savingsId,
             fromAmount = -75_00L,
             categoryId = CategoryId(3),
-            projectId = ProjectId(4),
             note = "same note",
             status = TransactionStatus.RECONCILED,
         )
@@ -255,7 +249,6 @@ class CsvTransferMatcherTest {
             targetAccountId = checkingId,
             csvRow = incomingCsv,
             resolvedCsvCategoryId = CategoryId(9),
-            resolvedCsvProjectId = ProjectId(10),
             now = now,
         )
         assertEquals(TransactionId(12), convertedIncoming.id)
@@ -263,9 +256,8 @@ class CsvTransferMatcherTest {
         assertEquals(checkingId.value, convertedIncoming.toAccountId?.value)
         assertEquals(Amount(-75_00L), convertedIncoming.fromAmount)
         assertEquals(Amount(75_00L), convertedIncoming.toAmount)
-        // Existing category, project, status, and case-insensitive identical note are preserved.
+        // Existing category, status, and case-insensitive identical note are preserved.
         assertEquals(3L, convertedIncoming.categoryId?.value)
-        assertEquals(4L, convertedIncoming.projectId?.value)
         assertEquals("same note", convertedIncoming.note)
         assertEquals(TransactionStatus.RECONCILED, convertedIncoming.status)
     }
