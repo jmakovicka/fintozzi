@@ -57,8 +57,8 @@ object ExchangeRateMath {
     fun calculateRate(
         fromAmount: Amount,
         toAmount: Amount,
-        fromDecimals: Int = Currency.MAX_DECIMALS,
-        toDecimals: Int = Currency.MAX_DECIMALS,
+        fromDecimals: Int = Currency.DEFAULT_DECIMALS,
+        toDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): Double? {
         val absFrom = abs(fromAmount.value)
         val absTo = abs(toAmount.value)
@@ -87,8 +87,8 @@ object ExchangeRateMath {
     fun convertAmount(
         fromAmount: Amount,
         rate: Double,
-        fromDecimals: Int = Currency.MAX_DECIMALS,
-        toDecimals: Int = Currency.MAX_DECIMALS,
+        fromDecimals: Int = Currency.DEFAULT_DECIMALS,
+        toDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): Amount {
         if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
         val scaled = Currency.scaleDoubleByPowerOfTen(
@@ -119,8 +119,8 @@ object ExchangeRateMath {
         fromAmount: Amount,
         rate: Double,
         targetSign: Int,
-        fromDecimals: Int = Currency.MAX_DECIMALS,
-        toDecimals: Int = Currency.MAX_DECIMALS,
+        fromDecimals: Int = Currency.DEFAULT_DECIMALS,
+        toDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): Amount {
         if (fromAmount.isZero || !rate.isFinite() || rate <= 0.0) return Amount.ZERO
         val scaled = Currency.scaleDoubleByPowerOfTen(

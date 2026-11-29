@@ -577,6 +577,10 @@
     <string name="currency_separator_none">None</string>
     <string name="currency_edit_is_default_title">Home currency</string>
     <string name="currency_edit_is_default_subtitle">Used as the default currency for totals and reports</string>
+    <string name="currency_edit_precision_decrease_title">Reduce decimal places?</string>
+    <string name="currency_edit_precision_decrease_message">Reducing decimals from %1$d to %2$d will round and rescale existing transactions, budgets, and account limits in this currency. This cannot be undone.</string>
+    <string name="currency_edit_precision_decrease_confirm">Round &amp; save</string>
+    <string name="currency_edit_rescale_overflow_error">Some existing amounts are too large to rescale to this precision.</string>
 
     <!-- Exchange rates list & editor -->
     <string name="exchange_rates_title">Exchange rates</string>

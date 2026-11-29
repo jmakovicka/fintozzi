@@ -70,8 +70,8 @@ object CsvTransactionImportParser {
         text: String,
         accountCurrencyName: String,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
-        accountStorageDecimals: Int = Currency.MAX_DECIMALS,
-        originalStorageDecimalsProvider: (String) -> Int = { Currency.MAX_DECIMALS },
+        accountStorageDecimals: Int = Currency.DEFAULT_DECIMALS,
+        originalStorageDecimalsProvider: (String) -> Int = { Currency.DEFAULT_DECIMALS },
     ): List<ParsedCsvTransaction> = StringReader(text).use { reader ->
         parse(
             reader = reader,
@@ -86,8 +86,8 @@ object CsvTransactionImportParser {
         reader: Reader,
         accountCurrencyName: String,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
-        accountStorageDecimals: Int = Currency.MAX_DECIMALS,
-        originalStorageDecimalsProvider: (String) -> Int = { Currency.MAX_DECIMALS },
+        accountStorageDecimals: Int = Currency.DEFAULT_DECIMALS,
+        originalStorageDecimalsProvider: (String) -> Int = { Currency.DEFAULT_DECIMALS },
     ): List<ParsedCsvTransaction> {
         var headerIndex: Map<String, Int>? = null
         var rowNumber = 0
@@ -159,7 +159,7 @@ object CsvTransactionImportParser {
                 .takeIf { it.isNotEmpty() }
             val originalStorageDecimals = rawOriginalCurrency
                 ?.let(originalStorageDecimalsProvider)
-                ?: Currency.MAX_DECIMALS
+                ?: Currency.DEFAULT_DECIMALS
             val originalFromAmount = parseMinorUnits(
                 rawValue = cell(CsvTransactionSchema.COL_ORIGINAL_AMOUNT),
                 rowNumber = rowNumber,

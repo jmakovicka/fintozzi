@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.data.backup
 
+import dev.jmakovicka.fintozzi.data.currency.CurrencyAmountRescaler
+import dev.jmakovicka.fintozzi.data.currency.CurrencyScaleChange
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AccountType
@@ -72,9 +74,10 @@ class BackupParser(
         val isLegacy = format == BackupFormat.FINANCISTO
 
         // 1. Currencies
-        val currencies = grouped[BackupProtocol.ENTITY_CURRENCY].orEmpty()
+        val parsedCurrencies = grouped[BackupProtocol.ENTITY_CURRENCY].orEmpty()
             .mapNotNull { parseCurrency(it, isLegacy) }
-            .distinctBy { it.id }
+            .distinctBy { it.currency.id }
+        val currencies = parsedCurrencies.map { it.currency }
         val currencyIds = currencies.mapTo(HashSet()) { it.id }
 
         // 2. Projects
@@ -204,22 +207,56 @@ class BackupParser(
             }
         }.distinct()
 
+        val (finalAccounts, finalTransactions, finalBudgets) = if (isLegacy) {
+            val legacyScaleChanges = buildMap {
+                for (parsed in parsedCurrencies) {
+                    val sourceScale = maxOf(Currency.DEFAULT_DECIMALS, parsed.rawDecimals)
+                    val targetScale = parsed.currency.storageDecimals
+                    if (sourceScale != targetScale) {
+                        put(
+                            parsed.currency.id,
+                            CurrencyScaleChange(
+                                fromDecimals = sourceScale,
+                                toDecimals = targetScale,
+                            ),
+                        )
+                    }
+                }
+            }
+            val rescaled = CurrencyAmountRescaler.rescaleDataset(
+                scaleChanges = legacyScaleChanges,
+                accounts = accounts,
+                transactions = transactions,
+                budgets = parsedBudgets,
+            ) ?: throw BackupFormatException(
+                "Monetary amount overflow while rescaling legacy backup",
+            )
+            Triple(rescaled.accounts, rescaled.transactions, rescaled.budgets)
+        } else {
+            Triple(accounts, transactions, parsedBudgets)
+        }
+
         return BackupSnapshot(
             currencies = currencies,
             projects = projects,
             categories = categories,
             payees = payees,
-            accounts = accounts,
+            accounts = finalAccounts,
             attributes = attributes,
             categoryAttributes = categoryAttributes,
-            transactions = transactions,
+            transactions = finalTransactions,
             transactionAttributes = transactionAttributes,
             exchangeRates = exchangeRates,
-            budgets = parsedBudgets,
+            budgets = finalBudgets,
             budgetCategories = budgetCategories,
             budgetProjects = budgetProjects,
         )
     }
+
+    private data class ParsedCurrency(
+        val currency: Currency,
+        val rawDecimals: Int,
+    )
 
     private fun normalizeEntityName(entity: String): String? {
         val lower = entity.lowercase()
@@ -231,26 +268,30 @@ class BackupParser(
         }
     }
 
-    private fun parseCurrency(row: Map<String, String>, isLegacy: Boolean): Currency? {
+    private fun parseCurrency(row: Map<String, String>, isLegacy: Boolean): ParsedCurrency? {
         val id = row.entityId() ?: return null
         val name = row["name"].orEmpty()
         val title = row["title"] ?: name
-        return Currency(
-            id = CurrencyId(id),
-            name = name,
-            title = title,
-            symbol = row["symbol"].orEmpty(),
-            isDefault = row.booleanValue("is_default", false),
-            decimals = row.intValue("decimals", Currency.MAX_DECIMALS),
-            decimalSeparator = row["decimal_separator"],
-            groupSeparator = row["group_separator"],
-            symbolFormat = parseSymbolFormat(row["symbol_format"]),
-            updateDatetime = row.optionalInstant(
-                keys = listOf("update_datetime", "updated_on"),
-                treatZeroAsNull = isLegacy,
+        val rawDecimals = row.intValue("decimals", Currency.DEFAULT_DECIMALS)
+        return ParsedCurrency(
+            currency = Currency(
+                id = CurrencyId(id),
+                name = name,
+                title = title,
+                symbol = row["symbol"].orEmpty(),
+                isDefault = row.booleanValue("is_default", false),
+                decimals = Currency.clampDecimals(rawDecimals),
+                decimalSeparator = row["decimal_separator"],
+                groupSeparator = row["group_separator"],
+                symbolFormat = parseSymbolFormat(row["symbol_format"]),
+                updateDatetime = row.optionalInstant(
+                    keys = listOf("update_datetime", "updated_on"),
+                    treatZeroAsNull = isLegacy,
+                ),
+                sortOrder = row.intValue("sort_order", 0),
+                isActive = row.booleanValue("is_active", true),
             ),
-            sortOrder = row.intValue("sort_order", 0),
-            isActive = row.booleanValue("is_active", true),
+            rawDecimals = rawDecimals,
         )
     }
 

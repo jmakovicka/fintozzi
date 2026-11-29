@@ -207,7 +207,7 @@ internal fun AccountEditScreenContent(
                 val amountPlaceholder = MoneyFormatter.formatEditableAmount(
                     amount = Amount.ZERO,
                     decimals = selectedCurrency?.decimals,
-                    storageDecimals = selectedCurrency?.storageDecimals ?: Currency.MAX_DECIMALS,
+                    storageDecimals = selectedCurrency?.storageDecimals ?: Currency.DEFAULT_DECIMALS,
                 )
 
                 Column(
@@ -628,8 +628,8 @@ private fun buildCurrencyDisplayLabel(currency: CurrencyOption): String {
 }
 
 private val previewCurrencies = listOf(
-    CurrencyOption(CurrencyId(1), "EUR", "Euro", "€", Currency.MAX_DECIMALS, isDefault = true),
-    CurrencyOption(CurrencyId(2), "USD", "US Dollar", "$", Currency.MAX_DECIMALS, isDefault = false),
+    CurrencyOption(CurrencyId(1), "EUR", "Euro", "€", Currency.DEFAULT_DECIMALS, isDefault = true),
+    CurrencyOption(CurrencyId(2), "USD", "US Dollar", "$", Currency.DEFAULT_DECIMALS, isDefault = false),
 )
 
 @Preview(name = "New Account (Cash)", showBackground = true)

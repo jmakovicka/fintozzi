@@ -46,6 +46,12 @@ interface BudgetDao {
     @Query("SELECT * FROM Budget WHERE id = :id")
     suspend fun getById(id: BudgetId): Budget?
 
+    @Query("UPDATE Budget SET amount = :amount WHERE id = :budgetId")
+    suspend fun updateAmount(
+        budgetId: BudgetId,
+        amount: Amount,
+    )
+
     @Query("SELECT * FROM Budget")
     suspend fun getAll(): List<Budget>
 

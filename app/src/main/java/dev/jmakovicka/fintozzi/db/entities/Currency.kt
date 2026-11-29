@@ -14,7 +14,7 @@ data class Currency(
     val title: String,
     val symbol: String,
     val isDefault: Boolean = false,
-    val decimals: Int = MAX_DECIMALS,
+    val decimals: Int = DEFAULT_DECIMALS,
     val decimalSeparator: String? = null,
     val groupSeparator: String? = null,
     val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
@@ -23,35 +23,30 @@ data class Currency(
     val isActive: Boolean = true
 ) {
     /**
-     * Number of fractional digits used to store [Amount] minor units for this currency.
-     *
-     * Currently uniform ([MAX_DECIMALS]) across all currencies; per-currency storage precision
-     * can be enabled in a future phase by changing this single source of truth alongside DB
-     * rescaling on precision edits.
+     * Number of fractional digits used to store [Amount] minor units for this currency,
+     * clamped into `0..MAX_DECIMALS`.
      */
     val storageDecimals: Int
-        get() = MAX_DECIMALS
+        get() = clampDecimals(decimals)
 
     /**
-     * Number of fractional digits displayed when formatting amounts in this currency,
-     * clamped into `0..storageDecimals`.
+     * Number of fractional digits displayed when formatting amounts in this currency.
+     * Matches [storageDecimals].
      */
     val displayDecimals: Int
-        get() = decimals.coerceIn(0, storageDecimals)
+        get() = storageDecimals
 
     companion object {
         /**
-         * Maximum number of digits after the decimal point for monetary amounts.
-         *
-         * All monetary [Amount] values in the database are currently stored at this fixed scale
-         * (`majorUnits * MINOR_UNIT_MULTIPLIER`), regardless of a currency's display [decimals].
+         * Default number of decimal places for newly created currencies and fallback formatting
+         * when no currency metadata is available.
          */
-        const val MAX_DECIMALS: Int = 2
+        const val DEFAULT_DECIMALS: Int = 2
 
         /**
-         * Multiplier converting major currency units to stored minor units (`10^MAX_DECIMALS`).
+         * Maximum number of digits after the decimal point supported for monetary amounts.
          */
-        const val MINOR_UNIT_MULTIPLIER: Long = 100L
+        const val MAX_DECIMALS: Int = 3
 
         private val POWERS_OF_TEN_LONG: LongArray = longArrayOf(
             1L,
@@ -100,9 +95,9 @@ data class Currency(
             return if (powerOfTen > 0) value * factor else value / factor
         }
 
-        fun storageDecimalsOf(currency: Currency?): Int = currency?.storageDecimals ?: MAX_DECIMALS
+        fun storageDecimalsOf(currency: Currency?): Int = currency?.storageDecimals ?: DEFAULT_DECIMALS
 
-        fun displayDecimalsOf(currency: Currency?): Int = currency?.displayDecimals ?: MAX_DECIMALS
+        fun displayDecimalsOf(currency: Currency?): Int = currency?.displayDecimals ?: DEFAULT_DECIMALS
 
         /**
          * Clamps a currency's display [decimals] into the valid range `0..maxDecimals`.

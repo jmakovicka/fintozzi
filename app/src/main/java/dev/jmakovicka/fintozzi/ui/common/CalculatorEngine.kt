@@ -24,10 +24,10 @@ data class CalculatorState(
     val lastOp: CalculatorOp? = null,
     val lastOperand: BigDecimal? = null,
     val hasError: Boolean = false,
-    val maxDecimals: Int = Currency.MAX_DECIMALS,
+    val maxDecimals: Int = Currency.DEFAULT_DECIMALS,
 ) {
     private val divisionScale: Int
-        get() = maxOf(maxDecimals, Currency.MAX_DECIMALS)
+        get() = maxOf(maxDecimals, Currency.DEFAULT_DECIMALS)
 
     val expressionText: String
         get() = if (accumulator != null && pendingOp != null) {
@@ -268,7 +268,7 @@ data class CalculatorState(
 
         fun fromInitialValue(
             initialValue: String,
-            maxDecimals: Int = Currency.MAX_DECIMALS,
+            maxDecimals: Int = Currency.DEFAULT_DECIMALS,
         ): CalculatorState {
             val normalized = initialValue.trim()
                 .replace(',', '.')

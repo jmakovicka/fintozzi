@@ -27,8 +27,8 @@ internal data class CurrencyOption(
     val name: String,
     val title: String,
     val symbol: String,
-    val decimals: Int = Currency.MAX_DECIMALS,
-    val storageDecimals: Int = Currency.MAX_DECIMALS,
+    val decimals: Int = Currency.DEFAULT_DECIMALS,
+    val storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     val isDefault: Boolean,
 )
 
@@ -81,7 +81,7 @@ internal fun validateAccountEditState(state: AccountEditUiState): AccountValidat
 
     val currencyId = state.selectedCurrencyId
     val currencyError = currencyId == null
-    val storageDecimals = state.selectedCurrency?.storageDecimals ?: Currency.MAX_DECIMALS
+    val storageDecimals = state.selectedCurrency?.storageDecimals ?: Currency.DEFAULT_DECIMALS
 
     val parsedLimit: Amount? = if (state.type.hasCreditLimit) {
         MoneyFormatter.parseAmountToMinorUnits(state.limitAmountText, storageDecimals)

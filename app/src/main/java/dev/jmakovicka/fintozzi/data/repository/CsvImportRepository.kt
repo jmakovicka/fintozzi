@@ -181,7 +181,7 @@ class CsvImportRepository @Inject constructor(
             accountStorageDecimals = initialCurrency.storageDecimals,
             originalStorageDecimalsProvider = { rawName ->
                 initialCurrencyDecimalsByKey[rawName.trim().lowercase(Locale.ROOT)]
-                    ?: Currency.MAX_DECIMALS
+                    ?: Currency.DEFAULT_DECIMALS
             },
         )
 

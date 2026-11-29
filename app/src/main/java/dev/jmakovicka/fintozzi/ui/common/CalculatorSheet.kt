@@ -61,7 +61,7 @@ fun CalculatorBottomSheet(
     onConfirm: (BigDecimal) -> Unit,
     onDismiss: () -> Unit,
     title: String? = null,
-    maxDecimals: Int = Currency.MAX_DECIMALS,
+    maxDecimals: Int = Currency.DEFAULT_DECIMALS,
 ) {
     var state by remember(initialValue, maxDecimals) {
         mutableStateOf(CalculatorState.fromInitialValue(initialValue, maxDecimals))

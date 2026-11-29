@@ -2,10 +2,16 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.data.currency.CurrencyAmountRescaler
 import dev.jmakovicka.fintozzi.data.currency.CurrencyEditableFields
 import dev.jmakovicka.fintozzi.data.currency.CurrencyPreset
+import dev.jmakovicka.fintozzi.data.currency.CurrencyRescaleResult
 import dev.jmakovicka.fintozzi.db.MainDatabase
+import dev.jmakovicka.fintozzi.db.dao.AccountDao
+import dev.jmakovicka.fintozzi.db.dao.BudgetDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
+import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlinx.coroutines.flow.Flow
@@ -20,14 +26,26 @@ enum class CurrencyDeleteResult {
     NOT_FOUND,
 }
 
+enum class CurrencyUpdateResult {
+    UPDATED,
+    NOT_FOUND,
+    OVERFLOW,
+}
+
 @Singleton
 class CurrencyRepository @Inject constructor(
     private val database: MainDatabase,
     private val currencyDao: CurrencyDao,
+    private val accountDao: AccountDao,
+    private val transactionDao: TransactionDao,
+    private val budgetDao: BudgetDao,
+    private val runningBalanceDao: RunningBalanceDao,
 ) {
     fun observeAllOrdered(): Flow<List<Currency>> = currencyDao.observeAllOrdered()
 
     suspend fun getCurrency(currencyId: CurrencyId): Currency? = currencyDao.getById(currencyId)
+
+    suspend fun isCurrencyInUse(currencyId: CurrencyId): Boolean = currencyDao.isInUse(currencyId)
 
     suspend fun isEmpty(): Boolean = currencyDao.count() == 0
 
@@ -82,11 +100,61 @@ class CurrencyRepository @Inject constructor(
         currencyId: CurrencyId,
         fields: CurrencyEditableFields,
         now: Instant = Clock.System.now(),
-    ) {
+    ): CurrencyUpdateResult {
         val normalized = fields.normalized()
-        database.useWriterConnection { transactor ->
+        return database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                val existing = currencyDao.getById(currencyId) ?: return@immediateTransaction
+                val existing = currencyDao.getById(currencyId)
+                    ?: return@immediateTransaction CurrencyUpdateResult.NOT_FOUND
+                val oldDecimals = existing.storageDecimals
+                val newDecimals = normalized.decimals
+
+                if (oldDecimals != newDecimals) {
+                    val accounts = accountDao.getAll()
+                    val transactions = transactionDao.getAll()
+                    val budgets = budgetDao.getAll()
+                    when (
+                        val rescaled = CurrencyAmountRescaler.rescaleForCurrencyEdit(
+                            currencyId = currencyId,
+                            fromDecimals = oldDecimals,
+                            toDecimals = newDecimals,
+                            accounts = accounts,
+                            transactions = transactions,
+                            budgets = budgets,
+                        )
+                    ) {
+                        CurrencyRescaleResult.Overflow -> {
+                            return@immediateTransaction CurrencyUpdateResult.OVERFLOW
+                        }
+
+                        is CurrencyRescaleResult.Success -> {
+                            if (rescaled.updatedTransactions.isNotEmpty()) {
+                                transactionDao.updateRawBatch(rescaled.updatedTransactions)
+                            }
+                            for (budget in rescaled.updatedBudgets) {
+                                budgetDao.updateAmount(budget.id, budget.amount)
+                            }
+                            val affectedAccountIds = rescaled.updatedAccounts.map { it.id }
+                            if (affectedAccountIds.isNotEmpty()) {
+                                affectedAccountIds.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                                    runningBalanceDao.deleteForAccounts(chunk)
+                                }
+                                if (rescaled.rebuiltRunningBalances.isNotEmpty()) {
+                                    runningBalanceDao.insertList(rescaled.rebuiltRunningBalances)
+                                }
+                                for (account in rescaled.updatedAccounts) {
+                                    accountDao.updateBalanceAndLimit(
+                                        accountId = account.id,
+                                        totalAmount = account.totalAmount,
+                                        totalLimit = account.totalLimit,
+                                        lastTransactionDatetime = account.lastTransactionDatetime,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 val effectiveIsDefault =
                     normalized.isDefault || existing.isDefault || currencyDao.countDefault() == 0
                 if (effectiveIsDefault) {
@@ -97,15 +165,20 @@ class CurrencyRepository @Inject constructor(
                     title = normalized.title,
                     name = normalized.code,
                     symbol = normalized.symbol,
-                    decimals = normalized.decimals,
+                    decimals = newDecimals,
                     decimalSeparator = normalized.decimalSeparator.storedValue,
                     groupSeparator = normalized.groupSeparator.storedValue,
                     symbolFormat = normalized.symbolFormat,
                     isDefault = effectiveIsDefault,
                     updateDatetime = now,
                 )
+                CurrencyUpdateResult.UPDATED
             }
         }
+    }
+
+    private companion object {
+        const val SQLITE_BIND_CHUNK_SIZE = 500
     }
 
     suspend fun makeDefault(

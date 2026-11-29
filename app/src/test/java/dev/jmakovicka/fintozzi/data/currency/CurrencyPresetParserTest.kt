@@ -21,10 +21,11 @@ class CurrencyPresetParserTest {
             USD,United States dollar,$,2,PERIOD,COMMA,LEFT
             KWD,Kuwaiti dinar,KD,3,PERIOD,COMMA,RIGHT_SPACE
             JPY,Japanese yen,¥,0,PERIOD,COMMA,LEFT
+            BTC,Bitcoin,₿,8,PERIOD,COMMA,RIGHT_SPACE
         """.trimIndent()
 
         val presets = CurrencyPresetParser.parse(csv)
-        assertEquals(3, presets.size)
+        assertEquals(4, presets.size)
 
         val usd = presets[0]
         assertEquals("USD", usd.code)
@@ -36,11 +37,14 @@ class CurrencyPresetParserTest {
         assertEquals(SymbolFormat.LEFT, usd.symbolFormat)
 
         val kwd = presets[1]
-        assertEquals(Currency.MAX_DECIMALS, kwd.decimals)
+        assertEquals(3, kwd.decimals)
         assertEquals(SymbolFormat.RIGHT_SPACE, kwd.symbolFormat)
 
         val jpy = presets[2]
         assertEquals(0, jpy.decimals)
+
+        val btc = presets[3]
+        assertEquals(Currency.MAX_DECIMALS, btc.decimals)
     }
 
     @Test
@@ -108,7 +112,11 @@ class CurrencyPresetParserTest {
         )
         assertEquals(
             "¥1,000",
-            MoneyFormatter.formatAmount(Amount(100_000L), byCode.getValue("JPY").toCurrency(false, now), locale = Locale.US),
+            MoneyFormatter.formatAmount(Amount(1_000L), byCode.getValue("JPY").toCurrency(false, now), locale = Locale.US),
+        )
+        assertEquals(
+            "1,000.000 KD",
+            MoneyFormatter.formatAmount(Amount(1_000_000L), byCode.getValue("KWD").toCurrency(false, now), locale = Locale.US),
         )
     }
 }

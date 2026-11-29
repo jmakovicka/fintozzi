@@ -53,7 +53,7 @@ data class CsvExportSummary(
  *
  * Conventions:
  * - Dates use ISO-8601 `yyyy-MM-dd` and times use `HH:mm:ss` in [TimeZone].
- * - Amounts use a `.` decimal separator at [Currency.MAX_DECIMALS] precision with no grouping.
+ * - Amounts use a `.` decimal separator at each currency's storage precision with no grouping.
  * - Transfers emit two rows (outgoing `fromAccount` leg and incoming `toAccount` leg) with empty
  *   payee so they match Fintozzi's transfer pairing rules on re-import.
  * - Split transactions expand into their leaf split children (inheriting the parent's timestamp,

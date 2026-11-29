@@ -88,6 +88,16 @@ interface CurrencyDao {
 
     @Query(
         """
+        SELECT
+            EXISTS (SELECT 1 FROM Account WHERE currencyId = :currencyId)
+            OR EXISTS (SELECT 1 FROM `Transaction` WHERE originalCurrencyId = :currencyId)
+            OR EXISTS (SELECT 1 FROM Budget WHERE currencyId = :currencyId OR budgetCurrencyId = :currencyId)
+        """,
+    )
+    suspend fun isInUse(currencyId: CurrencyId): Boolean
+
+    @Query(
+        """
         DELETE FROM Currency
         WHERE id = :currencyId
           AND NOT EXISTS (SELECT 1 FROM Account WHERE currencyId = :currencyId)

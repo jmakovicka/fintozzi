@@ -149,7 +149,7 @@ object CurrencyPresetParser {
         val code = columns[0].trim().uppercase(Locale.ROOT)
         val title = columns[1].trim()
         val symbol = columns[2].trim()
-        val rawDecimals = columns[3].trim().toIntOrNull() ?: Currency.MAX_DECIMALS
+        val rawDecimals = columns[3].trim().toIntOrNull() ?: Currency.DEFAULT_DECIMALS
         if (code.isEmpty() || title.isEmpty() || symbol.isEmpty()) return null
 
         val decimalSep = CurrencySeparator.fromCsvToken(columns[4], default = CurrencySeparator.PERIOD)

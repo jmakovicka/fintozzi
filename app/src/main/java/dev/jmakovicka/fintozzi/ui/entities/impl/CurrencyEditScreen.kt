@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -58,7 +59,7 @@ import dev.jmakovicka.fintozzi.ui.common.LabeledSwitchRow
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import java.math.BigDecimal
 
-private val EDIT_PREVIEW_MAJOR_AMOUNT: BigDecimal = BigDecimal("1234.56")
+private val EDIT_PREVIEW_MAJOR_AMOUNT: BigDecimal = BigDecimal("1234.567")
 
 @StringRes
 private fun CurrencySeparator.labelRes(): Int = when (this) {
@@ -104,6 +105,8 @@ internal fun CurrencyEditScreen(
         onGroupSeparatorSelected = viewModel::onGroupSeparatorSelected,
         onSymbolFormatSelected = viewModel::onSymbolFormatSelected,
         onIsDefaultChanged = viewModel::onIsDefaultChanged,
+        onConfirmPrecisionDecrease = viewModel::onConfirmPrecisionDecrease,
+        onDismissPrecisionDecrease = viewModel::onDismissPrecisionDecreaseConfirm,
         modifier = modifier,
     )
 }
@@ -122,6 +125,8 @@ internal fun CurrencyEditScreenContent(
     onGroupSeparatorSelected: (CurrencySeparator) -> Unit,
     onSymbolFormatSelected: (SymbolFormat) -> Unit,
     onIsDefaultChanged: (Boolean) -> Unit,
+    onConfirmPrecisionDecrease: () -> Unit,
+    onDismissPrecisionDecrease: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -227,6 +232,23 @@ internal fun CurrencyEditScreenContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (uiState.saveErrorResId != null) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Text(
+                            text = stringResource(uiState.saveErrorResId),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
                 }
@@ -415,6 +437,34 @@ internal fun CurrencyEditScreenContent(
             }
         }
     }
+
+    if (uiState.showPrecisionDecreaseConfirm && uiState.initialDecimals != null) {
+        AlertDialog(
+            onDismissRequest = onDismissPrecisionDecrease,
+            title = {
+                Text(text = stringResource(R.string.currency_edit_precision_decrease_title))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.currency_edit_precision_decrease_message,
+                        uiState.initialDecimals,
+                        uiState.decimals,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmPrecisionDecrease) {
+                    Text(text = stringResource(R.string.currency_edit_precision_decrease_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissPrecisionDecrease) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -464,6 +514,8 @@ private fun CurrencyEditScreenPreview() {
                 onGroupSeparatorSelected = {},
                 onSymbolFormatSelected = {},
                 onIsDefaultChanged = {},
+                onConfirmPrecisionDecrease = {},
+                onDismissPrecisionDecrease = {},
             )
         }
     }

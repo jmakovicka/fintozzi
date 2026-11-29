@@ -52,6 +52,23 @@ interface AccountDao {
         """
         UPDATE Account
         SET
+            totalAmount = :totalAmount,
+            totalLimit = :totalLimit,
+            lastTransactionDatetime = :lastTransactionDatetime
+        WHERE id = :accountId
+        """
+    )
+    suspend fun updateBalanceAndLimit(
+        accountId: AccountId,
+        totalAmount: Amount,
+        totalLimit: Amount,
+        lastTransactionDatetime: Instant?,
+    )
+
+    @Query(
+        """
+        UPDATE Account
+        SET
             title = :title,
             type = :type,
             currencyId = :currencyId,

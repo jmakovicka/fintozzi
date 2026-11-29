@@ -13,7 +13,7 @@ object MoneyFormatter {
 
     fun toBigDecimal(
         amount: Amount,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): BigDecimal = BigDecimal.valueOf(amount.value, storageDecimals)
 
     fun toBigDecimal(
@@ -23,7 +23,7 @@ object MoneyFormatter {
 
     fun toMajorUnits(
         amount: Amount,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): Double = Currency.scaleDoubleByPowerOfTen(amount.value.toDouble(), -storageDecimals)
 
     fun toMajorUnits(
@@ -37,7 +37,7 @@ object MoneyFormatter {
      */
     fun fromMajorUnits(
         majorUnits: BigDecimal,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
         roundingMode: RoundingMode = RoundingMode.HALF_UP,
     ): Amount? = try {
         Amount(
@@ -84,7 +84,7 @@ object MoneyFormatter {
      */
     fun formatCanonicalDecimal(
         amount: Amount,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): String = toBigDecimal(amount, storageDecimals).toPlainString()
 
     fun formatCanonicalDecimal(
@@ -208,8 +208,8 @@ object MoneyFormatter {
 
     fun formatEditableAmount(
         amount: Amount,
-        decimals: Int? = Currency.MAX_DECIMALS,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        decimals: Int? = Currency.DEFAULT_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): String {
         val effectiveDecimals = Currency.clampDecimals(
             decimals = decimals ?: storageDecimals,
@@ -239,7 +239,7 @@ object MoneyFormatter {
      */
     fun parseAmountToMinorUnits(
         rawInput: String,
-        storageDecimals: Int = Currency.MAX_DECIMALS,
+        storageDecimals: Int = Currency.DEFAULT_DECIMALS,
     ): Amount? {
         val stripped = rawInput
             .replace('\u2212', '-')

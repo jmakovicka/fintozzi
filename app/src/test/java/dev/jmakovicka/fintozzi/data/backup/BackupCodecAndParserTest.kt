@@ -730,6 +730,188 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `legacy restore rescales amounts from max(2, decimals) to clamped storage scale while native backups are unchanged`() {
+        // Legacy backup with:
+        // - JPY (decimals=0): stored at scale max(2,0)=2 -> rescaled 2 -> 0
+        // - KWD (decimals=3): stored at scale max(2,3)=3 -> stays 3
+        // - BTC (decimals=4): stored at scale max(2,4)=4 -> clamped to 3, rescaled 4 -> 3
+        val legacyBackup = """
+            PACKAGE:tw.tib.financisto
+            VERSION_CODE:272
+            VERSION_NAME:2.72
+            DATABASE_VERSION:225
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:JPY
+            title:Japanese Yen
+            symbol:¥
+            decimals:0
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:currency
+            _id:2
+            name:KWD
+            title:Kuwaiti Dinar
+            symbol:KD
+            decimals:3
+            ${'$'}${'$'}
+            ${'$'}ENTITY:currency
+            _id:3
+            name:BTC
+            title:Bitcoin
+            symbol:₿
+            decimals:4
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Yen Card
+            currency_id:1
+            type:CREDIT_CARD
+            total_amount:-100000
+            total_limit:5000000
+            creation_date:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:2
+            title:Dinar Cash
+            currency_id:2
+            type:CASH
+            total_amount:1234
+            creation_date:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:3
+            title:Crypto
+            currency_id:3
+            type:ASSET
+            total_amount:12345
+            creation_date:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:10
+            from_account_id:1
+            from_amount:-100000
+            datetime:1312149600000
+            category_id:-1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:11
+            parent_id:10
+            from_account_id:1
+            from_amount:-33340
+            datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:12
+            parent_id:10
+            from_account_id:1
+            from_amount:-33330
+            datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:13
+            parent_id:10
+            from_account_id:1
+            from_amount:-33330
+            datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:20
+            from_account_id:2
+            from_amount:1234
+            datetime:1312149601000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transactions
+            _id:30
+            from_account_id:3
+            from_amount:12345
+            datetime:1312149602000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:budget
+            _id:1
+            title:Yen Budget
+            budget_currency_id:1
+            amount:2500000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:budget
+            _id:2
+            title:Dinar Budget
+            budget_currency_id:2
+            amount:500000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val legacyParsed = parser.parse(ByteArrayInputStream(legacyBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(BackupFormat.FINANCISTO, legacyParsed.format)
+
+        val currenciesById = legacyParsed.snapshot.currencies.associateBy { it.id }
+        assertEquals(0, currenciesById.getValue(CurrencyId(1)).decimals)
+        assertEquals(3, currenciesById.getValue(CurrencyId(2)).decimals)
+        assertEquals(3, currenciesById.getValue(CurrencyId(3)).decimals)
+
+        val accountsById = legacyParsed.snapshot.accounts.associateBy { it.id }
+        assertEquals(Amount(-1_000L), accountsById.getValue(AccountId(1)).totalAmount)
+        assertEquals(Amount(50_000L), accountsById.getValue(AccountId(1)).totalLimit)
+        assertEquals(Amount(1_234L), accountsById.getValue(AccountId(2)).totalAmount)
+        assertEquals(Amount(1_235L), accountsById.getValue(AccountId(3)).totalAmount)
+
+        val txById = legacyParsed.snapshot.transactions.associateBy { it.id }
+        // JPY split: -1000.00 -> -1000; children -333.40 -> -333, -333.30 -> -333, -333.30 -> -333 adjusted to -334
+        assertEquals(Amount(-1_000L), txById.getValue(TransactionId(10)).fromAmount)
+        assertEquals(Amount(-333L), txById.getValue(TransactionId(11)).fromAmount)
+        assertEquals(Amount(-333L), txById.getValue(TransactionId(12)).fromAmount)
+        assertEquals(Amount(-334L), txById.getValue(TransactionId(13)).fromAmount)
+        // KWD untouched at scale 3; BTC rescaled 4 -> 3 (HALF_UP)
+        assertEquals(Amount(1_234L), txById.getValue(TransactionId(20)).fromAmount)
+        assertEquals(Amount(1_235L), txById.getValue(TransactionId(30)).fromAmount)
+
+        val budgetsById = legacyParsed.snapshot.budgets.associateBy { it.id }
+        assertEquals(Amount(25_000L), budgetsById.getValue(BudgetId(1)).amount)
+        assertEquals(Amount(500_000L), budgetsById.getValue(BudgetId(2)).amount)
+
+        // Native Fintozzi backup with JPY (decimals=0) and KWD (decimals=3) is NOT rescaled
+        val nativeBackup = """
+            PACKAGE:dev.jmakovicka.fintozzi
+            FORMAT:fintozzi
+            FORMAT_VERSION:1
+            ESCAPED_NEWLINES:1
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:JPY
+            title:Japanese Yen
+            symbol:¥
+            decimals:0
+            is_default:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:1
+            title:Yen Cash
+            currency_id:1
+            type:CASH
+            total_amount:1500
+            total_limit:50000
+            creation_datetime:1312149600000
+            ${'$'}${'$'}
+            ${'$'}ENTITY:transaction
+            _id:10
+            from_account_id:1
+            from_amount:1500
+            datetime:1312149600000
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val nativeParsed = parser.parse(ByteArrayInputStream(nativeBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(BackupFormat.FINTOZZI, nativeParsed.format)
+        assertEquals(Amount(1_500L), nativeParsed.snapshot.accounts.single().totalAmount)
+        assertEquals(Amount(50_000L), nativeParsed.snapshot.accounts.single().totalLimit)
+        assertEquals(Amount(1_500L), nativeParsed.snapshot.transactions.single().fromAmount)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {

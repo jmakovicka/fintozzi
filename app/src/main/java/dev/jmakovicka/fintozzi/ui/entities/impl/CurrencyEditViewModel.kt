@@ -1,14 +1,17 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.currency.CurrencyEditableFields
 import dev.jmakovicka.fintozzi.data.currency.CurrencySeparator
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
+import dev.jmakovicka.fintozzi.data.repository.CurrencyUpdateResult
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
@@ -28,7 +31,9 @@ internal data class CurrencyEditUiState(
     val title: String = "",
     val code: String = "",
     val symbol: String = "",
-    val decimals: Int = Currency.MAX_DECIMALS,
+    val decimals: Int = Currency.DEFAULT_DECIMALS,
+    val initialDecimals: Int? = null,
+    val isInUse: Boolean = false,
     val decimalSeparator: CurrencySeparator = CurrencySeparator.defaultDecimal(),
     val groupSeparator: CurrencySeparator = CurrencySeparator.defaultGroup(),
     val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
@@ -37,7 +42,12 @@ internal data class CurrencyEditUiState(
     val showTitleError: Boolean = false,
     val showCodeError: Boolean = false,
     val showSymbolError: Boolean = false,
+    val showPrecisionDecreaseConfirm: Boolean = false,
+    @param:StringRes val saveErrorResId: Int? = null,
 ) {
+    val isPrecisionDecreasedWhileInUse: Boolean
+        get() = isEditing && isInUse && initialDecimals != null && decimals < initialDecimals
+
     fun toPreviewCurrency(): Currency = Currency(
         name = code.trim().uppercase(Locale.ROOT),
         title = title.trim(),
@@ -67,13 +77,16 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             if (currencyId != null) {
-                val existing = currencyRepository.getCurrency(CurrencyId(currencyId))
+                val id = CurrencyId(currencyId)
+                val existing = currencyRepository.getCurrency(id)
                 if (existing != null) {
+                    val isInUse = currencyRepository.isCurrencyInUse(id)
                     val defaultDec = CurrencySeparator.defaultDecimal()
                     val defaultGrp = CurrencySeparator.defaultGroup()
                     val resolvedDec = CurrencySeparator.fromStored(existing.decimalSeparator, defaultDec)
                         .let { if (it == CurrencySeparator.NONE) defaultDec else it }
                     val resolvedGrp = CurrencySeparator.fromStored(existing.groupSeparator, defaultGrp)
+                    val clampedDecimals = existing.storageDecimals
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -81,7 +94,9 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
                             title = existing.title,
                             code = existing.name,
                             symbol = existing.symbol,
-                            decimals = Currency.clampDecimals(existing.decimals),
+                            decimals = clampedDecimals,
+                            initialDecimals = clampedDecimals,
+                            isInUse = isInUse,
                             decimalSeparator = resolvedDec,
                             groupSeparator = resolvedGrp,
                             symbolFormat = existing.symbolFormat,
@@ -108,7 +123,7 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
 
     fun onTitleChanged(value: String) {
         val limited = value.take(CurrencyEditableFields.MAX_TITLE_LENGTH)
-        _uiState.update { it.copy(title = limited, showTitleError = false) }
+        _uiState.update { it.copy(title = limited, showTitleError = false, saveErrorResId = null) }
     }
 
     fun onCodeChanged(value: String) {
@@ -116,16 +131,21 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
             .filterNot(Char::isWhitespace)
             .take(CurrencyEditableFields.MAX_CODE_LENGTH)
             .uppercase(Locale.ROOT)
-        _uiState.update { it.copy(code = limited, showCodeError = false) }
+        _uiState.update { it.copy(code = limited, showCodeError = false, saveErrorResId = null) }
     }
 
     fun onSymbolChanged(value: String) {
         val limited = value.take(CurrencyEditableFields.MAX_SYMBOL_LENGTH)
-        _uiState.update { it.copy(symbol = limited, showSymbolError = false) }
+        _uiState.update { it.copy(symbol = limited, showSymbolError = false, saveErrorResId = null) }
     }
 
     fun onDecimalsSelected(decimals: Int) {
-        _uiState.update { it.copy(decimals = Currency.clampDecimals(decimals)) }
+        _uiState.update {
+            it.copy(
+                decimals = Currency.clampDecimals(decimals),
+                saveErrorResId = null,
+            )
+        }
     }
 
     fun onDecimalSeparatorSelected(separator: CurrencySeparator) {
@@ -146,7 +166,15 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(isDefault = isDefault) }
     }
 
-    fun save() {
+    fun onDismissPrecisionDecreaseConfirm() {
+        _uiState.update { it.copy(showPrecisionDecreaseConfirm = false) }
+    }
+
+    fun onConfirmPrecisionDecrease() {
+        save(confirmPrecisionDecrease = true)
+    }
+
+    fun save(confirmPrecisionDecrease: Boolean = false) {
         val current = _uiState.value
         if (current.isSaving || current.isLoading) return
 
@@ -159,8 +187,14 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
                     showTitleError = titleInvalid,
                     showCodeError = codeInvalid,
                     showSymbolError = symbolInvalid,
+                    showPrecisionDecreaseConfirm = false,
                 )
             }
+            return
+        }
+
+        if (!confirmPrecisionDecrease && current.isPrecisionDecreasedWhileInUse) {
+            _uiState.update { it.copy(showPrecisionDecreaseConfirm = true) }
             return
         }
 
@@ -175,15 +209,32 @@ internal class CurrencyEditViewModel @AssistedInject constructor(
             isDefault = current.isDefault,
         )
 
-        _uiState.update { it.copy(isSaving = true) }
+        _uiState.update {
+            it.copy(
+                isSaving = true,
+                showPrecisionDecreaseConfirm = false,
+                saveErrorResId = null,
+            )
+        }
         viewModelScope.launch {
             try {
                 if (currencyId != null && current.isEditing) {
-                    currencyRepository.updateCurrency(CurrencyId(currencyId), fields)
+                    when (currencyRepository.updateCurrency(CurrencyId(currencyId), fields)) {
+                        CurrencyUpdateResult.UPDATED,
+                        CurrencyUpdateResult.NOT_FOUND,
+                        -> _uiState.update { it.copy(isSaving = false, isSaved = true) }
+
+                        CurrencyUpdateResult.OVERFLOW -> _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                saveErrorResId = R.string.currency_edit_rescale_overflow_error,
+                            )
+                        }
+                    }
                 } else {
                     currencyRepository.createCurrency(fields)
+                    _uiState.update { it.copy(isSaving = false, isSaved = true) }
                 }
-                _uiState.update { it.copy(isSaving = false, isSaved = true) }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {

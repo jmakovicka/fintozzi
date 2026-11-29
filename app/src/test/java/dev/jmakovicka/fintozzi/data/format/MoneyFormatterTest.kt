@@ -64,9 +64,10 @@ class MoneyFormatterTest {
             symbolFormat = SymbolFormat.RIGHT,
         )
 
-        assertEquals("12345¥", MoneyFormatter.formatAmount(Amount(1234500L), jpy, locale = Locale.US))
-        // Rounding small negative value to zero should not emit "-0¥"
-        assertEquals("0¥", MoneyFormatter.formatAmount(Amount(-10L), jpy, locale = Locale.US))
+        assertEquals(0, jpy.storageDecimals)
+        assertEquals("12345¥", MoneyFormatter.formatAmount(Amount(12345L), jpy, locale = Locale.US))
+        // Rounding small negative value to zero when storageDecimals > displayDecimals should not emit "-0¥"
+        assertEquals("0¥", MoneyFormatter.formatAmount(Amount(-10L), jpy, locale = Locale.US, storageDecimals = 2))
     }
 
     @Test
@@ -85,24 +86,30 @@ class MoneyFormatterTest {
             symbol = "¥",
             decimals = 0,
         )
+        val kwd = Currency(
+            id = CurrencyId(4),
+            name = "KWD",
+            title = "Kuwaiti Dinar",
+            symbol = "KD",
+            decimals = 3,
+        )
 
-        assertEquals("2000.00", MoneyFormatter.formatEditableAmount(Amount(2000L * Currency.MINOR_UNIT_MULTIPLIER), eur))
+        assertEquals("2000.00", MoneyFormatter.formatEditableAmount(Amount(200_000L), eur))
         assertEquals("1234.56", MoneyFormatter.formatEditableAmount(Amount(123456L), eur))
         assertEquals("0.00", MoneyFormatter.formatEditableAmount(Amount.ZERO, eur))
-        assertEquals("2000", MoneyFormatter.formatEditableAmount(Amount(2000L * Currency.MINOR_UNIT_MULTIPLIER), jpy))
+        assertEquals("2000", MoneyFormatter.formatEditableAmount(Amount(2000L), jpy))
+        assertEquals("1234.567", MoneyFormatter.formatEditableAmount(Amount(1_234_567L), kwd))
         assertEquals("0.00", MoneyFormatter.formatEditableAmount(Amount.ZERO, decimals = null))
         assertEquals("0", MoneyFormatter.formatEditableAmount(Amount.ZERO, decimals = 0))
     }
 
     @Test
-    fun `clamps currency decimals to Currency MAX_DECIMALS and matches MINOR_UNIT_MULTIPLIER`() {
-        assertEquals(2, Currency.MAX_DECIMALS)
-        assertEquals(
-            BigDecimal.TEN.pow(Currency.MAX_DECIMALS).longValueExact(),
-            Currency.MINOR_UNIT_MULTIPLIER,
-        )
+    fun `clamps currency decimals to Currency MAX_DECIMALS and defaults to DEFAULT_DECIMALS`() {
+        assertEquals(2, Currency.DEFAULT_DECIMALS)
+        assertEquals(3, Currency.MAX_DECIMALS)
         assertEquals(0, Currency.clampDecimals(-1))
         assertEquals(1, Currency.clampDecimals(1))
+        assertEquals(3, Currency.clampDecimals(3))
         assertEquals(Currency.MAX_DECIMALS, Currency.clampDecimals(Currency.MAX_DECIMALS + 4))
 
         val overScaled = Currency(
@@ -115,24 +122,26 @@ class MoneyFormatterTest {
             groupSeparator = ",",
             symbolFormat = SymbolFormat.RIGHT_SPACE,
         )
+        assertEquals(Currency.MAX_DECIMALS, overScaled.storageDecimals)
         assertEquals(
-            "12.34 T",
+            "1.234 T",
             MoneyFormatter.formatAmount(Amount(1234L), overScaled, locale = Locale.US),
         )
-        assertEquals("12.34", MoneyFormatter.formatEditableAmount(Amount(1234L), overScaled))
+        assertEquals("1.234", MoneyFormatter.formatEditableAmount(Amount(1234L), overScaled))
     }
 
     @Test
-    fun `parses decimal and grouped amounts into fixed-scale minor units`() {
+    fun `parses decimal and grouped amounts into default-scale minor units`() {
+        val defaultMultiplier = Currency.minorUnitMultiplier(Currency.DEFAULT_DECIMALS)
         assertEquals(Amount.ZERO, MoneyFormatter.parseAmountToMinorUnits(""))
         assertEquals(Amount.ZERO, MoneyFormatter.parseAmountToMinorUnits("   "))
-        assertEquals(Amount(2000L * Currency.MINOR_UNIT_MULTIPLIER), MoneyFormatter.parseAmountToMinorUnits("2000"))
+        assertEquals(Amount(2000L * defaultMultiplier), MoneyFormatter.parseAmountToMinorUnits("2000"))
         assertEquals(Amount(123450L), MoneyFormatter.parseAmountToMinorUnits("1234.5"))
         assertEquals(Amount(123450L), MoneyFormatter.parseAmountToMinorUnits("1234,50"))
         assertEquals(Amount(123450L), MoneyFormatter.parseAmountToMinorUnits("1 234,50"))
         assertEquals(Amount(123450L), MoneyFormatter.parseAmountToMinorUnits("1,234.50"))
         assertEquals(Amount(123450L), MoneyFormatter.parseAmountToMinorUnits("1.234,50"))
-        assertEquals(Amount(1_000_000L * Currency.MINOR_UNIT_MULTIPLIER), MoneyFormatter.parseAmountToMinorUnits("1,000,000"))
+        assertEquals(Amount(1_000_000L * defaultMultiplier), MoneyFormatter.parseAmountToMinorUnits("1,000,000"))
         assertEquals(Amount(-4525L), MoneyFormatter.parseAmountToMinorUnits("-45.25"))
         assertEquals(Amount(1235L), MoneyFormatter.parseAmountToMinorUnits("12.345"))
 
