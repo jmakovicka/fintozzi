@@ -8,6 +8,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -33,6 +35,7 @@ import kotlin.time.Clock
 @HiltViewModel(assistedFactory = BlotterTotalsViewModel.Factory::class)
 internal class BlotterTotalsViewModel @AssistedInject constructor(
     private val blotterRepository: BlotterRepository,
+    private val appPreferencesStore: AppPreferencesStore,
     accountDao: AccountDao,
     currencyDao: CurrencyDao,
     categoryDao: CategoryDao,
@@ -43,6 +46,12 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(navKey: BlotterTotalsNavKey): BlotterTotalsViewModel
+    }
+
+    init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFirstDayOfWeek()
+        }
     }
 
     val criteria: BlotterFilterCriteria = navKey.toFilterCriteria()
@@ -59,7 +68,7 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
             initialValue = navKey.accountTitle,
         )
 
-    val uiState: StateFlow<TotalsBreakdownUiState> = combine(
+    private val referenceData = combine(
         blotterRepository.observeGlobalBlotterCount(),
         accountDao.observeAll(),
         currencyDao.observeAll(),
@@ -68,7 +77,15 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
     ) { _, accounts, currencies, categories, _ ->
         Triple(accounts, currencies, categories)
     }
-        .mapLatest { (accounts, currencies, categories) ->
+
+    val uiState: StateFlow<TotalsBreakdownUiState> = combine(
+        referenceData,
+        appPreferencesStore.firstDayOfWeek,
+    ) { refs, firstDayOfWeek ->
+        refs to firstDayOfWeek
+    }
+        .mapLatest { (refs, firstDayOfWeek) ->
+            val (accounts, currencies, categories) = refs
             withContext(Dispatchers.Default) {
                 val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
                     emptySet()
@@ -85,6 +102,7 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
                     currencies = currencies.associateBy { it.id },
                     today = today,
                     searchQuery = navKey.searchQuery,
+                    firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
                 ).toUiState()
             }
         }

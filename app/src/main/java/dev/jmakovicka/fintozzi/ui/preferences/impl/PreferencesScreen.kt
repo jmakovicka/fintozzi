@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.FolderOpen
@@ -74,15 +75,20 @@ import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
+import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import kotlinx.datetime.isoDayNumber
+import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.Instant as JavaInstant
 import java.time.LocalTime as JavaLocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
 
 @StringRes
 private fun ExchangeRateProvider.descriptionRes(): Int = when (this) {
@@ -101,6 +107,18 @@ private fun ExchangeRateSource.displayNameRes(): Int = when (this) {
 private fun ExchangeRateSource.descriptionRes(): Int = when (this) {
     ExchangeRateSource.EXCHANGE_RATES -> R.string.preferences_rate_source_exchange_rates_description
     ExchangeRateSource.HISTORICAL_TRANSACTIONS -> R.string.preferences_rate_source_historical_transactions_description
+}
+
+@StringRes
+private fun FirstDayOfWeek.displayNameRes(): Int = when (this) {
+    FirstDayOfWeek.SYSTEM_DEFAULT -> R.string.preferences_first_day_of_week_system_default_name
+    FirstDayOfWeek.SUNDAY -> R.string.preferences_first_day_of_week_sunday_name
+    FirstDayOfWeek.MONDAY -> R.string.preferences_first_day_of_week_monday_name
+}
+
+private fun formatSystemDefaultWeekday(locale: Locale): String {
+    val resolvedDay = FirstDayOfWeek.SYSTEM_DEFAULT.resolveDayOfWeek(locale)
+    return JavaDayOfWeek.of(resolvedDay.isoDayNumber).getDisplayName(TextStyle.FULL, locale)
 }
 
 @Composable
@@ -173,6 +191,7 @@ internal fun PreferencesScreen(
         onAutoBackupWarningToggled = viewModel::onAutoBackupWarningToggled,
         onExchangeRateProviderSelected = viewModel::onExchangeRateProviderSelected,
         onExchangeRateSourceSelected = viewModel::onExchangeRateSourceSelected,
+        onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
         modifier = modifier,
     )
 }
@@ -189,10 +208,12 @@ internal fun PreferencesScreenContent(
     onAutoBackupWarningToggled: (Boolean) -> Unit,
     onExchangeRateProviderSelected: (ExchangeRateProvider) -> Unit,
     onExchangeRateSourceSelected: (ExchangeRateSource) -> Unit,
+    onFirstDayOfWeekSelected: (FirstDayOfWeek) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
     var showRateSourcePicker by remember { mutableStateOf(false) }
+    var showFirstDayOfWeekPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     val locale = LocalLocale.current.platformLocale
@@ -372,6 +393,41 @@ internal fun PreferencesScreenContent(
                         onClick = { showRateSourcePicker = true },
                     )
                 }
+
+                item(key = "section_divider_calendar_periods") {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 8.dp),
+                        thickness = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+
+                // Calendar & Periods section
+                item(key = "section_calendar_periods") {
+                    SectionHeader(
+                        title = stringResource(R.string.preferences_section_calendar_periods),
+                    )
+                }
+
+                item(key = "first_day_of_week") {
+                    val firstDay = uiState.firstDayOfWeek
+                    val summary = if (firstDay == FirstDayOfWeek.SYSTEM_DEFAULT) {
+                        val resolvedName = remember(locale) { formatSystemDefaultWeekday(locale) }
+                        stringResource(
+                            R.string.preferences_exchange_rate_provider_summary,
+                            stringResource(firstDay.displayNameRes()),
+                            resolvedName,
+                        )
+                    } else {
+                        stringResource(firstDay.displayNameRes())
+                    }
+                    PreferenceActionRow(
+                        icon = Icons.Default.CalendarMonth,
+                        title = stringResource(R.string.preferences_first_day_of_week_title),
+                        summary = summary,
+                        onClick = { showFirstDayOfWeekPicker = true },
+                    )
+                }
             }
 
             SnackbarHost(
@@ -414,6 +470,18 @@ internal fun PreferencesScreenContent(
                 onExchangeRateSourceSelected(source)
             },
             onDismiss = { showRateSourcePicker = false },
+        )
+    }
+
+    if (showFirstDayOfWeekPicker) {
+        FirstDayOfWeekPickerBottomSheet(
+            selectedFirstDay = uiState.firstDayOfWeek,
+            locale = locale,
+            onSelect = { selected ->
+                showFirstDayOfWeekPicker = false
+                onFirstDayOfWeekSelected(selected)
+            },
+            onDismiss = { showFirstDayOfWeekPicker = false },
         )
     }
 }
@@ -710,6 +778,83 @@ private fun ExchangeRateSourcePickerBottomSheet(
     }
 }
 
+@Composable
+private fun FirstDayOfWeekPickerBottomSheet(
+    selectedFirstDay: FirstDayOfWeek,
+    locale: Locale,
+    onSelect: (FirstDayOfWeek) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val options = FirstDayOfWeek.entries
+    val systemDefaultWeekday = remember(locale) { formatSystemDefaultWeekday(locale) }
+
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.preferences_first_day_of_week_picker_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+            ) {
+                options.forEachIndexed { index, option ->
+                    val isSelected = option == selectedFirstDay
+                    val supportingText = if (option == FirstDayOfWeek.SYSTEM_DEFAULT) {
+                        stringResource(
+                            R.string.preferences_first_day_of_week_system_default_description,
+                            systemDefaultWeekday,
+                        )
+                    } else {
+                        null
+                    }
+                    ListItem(
+                        onClick = { onSelect(option) },
+                        modifier = Modifier.semantics {
+                            role = Role.RadioButton
+                            selected = isSelected
+                        },
+                        leadingContent = {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                            )
+                        },
+                        supportingContent = supportingText?.let { text ->
+                            { Text(text = text) }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
+                        Text(
+                            text = stringResource(option.displayNameRes()),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                    if (index < options.lastIndex) {
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun PreferencesScreenPreview() {
@@ -725,6 +870,7 @@ private fun PreferencesScreenPreview() {
                     ),
                     exchangeRateProvider = ExchangeRateProvider.FREE_CURRENCY,
                     exchangeRateSource = ExchangeRateSource.HISTORICAL_TRANSACTIONS,
+                    firstDayOfWeek = FirstDayOfWeek.SYSTEM_DEFAULT,
                 ),
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
@@ -735,6 +881,7 @@ private fun PreferencesScreenPreview() {
                 onAutoBackupWarningToggled = {},
                 onExchangeRateProviderSelected = {},
                 onExchangeRateSourceSelected = {},
+                onFirstDayOfWeekSelected = {},
             )
         }
     }

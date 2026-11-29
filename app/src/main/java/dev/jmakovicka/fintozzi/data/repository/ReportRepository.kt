@@ -32,6 +32,7 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -59,6 +60,7 @@ class ReportRepository @Inject constructor(
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         includeTransfers: Boolean = false,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): BarReportData {
         val targetCurrency = resolveTargetCurrency(
             criteria = criteria,
@@ -70,6 +72,7 @@ class ReportRepository @Inject constructor(
             criteria = criteria,
             today = today,
             timeZone = timeZone,
+            firstDayOfWeek = firstDayOfWeek,
         )
 
         val effectiveCategoryIds = when {
@@ -140,6 +143,7 @@ class ReportRepository @Inject constructor(
                 currency = targetCurrency,
                 today = today,
                 timeZone = timeZone,
+                firstDayOfWeek = firstDayOfWeek,
             )
             BarReportKind.BY_CATEGORY -> ReportCalculator.buildCategoryReport(
                 transactions = inputs,
@@ -220,14 +224,19 @@ class ReportRepository @Inject constructor(
         criteria: BlotterFilterCriteria,
         today: LocalDate,
         timeZone: TimeZone,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): Pair<Instant?, Instant?> {
         if (kind == BarReportKind.BY_PERIOD) {
-            val ranges = ReportCalculator.REPORT_PERIOD_PRESETS.map { it.resolveDateRange(today) }
+            val ranges = ReportCalculator.REPORT_PERIOD_PRESETS.map {
+                it.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
+            }
             val minStart = ranges.minOf { it.start }
             val maxEnd = ranges.maxOf { it.endInclusive }
             return (minStart..maxEnd).toInstantBounds(timeZone)
         }
-        return criteria.period?.toDateRange(today).toNullableInstantBounds(timeZone)
+        return criteria.period
+            ?.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
+            .toNullableInstantBounds(timeZone)
     }
 
     private suspend fun loadRateTable(

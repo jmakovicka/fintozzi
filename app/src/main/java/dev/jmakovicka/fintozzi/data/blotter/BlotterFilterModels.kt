@@ -14,6 +14,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlin.time.Instant
@@ -42,11 +43,14 @@ sealed interface BlotterPeriod {
         val endDate: LocalDate,
     ) : BlotterPeriod
 
-    fun toDateRange(today: LocalDate): LocalDateRange = when (this) {
+    fun toDateRange(
+        today: LocalDate,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    ): LocalDateRange = when (this) {
         is Custom -> {
             if (startDate <= endDate) startDate..endDate else endDate..startDate
         }
-        is Preset -> preset.resolveDateRange(today)
+        is Preset -> preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
     }
 }
 
@@ -66,14 +70,17 @@ fun LocalDateRange?.toNullableInstantBounds(
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): Pair<Instant?, Instant?> = this?.toInstantBounds(timeZone) ?: (null to null)
 
-fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this) {
+fun PeriodPreset.resolveDateRange(
+    today: LocalDate,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+): LocalDateRange = when (this) {
     PeriodPreset.TODAY -> today..today
     PeriodPreset.YESTERDAY -> {
         val yesterday = today.minus(1, DateTimeUnit.DAY)
         yesterday..yesterday
     }
     PeriodPreset.THIS_WEEK -> {
-        val weekStart = today.startOfIsoWeek()
+        val weekStart = today.startOfWeek(firstDayOfWeek)
         weekStart..weekStart.plus(6, DateTimeUnit.DAY)
     }
     PeriodPreset.THIS_MONTH -> {
@@ -82,7 +89,7 @@ fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this
         monthStart..monthEnd
     }
     PeriodPreset.LAST_WEEK -> {
-        val lastWeekStart = today.startOfIsoWeek().minus(7, DateTimeUnit.DAY)
+        val lastWeekStart = today.startOfWeek(firstDayOfWeek).minus(7, DateTimeUnit.DAY)
         lastWeekStart..lastWeekStart.plus(6, DateTimeUnit.DAY)
     }
     PeriodPreset.LAST_MONTH -> {
@@ -91,8 +98,9 @@ fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this
         lastMonthStart..lastMonthEnd
     }
     PeriodPreset.THIS_AND_LAST_WEEK -> {
-        val start = today.startOfIsoWeek().minus(7, DateTimeUnit.DAY)
-        val end = today.startOfIsoWeek().plus(6, DateTimeUnit.DAY)
+        val weekStart = today.startOfWeek(firstDayOfWeek)
+        val start = weekStart.minus(7, DateTimeUnit.DAY)
+        val end = weekStart.plus(6, DateTimeUnit.DAY)
         start..end
     }
     PeriodPreset.THIS_AND_LAST_MONTH -> {
@@ -105,17 +113,9 @@ fun PeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this
     PeriodPreset.CUSTOM -> today..today
 }
 
-private fun LocalDate.startOfIsoWeek(): LocalDate {
-    val daysSinceMonday = when (dayOfWeek) {
-        DayOfWeek.MONDAY -> 0
-        DayOfWeek.TUESDAY -> 1
-        DayOfWeek.WEDNESDAY -> 2
-        DayOfWeek.THURSDAY -> 3
-        DayOfWeek.FRIDAY -> 4
-        DayOfWeek.SATURDAY -> 5
-        DayOfWeek.SUNDAY -> 6
-    }
-    return minus(daysSinceMonday, DateTimeUnit.DAY)
+fun LocalDate.startOfWeek(firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY): LocalDate {
+    val daysSinceStart = (dayOfWeek.isoDayNumber - firstDayOfWeek.isoDayNumber + 7) % 7
+    return minus(daysSinceStart, DateTimeUnit.DAY)
 }
 
 data class BlotterFilterCriteria(

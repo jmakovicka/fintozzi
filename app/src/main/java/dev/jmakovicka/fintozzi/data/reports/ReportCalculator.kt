@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -104,9 +105,10 @@ object ReportCalculator {
         currency: Currency?,
         today: LocalDate,
         timeZone: TimeZone,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): BarReportData {
         val periodWindows = REPORT_PERIOD_PRESETS.map { preset ->
-            val range = preset.resolveDateRange(today)
+            val range = preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
             val start = range.start.atStartOfDayIn(timeZone)
             val endExclusive = range.endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
             Triple(preset, start, endExclusive)

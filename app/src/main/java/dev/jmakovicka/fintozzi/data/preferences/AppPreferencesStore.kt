@@ -33,6 +33,9 @@ class AppPreferencesStore @Inject constructor(
     private var isRateSourceLoaded: Boolean = false
 
     @Volatile
+    private var isFirstDayOfWeekLoaded: Boolean = false
+
+    @Volatile
     private var isAutoBackupLoaded: Boolean = false
 
     private val _exchangeRateProvider = MutableStateFlow(ExchangeRateProvider.DEFAULT)
@@ -40,6 +43,9 @@ class AppPreferencesStore @Inject constructor(
 
     private val _exchangeRateSource = MutableStateFlow(ExchangeRateSource.DEFAULT)
     val exchangeRateSource: StateFlow<ExchangeRateSource> = _exchangeRateSource.asStateFlow()
+
+    private val _firstDayOfWeek = MutableStateFlow(FirstDayOfWeek.DEFAULT)
+    val firstDayOfWeek: StateFlow<FirstDayOfWeek> = _firstDayOfWeek.asStateFlow()
 
     private val _autoBackupSettings = MutableStateFlow(AutoBackupSettings())
     val autoBackupSettings: StateFlow<AutoBackupSettings> = _autoBackupSettings.asStateFlow()
@@ -88,6 +94,30 @@ class AppPreferencesStore @Inject constructor(
         withContext(Dispatchers.IO) {
             prefs.edit {
                 putString(KEY_EXCHANGE_RATE_SOURCE, source.storageKey)
+            }
+        }
+    }
+
+    suspend fun loadFirstDayOfWeek(): FirstDayOfWeek {
+        if (isFirstDayOfWeekLoaded) return _firstDayOfWeek.value
+        val loaded = withContext(Dispatchers.IO) {
+            FirstDayOfWeek.fromStorageKey(
+                prefs.getString(KEY_FIRST_DAY_OF_WEEK, null),
+            )
+        }
+        if (!isFirstDayOfWeekLoaded) {
+            _firstDayOfWeek.value = loaded
+            isFirstDayOfWeekLoaded = true
+        }
+        return _firstDayOfWeek.value
+    }
+
+    suspend fun setFirstDayOfWeek(firstDayOfWeek: FirstDayOfWeek) {
+        isFirstDayOfWeekLoaded = true
+        _firstDayOfWeek.value = firstDayOfWeek
+        withContext(Dispatchers.IO) {
+            prefs.edit {
+                putString(KEY_FIRST_DAY_OF_WEEK, firstDayOfWeek.storageKey)
             }
         }
     }
@@ -308,6 +338,7 @@ class AppPreferencesStore @Inject constructor(
         const val PREFS_NAME = "app_preferences"
         const val KEY_EXCHANGE_RATE_PROVIDER = "exchange_rate_provider"
         const val KEY_EXCHANGE_RATE_SOURCE = "exchange_rate_source"
+        const val KEY_FIRST_DAY_OF_WEEK = "first_day_of_week"
         const val KEY_BACKUP_FOLDER_URI = "database_backup_folder_uri"
         const val KEY_BACKUP_FOLDER_NAME = "database_backup_folder_name"
         const val KEY_AUTO_BACKUP_REMINDER_ENABLED = "auto_backup_reminder_enabled"

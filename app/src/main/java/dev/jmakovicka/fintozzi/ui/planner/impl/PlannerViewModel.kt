@@ -10,6 +10,8 @@ import dev.jmakovicka.fintozzi.data.planner.PlannedItemSource
 import dev.jmakovicka.fintozzi.data.planner.PlannedTransaction
 import dev.jmakovicka.fintozzi.data.planner.PlannerFilterStore
 import dev.jmakovicka.fintozzi.data.planner.PlannerPeriod
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.repository.PlannerRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -22,10 +24,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDateRange
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -65,8 +69,10 @@ internal sealed interface PlannerTotalUiModel {
 internal data class PlannerUiState(
     val isLoading: Boolean = true,
     val period: PlannerPeriod = PlannerPeriod.DEFAULT,
+    val firstDayOfWeek: DayOfWeek = FirstDayOfWeek.DEFAULT.resolveDayOfWeek(),
     val dateRange: LocalDateRange = period.toDateRange(
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+        today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+        firstDayOfWeek = firstDayOfWeek,
     ),
     val items: List<PlannerItemUiModel> = emptyList(),
     val total: PlannerTotalUiModel? = null,
@@ -77,11 +83,15 @@ internal data class PlannerUiState(
 internal class PlannerViewModel @Inject constructor(
     private val plannerRepository: PlannerRepository,
     private val plannerFilterStore: PlannerFilterStore,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(plannerFilterStore.peek() ?: PlannerPeriod.DEFAULT)
 
     init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFirstDayOfWeek()
+        }
         if (plannerFilterStore.peek() == null) {
             viewModelScope.launch {
                 val loaded = plannerFilterStore.load()
@@ -92,12 +102,18 @@ internal class PlannerViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<PlannerUiState> = selectedPeriod
-        .flatMapLatest { period ->
+    val uiState: StateFlow<PlannerUiState> = combine(
+        selectedPeriod,
+        appPreferencesStore.firstDayOfWeek,
+    ) { period, firstDayOfWeek ->
+        period to firstDayOfWeek.resolveDayOfWeek()
+    }
+        .flatMapLatest { (period, firstDayOfWeek) ->
             plannerRepository.observeForecast(
                 period = period,
                 now = Clock.System.now(),
                 timeZone = TimeZone.currentSystemDefault(),
+                firstDayOfWeek = firstDayOfWeek,
             ).map { forecast ->
                 val totalUiModel = when (val home = forecast.totalsBreakdown.homeTotal) {
                     is HomeTotalSummary.Value -> PlannerTotalUiModel.Value(
@@ -115,6 +131,7 @@ internal class PlannerViewModel @Inject constructor(
                 PlannerUiState(
                     isLoading = false,
                     period = period,
+                    firstDayOfWeek = firstDayOfWeek,
                     dateRange = forecast.window.dateRange,
                     items = forecast.plannedTransactions.map {
                         it.toUiModel(forecast.currenciesById, forecast.categoryDisplayNames)
@@ -126,7 +143,10 @@ internal class PlannerViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = PlannerUiState(period = selectedPeriod.value),
+            initialValue = PlannerUiState(
+                period = selectedPeriod.value,
+                firstDayOfWeek = appPreferencesStore.firstDayOfWeek.value.resolveDayOfWeek(),
+            ),
         )
 
     fun selectPeriod(period: PlannerPeriod) {

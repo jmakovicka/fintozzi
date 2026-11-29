@@ -8,6 +8,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.CsvExportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ internal data class CsvExportUiState(
 @HiltViewModel
 internal class CsvExportViewModel @Inject constructor(
     private val csvExportRepository: CsvExportRepository,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CsvExportUiState())
@@ -48,9 +50,11 @@ internal class CsvExportViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true, result = null) }
             val result = try {
+                val firstDayOfWeek = appPreferencesStore.loadFirstDayOfWeek().resolveDayOfWeek()
                 val summary = csvExportRepository.exportToUri(
                     uri = uri,
                     period = state.period,
+                    firstDayOfWeek = firstDayOfWeek,
                 )
                 CsvExportResult.Success(summary)
             } catch (ce: CancellationException) {

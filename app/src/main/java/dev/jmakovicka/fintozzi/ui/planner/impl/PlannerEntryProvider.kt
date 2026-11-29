@@ -54,15 +54,16 @@ internal fun EntryProviderScope<NavKey>.plannerEntryBuilder(
             creationCallback = { factory -> factory.create(key) },
         )
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val dateRange by viewModel.dateRange.collectAsStateWithLifecycle()
         val locale = LocalLocale.current.platformLocale
         val resources = LocalResources.current
         val dateFormatter = remember(locale) {
             DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
         }
-        val subtitle = remember(viewModel.period, viewModel.dateRange, dateFormatter, resources) {
+        val subtitle = remember(viewModel.period, dateRange, dateFormatter, resources) {
             formatPlannerPeriodBanner(
                 period = viewModel.period,
-                range = viewModel.dateRange,
+                range = dateRange,
                 dateFormatter = dateFormatter,
                 resources = resources,
             )

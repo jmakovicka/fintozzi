@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
+import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,6 +29,7 @@ internal data class PreferencesUiState(
     val isBackupFolderAccessLost: Boolean = false,
     val exchangeRateProvider: ExchangeRateProvider = ExchangeRateProvider.DEFAULT,
     val exchangeRateSource: ExchangeRateSource = ExchangeRateSource.DEFAULT,
+    val firstDayOfWeek: FirstDayOfWeek = FirstDayOfWeek.DEFAULT,
 )
 
 internal sealed interface PreferencesMessage {
@@ -53,12 +55,14 @@ internal class PreferencesViewModel @Inject constructor(
         folderAccessLost,
         appPreferencesStore.exchangeRateProvider,
         appPreferencesStore.exchangeRateSource,
-    ) { autoBackup, accessLost, provider, rateSource ->
+        appPreferencesStore.firstDayOfWeek,
+    ) { autoBackup, accessLost, provider, rateSource, firstDayOfWeek ->
         PreferencesUiState(
             autoBackup = autoBackup,
             isBackupFolderAccessLost = accessLost,
             exchangeRateProvider = provider,
             exchangeRateSource = rateSource,
+            firstDayOfWeek = firstDayOfWeek,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -67,6 +71,7 @@ internal class PreferencesViewModel @Inject constructor(
             autoBackup = appPreferencesStore.autoBackupSettings.value,
             exchangeRateProvider = appPreferencesStore.exchangeRateProvider.value,
             exchangeRateSource = appPreferencesStore.exchangeRateSource.value,
+            firstDayOfWeek = appPreferencesStore.firstDayOfWeek.value,
         ),
     )
 
@@ -87,6 +92,15 @@ internal class PreferencesViewModel @Inject constructor(
                 throw ce
             } catch (_: Exception) {
                 // Keep default rate source on read failure
+            }
+        }
+        viewModelScope.launch {
+            try {
+                appPreferencesStore.loadFirstDayOfWeek()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep default first day of week on read failure
             }
         }
         viewModelScope.launch {
@@ -193,6 +207,12 @@ internal class PreferencesViewModel @Inject constructor(
     fun onExchangeRateSourceSelected(source: ExchangeRateSource) {
         viewModelScope.launch {
             appPreferencesStore.setExchangeRateSource(source)
+        }
+    }
+
+    fun onFirstDayOfWeekSelected(firstDayOfWeek: FirstDayOfWeek) {
+        viewModelScope.launch {
+            appPreferencesStore.setFirstDayOfWeek(firstDayOfWeek)
         }
     }
 }

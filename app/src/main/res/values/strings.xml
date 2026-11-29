@@ -674,6 +674,13 @@
     <string name="preferences_rate_source_exchange_rates_description">Prefer latest saved exchange rates</string>
     <string name="preferences_rate_source_historical_transactions_name">Historical transactions</string>
     <string name="preferences_rate_source_historical_transactions_description">Prefer rate from the latest matching transaction</string>
+    <string name="preferences_section_calendar_periods">Calendar &amp; Periods</string>
+    <string name="preferences_first_day_of_week_title">First day of week</string>
+    <string name="preferences_first_day_of_week_picker_title">First day of week</string>
+    <string name="preferences_first_day_of_week_system_default_name">System default</string>
+    <string name="preferences_first_day_of_week_system_default_description">Follow device locale (%1$s)</string>
+    <string name="preferences_first_day_of_week_sunday_name">Sunday</string>
+    <string name="preferences_first_day_of_week_monday_name">Monday</string>
 
     <!-- Attributes list & editor -->
     <string name="attributes_title">Attributes</string>

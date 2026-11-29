@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.budget.BudgetCalculator
 import dev.jmakovicka.fintozzi.data.budget.BudgetComputedItem
 import dev.jmakovicka.fintozzi.data.budget.BudgetSortOrder
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.BudgetRepository
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
@@ -84,6 +85,7 @@ internal data class BudgetsListUiState(
 @HiltViewModel
 internal class BudgetsViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val _period = MutableStateFlow<BlotterPeriod?>(
@@ -91,11 +93,18 @@ internal class BudgetsViewModel @Inject constructor(
     )
     private val _sortOrder = MutableStateFlow(BudgetSortOrder.DATE)
 
+    init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFirstDayOfWeek()
+        }
+    }
+
     val uiState: StateFlow<BudgetsListUiState> = combine(
         budgetRepository.observeWorkspace(),
         _period,
         _sortOrder,
-    ) { workspace, period, sortOrder ->
+        appPreferencesStore.firstDayOfWeek,
+    ) { workspace, period, sortOrder, firstDayOfWeek ->
         val timeZone = TimeZone.currentSystemDefault()
         val today = Clock.System.now().toLocalDateTime(timeZone).date
 
@@ -110,6 +119,7 @@ internal class BudgetsViewModel @Inject constructor(
             sortOrder = sortOrder,
             today = today,
             timeZone = timeZone,
+            firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
         )
 
         val currenciesById = workspace.currencies.associateBy { it.id }

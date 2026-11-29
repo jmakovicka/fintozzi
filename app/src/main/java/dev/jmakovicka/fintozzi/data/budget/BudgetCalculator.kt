@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -69,9 +70,10 @@ object BudgetCalculator {
         period: BlotterPeriod?,
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): List<BudgetWithRelations> {
         if (period == null) return budgets
-        val dateRange = period.toDateRange(today)
+        val dateRange = period.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
         val rangeStart = dateRange.start.atStartOfDayIn(timeZone)
         val rangeEnd = BudgetRecurrence.endOfDayInstant(dateRange.endInclusive, timeZone)
 
@@ -279,8 +281,15 @@ object BudgetCalculator {
         sortOrder: BudgetSortOrder,
         today: LocalDate,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): List<BudgetComputedItem> {
-        val filtered = filterBudgetsByPeriod(budgets, period, today, timeZone)
+        val filtered = filterBudgetsByPeriod(
+            budgets = budgets,
+            period = period,
+            today = today,
+            timeZone = timeZone,
+            firstDayOfWeek = firstDayOfWeek,
+        )
         if (filtered.isEmpty()) return emptyList()
 
         val accountsById = accounts.associateBy { it.id }

@@ -19,6 +19,8 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterMassSelectionState
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
@@ -311,6 +313,7 @@ private data class ReferenceEntities(
 internal class BlotterViewModel @AssistedInject constructor(
     private val blotterRepository: BlotterRepository,
     private val transactionRepository: TransactionRepository,
+    private val appPreferencesStore: AppPreferencesStore,
     accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
@@ -353,6 +356,8 @@ internal class BlotterViewModel @AssistedInject constructor(
         lockedAccountId?.let { BlotterFilterCriteria(accountId = it) } ?: initialFilter,
     )
     val filter: StateFlow<BlotterFilterCriteria> = _filter.asStateFlow()
+
+    val firstDayOfWeek: StateFlow<FirstDayOfWeek> = appPreferencesStore.firstDayOfWeek
 
     private val _isSearchVisible = MutableStateFlow(false)
     val isSearchVisible: StateFlow<Boolean> = _isSearchVisible.asStateFlow()
@@ -428,10 +433,12 @@ internal class BlotterViewModel @AssistedInject constructor(
     val items: Flow<PagingData<BlotterListItemUiModel>> = combine(
         _filter,
         effectiveSearchQuery,
-    ) { criteria, searchQuery ->
-        criteria to searchQuery
+        appPreferencesStore.firstDayOfWeek,
+    ) { criteria, searchQuery, firstDayOfWeek ->
+        Triple(criteria, searchQuery, firstDayOfWeek)
     }
-        .flatMapLatest { (criteria, searchQuery) ->
+        .flatMapLatest { (criteria, searchQuery, firstDayOfWeek) ->
+            val resolvedFirstDayOfWeek = firstDayOfWeek.resolveDayOfWeek()
             Pager(
                 config = PagingConfig(
                     pageSize = PAGE_SIZE,
@@ -476,6 +483,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 expandedCategoryIds = expandedCategoryIds(),
                                 today = today,
                                 searchQuery = searchQuery,
+                                firstDayOfWeek = resolvedFirstDayOfWeek,
                             )
                         },
                         loadPage = { limit, offset ->
@@ -494,6 +502,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 limit = limit,
                                 offset = offset,
                                 searchQuery = searchQuery,
+                                firstDayOfWeek = resolvedFirstDayOfWeek,
                             ).map { entry ->
                                 entry.toBlotterListItemUiModel(
                                     currencies = currencies,
@@ -513,15 +522,17 @@ internal class BlotterViewModel @AssistedInject constructor(
         MutableStateFlow<BlotterTotalUiModel?>(null).asStateFlow()
     } else {
         combine(
-            combine(_filter, effectiveSearchQuery) { criteria, query -> criteria to query },
+            combine(_filter, effectiveSearchQuery, appPreferencesStore.firstDayOfWeek) { criteria, query, firstDayOfWeek ->
+                Triple(criteria, query, firstDayOfWeek)
+            },
             blotterRepository.observeGlobalBlotterCount(),
             primaryReferenceEntities,
             currencyExchangeRateDao.observeAll(),
-        ) { criteriaAndSearch, _, (accounts, currencies, categories), _ ->
-            Triple(criteriaAndSearch, accounts to currencies, categories)
+        ) { criteriaAndPrefs, _, (accounts, currencies, categories), _ ->
+            Triple(criteriaAndPrefs, accounts to currencies, categories)
         }
-            .mapLatest { (criteriaAndSearch, accountsAndCurrencies, categories) ->
-                val (criteria, searchQuery) = criteriaAndSearch
+            .mapLatest { (criteriaAndPrefs, accountsAndCurrencies, categories) ->
+                val (criteria, searchQuery, firstDayOfWeek) = criteriaAndPrefs
                 withContext(Dispatchers.Default) {
                     val (accounts, currencies) = accountsAndCurrencies
                     val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
@@ -540,6 +551,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                             currencies = currencies.associateBy { it.id },
                             today = today,
                             searchQuery = searchQuery,
+                            firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
                         )
                     ) {
                         BlotterTotalResult.Empty -> null
@@ -583,6 +595,9 @@ internal class BlotterViewModel @AssistedInject constructor(
     )
 
     init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFirstDayOfWeek()
+        }
         viewModelScope.launch {
             combine(
                 blotterRepository.observeGlobalBlotterCount(),
@@ -667,10 +682,12 @@ internal class BlotterViewModel @AssistedInject constructor(
                     val today = Clock.System.now()
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                         .date
+                    val firstDayOfWeek = appPreferencesStore.loadFirstDayOfWeek().resolveDayOfWeek()
                     val allMatchingIds = blotterRepository.getFilteredBlotterTransactionIds(
                         criteria = criteria,
                         expandedCategoryIds = expandedCategoryIds,
                         today = today,
+                        firstDayOfWeek = firstDayOfWeek,
                     )
                     currentSelection.resolveSelectedIds(allMatchingIds)
                 } else {

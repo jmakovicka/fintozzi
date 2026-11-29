@@ -8,6 +8,8 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.reports.BarReportData
 import dev.jmakovicka.fintozzi.data.reports.BarReportKind
 import dev.jmakovicka.fintozzi.data.reports.ReportFilterStore
@@ -69,6 +71,7 @@ private data class ReportReferenceEntities(
 internal class BarReportViewModel @AssistedInject constructor(
     private val reportRepository: ReportRepository,
     private val reportFilterStore: ReportFilterStore,
+    private val appPreferencesStore: AppPreferencesStore,
     blotterRepository: BlotterRepository,
     accountDao: AccountDao,
     currencyDao: CurrencyDao,
@@ -103,7 +106,12 @@ internal class BarReportViewModel @AssistedInject constructor(
 
     private val _filterState = MutableStateFlow(initialFilterState)
 
+    val firstDayOfWeek: StateFlow<FirstDayOfWeek> = appPreferencesStore.firstDayOfWeek
+
     init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFirstDayOfWeek()
+        }
         if (shouldPersistFilter && _filterState.value == null) {
             viewModelScope.launch {
                 val loaded = reportFilterStore.load(kind)
@@ -162,17 +170,18 @@ internal class BarReportViewModel @AssistedInject constructor(
         _filterState.filterNotNull(),
         blotterRepository.observeGlobalBlotterCount(),
         currencyExchangeRateDao.observeAll(),
-    ) { savedState, _, _ ->
-        savedState
+        appPreferencesStore.firstDayOfWeek,
+    ) { savedState, _, _, firstDayOfWeek ->
+        savedState to firstDayOfWeek
     }
 
     val uiState: StateFlow<BarReportUiState> = combine(
         reportInputs,
         referenceEntities,
-    ) { savedState, refs ->
-        savedState to refs
+    ) { (savedState, firstDayOfWeek), refs ->
+        Triple(savedState, firstDayOfWeek, refs)
     }
-        .mapLatest { (savedState, refs) ->
+        .mapLatest { (savedState, firstDayOfWeek, refs) ->
             withContext(Dispatchers.Default) {
                 val criteria = savedState.filter
                 val reportMode = savedState.mode
@@ -194,6 +203,7 @@ internal class BarReportViewModel @AssistedInject constructor(
                     tags = refs.tags.associateBy { it.id },
                     today = today,
                     timeZone = timeZone,
+                    firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
                 )
 
                 BarReportUiState(

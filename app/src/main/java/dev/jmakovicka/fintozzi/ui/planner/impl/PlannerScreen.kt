@@ -333,6 +333,7 @@ internal fun PlannerScreenContent(
     if (showPeriodSheet) {
         PlannerPeriodBottomSheet(
             currentPeriod = uiState.period,
+            firstDayOfWeek = uiState.firstDayOfWeek,
             onApply = { updated ->
                 showPeriodSheet = false
                 onSelectPeriod(updated)

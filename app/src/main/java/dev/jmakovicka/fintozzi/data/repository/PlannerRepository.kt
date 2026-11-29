@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,8 +39,13 @@ class PlannerRepository @Inject constructor(
         period: PlannerPeriod,
         now: Instant,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): Flow<PlannerForecast> {
-        val window = period.resolveWindow(now = now, timeZone = timeZone)
+        val window = period.resolveWindow(
+            now = now,
+            timeZone = timeZone,
+            firstDayOfWeek = firstDayOfWeek,
+        )
         return combine(
             blotterRepository.observeRegularTransactionsInRange(
                 startInclusive = window.startInclusive,

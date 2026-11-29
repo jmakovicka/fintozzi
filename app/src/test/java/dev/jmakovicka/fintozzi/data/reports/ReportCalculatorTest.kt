@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.reports.impl.buildDrillDownFilter
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
@@ -103,6 +104,42 @@ class ReportCalculatorTest {
         assertEquals(Amount(-4_000L), byPreset[PeriodPreset.LAST_MONTH]?.expense)
         assertEquals(Amount(-7_500L), byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.expense)
         assertEquals(4, byPreset[PeriodPreset.THIS_AND_LAST_MONTH]?.transactionCount)
+    }
+
+    @Test
+    fun `buildPeriodReport respects configured first day of week`() {
+        // Sunday 2026-04-12:
+        // With Monday start: THIS_WEEK = Apr 6..Apr 12, LAST_WEEK = Mar 30..Apr 5
+        // With Sunday start: THIS_WEEK = Apr 12..Apr 18, LAST_WEEK = Apr 5..Apr 11
+        val sunday = LocalDate(2026, 4, 12)
+        val transactions = listOf(
+            tx(LocalDate(2026, 4, 12), -1_000L), // Sunday
+            tx(LocalDate(2026, 4, 10), -2_000L), // Friday
+        )
+
+        val mondayReport = ReportCalculator.buildPeriodReport(
+            transactions = transactions,
+            mode = ReportIncomeExpenseMode.BOTH,
+            currency = eur,
+            today = sunday,
+            timeZone = utc,
+            firstDayOfWeek = DayOfWeek.MONDAY,
+        ).items.associateBy { it.periodPreset }
+
+        assertEquals(Amount(-3_000L), mondayReport[PeriodPreset.THIS_WEEK]?.expense)
+        assertEquals(null, mondayReport[PeriodPreset.LAST_WEEK])
+
+        val sundayReport = ReportCalculator.buildPeriodReport(
+            transactions = transactions,
+            mode = ReportIncomeExpenseMode.BOTH,
+            currency = eur,
+            today = sunday,
+            timeZone = utc,
+            firstDayOfWeek = DayOfWeek.SUNDAY,
+        ).items.associateBy { it.periodPreset }
+
+        assertEquals(Amount(-1_000L), sundayReport[PeriodPreset.THIS_WEEK]?.expense)
+        assertEquals(Amount(-2_000L), sundayReport[PeriodPreset.LAST_WEEK]?.expense)
     }
 
     @Test

@@ -8,6 +8,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -61,7 +62,51 @@ class BlotterFilterModelsTest {
         val sunday = LocalDate(2026, 3, 8)
         assertEquals(
             LocalDate(2026, 3, 2)..LocalDate(2026, 3, 8),
-            PeriodPreset.THIS_WEEK.resolveDateRange(sunday),
+            PeriodPreset.THIS_WEEK.resolveDateRange(sunday, firstDayOfWeek = DayOfWeek.MONDAY),
+        )
+    }
+
+    @Test
+    fun `week presets respect Sunday first day of week`() {
+        // Wednesday 2026-03-04: Sun-Sat week is Mar 1 .. Mar 7
+        assertEquals(
+            LocalDate(2026, 3, 1)..LocalDate(2026, 3, 7),
+            PeriodPreset.THIS_WEEK.resolveDateRange(refWednesday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 22)..LocalDate(2026, 2, 28),
+            PeriodPreset.LAST_WEEK.resolveDateRange(refWednesday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+        assertEquals(
+            LocalDate(2026, 2, 22)..LocalDate(2026, 3, 7),
+            PeriodPreset.THIS_AND_LAST_WEEK.resolveDateRange(refWednesday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+
+        // Boundary day: Sunday 2026-03-08 starts a new week when Sunday is first day of week
+        val sunday = LocalDate(2026, 3, 8)
+        assertEquals(
+            LocalDate(2026, 3, 8)..LocalDate(2026, 3, 14),
+            PeriodPreset.THIS_WEEK.resolveDateRange(sunday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+        // Boundary day: Saturday 2026-03-07 ends the week
+        val saturday = LocalDate(2026, 3, 7)
+        assertEquals(
+            LocalDate(2026, 3, 1)..LocalDate(2026, 3, 7),
+            PeriodPreset.THIS_WEEK.resolveDateRange(saturday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+    }
+
+    @Test
+    fun `startOfWeek supports non-Monday non-Sunday locale start days`() {
+        // Wednesday 2026-03-04 with Saturday start -> Saturday 2026-02-28
+        assertEquals(
+            LocalDate(2026, 2, 28),
+            refWednesday.startOfWeek(DayOfWeek.SATURDAY),
+        )
+        // Saturday 2026-03-07 with Saturday start -> Saturday 2026-03-07
+        assertEquals(
+            LocalDate(2026, 3, 7),
+            LocalDate(2026, 3, 7).startOfWeek(DayOfWeek.SATURDAY),
         )
     }
 

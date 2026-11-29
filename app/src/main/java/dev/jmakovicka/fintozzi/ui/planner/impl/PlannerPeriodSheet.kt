@@ -49,6 +49,7 @@ import dev.jmakovicka.fintozzi.ui.common.LocalDatePickerDialog
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
@@ -60,6 +61,7 @@ import kotlin.time.Clock
 @Composable
 internal fun PlannerPeriodBottomSheet(
     currentPeriod: PlannerPeriod,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     onApply: (PlannerPeriod) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -70,6 +72,7 @@ internal fun PlannerPeriodBottomSheet(
         PlannerPeriodSheetContent(
             currentPeriod = currentPeriod,
             today = today,
+            firstDayOfWeek = firstDayOfWeek,
             onApply = onApply,
             onDismiss = onDismiss,
         )
@@ -83,12 +86,13 @@ internal fun PlannerPeriodSheetContent(
     onApply: (PlannerPeriod) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
 ) {
     val initialPreset = when (currentPeriod) {
         is PlannerPeriod.Preset -> currentPeriod.preset
         is PlannerPeriod.Custom -> PlannerPeriodPreset.CUSTOM
     }
-    val initialRange = currentPeriod.toDateRange(today)
+    val initialRange = currentPeriod.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
 
     var selectedPreset by remember(currentPeriod) { mutableStateOf(initialPreset) }
     var customStart by remember(currentPeriod) { mutableStateOf(initialRange.start) }
@@ -151,7 +155,11 @@ internal fun PlannerPeriodSheetContent(
                     val rangePreview = if (preset == PlannerPeriodPreset.CUSTOM) {
                         null
                     } else {
-                        formatPlannerDateRange(preset.resolveDateRange(today), dateFormatter, resources)
+                        formatPlannerDateRange(
+                            preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek),
+                            dateFormatter,
+                            resources,
+                        )
                     }
 
                     Row(

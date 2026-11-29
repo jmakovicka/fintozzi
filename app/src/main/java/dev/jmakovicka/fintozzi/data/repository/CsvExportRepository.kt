@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -49,6 +50,7 @@ class CsvExportRepository @Inject constructor(
         period: BlotterPeriod?,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): CsvExportSummary = withContext(Dispatchers.IO) {
         val outputStream = context.contentResolver.openOutputStream(uri)
             ?: throw IOException("Unable to open destination file for CSV export.")
@@ -59,6 +61,7 @@ class CsvExportRepository @Inject constructor(
                     period = period,
                     timeZone = timeZone,
                     today = today,
+                    firstDayOfWeek = firstDayOfWeek,
                 )
             }
         }
@@ -69,8 +72,14 @@ class CsvExportRepository @Inject constructor(
         period: BlotterPeriod?,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         today: LocalDate = Clock.System.now().toLocalDateTime(timeZone).date,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): CsvExportSummary = withContext(Dispatchers.IO) {
-        val dataset = loadDataset(period = period, timeZone = timeZone, today = today)
+        val dataset = loadDataset(
+            period = period,
+            timeZone = timeZone,
+            today = today,
+            firstDayOfWeek = firstDayOfWeek,
+        )
         CsvTransactionExporter.export(
             writer = writer,
             dataset = dataset,
@@ -82,9 +91,10 @@ class CsvExportRepository @Inject constructor(
         period: BlotterPeriod?,
         timeZone: TimeZone,
         today: LocalDate,
+        firstDayOfWeek: DayOfWeek,
     ): CsvExportDataset {
         val (periodStart, periodEndExclusive) =
-            period?.toDateRange(today).toNullableInstantBounds(timeZone)
+            period?.toDateRange(today, firstDayOfWeek = firstDayOfWeek).toNullableInstantBounds(timeZone)
 
         val topLevelTransactions = transactionDao.getTopLevelTransactionsForExport(
             periodStart = periodStart,

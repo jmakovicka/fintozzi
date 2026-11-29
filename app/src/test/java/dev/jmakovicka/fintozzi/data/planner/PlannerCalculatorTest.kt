@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -81,6 +82,31 @@ class PlannerCalculatorTest {
             endDate = LocalDate(2026, 12, 1),
         )
         assertEquals(LocalDate(2026, 12, 1)..LocalDate(2026, 12, 31), reversedCustom.toDateRange(today))
+    }
+
+    @Test
+    fun `planner week presets respect Sunday first day of week`() {
+        // 2026-11-24 is Tuesday -> Sun-Sat week is Nov 22..Nov 28, next week is Nov 29..Dec 5
+        val today = LocalDate(2026, 11, 24)
+        assertEquals(
+            LocalDate(2026, 11, 22)..LocalDate(2026, 11, 28),
+            PlannerPeriodPreset.THIS_WEEK.resolveDateRange(today, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+        assertEquals(
+            LocalDate(2026, 11, 29)..LocalDate(2026, 12, 5),
+            PlannerPeriodPreset.NEXT_WEEK.resolveDateRange(today, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+
+        // Boundary day: Sunday 2026-11-29 starts THIS_WEEK when Sunday is first day of week
+        val sunday = LocalDate(2026, 11, 29)
+        assertEquals(
+            LocalDate(2026, 11, 29)..LocalDate(2026, 12, 5),
+            PlannerPeriodPreset.THIS_WEEK.resolveDateRange(sunday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
+        assertEquals(
+            LocalDate(2026, 12, 6)..LocalDate(2026, 12, 12),
+            PlannerPeriodPreset.NEXT_WEEK.resolveDateRange(sunday, firstDayOfWeek = DayOfWeek.SUNDAY),
+        )
     }
 
     @Test

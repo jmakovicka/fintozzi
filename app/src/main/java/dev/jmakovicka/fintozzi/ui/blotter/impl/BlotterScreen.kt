@@ -163,6 +163,7 @@ internal fun BlotterScreen(
     val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val total by viewModel.total.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsStateWithLifecycle()
     val isSearchVisible by viewModel.isSearchVisible.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedAccountTitle by viewModel.selectedAccountTitle.collectAsStateWithLifecycle()
@@ -431,6 +432,7 @@ internal fun BlotterScreen(
                 currentFilter = filter,
                 options = filterOptions,
                 initialPage = initialPage,
+                firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
                 onApply = { updated ->
                     viewModel.applyFilter(updated)
                     filterSheetPage = null

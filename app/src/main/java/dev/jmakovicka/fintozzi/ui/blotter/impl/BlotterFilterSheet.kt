@@ -87,6 +87,7 @@ import dev.jmakovicka.fintozzi.ui.common.orderedCustomPeriod
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -113,6 +114,7 @@ internal fun BlotterFilterBottomSheet(
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -122,6 +124,7 @@ internal fun BlotterFilterBottomSheet(
             options = options,
             initialPage = initialPage,
             showPeriodFilter = showPeriodFilter,
+            firstDayOfWeek = firstDayOfWeek,
             onApply = onApply,
             onDismiss = onDismiss,
         )
@@ -134,6 +137,7 @@ internal fun BlotterFilterSheetContent(
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     onApply: (BlotterFilterCriteria) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -180,6 +184,7 @@ internal fun BlotterFilterSheetContent(
             BlotterFilterPage.PERIOD -> PeriodPickerPage(
                 selectedPeriod = draft.period,
                 today = today,
+                firstDayOfWeek = firstDayOfWeek,
                 dateFormatter = dateFormatter,
                 onSelectPeriod = { period ->
                     draft = draft.copy(period = period)
@@ -604,12 +609,13 @@ private fun FilterSubPageHeader(
 private fun PeriodPickerPage(
     selectedPeriod: BlotterPeriod?,
     today: LocalDate,
+    firstDayOfWeek: DayOfWeek,
     dateFormatter: DateTimeFormatter,
     onSelectPeriod: (BlotterPeriod) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val initialRange = selectedPeriod?.toDateRange(today)
+    val initialRange = selectedPeriod?.toDateRange(today, firstDayOfWeek = firstDayOfWeek)
     var customStart by remember(selectedPeriod) {
         mutableStateOf(initialRange?.start ?: today)
     }

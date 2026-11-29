@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.planner
 
+import dev.jmakovicka.fintozzi.data.blotter.startOfWeek
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -40,9 +41,12 @@ sealed interface PlannerPeriod {
         val endDate: LocalDate,
     ) : PlannerPeriod
 
-    fun toDateRange(today: LocalDate): LocalDateRange = when (this) {
+    fun toDateRange(
+        today: LocalDate,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    ): LocalDateRange = when (this) {
         is Custom -> if (startDate <= endDate) startDate..endDate else endDate..startDate
-        is Preset -> preset.resolveDateRange(today)
+        is Preset -> preset.resolveDateRange(today, firstDayOfWeek = firstDayOfWeek)
     }
 
     /**
@@ -54,9 +58,10 @@ sealed interface PlannerPeriod {
     fun resolveWindow(
         now: Instant,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): PlannerWindow {
         val today = now.toLocalDateTime(timeZone).date
-        val range = toDateRange(today)
+        val range = toDateRange(today, firstDayOfWeek = firstDayOfWeek)
         val rawStart = range.start.atStartOfDayIn(timeZone)
         val endExclusive = range.endInclusive.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
         val endInclusive = Instant.fromEpochMilliseconds(endExclusive.toEpochMilliseconds() - 1L)
@@ -82,18 +87,21 @@ data class PlannerWindow(
         get() = endInclusive < startInclusive
 }
 
-fun PlannerPeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = when (this) {
+fun PlannerPeriodPreset.resolveDateRange(
+    today: LocalDate,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+): LocalDateRange = when (this) {
     PlannerPeriodPreset.TODAY -> today..today
     PlannerPeriodPreset.TOMORROW -> {
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
         tomorrow..tomorrow
     }
     PlannerPeriodPreset.THIS_WEEK -> {
-        val weekStart = today.startOfIsoWeek()
+        val weekStart = today.startOfWeek(firstDayOfWeek)
         weekStart..weekStart.plus(6, DateTimeUnit.DAY)
     }
     PlannerPeriodPreset.NEXT_WEEK -> {
-        val nextWeekStart = today.startOfIsoWeek().plus(7, DateTimeUnit.DAY)
+        val nextWeekStart = today.startOfWeek(firstDayOfWeek).plus(7, DateTimeUnit.DAY)
         nextWeekStart..nextWeekStart.plus(6, DateTimeUnit.DAY)
     }
     PlannerPeriodPreset.THIS_MONTH -> {
@@ -117,17 +125,4 @@ fun PlannerPeriodPreset.resolveDateRange(today: LocalDate): LocalDateRange = whe
         start..end
     }
     PlannerPeriodPreset.CUSTOM -> today..today
-}
-
-private fun LocalDate.startOfIsoWeek(): LocalDate {
-    val daysSinceMonday = when (dayOfWeek) {
-        DayOfWeek.MONDAY -> 0
-        DayOfWeek.TUESDAY -> 1
-        DayOfWeek.WEDNESDAY -> 2
-        DayOfWeek.THURSDAY -> 3
-        DayOfWeek.FRIDAY -> 4
-        DayOfWeek.SATURDAY -> 5
-        DayOfWeek.SUNDAY -> 6
-    }
-    return minus(daysSinceMonday, DateTimeUnit.DAY)
 }
