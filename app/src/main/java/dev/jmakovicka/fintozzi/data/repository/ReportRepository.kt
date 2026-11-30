@@ -101,6 +101,7 @@ class ReportRepository @Inject constructor(
 
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasTagFilter = criteria.tagIds.isNotEmpty()
+        val hasStatusFilter = criteria.statuses.isNotEmpty()
 
         val rows = blotterDao.getFilteredTransactionsForReport(
             periodStart = periodStart,
@@ -114,7 +115,8 @@ class ReportRepository @Inject constructor(
             hasTagFilter = hasTagFilter,
             tagIds = if (hasTagFilter) criteria.tagIds.toList() else BlotterRepository.SENTINEL_TAG_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
-            status = criteria.status,
+            hasStatusFilter = hasStatusFilter,
+            statuses = if (hasStatusFilter) criteria.statuses.toList() else BlotterRepository.SENTINEL_STATUSES,
             includeTransfers = includeTransfers,
         )
 

@@ -121,7 +121,7 @@ interface BlotterDao {
                 LOWER(COALESCE(`Transaction`.note, '')) LIKE :notePattern ESCAPE '\' OR
                 LOWER(COALESCE(parent_tx.note, '')) LIKE :notePattern ESCAPE '\'
             ) AND
-            (:status IS NULL OR `Transaction`.status = :status)
+            (:hasStatusFilter = 0 OR `Transaction`.status IN (:statuses))
         """
 
         private const val V_REPORTS_ONLY_WHERE = """
@@ -340,7 +340,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         expandSplits: Boolean,
         limit: Int,
         offset: Int,
@@ -371,7 +372,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         expandSplits: Boolean,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
@@ -401,7 +403,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         expandSplits: Boolean,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
@@ -433,7 +436,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
@@ -483,7 +487,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
@@ -516,7 +521,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
@@ -566,7 +572,8 @@ interface BlotterDao {
         hasTagFilter: Boolean,
         tagIds: List<TagId>,
         notePattern: String?,
-        status: TransactionStatus?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
         includeTransfers: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<ReportTransactionRow>

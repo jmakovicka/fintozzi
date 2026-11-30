@@ -258,7 +258,7 @@ class TotalsBreakdownTest {
             payeeIds = setOf(PayeeId(7)),
             tagIds = setOf(TagId(4)),
             noteQuery = "  coffee shop  ",
-            status = TransactionStatus.CLEARED,
+            statuses = setOf(TransactionStatus.CLEARED, TransactionStatus.PENDING),
         )
         val presetKey = BlotterTotalsNavKey.from(
             criteria = presetCriteria,

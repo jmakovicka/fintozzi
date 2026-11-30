@@ -24,7 +24,7 @@ data class SerializedBlotterFilter(
     val payeeIds: List<Long> = emptyList(),
     val tagIds: List<Long> = emptyList(),
     val noteQuery: String? = null,
-    val status: TransactionStatus? = null,
+    val statuses: List<TransactionStatus> = emptyList(),
     val reportsOnly: Boolean = false,
 ) {
     fun toFilterCriteria(): BlotterFilterCriteria {
@@ -53,7 +53,7 @@ data class SerializedBlotterFilter(
             payeeIds = payeeIds.map(::PayeeId).toSet(),
             tagIds = tagIds.map(::TagId).toSet(),
             noteQuery = noteQuery,
-            status = status,
+            statuses = statuses.toSet(),
             reportsOnly = reportsOnly,
         )
     }
@@ -72,7 +72,7 @@ data class SerializedBlotterFilter(
                 payeeIds = criteria.payeeIds.map { it.value }.sorted(),
                 tagIds = criteria.tagIds.map { it.value }.sorted(),
                 noteQuery = criteria.normalizedNoteQuery,
-                status = criteria.status,
+                statuses = criteria.statuses.sortedBy { it.ordinal },
                 reportsOnly = criteria.reportsOnly,
             )
         }

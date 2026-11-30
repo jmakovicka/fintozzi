@@ -342,7 +342,8 @@ class BlotterQuickSearchTest {
             hasTagFilter = false,
             tagIds = listOf(TagId(-1)),
             notePattern = null,
-            status = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
         ).map { it.id }.toSet()
         assertEquals(setOf(txUsdOnEurCard.id, txNativeUsd.id), reportRowIds)
     }
@@ -464,7 +465,8 @@ class BlotterQuickSearchTest {
             hasTagFilter = false,
             tagIds = listOf(TagId(-1)),
             notePattern = null,
-            status = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
         )
         assertEquals(
             setOf(txMainExpense.id, txTransferIntoEnvelope.id),
@@ -501,5 +503,107 @@ class BlotterQuickSearchTest {
             BlotterTotalResult.Value(amount = Amount(-35_000L), currency = storedUsd),
             total,
         )
+    }
+
+    @Test
+    fun multiSelectStatusFilterMatchesSelectedStatusesAcrossBlotterAndReports() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
+            ),
+        )
+        val storedUsd = currencyDao.getAll().first { it.id == usdId }
+        val ts1 = Instant.fromEpochMilliseconds(1_740_000_000_000L)
+        val ts2 = Instant.fromEpochMilliseconds(1_740_000_010_000L)
+        val ts3 = Instant.fromEpochMilliseconds(1_740_000_020_000L)
+        val ts4 = Instant.fromEpochMilliseconds(1_740_000_030_000L)
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Checking", creationDatetime = ts1, currencyId = usdId),
+            ),
+        )
+
+        val txUnreconciled = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = Amount(-1_000L),
+                datetime = ts1,
+                status = TransactionStatus.UNRECONCILED,
+            ),
+        )
+        val txPending = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = Amount(-2_000L),
+                datetime = ts2,
+                status = TransactionStatus.PENDING,
+            ),
+        )
+        val txCleared = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = Amount(-4_000L),
+                datetime = ts3,
+                status = TransactionStatus.CLEARED,
+            ),
+        )
+        val txReconciled = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                fromAmount = Amount(-8_000L),
+                datetime = ts4,
+                status = TransactionStatus.RECONCILED,
+            ),
+        )
+
+        val today = LocalDate(2025, 3, 1)
+        val multiStatusCriteria = BlotterFilterCriteria(
+            statuses = setOf(TransactionStatus.PENDING, TransactionStatus.CLEARED),
+        )
+        val pageIds = blotterRepository.getFilteredBlotterPage(
+            criteria = multiStatusCriteria,
+            expandedCategoryIds = emptySet(),
+            today = today,
+            limit = 50,
+            offset = 0,
+        ).map { it.transaction.id }
+        val count = blotterRepository.getFilteredBlotterCount(
+            criteria = multiStatusCriteria,
+            expandedCategoryIds = emptySet(),
+            today = today,
+        )
+        assertEquals(listOf(txCleared.id, txPending.id), pageIds)
+        assertEquals(2, count)
+
+        val accountsMap = accountDao.getAll().associateBy { it.id }
+        val currenciesMap = mapOf(usdId to storedUsd)
+        val total = blotterRepository.getFilteredBlotterTotal(
+            criteria = multiStatusCriteria,
+            expandedCategoryIds = emptySet(),
+            accounts = accountsMap,
+            currencies = currenciesMap,
+            today = today,
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-6_000L), currency = storedUsd),
+            total,
+        )
+
+        val reportRowIds = blotterDao.getFilteredTransactionsForReport(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = BlotterRepository.SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = false,
+            payeeIds = BlotterRepository.SENTINEL_PAYEE_IDS,
+            hasTagFilter = false,
+            tagIds = BlotterRepository.SENTINEL_TAG_IDS,
+            notePattern = null,
+            hasStatusFilter = true,
+            statuses = listOf(TransactionStatus.UNRECONCILED, TransactionStatus.RECONCILED),
+        ).map { it.id }.toSet()
+        assertEquals(setOf(txUnreconciled.id, txReconciled.id), reportRowIds)
     }
 }

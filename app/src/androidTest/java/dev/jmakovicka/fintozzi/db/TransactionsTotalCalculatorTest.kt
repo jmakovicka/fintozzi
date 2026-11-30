@@ -480,7 +480,8 @@ class TransactionsTotalCalculatorTest {
             hasTagFilter = false,
             tagIds = BlotterRepository.SENTINEL_TAG_IDS,
             notePattern = null,
-            status = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
         )
         assertEquals(2, globalSummary.needsConversionCount)
 
@@ -498,7 +499,8 @@ class TransactionsTotalCalculatorTest {
             hasTagFilter = false,
             tagIds = BlotterRepository.SENTINEL_TAG_IDS,
             notePattern = null,
-            status = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
         )
         assertEquals(0, cashSummary.needsConversionCount)
         assertEquals(

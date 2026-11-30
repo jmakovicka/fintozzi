@@ -77,7 +77,8 @@ class BlotterRepository @Inject constructor(
         val hasTagFilter: Boolean,
         val tagIds: List<TagId>,
         val notePattern: String?,
-        val status: TransactionStatus?,
+        val hasStatusFilter: Boolean,
+        val statuses: List<TransactionStatus>,
         val searchPattern: String?,
     )
 
@@ -99,6 +100,7 @@ class BlotterRepository @Inject constructor(
         val hasCategoryFilter = expandedCategoryIds.isNotEmpty()
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasTagFilter = criteria.tagIds.isNotEmpty()
+        val hasStatusFilter = criteria.statuses.isNotEmpty()
 
         return PreparedBlotterFilter(
             periodStart = periodStart,
@@ -112,7 +114,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = hasTagFilter,
             tagIds = if (hasTagFilter) criteria.tagIds.toList() else SENTINEL_TAG_IDS,
             notePattern = BlotterFilterUtils.buildNoteLikePattern(criteria.noteQuery),
-            status = criteria.status,
+            hasStatusFilter = hasStatusFilter,
+            statuses = if (hasStatusFilter) criteria.statuses.toList() else SENTINEL_STATUSES,
             searchPattern = BlotterFilterUtils.buildSearchLikePattern(searchQuery),
         )
     }
@@ -195,7 +198,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = filter.hasTagFilter,
             tagIds = filter.tagIds,
             notePattern = filter.notePattern,
-            status = filter.status,
+            hasStatusFilter = filter.hasStatusFilter,
+            statuses = filter.statuses,
             expandSplits = criteria.shouldExpandSplits,
             limit = limit,
             offset = offset,
@@ -233,7 +237,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = filter.hasTagFilter,
             tagIds = filter.tagIds,
             notePattern = filter.notePattern,
-            status = filter.status,
+            hasStatusFilter = filter.hasStatusFilter,
+            statuses = filter.statuses,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
@@ -269,7 +274,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = filter.hasTagFilter,
             tagIds = filter.tagIds,
             notePattern = filter.notePattern,
-            status = filter.status,
+            hasStatusFilter = filter.hasStatusFilter,
+            statuses = filter.statuses,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
@@ -380,7 +386,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = filter.hasTagFilter,
             tagIds = filter.tagIds,
             notePattern = filter.notePattern,
-            status = filter.status,
+            hasStatusFilter = filter.hasStatusFilter,
+            statuses = filter.statuses,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
         )
@@ -447,7 +454,8 @@ class BlotterRepository @Inject constructor(
             hasTagFilter = filter.hasTagFilter,
             tagIds = filter.tagIds,
             notePattern = filter.notePattern,
-            status = filter.status,
+            hasStatusFilter = filter.hasStatusFilter,
+            statuses = filter.statuses,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
         )
@@ -545,7 +553,8 @@ class BlotterRepository @Inject constructor(
         hasTagFilter = filter.hasTagFilter,
         tagIds = filter.tagIds,
         notePattern = filter.notePattern,
-        status = filter.status,
+        hasStatusFilter = filter.hasStatusFilter,
+        statuses = filter.statuses,
         searchPattern = filter.searchPattern,
         reportsOnly = reportsOnly,
     )
@@ -660,6 +669,7 @@ class BlotterRepository @Inject constructor(
         val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
         val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
         val SENTINEL_TAG_IDS = listOf(TagId(-1))
+        val SENTINEL_STATUSES = listOf(TransactionStatus.UNRECONCILED)
 
         private fun resolveIncludedSide(
             entry: BlotterEntry,

@@ -295,7 +295,7 @@ class BlotterFilterModelsTest {
 
         val accountAndStatus = BlotterFilterCriteria(
             accountId = AccountId(1),
-            status = TransactionStatus.CLEARED,
+            statuses = setOf(TransactionStatus.CLEARED, TransactionStatus.PENDING),
             noteQuery = "   ",
         )
         assertTrue(accountAndStatus.isActive)
@@ -310,10 +310,11 @@ class BlotterFilterModelsTest {
             payeeIds = setOf(PayeeId(3)),
             tagIds = setOf(TagId(4)),
             noteQuery = "trip",
-            status = TransactionStatus.RECONCILED,
+            statuses = setOf(TransactionStatus.RECONCILED, TransactionStatus.CLEARED),
         )
         assertEquals(8, full.activeCount)
         assertTrue(full.shouldExpandSplits)
+        assertEquals(full, SerializedBlotterFilter.from(full).toFilterCriteria())
 
         val reportDrillDown = BlotterFilterCriteria(
             categoryIds = setOf(CategoryId(2)),

@@ -303,16 +303,13 @@ internal fun BlotterFilterSheetContent(
             )
 
             BlotterFilterPage.STATUS -> StatusPickerPage(
-                selectedStatus = draft.status,
-                onSelect = { status ->
-                    draft = draft.copy(status = status)
-                    currentPage = BlotterFilterPage.OVERVIEW
+                selectedStatuses = draft.statuses,
+                onToggle = { status ->
+                    val next = if (status in draft.statuses) draft.statuses - status else draft.statuses + status
+                    draft = draft.copy(statuses = next)
                 },
-                onClear = {
-                    draft = draft.copy(status = null)
-                    currentPage = BlotterFilterPage.OVERVIEW
-                },
-                onBack = { currentPage = BlotterFilterPage.OVERVIEW },
+                onClear = { draft = draft.copy(statuses = emptySet()) },
+                onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
         }
     }
@@ -351,7 +348,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     val noteSummary = draft.normalizedNoteQuery?.let {
         stringResource(R.string.blotter_filter_note_summary, it)
     }
-    val statusSummary = draft.status?.let { stringResource(it.statusLabelRes()) }
+    val selectedStatuses = TransactionStatus.entries.filter { it in draft.statuses }
+    val statusSummary = formatMultiSelectSummary(
+        selectedStatuses.map { stringResource(it.statusLabelRes()) },
+    )
 
     Row(
         modifier = Modifier
@@ -447,9 +447,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             label = stringResource(R.string.blotter_filter_status),
             value = statusSummary ?: noFilterLabel,
             isActive = statusSummary != null,
-            statusDotColor = draft.status?.indicatorColor(),
+            statusDotColors = selectedStatuses.map { it.indicatorColor() },
             onClick = { onOpenPage(BlotterFilterPage.STATUS) },
-            onClear = { onUpdateDraft(draft.copy(status = null)) },
+            onClear = { onUpdateDraft(draft.copy(statuses = emptySet())) },
         )
     }
 
@@ -482,7 +482,7 @@ private fun FilterOverviewRow(
     isActive: Boolean,
     onClick: () -> Unit,
     onClear: () -> Unit,
-    statusDotColor: Color? = null,
+    statusDotColors: List<Color> = emptyList(),
 ) {
     Row(
         modifier = Modifier
@@ -519,13 +519,20 @@ private fun FilterOverviewRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (statusDotColor != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(statusDotColor),
-                    )
+                if (statusDotColors.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        statusDotColors.forEach { dotColor ->
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor),
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = value,
@@ -1060,16 +1067,18 @@ private fun NotePickerPage(
 
 @Composable
 private fun StatusPickerPage(
-    selectedStatus: TransactionStatus?,
-    onSelect: (TransactionStatus) -> Unit,
+    selectedStatuses: Set<TransactionStatus>,
+    onToggle: (TransactionStatus) -> Unit,
     onClear: () -> Unit,
-    onBack: () -> Unit,
+    onDone: () -> Unit,
 ) {
     FilterSubPageHeader(
         title = stringResource(R.string.blotter_filter_status),
-        onBack = onBack,
-        showClear = selectedStatus != null,
+        onBack = onDone,
+        showClear = selectedStatuses.isNotEmpty(),
         onClear = onClear,
+        doneLabel = stringResource(R.string.blotter_filter_done),
+        onDone = onDone,
     )
 
     Column(
@@ -1078,41 +1087,37 @@ private fun StatusPickerPage(
             .padding(bottom = 16.dp),
     ) {
         TransactionStatus.entries.forEach { status ->
-            val isSelected = status == selectedStatus
+            val checked = status in selectedStatuses
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSelect(status) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .defaultMinSize(minHeight = 48.dp)
+                    .toggleable(
+                        value = checked,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggle(status) },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = null,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .size(12.dp)
+                        .size(10.dp)
                         .clip(CircleShape)
                         .background(status.indicatorColor()),
                 )
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = stringResource(status.statusLabelRes()),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    ),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
         }
     }
@@ -1174,7 +1179,7 @@ private val previewActiveFilter = BlotterFilterCriteria(
     period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
     accountId = AccountId(1),
     categoryIds = setOf(CategoryId(1), CategoryId(3)),
-    status = TransactionStatus.CLEARED,
+    statuses = setOf(TransactionStatus.UNRECONCILED, TransactionStatus.CLEARED),
 )
 
 @Preview(name = "Blotter Filter Sheet Light", showBackground = true)
@@ -1201,6 +1206,22 @@ private fun BlotterFilterCategoriesDarkPreview() {
                 initialFilter = previewActiveFilter,
                 options = previewFilterOptions,
                 initialPage = BlotterFilterPage.CATEGORIES,
+                onApply = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Blotter Filter Status Light", showBackground = true)
+@Composable
+private fun BlotterFilterStatusLightPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterFilterSheetContent(
+                initialFilter = previewActiveFilter,
+                options = previewFilterOptions,
+                initialPage = BlotterFilterPage.STATUS,
                 onApply = {},
                 onDismiss = {},
             )

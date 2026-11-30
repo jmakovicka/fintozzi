@@ -361,7 +361,7 @@ class ReportCalculatorTest {
                 payeeIds = setOf(PayeeId(5L)),
                 tagIds = setOf(TagId(8L)),
                 noteQuery = "coffee",
-                status = TransactionStatus.CLEARED,
+                statuses = setOf(TransactionStatus.CLEARED, TransactionStatus.RECONCILED),
             ),
             mode = ReportIncomeExpenseMode.EXPENSE,
         )

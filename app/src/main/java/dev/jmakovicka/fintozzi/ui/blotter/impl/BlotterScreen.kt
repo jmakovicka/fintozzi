@@ -1184,13 +1184,18 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
-        filter.status?.let { status ->
+        if (filter.statuses.isNotEmpty()) {
+            val statusLabels = TransactionStatus.entries
+                .filter { it in filter.statuses }
+                .map { stringResource(it.statusLabelRes()) }
+            val label = formatMultiSelectSummary(statusLabels)
+                ?: stringResource(R.string.blotter_filter_status)
             add(
                 ActiveFilterChipModel(
                     key = "status",
-                    label = stringResource(status.statusLabelRes()),
+                    label = label,
                     page = BlotterFilterPage.STATUS,
-                    onRemove = { onUpdateFilter(filter.copy(status = null)) },
+                    onRemove = { onUpdateFilter(filter.copy(statuses = emptySet())) },
                 ),
             )
         }

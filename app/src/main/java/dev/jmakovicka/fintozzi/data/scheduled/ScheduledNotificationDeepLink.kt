@@ -46,7 +46,7 @@ object ScheduledNotificationDeepLink {
             }
             ACTION_OPEN_RESTORED_TRANSACTIONS -> {
                 MassOperationsNavKey.from(
-                    criteria = BlotterFilterCriteria(status = TransactionStatus.RESTORED),
+                    criteria = BlotterFilterCriteria(statuses = setOf(TransactionStatus.RESTORED)),
                 )
             }
             else -> null

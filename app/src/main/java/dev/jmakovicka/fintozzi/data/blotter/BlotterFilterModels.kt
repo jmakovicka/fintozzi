@@ -152,7 +152,7 @@ data class BlotterFilterCriteria(
     val payeeIds: Set<PayeeId> = emptySet(),
     val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
-    val status: TransactionStatus? = null,
+    val statuses: Set<TransactionStatus> = emptySet(),
     /**
      * When `true` (set on blotter drill-downs opened from Reports), restricts results to the same
      * report account scope: transactions whose `fromAccount` has both `isIncludeIntoTotals` and
@@ -174,7 +174,7 @@ data class BlotterFilterCriteria(
             payeeIds.isNotEmpty(),
             tagIds.isNotEmpty(),
             normalizedNoteQuery != null,
-            status != null,
+            statuses.isNotEmpty(),
         ).count { it }
 
     val isActive: Boolean
