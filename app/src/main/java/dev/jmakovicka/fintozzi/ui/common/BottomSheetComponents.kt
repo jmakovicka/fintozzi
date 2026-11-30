@@ -50,18 +50,17 @@ fun SheetActionItem(
     icon: ImageVector,
     onClick: () -> Unit,
     isDestructive: Boolean = false,
-) {
-    val contentColor = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val iconTint = if (isDestructive) {
+    iconTint: Color = if (isDestructive) {
         MaterialTheme.colorScheme.error
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
+    },
+    contentColor: Color = if (isDestructive) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    },
+) {
     ListItem(
         onClick = onClick,
         leadingContent = {

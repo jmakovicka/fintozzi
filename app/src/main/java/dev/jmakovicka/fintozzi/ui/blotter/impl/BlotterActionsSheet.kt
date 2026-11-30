@@ -389,16 +389,22 @@ internal fun BlotterActionsSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        SheetActionItem(
-            labelRes = R.string.blotter_action_clear,
-            icon = Icons.Default.Done,
-            onClick = { onActionClick(BlotterQuickAction.CLEAR) },
-        )
-        SheetActionItem(
-            labelRes = R.string.blotter_action_reconcile,
-            icon = Icons.Default.DoneAll,
-            onClick = { onActionClick(BlotterQuickAction.RECONCILE) },
-        )
+        if (transaction.status != TransactionStatus.CLEARED) {
+            SheetActionItem(
+                labelRes = R.string.blotter_action_clear,
+                icon = Icons.Default.Done,
+                iconTint = TransactionStatus.CLEARED.indicatorColor(),
+                onClick = { onActionClick(BlotterQuickAction.CLEAR) },
+            )
+        }
+        if (transaction.status != TransactionStatus.RECONCILED) {
+            SheetActionItem(
+                labelRes = R.string.blotter_action_reconcile,
+                icon = Icons.Default.DoneAll,
+                iconTint = TransactionStatus.RECONCILED.indicatorColor(),
+                onClick = { onActionClick(BlotterQuickAction.RECONCILE) },
+            )
+        }
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 4.dp),
