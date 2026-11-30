@@ -149,6 +149,8 @@ data class BlotterFilterCriteria(
     val accountId: AccountId? = null,
     val currencyId: CurrencyId? = null,
     val categoryIds: Set<CategoryId> = emptySet(),
+    val includeSubCategories: Boolean = true,
+    val includeNoCategory: Boolean = false,
     val payeeIds: Set<PayeeId> = emptySet(),
     val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
@@ -165,12 +167,15 @@ data class BlotterFilterCriteria(
     val normalizedNoteQuery: String?
         get() = noteQuery?.trim()?.takeIf(String::isNotEmpty)
 
+    val hasCategoryFilter: Boolean
+        get() = categoryIds.isNotEmpty() || includeNoCategory
+
     val activeCount: Int
         get() = listOf(
             period != null,
             accountId != null,
             currencyId != null,
-            categoryIds.isNotEmpty(),
+            hasCategoryFilter,
             payeeIds.isNotEmpty(),
             tagIds.isNotEmpty(),
             normalizedNoteQuery != null,
@@ -185,7 +190,7 @@ data class BlotterFilterCriteria(
      * because split parents do not carry per-split categories or tags.
      */
     val shouldExpandSplits: Boolean
-        get() = categoryIds.isNotEmpty() || tagIds.isNotEmpty()
+        get() = hasCategoryFilter || tagIds.isNotEmpty()
 
     companion object {
         val EMPTY = BlotterFilterCriteria()
@@ -228,12 +233,18 @@ object BlotterFilterUtils {
     fun buildSearchLikePattern(rawQuery: String?): String? = buildNoteLikePattern(rawQuery)
 
     /**
-     * Expands [selectedIds] to include every descendant category in [allCategories].
+     * Expands [selectedIds] to include every descendant category in [allCategories] when
+     * [includeSubCategories] is `true`; otherwise returns [selectedIds] unchanged.
      */
     fun expandCategoryIds(
         selectedIds: Set<CategoryId>,
         allCategories: List<Category>,
-    ): Set<CategoryId> = CategoryTreeHelper.collectSubtreeIds(selectedIds, allCategories)
+        includeSubCategories: Boolean = true,
+    ): Set<CategoryId> = if (includeSubCategories) {
+        CategoryTreeHelper.collectSubtreeIds(selectedIds, allCategories)
+    } else {
+        selectedIds
+    }
 
     /**
      * Flattens [categories] into pre-order tree depth order for hierarchical selection UIs.

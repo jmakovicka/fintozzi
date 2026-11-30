@@ -80,22 +80,38 @@ class ReportRepository @Inject constructor(
 
         val effectiveCategoryIds = when {
             parentCategoryId != null -> {
-                val subtree = BlotterFilterUtils.expandCategoryIds(setOf(parentCategoryId), categories)
+                val subtree = BlotterFilterUtils.expandCategoryIds(
+                    selectedIds = setOf(parentCategoryId),
+                    allCategories = categories,
+                    includeSubCategories = true,
+                )
                 if (criteria.categoryIds.isEmpty()) {
-                    subtree
+                    if (criteria.includeNoCategory) emptySet() else subtree
                 } else {
-                    val filterExpanded = BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                    val filterExpanded = BlotterFilterUtils.expandCategoryIds(
+                        selectedIds = criteria.categoryIds,
+                        allCategories = categories,
+                        includeSubCategories = criteria.includeSubCategories,
+                    )
                     subtree.intersect(filterExpanded)
                 }
             }
             criteria.categoryIds.isNotEmpty() -> {
-                BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                BlotterFilterUtils.expandCategoryIds(
+                    selectedIds = criteria.categoryIds,
+                    allCategories = categories,
+                    includeSubCategories = criteria.includeSubCategories,
+                )
             }
             else -> emptySet()
         }
 
-        val hasCategoryFilter = parentCategoryId != null || criteria.categoryIds.isNotEmpty()
-        if (hasCategoryFilter && effectiveCategoryIds.isEmpty()) {
+        val effectiveIncludeNoCategory = parentCategoryId == null && criteria.includeNoCategory
+        val hasCategoryFilter = effectiveCategoryIds.isNotEmpty()
+        if ((parentCategoryId != null || criteria.hasCategoryFilter) &&
+            !hasCategoryFilter &&
+            !effectiveIncludeNoCategory
+        ) {
             return BarReportData.empty(kind = kind, mode = mode, currency = targetCurrency)
         }
 
@@ -118,6 +134,7 @@ class ReportRepository @Inject constructor(
             hasStatusFilter = hasStatusFilter,
             statuses = if (hasStatusFilter) criteria.statuses.toList() else BlotterRepository.SENTINEL_STATUSES,
             includeTransfers = includeTransfers,
+            includeNoCategory = effectiveIncludeNoCategory,
         )
 
         if (rows.isEmpty()) {

@@ -94,7 +94,11 @@ internal class BlotterTotalsViewModel @AssistedInject constructor(
                 val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
                     emptySet()
                 } else {
-                    BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                    BlotterFilterUtils.expandCategoryIds(
+                        selectedIds = criteria.categoryIds,
+                        allCategories = categories,
+                        includeSubCategories = criteria.includeSubCategories,
+                    )
                 }
                 val today = Clock.System.now()
                     .toLocalDateTime(TimeZone.currentSystemDefault())

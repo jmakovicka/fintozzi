@@ -240,6 +240,7 @@
     <string name="blotter_filter_currency">Currency</string>
     <string name="blotter_filter_categories">Categories</string>
     <string name="blotter_filter_categories_hint">Selecting a parent category also includes its subcategories.</string>
+    <string name="blotter_filter_include_subcategories">Include subcategories</string>
     <string name="blotter_filter_payees">Payees</string>
     <string name="blotter_filter_tags">Tags</string>
     <string name="blotter_filter_note">Note</string>

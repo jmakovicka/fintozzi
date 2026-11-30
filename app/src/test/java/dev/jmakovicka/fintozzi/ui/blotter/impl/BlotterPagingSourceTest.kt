@@ -7,6 +7,7 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDetail
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -586,5 +587,30 @@ class BlotterPagingSourceTest {
         val transfer = render(item(kind = TransactionEntryKind.TRANSFER, title = "Checking » Savings"))
         assertEquals("Checking » Savings", transfer.text)
         assertEquals(listOf("Checking » Savings" to categoryColor), spanColors(transfer))
+    }
+
+    @Test
+    fun `buildBlotterFilterOptions flags parent categories with hasChildren`() {
+        val options = buildBlotterFilterOptions(
+            accounts = emptyList(),
+            currencies = emptyList(),
+            categories = listOf(
+                Category(id = CategoryId(1), title = "Food", parentId = null, type = CategoryType.EXPENSE),
+                Category(id = CategoryId(2), title = "Groceries", parentId = CategoryId(1), type = CategoryType.EXPENSE),
+                Category(id = CategoryId(3), title = "Salary", parentId = null, type = CategoryType.INCOME),
+            ),
+            payees = emptyList(),
+            tags = emptyList(),
+        )
+
+        val hasChildrenById = options.categories.associate { it.id to it.hasChildren }
+        assertEquals(
+            mapOf(
+                CategoryId(1) to true,
+                CategoryId(2) to false,
+                CategoryId(3) to false,
+            ),
+            hasChildrenById,
+        )
     }
 }

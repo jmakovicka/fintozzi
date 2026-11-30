@@ -232,6 +232,14 @@ class BlotterFilterModelsTest {
             BlotterFilterUtils.expandCategoryIds(setOf(CategoryId(1)), categories),
         )
         assertEquals(
+            setOf(CategoryId(1)),
+            BlotterFilterUtils.expandCategoryIds(
+                selectedIds = setOf(CategoryId(1)),
+                allCategories = categories,
+                includeSubCategories = false,
+            ),
+        )
+        assertEquals(
             setOf(CategoryId(2), CategoryId(3), CategoryId(4)),
             BlotterFilterUtils.expandCategoryIds(setOf(CategoryId(2), CategoryId(4)), categories),
         )
@@ -307,14 +315,24 @@ class BlotterFilterModelsTest {
             accountId = AccountId(1),
             currencyId = CurrencyId(1),
             categoryIds = setOf(CategoryId(2)),
+            includeSubCategories = false,
+            includeNoCategory = true,
             payeeIds = setOf(PayeeId(3)),
             tagIds = setOf(TagId(4)),
             noteQuery = "trip",
             statuses = setOf(TransactionStatus.RECONCILED, TransactionStatus.CLEARED),
         )
         assertEquals(8, full.activeCount)
+        assertTrue(full.hasCategoryFilter)
         assertTrue(full.shouldExpandSplits)
         assertEquals(full, SerializedBlotterFilter.from(full).toFilterCriteria())
+
+        val noCategoryOnly = BlotterFilterCriteria(includeNoCategory = true)
+        assertTrue(noCategoryOnly.isActive)
+        assertTrue(noCategoryOnly.hasCategoryFilter)
+        assertEquals(1, noCategoryOnly.activeCount)
+        assertTrue(noCategoryOnly.shouldExpandSplits)
+        assertEquals(noCategoryOnly, SerializedBlotterFilter.from(noCategoryOnly).toFilterCriteria())
 
         val reportDrillDown = BlotterFilterCriteria(
             categoryIds = setOf(CategoryId(2)),

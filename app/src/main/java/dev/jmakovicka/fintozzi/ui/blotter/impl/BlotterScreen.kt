@@ -1135,16 +1135,25 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
-        if (filter.categoryIds.isNotEmpty()) {
-            val label = formatMultiSelectSummary(
-                options.categories.filter { it.id in filter.categoryIds }.map { it.displayTitle },
+        if (filter.hasCategoryFilter) {
+            val label = formatSelectedCategoriesSummary(
+                filter = filter,
+                categories = options.categories,
             ) ?: stringResource(R.string.blotter_filter_categories)
             add(
                 ActiveFilterChipModel(
                     key = "categories",
                     label = label,
                     page = BlotterFilterPage.CATEGORIES,
-                    onRemove = { onUpdateFilter(filter.copy(categoryIds = emptySet())) },
+                    onRemove = {
+                        onUpdateFilter(
+                            filter.copy(
+                                categoryIds = emptySet(),
+                                includeNoCategory = false,
+                                includeSubCategories = true,
+                            ),
+                        )
+                    },
                 ),
             )
         }

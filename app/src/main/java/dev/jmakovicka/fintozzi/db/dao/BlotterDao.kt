@@ -109,7 +109,11 @@ interface BlotterDao {
             (:periodStart IS NULL OR `Transaction`.datetime >= :periodStart) AND
             (:periodEndExclusive IS NULL OR `Transaction`.datetime < :periodEndExclusive) AND
             (:currencyId IS NULL OR a1.currencyId = :currencyId OR COALESCE(`Transaction`.originalCurrencyId, parent_tx.originalCurrencyId) = :currencyId) AND
-            (:hasCategoryFilter = 0 OR `Transaction`.categoryId IN (:categoryIds)) AND
+            (
+                (:hasCategoryFilter = 0 AND :includeNoCategory = 0) OR
+                (:hasCategoryFilter = 1 AND `Transaction`.categoryId IN (:categoryIds)) OR
+                (:includeNoCategory = 1 AND `Transaction`.categoryId IS NULL)
+            ) AND
             (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
             (:hasTagFilter = 0 OR EXISTS (
                 SELECT 1 FROM TransactionTag AS filter_tt
@@ -347,6 +351,7 @@ interface BlotterDao {
         offset: Int,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
@@ -377,6 +382,7 @@ interface BlotterDao {
         expandSplits: Boolean,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 
@@ -408,6 +414,7 @@ interface BlotterDao {
         expandSplits: Boolean,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<TransactionId>
 
@@ -440,6 +447,7 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): BlotterTotalSummaryRow
 
@@ -491,6 +499,7 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterCurrencyTotalSummaryRow>
 
@@ -525,6 +534,7 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterTotalConversionRow>
 
@@ -575,6 +585,7 @@ interface BlotterDao {
         hasStatusFilter: Boolean,
         statuses: List<TransactionStatus>,
         includeTransfers: Boolean = false,
+        includeNoCategory: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<ReportTransactionRow>
 

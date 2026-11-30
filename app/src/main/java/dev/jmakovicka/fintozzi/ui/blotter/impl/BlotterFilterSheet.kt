@@ -250,11 +250,25 @@ internal fun BlotterFilterSheetContent(
                 categories = options.categories,
                 recentCategoryIds = options.recentCategoryIds,
                 selectedIds = draft.categoryIds,
+                includeNoCategory = draft.includeNoCategory,
+                includeSubCategories = draft.includeSubCategories,
                 onToggle = { id ->
                     val next = if (id in draft.categoryIds) draft.categoryIds - id else draft.categoryIds + id
                     draft = draft.copy(categoryIds = next)
                 },
-                onClear = { draft = draft.copy(categoryIds = emptySet()) },
+                onToggleNoCategory = {
+                    draft = draft.copy(includeNoCategory = !draft.includeNoCategory)
+                },
+                onToggleIncludeSubCategories = {
+                    draft = draft.copy(includeSubCategories = !draft.includeSubCategories)
+                },
+                onClear = {
+                    draft = draft.copy(
+                        categoryIds = emptySet(),
+                        includeNoCategory = false,
+                        includeSubCategories = true,
+                    )
+                },
                 onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
 
@@ -336,9 +350,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     val currencySummary = draft.currencyId?.let { id ->
         options.currencies.firstOrNull { it.id == id }?.let { "${it.name} — ${it.title}" }
     }
-    val categoriesSummary = formatMultiSelectSummary(
-        options.categories.filter { it.id in draft.categoryIds }.map { it.displayTitle },
+    val categoriesSummary = formatSelectedCategoriesSummary(
+        filter = draft,
+        categories = options.categories,
     )
+    val hasSelectedParentCategory = remember(draft.categoryIds, options.categories) {
+        options.categories.any { it.id in draft.categoryIds && it.hasChildren }
+    }
     val payeesSummary = formatMultiSelectSummary(
         options.payees.filter { it.id in draft.payeeIds }.map { it.title },
     )
@@ -416,8 +434,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             value = categoriesSummary ?: noFilterLabel,
             isActive = categoriesSummary != null,
             onClick = { onOpenPage(BlotterFilterPage.CATEGORIES) },
-            onClear = { onUpdateDraft(draft.copy(categoryIds = emptySet())) },
+            onClear = {
+                onUpdateDraft(
+                    draft.copy(
+                        categoryIds = emptySet(),
+                        includeNoCategory = false,
+                        includeSubCategories = true,
+                    ),
+                )
+            },
         )
+        if (hasSelectedParentCategory) {
+            IncludeSubCategoriesToggleRow(
+                checked = draft.includeSubCategories,
+                onToggle = {
+                    onUpdateDraft(draft.copy(includeSubCategories = !draft.includeSubCategories))
+                },
+                startPadding = 44.dp,
+            )
+        }
         FilterOverviewRow(
             icon = Icons.Default.Person,
             label = stringResource(R.string.blotter_filter_payees),
@@ -807,15 +842,52 @@ private fun <T, K> SingleChoiceSearchPickerPage(
 }
 
 @Composable
+private fun IncludeSubCategoriesToggleRow(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    startPadding: Dp = 12.dp,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            )
+            .padding(start = startPadding, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.blotter_filter_include_subcategories),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
 private fun CategoryMultiPickerPage(
     categories: List<CategoryFilterOption>,
     recentCategoryIds: List<CategoryId>,
     selectedIds: Set<CategoryId>,
+    includeNoCategory: Boolean,
+    includeSubCategories: Boolean,
     onToggle: (CategoryId) -> Unit,
+    onToggleNoCategory: () -> Unit,
+    onToggleIncludeSubCategories: () -> Unit,
     onClear: () -> Unit,
     onDone: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val noCategoryLabel = stringResource(R.string.blotter_no_category)
     val filtered = remember(categories, query) {
         FuzzySearchMatcher.filterAndRank(
             items = categories,
@@ -823,6 +895,16 @@ private fun CategoryMultiPickerPage(
             primaryText = { it.title },
             secondaryText = { option -> option.displayTitle.takeIf { it != option.title } },
         )
+    }
+    val showNoCategoryRow = remember(noCategoryLabel, query) {
+        query.isBlank() || FuzzySearchMatcher.filterAndRank(
+            items = listOf(noCategoryLabel),
+            query = query,
+            primaryText = { it },
+        ).isNotEmpty()
+    }
+    val hasSelectedParentCategory = remember(selectedIds, categories) {
+        categories.any { it.id in selectedIds && it.hasChildren }
     }
     val recentChips = remember(recentCategoryIds, categories) {
         buildRecentCategoryChips(
@@ -838,7 +920,7 @@ private fun CategoryMultiPickerPage(
     FilterSubPageHeader(
         title = stringResource(R.string.blotter_filter_categories),
         onBack = onDone,
-        showClear = selectedIds.isNotEmpty(),
+        showClear = selectedIds.isNotEmpty() || includeNoCategory,
         onClear = onClear,
         doneLabel = stringResource(R.string.blotter_filter_done),
         onDone = onDone,
@@ -851,14 +933,25 @@ private fun CategoryMultiPickerPage(
         )
     }
 
-    Text(
-        text = stringResource(R.string.blotter_filter_categories_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-    )
+    if (hasSelectedParentCategory) {
+        IncludeSubCategoriesToggleRow(
+            checked = includeSubCategories,
+            onToggle = onToggleIncludeSubCategories,
+        )
+        HorizontalDivider(
+            thickness = Dp.Hairline,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+    } else {
+        Text(
+            text = stringResource(R.string.blotter_filter_categories_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
 
-    if (filtered.isEmpty()) {
+    if (filtered.isEmpty() && !showNoCategoryRow) {
         EmptyPickerMessage()
     } else {
         val isSearching = query.isNotBlank()
@@ -874,6 +967,49 @@ private fun CategoryMultiPickerPage(
                         selectedCategoryIds = selectedIds,
                         onSelectCategory = onToggle,
                     )
+                }
+            }
+            if (showNoCategoryRow) {
+                item(key = "no_category") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = includeNoCategory,
+                                role = Role.Checkbox,
+                                onValueChange = { onToggleNoCategory() },
+                            )
+                            .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeNoCategory,
+                            onCheckedChange = null,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = noCategoryLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (filtered.isNotEmpty()) {
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                 }
             }
             items(filtered, key = { it.id.value }) { option ->
@@ -1150,6 +1286,22 @@ internal fun formatMultiSelectSummary(selectedNames: List<String>): String? = wh
     )
 }
 
+@Composable
+internal fun formatSelectedCategoriesSummary(
+    filter: BlotterFilterCriteria,
+    categories: List<CategoryFilterOption>,
+): String? {
+    val selectedNames = buildList {
+        if (filter.includeNoCategory) {
+            add(stringResource(R.string.blotter_no_category))
+        }
+        categories
+            .filter { it.id in filter.categoryIds }
+            .forEach { add(it.displayTitle) }
+    }
+    return formatMultiSelectSummary(selectedNames)
+}
+
 private val previewFilterOptions = BlotterFilterOptions(
     accounts = listOf(
         AccountFilterOption(AccountId(1), "Main Checking", "€", true),
@@ -1160,7 +1312,7 @@ private val previewFilterOptions = BlotterFilterOptions(
         CurrencyFilterOption(CurrencyId(2), "USD", "US Dollar", "$"),
     ),
     categories = listOf(
-        CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE, true),
+        CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE, true, hasChildren = true),
         CategoryFilterOption(CategoryId(2), "Groceries", 1, CategoryType.EXPENSE, true),
         CategoryFilterOption(CategoryId(3), "Dining", 1, CategoryType.EXPENSE, true),
         CategoryFilterOption(CategoryId(4), "Salary", 0, CategoryType.INCOME, true),
@@ -1179,6 +1331,7 @@ private val previewActiveFilter = BlotterFilterCriteria(
     period = BlotterPeriod.Preset(PeriodPreset.THIS_MONTH),
     accountId = AccountId(1),
     categoryIds = setOf(CategoryId(1), CategoryId(3)),
+    includeNoCategory = true,
     statuses = setOf(TransactionStatus.UNRECONCILED, TransactionStatus.CLEARED),
 )
 

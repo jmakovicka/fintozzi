@@ -204,6 +204,7 @@ internal data class CategoryFilterOption(
     val type: CategoryType,
     val isActive: Boolean,
     val displayTitle: String = title,
+    val hasChildren: Boolean = false,
 )
 
 internal data class PayeeFilterOption(
@@ -263,6 +264,7 @@ internal fun buildBlotterFilterOptions(
             )
         }
 
+    val parentIdsWithChildren = categories.mapNotNullTo(HashSet()) { it.parentId }
     val categoryOptions = BlotterFilterUtils.flattenCategoryTree(categories)
         .map { node ->
             CategoryFilterOption(
@@ -272,6 +274,7 @@ internal fun buildBlotterFilterOptions(
                 type = node.category.type,
                 isActive = node.category.isActive,
                 displayTitle = node.displayTitle,
+                hasChildren = node.category.id in parentIdsWithChildren,
             )
         }
 
@@ -499,6 +502,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                                 BlotterFilterUtils.expandCategoryIds(
                                     selectedIds = criteria.categoryIds,
                                     allCategories = allCategories(),
+                                    includeSubCategories = criteria.includeSubCategories,
                                 )
                             }
                         }.also { cachedExpandedCategories = it }
@@ -568,7 +572,11 @@ internal class BlotterViewModel @AssistedInject constructor(
                     val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
                         emptySet()
                     } else {
-                        BlotterFilterUtils.expandCategoryIds(criteria.categoryIds, categories)
+                        BlotterFilterUtils.expandCategoryIds(
+                            selectedIds = criteria.categoryIds,
+                            allCategories = categories,
+                            includeSubCategories = criteria.includeSubCategories,
+                        )
                     }
                     val today = Clock.System.now()
                         .toLocalDateTime(TimeZone.currentSystemDefault())
@@ -711,6 +719,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                         BlotterFilterUtils.expandCategoryIds(
                             selectedIds = criteria.categoryIds,
                             allCategories = categoryDao.getAll(),
+                            includeSubCategories = criteria.includeSubCategories,
                         )
                     }
                     val today = Clock.System.now()

@@ -5,6 +5,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -605,5 +606,221 @@ class BlotterQuickSearchTest {
             statuses = listOf(TransactionStatus.UNRECONCILED, TransactionStatus.RECONCILED),
         ).map { it.id }.toSet()
         assertEquals(setOf(txUnreconciled.id, txReconciled.id), reportRowIds)
+    }
+
+    @Test
+    fun categoryFilterSupportsIncludeSubCategoriesToggleAndNoCategory() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
+            ),
+        )
+        val storedUsd = currencyDao.getAll().first { it.id == usdId }
+        val ts1 = Instant.fromEpochMilliseconds(1_740_000_000_000L)
+        val ts2 = Instant.fromEpochMilliseconds(1_740_000_010_000L)
+        val ts3 = Instant.fromEpochMilliseconds(1_740_000_020_000L)
+        val ts4 = Instant.fromEpochMilliseconds(1_740_000_030_000L)
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Checking", creationDatetime = ts1, currencyId = usdId),
+            ),
+        )
+
+        val foodId = CategoryId(
+            categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
+        )
+        val groceriesId = CategoryId(
+            categoryDao.insert(
+                Category(title = "Groceries", parentId = foodId, type = CategoryType.EXPENSE),
+            ),
+        )
+        val allCategories = categoryDao.getAll()
+
+        val txFood = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = foodId,
+                fromAmount = Amount(-1_000L),
+                datetime = ts1,
+            ),
+        )
+        val txGroceries = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = groceriesId,
+                fromAmount = Amount(-2_000L),
+                datetime = ts2,
+            ),
+        )
+        val txUncategorized = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = null,
+                fromAmount = Amount(-4_000L),
+                datetime = ts3,
+            ),
+        )
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = null,
+                fromAmount = Amount(-9_000L),
+                datetime = ts4,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountId,
+                    categoryId = groceriesId,
+                    fromAmount = Amount(-3_000L),
+                    datetime = ts4,
+                ),
+                Transaction(
+                    fromAccountId = accountId,
+                    categoryId = null,
+                    fromAmount = Amount(-6_000L),
+                    datetime = ts4,
+                ),
+            ),
+        )
+        val splits = transactionDao.getSplitsForTransaction(splitParent.id)
+        val splitCategorized = splits.first { it.categoryId == groceriesId }
+        val splitUncategorized = splits.first { it.categoryId == null }
+
+        val today = LocalDate(2025, 3, 1)
+        val accountsMap = accountDao.getAll().associateBy { it.id }
+        val currenciesMap = mapOf(usdId to storedUsd)
+
+        // 1) Parent category with includeSubCategories = false -> direct Food only
+        val exactFoodCriteria = BlotterFilterCriteria(
+            categoryIds = setOf(foodId),
+            includeSubCategories = false,
+        )
+        val exactFoodIds = BlotterFilterUtils.expandCategoryIds(
+            selectedIds = exactFoodCriteria.categoryIds,
+            allCategories = allCategories,
+            includeSubCategories = exactFoodCriteria.includeSubCategories,
+        )
+        assertEquals(
+            listOf(txFood.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = exactFoodCriteria,
+                expandedCategoryIds = exactFoodIds,
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id },
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-1_000L), currency = storedUsd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = exactFoodCriteria,
+                expandedCategoryIds = exactFoodIds,
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+            ),
+        )
+
+        // 2) Parent category with includeSubCategories = true -> Food + Groceries + Groceries split child
+        val subtreeFoodCriteria = BlotterFilterCriteria(
+            categoryIds = setOf(foodId),
+            includeSubCategories = true,
+        )
+        val subtreeFoodIds = BlotterFilterUtils.expandCategoryIds(
+            selectedIds = subtreeFoodCriteria.categoryIds,
+            allCategories = allCategories,
+            includeSubCategories = subtreeFoodCriteria.includeSubCategories,
+        )
+        assertEquals(
+            setOf(txFood.id, txGroceries.id, splitCategorized.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = subtreeFoodCriteria,
+                expandedCategoryIds = subtreeFoodIds,
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+
+        // 3) No category only -> uncategorized regular tx + uncategorized split child (never split parent)
+        val noCategoryCriteria = BlotterFilterCriteria(includeNoCategory = true)
+        assertEquals(
+            setOf(txUncategorized.id, splitUncategorized.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = noCategoryCriteria,
+                expandedCategoryIds = emptySet(),
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+        assertEquals(
+            2,
+            blotterRepository.getFilteredBlotterCount(
+                criteria = noCategoryCriteria,
+                expandedCategoryIds = emptySet(),
+                today = today,
+            ),
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-10_000L), currency = storedUsd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = noCategoryCriteria,
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+            ),
+        )
+
+        // 4) Food (exact, no subcategories) + No category -> Food + uncategorized regular + uncategorized split child
+        val unionCriteria = BlotterFilterCriteria(
+            categoryIds = setOf(foodId),
+            includeSubCategories = false,
+            includeNoCategory = true,
+        )
+        val unionIds = BlotterFilterUtils.expandCategoryIds(
+            selectedIds = unionCriteria.categoryIds,
+            allCategories = allCategories,
+            includeSubCategories = unionCriteria.includeSubCategories,
+        )
+        assertEquals(
+            setOf(txFood.id, txUncategorized.id, splitUncategorized.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = unionCriteria,
+                expandedCategoryIds = unionIds,
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-11_000L), currency = storedUsd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = unionCriteria,
+                expandedCategoryIds = unionIds,
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+            ),
+        )
+
+        val reportRowIds = blotterDao.getFilteredTransactionsForReport(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = true,
+            categoryIds = unionIds.toList(),
+            hasPayeeFilter = false,
+            payeeIds = BlotterRepository.SENTINEL_PAYEE_IDS,
+            hasTagFilter = false,
+            tagIds = BlotterRepository.SENTINEL_TAG_IDS,
+            notePattern = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
+            includeNoCategory = true,
+        ).map { it.id }.toSet()
+        assertEquals(setOf(txFood.id, txUncategorized.id, splitUncategorized.id), reportRowIds)
     }
 }

@@ -72,6 +72,7 @@ class BlotterRepository @Inject constructor(
         val currencyId: CurrencyId?,
         val hasCategoryFilter: Boolean,
         val categoryIds: List<CategoryId>,
+        val includeNoCategory: Boolean,
         val hasPayeeFilter: Boolean,
         val payeeIds: List<PayeeId>,
         val hasTagFilter: Boolean,
@@ -109,6 +110,7 @@ class BlotterRepository @Inject constructor(
             currencyId = criteria.currencyId,
             hasCategoryFilter = hasCategoryFilter,
             categoryIds = if (hasCategoryFilter) expandedCategoryIds.toList() else SENTINEL_CATEGORY_IDS,
+            includeNoCategory = criteria.includeNoCategory,
             hasPayeeFilter = hasPayeeFilter,
             payeeIds = if (hasPayeeFilter) criteria.payeeIds.toList() else SENTINEL_PAYEE_IDS,
             hasTagFilter = hasTagFilter,
@@ -205,6 +207,7 @@ class BlotterRepository @Inject constructor(
             offset = offset,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+            includeNoCategory = filter.includeNoCategory,
         )
     }
 
@@ -242,6 +245,7 @@ class BlotterRepository @Inject constructor(
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+            includeNoCategory = filter.includeNoCategory,
         )
     }
 
@@ -279,6 +283,7 @@ class BlotterRepository @Inject constructor(
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+            includeNoCategory = filter.includeNoCategory,
         )
     }
 
@@ -390,6 +395,7 @@ class BlotterRepository @Inject constructor(
             statuses = filter.statuses,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+            includeNoCategory = filter.includeNoCategory,
         )
         if (summary.rowCount == 0) return BlotterTotalResult.Empty
         if (summary.needsConversionCount == 0) {
@@ -458,6 +464,7 @@ class BlotterRepository @Inject constructor(
             statuses = filter.statuses,
             searchPattern = filter.searchPattern,
             reportsOnly = criteria.reportsOnly,
+            includeNoCategory = filter.includeNoCategory,
         )
         if (summaries.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
 
@@ -557,6 +564,7 @@ class BlotterRepository @Inject constructor(
         statuses = filter.statuses,
         searchPattern = filter.searchPattern,
         reportsOnly = reportsOnly,
+        includeNoCategory = filter.includeNoCategory,
     )
 
     private suspend fun loadRateTableForConversionRows(

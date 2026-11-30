@@ -170,7 +170,14 @@ internal fun buildDrillDownFilter(
     }
     BarReportKind.BY_CATEGORY -> {
         val id = item.entityId
-        if (id != null) baseFilter.copy(categoryIds = setOf(CategoryId(id))) else baseFilter
+        if (id != null) {
+            baseFilter.copy(
+                categoryIds = setOf(CategoryId(id)),
+                includeNoCategory = false,
+            )
+        } else {
+            baseFilter
+        }
     }
     BarReportKind.BY_PAYEE -> {
         val id = item.entityId
