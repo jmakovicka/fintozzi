@@ -162,6 +162,7 @@
     <string name="transaction_edit_payee_label">Payee</string>
     <string name="transaction_edit_no_payee">No payee</string>
     <string name="transaction_edit_category_label">Category</string>
+    <string name="category_picker_recently_used">Recently used</string>
     <string name="transaction_edit_split_option">Split</string>
     <string name="transaction_edit_currency_label">Original currency</string>
     <string name="transaction_edit_currency_as_account">Same as account</string>

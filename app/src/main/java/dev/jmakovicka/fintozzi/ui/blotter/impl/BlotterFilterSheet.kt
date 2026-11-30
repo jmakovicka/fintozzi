@@ -248,6 +248,7 @@ internal fun BlotterFilterSheetContent(
 
             BlotterFilterPage.CATEGORIES -> CategoryMultiPickerPage(
                 categories = options.categories,
+                recentCategoryIds = options.recentCategoryIds,
                 selectedIds = draft.categoryIds,
                 onToggle = { id ->
                     val next = if (id in draft.categoryIds) draft.categoryIds - id else draft.categoryIds + id
@@ -801,6 +802,7 @@ private fun <T, K> SingleChoiceSearchPickerPage(
 @Composable
 private fun CategoryMultiPickerPage(
     categories: List<CategoryFilterOption>,
+    recentCategoryIds: List<CategoryId>,
     selectedIds: Set<CategoryId>,
     onToggle: (CategoryId) -> Unit,
     onClear: () -> Unit,
@@ -813,6 +815,16 @@ private fun CategoryMultiPickerPage(
             query = query,
             primaryText = { it.title },
             secondaryText = { option -> option.displayTitle.takeIf { it != option.title } },
+        )
+    }
+    val recentChips = remember(recentCategoryIds, categories) {
+        buildRecentCategoryChips(
+            recentCategoryIds = recentCategoryIds,
+            items = categories,
+            idOf = { it.id },
+            titleOf = { it.title },
+            displayTitleOf = { it.displayTitle },
+            typeOf = { it.type },
         )
     }
 
@@ -848,6 +860,15 @@ private fun CategoryMultiPickerPage(
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
         ) {
+            if (!isSearching && recentChips.isNotEmpty()) {
+                item(key = "recent_categories") {
+                    RecentCategoryChipsSection(
+                        chips = recentChips,
+                        selectedCategoryIds = selectedIds,
+                        onSelectCategory = onToggle,
+                    )
+                }
+            }
             items(filtered, key = { it.id.value }) { option ->
                 val checked = option.id in selectedIds
                 val indent = if (isSearching) 0.dp else (option.depth.coerceAtMost(4) * 20).dp
@@ -1139,6 +1160,7 @@ private val previewFilterOptions = BlotterFilterOptions(
         CategoryFilterOption(CategoryId(3), "Dining", 1, CategoryType.EXPENSE, true),
         CategoryFilterOption(CategoryId(4), "Salary", 0, CategoryType.INCOME, true),
     ),
+    recentCategoryIds = listOf(CategoryId(2), CategoryId(3), CategoryId(4)),
     payees = listOf(
         PayeeFilterOption(PayeeId(1), "Fresh Market", true),
         PayeeFilterOption(PayeeId(2), "Acme Corp", true),

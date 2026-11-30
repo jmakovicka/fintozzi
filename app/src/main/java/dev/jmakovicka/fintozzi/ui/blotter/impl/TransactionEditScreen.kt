@@ -866,6 +866,7 @@ internal fun TransactionEditScreenContent(
                 showCategoryPicker = false
             },
             onDismiss = { showCategoryPicker = false },
+            recentCategoryIds = uiState.recentCategoryIds,
         )
     }
 

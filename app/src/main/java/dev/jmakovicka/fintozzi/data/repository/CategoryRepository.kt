@@ -8,6 +8,9 @@ import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.getRecentlyUsedCategoryIds
+import dev.jmakovicka.fintozzi.db.dao.observeRecentlyUsedCategoryIds
+import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
@@ -35,6 +38,30 @@ class CategoryRepository @Inject constructor(
 
     suspend fun getDirectAttributeIds(categoryId: CategoryId): List<AttributeId> =
         categoryAttributeDao.getAttributeIdsForCategory(categoryId)
+
+    suspend fun getRecentlyUsedCategoryIds(
+        accountId: AccountId? = null,
+        now: Instant = Clock.System.now(),
+        recentTransactionLimit: Int = CategoryDao.RECENT_TRANSACTIONS_WINDOW_LIMIT,
+        limit: Int = CategoryDao.DEFAULT_RECENT_CATEGORIES_LIMIT,
+    ): List<CategoryId> = categoryDao.getRecentlyUsedCategoryIds(
+        accountId = accountId,
+        now = now,
+        recentTransactionLimit = recentTransactionLimit,
+        limit = limit,
+    )
+
+    fun observeRecentlyUsedCategoryIds(
+        accountId: AccountId? = null,
+        now: Instant = Clock.System.now(),
+        recentTransactionLimit: Int = CategoryDao.RECENT_TRANSACTIONS_WINDOW_LIMIT,
+        limit: Int = CategoryDao.DEFAULT_RECENT_CATEGORIES_LIMIT,
+    ): Flow<List<CategoryId>> = categoryDao.observeRecentlyUsedCategoryIds(
+        accountId = accountId,
+        now = now,
+        recentTransactionLimit = recentTransactionLimit,
+        limit = limit,
+    )
 
     suspend fun createCategory(
         fields: CategoryEditableFields,

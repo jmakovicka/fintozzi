@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
@@ -79,6 +83,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
+import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -97,6 +102,7 @@ import dev.jmakovicka.fintozzi.ui.common.TagColorDot
 import dev.jmakovicka.fintozzi.ui.common.displayTitle
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
+import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import kotlinx.datetime.LocalDate as KxLocalDate
 import java.time.Instant as JavaInstant
@@ -509,6 +515,108 @@ internal fun AccountPickerSheet(
     }
 }
 
+internal data class RecentCategoryChipModel(
+    val id: CategoryId,
+    val label: String,
+    val type: CategoryType,
+)
+
+internal fun <T> buildRecentCategoryChips(
+    recentCategoryIds: List<CategoryId>,
+    items: List<T>,
+    idOf: (T) -> CategoryId,
+    titleOf: (T) -> String,
+    displayTitleOf: (T) -> String,
+    typeOf: (T) -> CategoryType,
+): List<RecentCategoryChipModel> {
+    if (recentCategoryIds.isEmpty() || items.isEmpty()) return emptyList()
+    val byId = items.associateBy(idOf)
+    val resolved = recentCategoryIds.distinct().mapNotNull { byId[it] }
+    if (resolved.isEmpty()) return emptyList()
+
+    val titleCounts = resolved.groupingBy { titleOf(it).lowercase() }.eachCount()
+    return resolved.map { item ->
+        val shortTitle = titleOf(item)
+        val label = if ((titleCounts[shortTitle.lowercase()] ?: 0) > 1) {
+            displayTitleOf(item)
+        } else {
+            shortTitle
+        }
+        RecentCategoryChipModel(
+            id = idOf(item),
+            label = label,
+            type = typeOf(item),
+        )
+    }
+}
+
+@Composable
+internal fun RecentCategoryChipsSection(
+    chips: List<RecentCategoryChipModel>,
+    selectedCategoryIds: Set<CategoryId>,
+    onSelectCategory: (CategoryId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (chips.isEmpty()) return
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.category_picker_recently_used),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(chips, key = { it.id.value }) { chip ->
+                val isSelected = chip.id in selectedCategoryIds
+                val typeColor = if (chip.type == CategoryType.INCOME) {
+                    LocalFintozziColors.current.positiveAmount
+                } else {
+                    LocalFintozziColors.current.negativeAmount
+                }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelectCategory(chip.id) },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(typeColor),
+                        )
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    label = {
+                        Text(
+                            text = chip.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
+        }
+        HorizontalDivider(
+            thickness = Dp.Hairline,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
 @Composable
 internal fun CategoryPickerSheet(
     categoryTree: List<CategoryTreeNode>,
@@ -518,6 +626,30 @@ internal fun CategoryPickerSheet(
     onSelectCategory: (CategoryId?) -> Unit,
     onSelectSplit: () -> Unit,
     onDismiss: () -> Unit,
+    recentCategoryIds: List<CategoryId> = emptyList(),
+) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        CategoryPickerContent(
+            categoryTree = categoryTree,
+            selectedCategoryId = selectedCategoryId,
+            isSplitSelected = isSplitSelected,
+            allowSplitOption = allowSplitOption,
+            onSelectCategory = onSelectCategory,
+            onSelectSplit = onSelectSplit,
+            recentCategoryIds = recentCategoryIds,
+        )
+    }
+}
+
+@Composable
+private fun CategoryPickerContent(
+    categoryTree: List<CategoryTreeNode>,
+    selectedCategoryId: CategoryId?,
+    isSplitSelected: Boolean,
+    allowSplitOption: Boolean,
+    onSelectCategory: (CategoryId?) -> Unit,
+    onSelectSplit: () -> Unit,
+    recentCategoryIds: List<CategoryId> = emptyList(),
 ) {
     var query by remember { mutableStateOf("") }
     val filteredTree = remember(categoryTree, query) {
@@ -528,33 +660,54 @@ internal fun CategoryPickerSheet(
             secondaryText = { node -> node.displayTitle.takeIf { it != node.category.title } },
         )
     }
+    val recentChips = remember(recentCategoryIds, categoryTree) {
+        buildRecentCategoryChips(
+            recentCategoryIds = recentCategoryIds,
+            items = categoryTree,
+            idOf = { it.category.id },
+            titleOf = { it.category.title },
+            displayTitleOf = { it.displayTitle },
+            typeOf = { it.category.type },
+        )
+    }
+    val selectedIdSet = remember(selectedCategoryId, isSplitSelected) {
+        if (!isSplitSelected && selectedCategoryId != null) setOf(selectedCategoryId) else emptySet()
+    }
 
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.transaction_edit_category_label),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        )
+        PickerSearchField(
+            query = query,
+            onQueryChange = { query = it },
+        )
+        HorizontalDivider(thickness = Dp.Hairline)
+
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp),
+                .heightIn(max = 420.dp),
         ) {
-            Text(
-                text = stringResource(R.string.transaction_edit_category_label),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            )
-            PickerSearchField(
-                query = query,
-                onQueryChange = { query = it },
-            )
-            HorizontalDivider(thickness = Dp.Hairline)
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "no_category") {
+            if (query.isBlank()) {
+                if (recentChips.isNotEmpty()) {
+                    item(key = "recent_categories") {
+                        RecentCategoryChipsSection(
+                            chips = recentChips,
+                            selectedCategoryIds = selectedIdSet,
+                            onSelectCategory = { onSelectCategory(it) },
+                        )
+                    }
+                }
+                item(key = "no_category") {
                         val isNoneSelected = !isSplitSelected && selectedCategoryId == null
                         ListItem(
                             onClick = { onSelectCategory(null) },
@@ -676,6 +829,33 @@ internal fun CategoryPickerSheet(
                     }
                 }
             }
+        }
+    }
+
+@Preview(name = "Category Picker With Recent Light", showBackground = true)
+@Composable
+private fun CategoryPickerContentLightPreview() {
+    val food = Category(id = CategoryId(1), title = "Food", type = CategoryType.EXPENSE)
+    val groceries = Category(id = CategoryId(2), title = "Groceries", parentId = CategoryId(1), type = CategoryType.EXPENSE)
+    val dining = Category(id = CategoryId(3), title = "Dining", parentId = CategoryId(1), type = CategoryType.EXPENSE)
+    val salary = Category(id = CategoryId(4), title = "Salary", type = CategoryType.INCOME)
+    val nodes = listOf(
+        CategoryTreeNode(category = food, depth = 0, displayTitle = "Food"),
+        CategoryTreeNode(category = groceries, depth = 1, displayTitle = "Food : Groceries"),
+        CategoryTreeNode(category = dining, depth = 1, displayTitle = "Food : Dining"),
+        CategoryTreeNode(category = salary, depth = 0, displayTitle = "Salary"),
+    )
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            CategoryPickerContent(
+                categoryTree = nodes,
+                selectedCategoryId = CategoryId(2),
+                isSplitSelected = false,
+                allowSplitOption = true,
+                onSelectCategory = {},
+                onSelectSplit = {},
+                recentCategoryIds = listOf(CategoryId(2), CategoryId(3), CategoryId(4)),
+            )
         }
     }
 }
@@ -1487,6 +1667,7 @@ internal fun SplitEditorBottomSheet(
             },
             onSelectSplit = {},
             onDismiss = { showCategoryPicker = false },
+            recentCategoryIds = parentState.recentCategoryIds,
         )
     }
 

@@ -28,6 +28,7 @@ import dev.jmakovicka.fintozzi.data.repository.BlotterTransactionDetails
 import dev.jmakovicka.fintozzi.data.repository.TransactionRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.observeRecentlyUsedCategoryIds
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
@@ -222,6 +223,7 @@ internal data class BlotterFilterOptions(
     val accounts: List<AccountFilterOption> = emptyList(),
     val currencies: List<CurrencyFilterOption> = emptyList(),
     val categories: List<CategoryFilterOption> = emptyList(),
+    val recentCategoryIds: List<CategoryId> = emptyList(),
     val payees: List<PayeeFilterOption> = emptyList(),
     val tags: List<TagFilterOption> = emptyList(),
 )
@@ -232,6 +234,7 @@ internal fun buildBlotterFilterOptions(
     categories: List<dev.jmakovicka.fintozzi.db.entities.Category>,
     payees: List<Payee>,
     tags: List<Tag>,
+    recentCategoryIds: List<CategoryId> = emptyList(),
 ): BlotterFilterOptions {
     val currencyById = currencies.associateBy { it.id }
 
@@ -296,6 +299,7 @@ internal fun buildBlotterFilterOptions(
         accounts = accountOptions,
         currencies = currencyOptions,
         categories = categoryOptions,
+        recentCategoryIds = recentCategoryIds,
         payees = payeeOptions,
         tags = tagOptions,
     )
@@ -414,8 +418,20 @@ internal class BlotterViewModel @AssistedInject constructor(
         )
     }
 
-    val filterOptions: StateFlow<BlotterFilterOptions> = referenceEntities
-        .mapLatest { refs ->
+    private val recentCategoryIds: Flow<List<CategoryId>> = _filter
+        .map { it.accountId }
+        .distinctUntilChanged()
+        .flatMapLatest { accountId ->
+            categoryDao.observeRecentlyUsedCategoryIds(accountId)
+        }
+
+    val filterOptions: StateFlow<BlotterFilterOptions> = combine(
+        referenceEntities,
+        recentCategoryIds,
+    ) { refs, recentIds ->
+        refs to recentIds
+    }
+        .mapLatest { (refs, recentIds) ->
             withContext(Dispatchers.Default) {
                 buildBlotterFilterOptions(
                     accounts = refs.accounts,
@@ -423,6 +439,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                     categories = refs.categories,
                     payees = refs.payees,
                     tags = refs.tags,
+                    recentCategoryIds = recentIds,
                 )
             }
         }

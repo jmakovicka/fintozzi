@@ -33,6 +33,7 @@ import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.AttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.getRecentlyUsedCategoryIds
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TagDao
@@ -66,6 +67,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -203,6 +208,7 @@ internal data class TransactionEditUiState(
     val currencies: List<Currency> = emptyList(),
     val categories: List<Category> = emptyList(),
     val categoryTree: List<CategoryTreeNode> = emptyList(),
+    val recentCategoryIds: List<CategoryId> = emptyList(),
     val payees: List<Payee> = emptyList(),
     val tags: List<Tag> = emptyList(),
     val attributes: List<Attribute> = emptyList(),
@@ -697,6 +703,20 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         viewModelScope.launch {
             checkReceiptScanAvailability()
         }
+        viewModelScope.launch {
+            observeRecentCategories()
+        }
+    }
+
+    private suspend fun observeRecentCategories() {
+        _uiState
+            .filter { !it.isLoading && !it.transactionNotFound }
+            .map { it.fromAccountId to it.savedAndNewCount }
+            .distinctUntilChanged()
+            .collectLatest { (accountId, _) ->
+                val recentIds = categoryDao.getRecentlyUsedCategoryIds(accountId)
+                _uiState.update { it.copy(recentCategoryIds = recentIds) }
+            }
     }
 
     override fun onCleared() {

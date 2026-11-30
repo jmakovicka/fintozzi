@@ -20,6 +20,7 @@ import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.ReportRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
+import dev.jmakovicka.fintozzi.db.dao.observeRecentlyUsedCategoryIds
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
@@ -40,7 +41,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -153,8 +157,20 @@ internal class BarReportViewModel @AssistedInject constructor(
         )
     }
 
-    val filterOptions: StateFlow<BlotterFilterOptions> = referenceEntities
-        .mapLatest { refs ->
+    private val recentCategoryIds: Flow<List<CategoryId>> = _filterState
+        .map { it?.filter?.accountId }
+        .distinctUntilChanged()
+        .flatMapLatest { accountId ->
+            categoryDao.observeRecentlyUsedCategoryIds(accountId)
+        }
+
+    val filterOptions: StateFlow<BlotterFilterOptions> = combine(
+        referenceEntities,
+        recentCategoryIds,
+    ) { refs, recentIds ->
+        refs to recentIds
+    }
+        .mapLatest { (refs, recentIds) ->
             withContext(Dispatchers.Default) {
                 buildBlotterFilterOptions(
                     accounts = refs.accounts.filter { it.isIncludeIntoReports },
@@ -162,6 +178,7 @@ internal class BarReportViewModel @AssistedInject constructor(
                     categories = refs.categories,
                     payees = refs.payees,
                     tags = refs.tags,
+                    recentCategoryIds = recentIds,
                 )
             }
         }
