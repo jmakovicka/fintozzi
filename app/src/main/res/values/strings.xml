@@ -87,6 +87,7 @@
     <string name="blotter_transfer">Transfer</string>
     <string name="blotter_split_transaction">Split transaction</string>
     <string name="blotter_no_category">No category</string>
+    <string name="blotter_no_payee">No payee</string>
     <string name="blotter_empty_title">No transactions yet</string>
     <string name="blotter_empty_subtitle">Tap + to record a transaction, or restore a backup from Menu.</string>
     <string name="blotter_empty_filtered_title">No matching transactions</string>

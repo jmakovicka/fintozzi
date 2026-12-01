@@ -135,6 +135,7 @@ class ReportRepository @Inject constructor(
             statuses = if (hasStatusFilter) criteria.statuses.toList() else BlotterRepository.SENTINEL_STATUSES,
             includeTransfers = includeTransfers,
             includeNoCategory = effectiveIncludeNoCategory,
+            includeNoPayee = criteria.includeNoPayee,
         )
 
         if (rows.isEmpty()) {

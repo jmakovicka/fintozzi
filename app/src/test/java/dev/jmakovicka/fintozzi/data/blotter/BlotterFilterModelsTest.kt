@@ -318,12 +318,14 @@ class BlotterFilterModelsTest {
             includeSubCategories = false,
             includeNoCategory = true,
             payeeIds = setOf(PayeeId(3)),
+            includeNoPayee = true,
             tagIds = setOf(TagId(4)),
             noteQuery = "trip",
             statuses = setOf(TransactionStatus.RECONCILED, TransactionStatus.CLEARED),
         )
         assertEquals(8, full.activeCount)
         assertTrue(full.hasCategoryFilter)
+        assertTrue(full.hasPayeeFilter)
         assertTrue(full.shouldExpandSplits)
         assertEquals(full, SerializedBlotterFilter.from(full).toFilterCriteria())
 
@@ -333,6 +335,13 @@ class BlotterFilterModelsTest {
         assertEquals(1, noCategoryOnly.activeCount)
         assertTrue(noCategoryOnly.shouldExpandSplits)
         assertEquals(noCategoryOnly, SerializedBlotterFilter.from(noCategoryOnly).toFilterCriteria())
+
+        val noPayeeOnly = BlotterFilterCriteria(includeNoPayee = true)
+        assertTrue(noPayeeOnly.isActive)
+        assertTrue(noPayeeOnly.hasPayeeFilter)
+        assertEquals(1, noPayeeOnly.activeCount)
+        assertFalse(noPayeeOnly.shouldExpandSplits)
+        assertEquals(noPayeeOnly, SerializedBlotterFilter.from(noPayeeOnly).toFilterCriteria())
 
         val reportDrillDown = BlotterFilterCriteria(
             categoryIds = setOf(CategoryId(2)),

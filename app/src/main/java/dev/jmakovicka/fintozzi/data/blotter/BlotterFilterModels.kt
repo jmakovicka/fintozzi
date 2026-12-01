@@ -152,6 +152,7 @@ data class BlotterFilterCriteria(
     val includeSubCategories: Boolean = true,
     val includeNoCategory: Boolean = false,
     val payeeIds: Set<PayeeId> = emptySet(),
+    val includeNoPayee: Boolean = false,
     val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
     val statuses: Set<TransactionStatus> = emptySet(),
@@ -170,13 +171,16 @@ data class BlotterFilterCriteria(
     val hasCategoryFilter: Boolean
         get() = categoryIds.isNotEmpty() || includeNoCategory
 
+    val hasPayeeFilter: Boolean
+        get() = payeeIds.isNotEmpty() || includeNoPayee
+
     val activeCount: Int
         get() = listOf(
             period != null,
             accountId != null,
             currencyId != null,
             hasCategoryFilter,
-            payeeIds.isNotEmpty(),
+            hasPayeeFilter,
             tagIds.isNotEmpty(),
             normalizedNoteQuery != null,
             statuses.isNotEmpty(),

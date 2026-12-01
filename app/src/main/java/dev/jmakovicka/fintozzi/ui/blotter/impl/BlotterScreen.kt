@@ -1157,16 +1157,24 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
-        if (filter.payeeIds.isNotEmpty()) {
-            val label = formatMultiSelectSummary(
-                options.payees.filter { it.id in filter.payeeIds }.map { it.title },
+        if (filter.hasPayeeFilter) {
+            val label = formatSelectedPayeesSummary(
+                filter = filter,
+                payees = options.payees,
             ) ?: stringResource(R.string.blotter_filter_payees)
             add(
                 ActiveFilterChipModel(
                     key = "payees",
                     label = label,
                     page = BlotterFilterPage.PAYEES,
-                    onRemove = { onUpdateFilter(filter.copy(payeeIds = emptySet())) },
+                    onRemove = {
+                        onUpdateFilter(
+                            filter.copy(
+                                payeeIds = emptySet(),
+                                includeNoPayee = false,
+                            ),
+                        )
+                    },
                 ),
             )
         }

@@ -279,11 +279,21 @@ internal fun BlotterFilterSheetContent(
                 keyOf = { it.id },
                 labelOf = { it.title },
                 isActiveOf = { it.isActive },
+                noneOptionLabel = stringResource(R.string.blotter_no_payee),
+                includeNoneOption = draft.includeNoPayee,
+                onToggleNoneOption = {
+                    draft = draft.copy(includeNoPayee = !draft.includeNoPayee)
+                },
                 onToggle = { id ->
                     val next = if (id in draft.payeeIds) draft.payeeIds - id else draft.payeeIds + id
                     draft = draft.copy(payeeIds = next)
                 },
-                onClear = { draft = draft.copy(payeeIds = emptySet()) },
+                onClear = {
+                    draft = draft.copy(
+                        payeeIds = emptySet(),
+                        includeNoPayee = false,
+                    )
+                },
                 onDone = { currentPage = BlotterFilterPage.OVERVIEW },
             )
 
@@ -357,8 +367,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     val hasSelectedParentCategory = remember(draft.categoryIds, options.categories) {
         options.categories.any { it.id in draft.categoryIds && it.hasChildren }
     }
-    val payeesSummary = formatMultiSelectSummary(
-        options.payees.filter { it.id in draft.payeeIds }.map { it.title },
+    val payeesSummary = formatSelectedPayeesSummary(
+        filter = draft,
+        payees = options.payees,
     )
     val tagsSummary = formatMultiSelectSummary(
         options.tags.filter { it.id in draft.tagIds }.map { it.title },
@@ -459,7 +470,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             value = payeesSummary ?: noFilterLabel,
             isActive = payeesSummary != null,
             onClick = { onOpenPage(BlotterFilterPage.PAYEES) },
-            onClear = { onUpdateDraft(draft.copy(payeeIds = emptySet())) },
+            onClear = {
+                onUpdateDraft(
+                    draft.copy(
+                        payeeIds = emptySet(),
+                        includeNoPayee = false,
+                    ),
+                )
+            },
         )
         FilterOverviewRow(
             icon = Icons.AutoMirrored.Filled.Label,
@@ -1071,6 +1089,9 @@ private fun <T, K> MultiChoiceSearchPickerPage(
     labelOf: (T) -> String,
     isActiveOf: (T) -> Boolean,
     colorOf: (T) -> Int? = { null },
+    noneOptionLabel: String? = null,
+    includeNoneOption: Boolean = false,
+    onToggleNoneOption: (() -> Unit)? = null,
     onToggle: (K) -> Unit,
     onClear: () -> Unit,
     onDone: () -> Unit,
@@ -1083,11 +1104,20 @@ private fun <T, K> MultiChoiceSearchPickerPage(
             primaryText = labelOf,
         )
     }
+    val showNoneRow = remember(noneOptionLabel, query) {
+        noneOptionLabel != null && (
+            query.isBlank() || FuzzySearchMatcher.filterAndRank(
+                items = listOf(noneOptionLabel),
+                query = query,
+                primaryText = { it },
+            ).isNotEmpty()
+            )
+    }
 
     FilterSubPageHeader(
         title = title,
         onBack = onDone,
-        showClear = selectedKeys.isNotEmpty(),
+        showClear = selectedKeys.isNotEmpty() || (noneOptionLabel != null && includeNoneOption),
         onClear = onClear,
         doneLabel = stringResource(R.string.blotter_filter_done),
         onDone = onDone,
@@ -1100,7 +1130,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
         )
     }
 
-    if (filtered.isEmpty()) {
+    if (filtered.isEmpty() && !showNoneRow) {
         EmptyPickerMessage()
     } else {
         LazyColumn(
@@ -1108,6 +1138,42 @@ private fun <T, K> MultiChoiceSearchPickerPage(
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
         ) {
+            if (showNoneRow && noneOptionLabel != null && onToggleNoneOption != null) {
+                item(key = "none_option") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = includeNoneOption,
+                                role = Role.Checkbox,
+                                onValueChange = { onToggleNoneOption() },
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeNoneOption,
+                            onCheckedChange = null,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = noneOptionLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (filtered.isNotEmpty()) {
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
             items(filtered, key = { keyOf(it).toString() }) { item ->
                 val itemKey = keyOf(item)
                 val checked = itemKey in selectedKeys
@@ -1302,6 +1368,22 @@ internal fun formatSelectedCategoriesSummary(
     return formatMultiSelectSummary(selectedNames)
 }
 
+@Composable
+internal fun formatSelectedPayeesSummary(
+    filter: BlotterFilterCriteria,
+    payees: List<PayeeFilterOption>,
+): String? {
+    val selectedNames = buildList {
+        if (filter.includeNoPayee) {
+            add(stringResource(R.string.blotter_no_payee))
+        }
+        payees
+            .filter { it.id in filter.payeeIds }
+            .forEach { add(it.title) }
+    }
+    return formatMultiSelectSummary(selectedNames)
+}
+
 private val previewFilterOptions = BlotterFilterOptions(
     accounts = listOf(
         AccountFilterOption(AccountId(1), "Main Checking", "€", true),
@@ -1359,6 +1441,22 @@ private fun BlotterFilterCategoriesDarkPreview() {
                 initialFilter = previewActiveFilter,
                 options = previewFilterOptions,
                 initialPage = BlotterFilterPage.CATEGORIES,
+                onApply = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Blotter Filter Payees Light", showBackground = true)
+@Composable
+private fun BlotterFilterPayeesLightPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterFilterSheetContent(
+                initialFilter = previewActiveFilter.copy(includeNoPayee = true),
+                options = previewFilterOptions,
+                initialPage = BlotterFilterPage.PAYEES,
                 onApply = {},
                 onDismiss = {},
             )

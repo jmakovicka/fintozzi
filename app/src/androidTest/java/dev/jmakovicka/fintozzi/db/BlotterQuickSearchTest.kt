@@ -823,4 +823,186 @@ class BlotterQuickSearchTest {
         ).map { it.id }.toSet()
         assertEquals(setOf(txFood.id, txUncategorized.id, splitUncategorized.id), reportRowIds)
     }
+
+    @Test
+    fun payeeFilterSupportsNoPayeeAndUnionWithSelectedPayees() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
+            ),
+        )
+        val storedUsd = currencyDao.getAll().first { it.id == usdId }
+        val ts1 = Instant.fromEpochMilliseconds(1_740_100_000_000L)
+        val ts2 = Instant.fromEpochMilliseconds(1_740_100_010_000L)
+        val ts3 = Instant.fromEpochMilliseconds(1_740_100_020_000L)
+        val ts4 = Instant.fromEpochMilliseconds(1_740_100_030_000L)
+        val ts5 = Instant.fromEpochMilliseconds(1_740_100_040_000L)
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Checking", creationDatetime = ts1, currencyId = usdId),
+            ),
+        )
+        val foodId = CategoryId(
+            categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
+        )
+        val marketId = PayeeId(payeeDao.insert(Payee(title = "Market")))
+        val cafeId = PayeeId(payeeDao.insert(Payee(title = "Cafe")))
+
+        val txMarket = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = foodId,
+                payeeId = marketId,
+                fromAmount = Amount(-1_000L),
+                datetime = ts1,
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = foodId,
+                payeeId = cafeId,
+                fromAmount = Amount(-2_000L),
+                datetime = ts2,
+            ),
+        )
+        val txNoPayee = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                categoryId = foodId,
+                payeeId = null,
+                fromAmount = Amount(-4_000L),
+                datetime = ts3,
+            ),
+        )
+        val splitWithPayee = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = marketId,
+                fromAmount = Amount(-5_000L),
+                datetime = ts4,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountId,
+                    categoryId = foodId,
+                    fromAmount = Amount(-5_000L),
+                    datetime = ts4,
+                ),
+            ),
+        )
+        val splitNoPayee = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = null,
+                fromAmount = Amount(-8_000L),
+                datetime = ts5,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = accountId,
+                    categoryId = foodId,
+                    fromAmount = Amount(-8_000L),
+                    datetime = ts5,
+                ),
+            ),
+        )
+        val splitNoPayeeChild = transactionDao.getSplitsForTransaction(splitNoPayee.id).single()
+
+        val today = LocalDate(2025, 3, 1)
+        val accountsMap = accountDao.getAll().associateBy { it.id }
+        val currenciesMap = mapOf(usdId to storedUsd)
+
+        // 1) No payee only -> regular tx without payee + split parent without payee
+        val noPayeeCriteria = BlotterFilterCriteria(includeNoPayee = true)
+        assertEquals(
+            setOf(txNoPayee.id, splitNoPayee.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = noPayeeCriteria,
+                expandedCategoryIds = emptySet(),
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+        assertEquals(
+            2,
+            blotterRepository.getFilteredBlotterCount(
+                criteria = noPayeeCriteria,
+                expandedCategoryIds = emptySet(),
+                today = today,
+            ),
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-12_000L), currency = storedUsd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = noPayeeCriteria,
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+            ),
+        )
+
+        // 2) No payee combined with category filter (expands splits) -> excludes split child whose parent has a payee
+        val noPayeeWithCategory = BlotterFilterCriteria(
+            categoryIds = setOf(foodId),
+            includeNoPayee = true,
+        )
+        assertEquals(
+            setOf(txNoPayee.id, splitNoPayeeChild.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = noPayeeWithCategory,
+                expandedCategoryIds = setOf(foodId),
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+
+        // 3) Union of selected payee (Market) + No payee -> excludes Cafe
+        val unionCriteria = BlotterFilterCriteria(
+            payeeIds = setOf(marketId),
+            includeNoPayee = true,
+        )
+        assertEquals(
+            setOf(txMarket.id, txNoPayee.id, splitWithPayee.id, splitNoPayee.id),
+            blotterRepository.getFilteredBlotterPage(
+                criteria = unionCriteria,
+                expandedCategoryIds = emptySet(),
+                today = today,
+                limit = 50,
+                offset = 0,
+            ).map { it.transaction.id }.toSet(),
+        )
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-18_000L), currency = storedUsd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = unionCriteria,
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+            ),
+        )
+
+        // 4) Report query with No payee only -> regular tx without payee + split child without parent payee
+        val reportRowIds = blotterDao.getFilteredTransactionsForReport(
+            periodStart = null,
+            periodEndExclusive = null,
+            accountId = null,
+            currencyId = null,
+            hasCategoryFilter = false,
+            categoryIds = BlotterRepository.SENTINEL_CATEGORY_IDS,
+            hasPayeeFilter = false,
+            payeeIds = BlotterRepository.SENTINEL_PAYEE_IDS,
+            hasTagFilter = false,
+            tagIds = BlotterRepository.SENTINEL_TAG_IDS,
+            notePattern = null,
+            hasStatusFilter = false,
+            statuses = BlotterRepository.SENTINEL_STATUSES,
+            includeNoPayee = true,
+        ).map { it.id }.toSet()
+        assertEquals(setOf(txNoPayee.id, splitNoPayeeChild.id), reportRowIds)
+    }
 }

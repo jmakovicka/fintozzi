@@ -361,6 +361,7 @@ class ReportCalculatorTest {
                 includeSubCategories = false,
                 includeNoCategory = true,
                 payeeIds = setOf(PayeeId(5L)),
+                includeNoPayee = true,
                 tagIds = setOf(TagId(8L)),
                 noteQuery = "coffee",
                 statuses = setOf(TransactionStatus.CLEARED, TransactionStatus.RECONCILED),
@@ -420,6 +421,22 @@ class ReportCalculatorTest {
         assertEquals(setOf(CategoryId(42L)), categoryFilter.categoryIds)
         assertFalse(categoryFilter.includeNoCategory)
         assertEquals(7L, categoryFilter.accountId?.value)
+
+        val payeeFilter = buildDrillDownFilter(
+            kind = BarReportKind.BY_PAYEE,
+            baseFilter = base.copy(includeNoPayee = true),
+            item = ReportBarItem(
+                key = "payee:55",
+                entityId = 55L,
+                label = "Fresh Market",
+                income = Amount.ZERO,
+                expense = Amount(-1_500L),
+                transactionCount = 1,
+            ),
+        )
+        assertEquals(setOf(PayeeId(55L)), payeeFilter.payeeIds)
+        assertFalse(payeeFilter.includeNoPayee)
+        assertEquals(7L, payeeFilter.accountId?.value)
 
         val tagFilter = buildDrillDownFilter(
             kind = BarReportKind.BY_TAG,

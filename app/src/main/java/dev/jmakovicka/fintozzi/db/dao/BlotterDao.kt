@@ -114,7 +114,11 @@ interface BlotterDao {
                 (:hasCategoryFilter = 1 AND `Transaction`.categoryId IN (:categoryIds)) OR
                 (:includeNoCategory = 1 AND `Transaction`.categoryId IS NULL)
             ) AND
-            (:hasPayeeFilter = 0 OR COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) AND
+            (
+                (:hasPayeeFilter = 0 AND :includeNoPayee = 0) OR
+                (:hasPayeeFilter = 1 AND COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IN (:payeeIds)) OR
+                (:includeNoPayee = 1 AND COALESCE(`Transaction`.payeeId, parent_tx.payeeId) IS NULL)
+            ) AND
             (:hasTagFilter = 0 OR EXISTS (
                 SELECT 1 FROM TransactionTag AS filter_tt
                 WHERE (filter_tt.transactionId = `Transaction`.id
@@ -352,6 +356,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterEntry>
 
@@ -383,6 +388,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 
@@ -415,6 +421,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<TransactionId>
 
@@ -448,6 +455,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): BlotterTotalSummaryRow
 
@@ -500,6 +508,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterCurrencyTotalSummaryRow>
 
@@ -535,6 +544,7 @@ interface BlotterDao {
         searchPattern: String? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<BlotterTotalConversionRow>
 
@@ -586,6 +596,7 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         includeTransfers: Boolean = false,
         includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
     ): List<ReportTransactionRow>
 
