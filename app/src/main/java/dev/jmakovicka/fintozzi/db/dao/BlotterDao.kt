@@ -498,7 +498,8 @@ interface BlotterDao {
         $V_FILTERED_BLOTTER_SEARCH_JOINS
         WHERE
             $V_FILTERED_BLOTTER_PAGE_WHERE AND
-            $V_FILTERED_BLOTTER_SEARCH_WHERE
+            $V_FILTERED_BLOTTER_SEARCH_WHERE AND
+            (:minDatetimeInclusive IS NULL OR `Transaction`.datetime >= :minDatetimeInclusive)
         """
     )
     suspend fun getFilteredBlotterCount(
@@ -522,6 +523,7 @@ interface BlotterDao {
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
+        minDatetimeInclusive: Instant? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 

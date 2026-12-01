@@ -228,6 +228,7 @@ class BlotterRepository @Inject constructor(
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
         fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
+        minDatetimeInclusive: Instant? = null,
     ): Int {
         val filter = prepareFilter(
             criteria = criteria,
@@ -259,6 +260,7 @@ class BlotterRepository @Inject constructor(
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
+            minDatetimeInclusive = minDatetimeInclusive,
         )
     }
 

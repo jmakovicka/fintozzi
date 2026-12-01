@@ -33,7 +33,11 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -1279,5 +1283,165 @@ class BlotterQuickSearchTest {
         )
         assertEquals(setOf(grocerySplitChild.id), searchIds("12", groceriesFilter))
         assertEquals(setOf(txExpense50.id), searchIds(">30", groceriesFilter))
+    }
+
+    @Test
+    fun futureTransactionCountMatchesIndexOfFirstOnOrBeforeTodayRow() = runBlocking {
+        val tz = TimeZone.UTC
+        val refToday = LocalDate(2025, 6, 15)
+        val endOfTodayExclusive = refToday.plus(1, DateTimeUnit.DAY).atStartOfDayIn(tz)
+        val dayMillis = 86_400_000L
+
+        val eurId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true),
+            ),
+        )
+        val checkingId = AccountId(
+            accountDao.insert(
+                Account(title = "Checking", creationDatetime = t1, currencyId = eurId),
+            ),
+        )
+        val savingsId = AccountId(
+            accountDao.insert(
+                Account(title = "Savings", creationDatetime = t1, currencyId = eurId),
+            ),
+        )
+        val billsId = CategoryId(
+            categoryDao.insert(Category(title = "Bills", type = CategoryType.EXPENSE)),
+        )
+        val foodId = CategoryId(
+            categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
+        )
+
+        val futureNextWeek = Instant.fromEpochMilliseconds(endOfTodayExclusive.toEpochMilliseconds() + 5 * dayMillis)
+        val futureTomorrowMidnight = endOfTodayExclusive // exactly start of tomorrow -> future
+        val todayLate = Instant.fromEpochMilliseconds(endOfTodayExclusive.toEpochMilliseconds() - 60_000L)
+        val todayMorning = Instant.fromEpochMilliseconds(endOfTodayExclusive.toEpochMilliseconds() - 12 * 3_600_000L)
+        val pastYesterday = Instant.fromEpochMilliseconds(endOfTodayExclusive.toEpochMilliseconds() - 2 * dayMillis)
+
+        val txFuture1 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = checkingId,
+                categoryId = billsId,
+                fromAmount = Amount(-5_000L),
+                note = "Upcoming electric bill",
+                datetime = futureNextWeek,
+            ),
+        )
+        val txFutureSplit = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = checkingId,
+                fromAmount = Amount(-3_000L),
+                note = "Planned split order",
+                datetime = futureTomorrowMidnight,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = checkingId,
+                    categoryId = billsId,
+                    fromAmount = Amount(-2_000L),
+                    datetime = futureTomorrowMidnight,
+                ),
+                Transaction(
+                    fromAccountId = checkingId,
+                    categoryId = foodId,
+                    fromAmount = Amount(-1_000L),
+                    datetime = futureTomorrowMidnight,
+                ),
+            ),
+        )
+        val txTodayLate = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = checkingId,
+                categoryId = foodId,
+                fromAmount = Amount(-1_200L),
+                note = "Dinner today",
+                datetime = todayLate,
+            ),
+        )
+        val txTodaySavings = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = savingsId,
+                categoryId = billsId,
+                fromAmount = Amount(-900L),
+                note = "Savings transfer fee",
+                datetime = todayMorning,
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = checkingId,
+                categoryId = foodId,
+                fromAmount = Amount(-800L),
+                note = "Yesterday lunch",
+                datetime = pastYesterday,
+            ),
+        )
+
+        // 1) Unfiltered blotter: 2 future rows (txFuture1, txFutureSplit parent), index 2 is txTodayLate
+        val allPage = blotterRepository.getFilteredBlotterPage(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            limit = 50,
+            offset = 0,
+        )
+        val allFutureCount = blotterRepository.getFilteredBlotterCount(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            minDatetimeInclusive = endOfTodayExclusive,
+        )
+        assertEquals(2, allFutureCount)
+        assertEquals(txFuture1.id, allPage[0].transaction.id)
+        assertEquals(txFutureSplit.id, allPage[1].transaction.id)
+        assertEquals(txTodayLate.id, allPage[allFutureCount].transaction.id)
+
+        // 2) Account with no future transactions (Savings) -> 0
+        assertEquals(
+            0,
+            blotterRepository.getFilteredBlotterCount(
+                criteria = BlotterFilterCriteria(accountId = savingsId),
+                expandedCategoryIds = emptySet(),
+                today = refToday,
+                minDatetimeInclusive = endOfTodayExclusive,
+            ),
+        )
+
+        // 3) Category filter expands splits: Bills has 2 future rows (txFuture1 + Bills split child) and 1 today row (txTodaySavings)
+        val billsCriteria = BlotterFilterCriteria(categoryIds = setOf(billsId))
+        val billsPage = blotterRepository.getFilteredBlotterPage(
+            criteria = billsCriteria,
+            expandedCategoryIds = setOf(billsId),
+            today = refToday,
+            limit = 50,
+            offset = 0,
+        )
+        val billsFutureCount = blotterRepository.getFilteredBlotterCount(
+            criteria = billsCriteria,
+            expandedCategoryIds = setOf(billsId),
+            today = refToday,
+            minDatetimeInclusive = endOfTodayExclusive,
+        )
+        assertEquals(2, billsFutureCount)
+        assertEquals(txTodaySavings.id, billsPage[billsFutureCount].transaction.id)
+
+        // 4) Quick search matching only a future transaction -> futureCount equals total matching count
+        val searchCount = blotterRepository.getFilteredBlotterCount(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            searchQuery = "electric",
+            minDatetimeInclusive = endOfTodayExclusive,
+        )
+        val searchTotal = blotterRepository.getFilteredBlotterCount(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            searchQuery = "electric",
+        )
+        assertEquals(1, searchTotal)
+        assertEquals(1, searchCount)
     }
 }

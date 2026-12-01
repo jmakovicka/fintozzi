@@ -23,6 +23,7 @@ import dev.jmakovicka.fintozzi.db.views.BlotterEntry
 import dev.jmakovicka.fintozzi.ui.common.TransactionEntryKind
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -611,6 +612,99 @@ class BlotterPagingSourceTest {
                 CategoryId(3) to false,
             ),
             hasChildrenById,
+        )
+    }
+
+    @Test
+    fun `computeTodayJumpIndex returns null without future items and clamps to last row`() {
+        assertNull(computeTodayJumpIndex(futureTransactionCount = 0, totalItemCount = 10))
+        assertNull(computeTodayJumpIndex(futureTransactionCount = -1, totalItemCount = 10))
+        assertNull(computeTodayJumpIndex(futureTransactionCount = 3, totalItemCount = 0))
+        assertEquals(3, computeTodayJumpIndex(futureTransactionCount = 3, totalItemCount = 10))
+        // All matching rows are in the future -> clamp to the earliest future item (last index)
+        assertEquals(4, computeTodayJumpIndex(futureTransactionCount = 5, totalItemCount = 5))
+        assertEquals(4, computeTodayJumpIndex(futureTransactionCount = 8, totalItemCount = 5))
+    }
+
+    @Test
+    fun `shouldShowGoToTodayButton hides when absent, aligned at target, or target below is unreachable`() {
+        // No future transactions
+        assertFalse(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = null,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = true,
+            ),
+        )
+
+        // At top above target with scrollable list -> visible
+        assertTrue(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = true,
+            ),
+        )
+
+        // Already scrolled directly to target at offset 0 -> hidden
+        assertFalse(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 3,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = true,
+            ),
+        )
+
+        // Slightly scrolled past target within the same row -> visible to snap back
+        assertTrue(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 3,
+                firstVisibleItemScrollOffset = 24,
+                canScrollForward = true,
+            ),
+        )
+
+        // Scrolled far below target -> visible even at the very bottom so user can jump back up
+        assertTrue(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 20,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = false,
+            ),
+        )
+
+        // List too short to scroll or already at bottom with target below firstVisibleItem -> hidden
+        assertFalse(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = false,
+            ),
+        )
+        assertFalse(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 15,
+                firstVisibleItemIndex = 7,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = false,
+            ),
+        )
+
+        // Before LazyColumn has measured its first layout, do not suppress the button yet
+        assertTrue(
+            shouldShowGoToTodayButton(
+                todayJumpIndex = 3,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+                canScrollForward = false,
+                hasMeasuredLayout = false,
+            ),
         )
     }
 }

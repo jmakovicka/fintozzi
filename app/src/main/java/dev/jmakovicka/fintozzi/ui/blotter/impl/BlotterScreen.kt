@@ -1,5 +1,10 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +47,14 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +79,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Job
@@ -89,6 +97,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -138,6 +148,7 @@ import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -162,6 +173,7 @@ internal fun BlotterScreen(
     val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
     val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val total by viewModel.total.collectAsStateWithLifecycle()
+    val futureTransactionCount by viewModel.futureTransactionCount.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsStateWithLifecycle()
     val fiscalYearStart by viewModel.fiscalYearStart.collectAsStateWithLifecycle()
@@ -262,6 +274,7 @@ internal fun BlotterScreen(
         itemAt = { index -> pagingItems[index] },
         isInitialLoading = isInitialLoading,
         total = total,
+        futureTransactionCount = futureTransactionCount,
         filter = filter,
         filterOptions = filterOptions,
         now = now,
@@ -651,6 +664,7 @@ internal fun BlotterScreenContent(
     onNewTransferClick: () -> Unit,
     onNewFromTemplateClick: () -> Unit,
     modifier: Modifier = Modifier,
+    futureTransactionCount: Int = 0,
     isSearchVisible: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -686,6 +700,7 @@ internal fun BlotterScreenContent(
             .withZone(ZoneId.systemDefault())
     }
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val scrollVisibility = rememberScrollAwareVisibilityState(listState = listState)
     val isScrolled by remember(listState) {
         derivedStateOf { listState.canScrollBackward }
@@ -698,6 +713,21 @@ internal fun BlotterScreenContent(
     }
 
     val currentItemCount = itemCount()
+    val todayJumpIndex = computeTodayJumpIndex(
+        futureTransactionCount = futureTransactionCount,
+        totalItemCount = currentItemCount,
+    )
+    val showGoToToday by remember(listState, todayJumpIndex, isMassOperationsMode) {
+        derivedStateOf {
+            !isMassOperationsMode && shouldShowGoToTodayButton(
+                todayJumpIndex = todayJumpIndex,
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+                canScrollForward = listState.canScrollForward,
+                hasMeasuredLayout = listState.layoutInfo.visibleItemsInfo.isNotEmpty(),
+            )
+        }
+    }
     val hasActiveSearch = !isMassOperationsMode && searchQuery.isNotBlank()
     val selectedCount = if (isMassOperationsMode) selection.selectedCount(currentItemCount) else 0
     val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(currentItemCount)
@@ -971,6 +1001,26 @@ internal fun BlotterScreenContent(
                     if (!needsSetup) {
                         FloatingBottomBar(
                             visible = scrollVisibility.isVisible,
+                            leadingContent = {
+                                AnimatedVisibility(
+                                    visible = showGoToToday,
+                                    enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                                    exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                                ) {
+                                    GoToTodayButton(
+                                        onClick = {
+                                            val target = todayJumpIndex ?: return@GoToTodayButton
+                                            coroutineScope.launch {
+                                                if (abs(target - listState.firstVisibleItemIndex) <= GO_TO_TODAY_ANIMATE_THRESHOLD) {
+                                                    listState.animateScrollToItem(target)
+                                                } else {
+                                                    listState.scrollToItem(target)
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            },
                             trailingContent = {
                                 BlotterFloatingActions(
                                     onNewTransactionClick = onNewTransactionClick,
@@ -1254,6 +1304,60 @@ internal fun ActiveFilterChipRow(
             }
         }
     }
+}
+
+private const val GO_TO_TODAY_ANIMATE_THRESHOLD = 25
+
+internal fun computeTodayJumpIndex(
+    futureTransactionCount: Int,
+    totalItemCount: Int,
+): Int? {
+    if (futureTransactionCount <= 0 || totalItemCount <= 0) return null
+    return futureTransactionCount.coerceAtMost(totalItemCount - 1)
+}
+
+internal fun shouldShowGoToTodayButton(
+    todayJumpIndex: Int?,
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+    canScrollForward: Boolean,
+    hasMeasuredLayout: Boolean = true,
+): Boolean {
+    if (todayJumpIndex == null) return false
+    val isAtTarget = firstVisibleItemIndex == todayJumpIndex && firstVisibleItemScrollOffset == 0
+    val cannotReachTargetBelow =
+        hasMeasuredLayout && todayJumpIndex > firstVisibleItemIndex && !canScrollForward
+    return !isAtTarget && !cannotReachTargetBelow
+}
+
+@Composable
+private fun GoToTodayButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val goToTodayDescription = stringResource(R.string.blotter_go_to_today)
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.primary,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Today,
+                contentDescription = null,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.blotter_today),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier.semantics {
+            contentDescription = goToTodayDescription
+        },
+    )
 }
 
 @Composable
@@ -2033,3 +2137,55 @@ private fun BlotterMassOperationsPreview() {
         }
     }
 }
+
+@Preview(name = "Blotter With Future Transactions", showBackground = true)
+@Composable
+private fun BlotterWithFutureTransactionsPreview() {
+    val futureAndPastItems = remember {
+        val dayMillis = 86_400_000L
+        val futureItems = List(3) { index ->
+            previewBlotterItems[0].copy(
+                id = TransactionId(100L + index),
+                datetime = Instant.fromEpochMilliseconds(previewNow.toEpochMilliseconds() + (3 - index) * dayMillis),
+                title = "Scheduled bill #${index + 1}",
+                categoryTitle = "Bills",
+                payeeTitle = "Utility Co",
+                note = "Upcoming payment ${index + 1}",
+            )
+        }
+        val pastItems = List(12) { index ->
+            val template = previewBlotterItems[(index + 1) % previewBlotterItems.size]
+            template.copy(
+                id = TransactionId(200L + index),
+                datetime = Instant.fromEpochMilliseconds(previewNow.toEpochMilliseconds() - index * dayMillis),
+            )
+        }
+        futureItems + pastItems
+    }
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = { futureAndPastItems.size },
+                itemKey = { futureAndPastItems[it].id.value },
+                itemAt = { futureAndPastItems[it] },
+                isInitialLoading = false,
+                total = previewBlotterTotal,
+                futureTransactionCount = 3,
+                filter = BlotterFilterCriteria.EMPTY,
+                filterOptions = BlotterFilterOptions(),
+                now = previewNow,
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onEditFilterPage = {},
+                onUpdateFilter = {},
+                onClearFilters = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+

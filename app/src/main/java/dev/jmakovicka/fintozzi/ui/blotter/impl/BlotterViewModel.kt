@@ -74,7 +74,10 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -606,6 +609,52 @@ internal class BlotterViewModel @AssistedInject constructor(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue = null,
+            )
+    }
+
+    val futureTransactionCount: StateFlow<Int> = if (isMassOperationsMode) {
+        MutableStateFlow(0).asStateFlow()
+    } else {
+        combine(
+            combine(_filter, effectiveSearchQuery, calendarPrefs) { criteria, query, prefs ->
+                Triple(criteria, query, prefs)
+            },
+            blotterRepository.observeGlobalBlotterCount(),
+            categoryDao.observeAll(),
+        ) { criteriaAndPrefs, _, categories ->
+            criteriaAndPrefs to categories
+        }
+            .mapLatest { (criteriaAndPrefs, categories) ->
+                val (criteria, searchQuery, prefs) = criteriaAndPrefs
+                val (firstDayOfWeek, fiscalYearStart) = prefs
+                withContext(Dispatchers.Default) {
+                    val expandedCategoryIds = if (criteria.categoryIds.isEmpty()) {
+                        emptySet()
+                    } else {
+                        BlotterFilterUtils.expandCategoryIds(
+                            selectedIds = criteria.categoryIds,
+                            allCategories = categories,
+                            includeSubCategories = criteria.includeSubCategories,
+                        )
+                    }
+                    val timeZone = TimeZone.currentSystemDefault()
+                    val today = Clock.System.now().toLocalDateTime(timeZone).date
+                    val endOfTodayExclusive = today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
+                    blotterRepository.getFilteredBlotterCount(
+                        criteria = criteria,
+                        expandedCategoryIds = expandedCategoryIds,
+                        today = today,
+                        searchQuery = searchQuery,
+                        firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
+                        fiscalYearStart = fiscalYearStart,
+                        minDatetimeInclusive = endOfTodayExclusive,
+                    )
+                }
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = 0,
             )
     }
 
