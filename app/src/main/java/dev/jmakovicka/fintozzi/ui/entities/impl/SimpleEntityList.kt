@@ -704,7 +704,11 @@ private fun SimpleEntityActionsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SimpleEntityIconBadge(icon = config.icon, isActive = item.isActive)
+                SimpleEntityIconBadge(
+                    icon = config.icon,
+                    isActive = item.isActive,
+                    colorArgb = item.colorArgb,
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.title,
