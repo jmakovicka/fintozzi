@@ -233,6 +233,21 @@ object ReceiptPromptBuilder {
             context.categoryPaths.size > 40 -> {
                 ocrText to context.copy(categoryPaths = context.categoryPaths.take(40))
             }
+            context.categoryPaths.size > 20 -> {
+                ocrText to context.copy(categoryPaths = context.categoryPaths.take(20))
+            }
+            context.categoryPaths.size > 10 -> {
+                ocrText to context.copy(categoryPaths = context.categoryPaths.take(10))
+            }
+            context.categoryPaths.isNotEmpty() -> {
+                ocrText to context.copy(categoryPaths = emptyList())
+            }
+            ocrText.length > 800 -> {
+                trimOcrText(ocrText, maxChars = 800) to context
+            }
+            ocrText.length > 500 -> {
+                trimOcrText(ocrText, maxChars = 500) to context
+            }
             else -> null
         }
     }

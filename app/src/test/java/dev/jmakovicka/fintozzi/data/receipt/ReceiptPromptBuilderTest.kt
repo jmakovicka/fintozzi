@@ -51,10 +51,14 @@ class ReceiptPromptBuilderTest {
     }
 
     @Test
-    fun `shrinkStep progressively reduces payees then OCR text`() {
+    fun `shrinkStep progressively reduces payees, OCR text, and categories until minimum budget`() {
         val manyPayees = (1..50).map { "Payee $it" }
+        val manyCategories = (1..60).map { "Parent > Child > Category $it" }
         val longOcr = "Line\n".repeat(700)
-        var current = longOcr to sampleContext.copy(recentPayees = manyPayees)
+        var current = longOcr to sampleContext.copy(
+            recentPayees = manyPayees,
+            categoryPaths = manyCategories,
+        )
 
         current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
         assertEquals(20, current.second.recentPayees.size)
@@ -64,6 +68,32 @@ class ReceiptPromptBuilderTest {
 
         current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
         assertTrue(current.first.length <= 2_500)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertTrue(current.second.recentPayees.isEmpty())
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertTrue(current.first.length <= 1_200)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertEquals(40, current.second.categoryPaths.size)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertEquals(20, current.second.categoryPaths.size)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertEquals(10, current.second.categoryPaths.size)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertTrue(current.second.categoryPaths.isEmpty())
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertTrue(current.first.length <= 800)
+
+        current = ReceiptPromptBuilder.shrinkStep(current.first, current.second)!!
+        assertTrue(current.first.length <= 500)
+
+        assertNull(ReceiptPromptBuilder.shrinkStep(current.first, current.second))
     }
 
     @Test
