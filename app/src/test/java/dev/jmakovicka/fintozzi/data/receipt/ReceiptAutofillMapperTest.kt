@@ -215,4 +215,31 @@ class ReceiptAutofillMapperTest {
         assertEquals(listOf("IKEA", "Albert"), context.recentPayees)
         assertEquals(listOf("CZK"), context.currencyCodes)
     }
+
+    @Test
+    fun `parses 3-decimal comma amounts accurately without treating decimal comma as thousands`() {
+        val kwd = Currency(
+            id = CurrencyId(4),
+            name = "KWD",
+            title = "Kuwaiti Dinar",
+            symbol = "KD",
+            decimals = 3,
+            decimalSeparator = ",",
+            groupSeparator = " ",
+        )
+        val kwdUsGrouping = kwd.copy(decimalSeparator = ".", groupSeparator = ",")
+
+        // 12,345 KWD -> 12.345 KWD (12_345 minor units), not 12_345_000
+        assertEquals(12_345L, ReceiptAutofillMapper.parseAmountMinorUnits("12,345", kwd)?.value)
+        // Default separators (null) with 3-decimal currency still parse comma decimal cleanly
+        assertEquals(
+            12_345L,
+            ReceiptAutofillMapper.parseAmountMinorUnits("12,345", kwd.copy(decimalSeparator = null, groupSeparator = null))?.value,
+        )
+        // Explicit comma thousands grouping preserves thousands for 1,500 while 0,125 stays fractional
+        assertEquals(1_500_000L, ReceiptAutofillMapper.parseAmountMinorUnits("1,500", kwdUsGrouping)?.value)
+        assertEquals(125L, ReceiptAutofillMapper.parseAmountMinorUnits("0,125", kwdUsGrouping)?.value)
+        // 2-decimal currency still treats 1,500 as thousands separator (1500.00)
+        assertEquals(150_000L, ReceiptAutofillMapper.parseAmountMinorUnits("1,500", usd)?.value)
+    }
 }

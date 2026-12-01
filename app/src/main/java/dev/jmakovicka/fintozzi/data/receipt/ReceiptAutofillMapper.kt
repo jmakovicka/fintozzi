@@ -142,12 +142,15 @@ object ReceiptAutofillMapper {
         val cleaned = AMOUNT_CLEANUP_REGEX.replace(trimmed, "")
         if (cleaned.isEmpty()) return null
 
-        val normalized = normalizeDecimalSeparators(cleaned)
+        val normalized = normalizeDecimalSeparators(cleaned, currency)
         val amount = MoneyFormatter.parseAmountToMinorUnits(normalized, currency) ?: return null
         return amount.takeIf { it.isPositive }
     }
 
-    private fun normalizeDecimalSeparators(raw: String): String {
+    private fun normalizeDecimalSeparators(
+        raw: String,
+        currency: Currency? = null,
+    ): String {
         val lastDot = raw.lastIndexOf('.')
         val lastComma = raw.lastIndexOf(',')
         return when {
@@ -162,7 +165,19 @@ object ReceiptAutofillMapper {
             }
             lastComma >= 0 -> {
                 val digitsAfter = raw.length - lastComma - 1
-                if (raw.count { it == ',' } == 1 && digitsAfter in 1..2) {
+                val digitsBefore = raw.substring(0, lastComma).filter(Char::isDigit)
+                val storageDecimals = Currency.storageDecimalsOf(currency)
+                val decimalSep = currency?.decimalSeparator?.let { MoneyFormatter.parseSeparator(it, '.') }
+                val groupSep = currency?.groupSeparator?.let { MoneyFormatter.parseSeparator(it, ',') }
+                val isDecimalComma = raw.count { it == ',' } == 1 && (
+                    digitsAfter in 1..2 ||
+                        (
+                            digitsAfter == 3 &&
+                                storageDecimals == 3 &&
+                                (decimalSep == ',' || groupSep != ',' || digitsBefore == "0")
+                            )
+                    )
+                if (isDecimalComma) {
                     raw.replace(',', '.')
                 } else {
                     raw.replace(",", "")
