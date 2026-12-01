@@ -499,8 +499,12 @@ internal fun PreferencesScreenContent(
     }
 
     if (showProviderPicker) {
-        ExchangeRateProviderPickerBottomSheet(
-            selectedProvider = uiState.exchangeRateProvider,
+        SingleChoicePreferencePickerBottomSheet(
+            titleRes = R.string.preferences_exchange_rate_provider_picker_title,
+            options = ExchangeRateProvider.entries,
+            selectedOption = uiState.exchangeRateProvider,
+            optionLabel = { stringResource(it.displayNameRes()) },
+            optionSupportingText = { stringResource(it.descriptionRes()) },
             onSelect = { provider ->
                 showProviderPicker = false
                 onExchangeRateProviderSelected(provider)
@@ -510,8 +514,12 @@ internal fun PreferencesScreenContent(
     }
 
     if (showRateSourcePicker) {
-        ExchangeRateSourcePickerBottomSheet(
-            selectedSource = uiState.exchangeRateSource,
+        SingleChoicePreferencePickerBottomSheet(
+            titleRes = R.string.preferences_exchange_rate_source_picker_title,
+            options = ExchangeRateSource.entries,
+            selectedOption = uiState.exchangeRateSource,
+            optionLabel = { stringResource(it.displayNameRes()) },
+            optionSupportingText = { stringResource(it.descriptionRes()) },
             onSelect = { source ->
                 showRateSourcePicker = false
                 onExchangeRateSourceSelected(source)
@@ -521,9 +529,22 @@ internal fun PreferencesScreenContent(
     }
 
     if (showFirstDayOfWeekPicker) {
-        FirstDayOfWeekPickerBottomSheet(
-            selectedFirstDay = uiState.firstDayOfWeek,
-            locale = locale,
+        val systemDefaultWeekday = remember(locale) { formatSystemDefaultWeekday(locale) }
+        SingleChoicePreferencePickerBottomSheet(
+            titleRes = R.string.preferences_first_day_of_week_picker_title,
+            options = FirstDayOfWeek.entries,
+            selectedOption = uiState.firstDayOfWeek,
+            optionLabel = { stringResource(it.displayNameRes()) },
+            optionSupportingText = { option ->
+                if (option == FirstDayOfWeek.SYSTEM_DEFAULT) {
+                    stringResource(
+                        R.string.preferences_first_day_of_week_system_default_description,
+                        systemDefaultWeekday,
+                    )
+                } else {
+                    null
+                }
+            },
             onSelect = { selected ->
                 showFirstDayOfWeekPicker = false
                 onFirstDayOfWeekSelected(selected)
@@ -706,12 +727,15 @@ private fun AutoBackupTimePickerDialog(
 }
 
 @Composable
-private fun ExchangeRateProviderPickerBottomSheet(
-    selectedProvider: ExchangeRateProvider,
-    onSelect: (ExchangeRateProvider) -> Unit,
+private fun <T> SingleChoicePreferencePickerBottomSheet(
+    @StringRes titleRes: Int,
+    options: List<T>,
+    selectedOption: T,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
+    optionSupportingText: (@Composable (T) -> String?)? = null,
 ) {
-    val providers = ExchangeRateProvider.entries
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -720,142 +744,7 @@ private fun ExchangeRateProviderPickerBottomSheet(
                 .padding(bottom = 12.dp),
         ) {
             Text(
-                text = stringResource(R.string.preferences_exchange_rate_provider_picker_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-            ) {
-                providers.forEachIndexed { index, provider ->
-                    val isSelected = provider == selectedProvider
-                    ListItem(
-                        onClick = { onSelect(provider) },
-                        modifier = Modifier.semantics {
-                            role = Role.RadioButton
-                            selected = isSelected
-                        },
-                        leadingContent = {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(provider.descriptionRes()))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = stringResource(provider.displayNameRes()),
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                    if (index < providers.lastIndex) {
-                        HorizontalDivider(
-                            thickness = Dp.Hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExchangeRateSourcePickerBottomSheet(
-    selectedSource: ExchangeRateSource,
-    onSelect: (ExchangeRateSource) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sources = ExchangeRateSource.entries
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.preferences_exchange_rate_source_picker_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-            ) {
-                sources.forEachIndexed { index, source ->
-                    val isSelected = source == selectedSource
-                    ListItem(
-                        onClick = { onSelect(source) },
-                        modifier = Modifier.semantics {
-                            role = Role.RadioButton
-                            selected = isSelected
-                        },
-                        leadingContent = {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(source.descriptionRes()))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(
-                            text = stringResource(source.displayNameRes()),
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                    if (index < sources.lastIndex) {
-                        HorizontalDivider(
-                            thickness = Dp.Hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FirstDayOfWeekPickerBottomSheet(
-    selectedFirstDay: FirstDayOfWeek,
-    locale: Locale,
-    onSelect: (FirstDayOfWeek) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val options = FirstDayOfWeek.entries
-    val systemDefaultWeekday = remember(locale) { formatSystemDefaultWeekday(locale) }
-
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.preferences_first_day_of_week_picker_title),
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
@@ -871,15 +760,8 @@ private fun FirstDayOfWeekPickerBottomSheet(
                     .selectableGroup(),
             ) {
                 options.forEachIndexed { index, option ->
-                    val isSelected = option == selectedFirstDay
-                    val supportingText = if (option == FirstDayOfWeek.SYSTEM_DEFAULT) {
-                        stringResource(
-                            R.string.preferences_first_day_of_week_system_default_description,
-                            systemDefaultWeekday,
-                        )
-                    } else {
-                        null
-                    }
+                    val isSelected = option == selectedOption
+                    val supportingText = optionSupportingText?.invoke(option)
                     ListItem(
                         onClick = { onSelect(option) },
                         modifier = Modifier.semantics {
@@ -898,7 +780,7 @@ private fun FirstDayOfWeekPickerBottomSheet(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
                         Text(
-                            text = stringResource(option.displayNameRes()),
+                            text = optionLabel(option),
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
