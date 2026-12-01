@@ -178,6 +178,11 @@ internal class AttributeEditViewModel @AssistedInject constructor(
                 listEntries = current.listEntries.map { entry ->
                     if (entry.id == entryId) entry.copy(value = cleaned) else entry
                 },
+                defaultListEntryId = if (cleaned.isBlank() && current.defaultListEntryId == entryId) {
+                    null
+                } else {
+                    current.defaultListEntryId
+                },
             )
         }
     }
