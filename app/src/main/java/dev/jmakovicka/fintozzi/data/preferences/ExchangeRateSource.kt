@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.data.preferences
 
+import java.util.Locale
+
 /**
  * Preferred source used to prefill the initial exchange rate when entering a
  * multi-currency transaction or transfer.
@@ -28,7 +30,7 @@ enum class ExchangeRateSource(
             return entries.firstOrNull {
                 it.storageKey.equals(normalized, ignoreCase = true) ||
                     it.name.equals(normalized, ignoreCase = true)
-            } ?: when (normalized.lowercase()) {
+            } ?: when (normalized.lowercase(Locale.ROOT)) {
                 "rates" -> EXCHANGE_RATES
                 "transactions" -> HISTORICAL_TRANSACTIONS
                 else -> DEFAULT

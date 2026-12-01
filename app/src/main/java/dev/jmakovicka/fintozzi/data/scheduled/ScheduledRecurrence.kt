@@ -12,6 +12,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -41,7 +42,7 @@ enum class ScheduledDayOfWeek(
     companion object {
         val WEEKDAYS: Set<ScheduledDayOfWeek> = setOf(MON, TUE, WED, THR, FRI)
 
-        fun fromWireName(raw: String): ScheduledDayOfWeek? = when (raw.trim().uppercase()) {
+        fun fromWireName(raw: String): ScheduledDayOfWeek? = when (raw.trim().uppercase(Locale.ROOT)) {
             "MON", "MO" -> MON
             "TUE", "TU" -> TUE
             "WED", "WE" -> WED
@@ -107,7 +108,7 @@ enum class ScheduledUntil(val wireName: String) {
     STOPS_ON_DATE("STOPS_ON_DATE");
 
     companion object {
-        fun fromWireName(raw: String): ScheduledUntil? = when (raw.trim().uppercase()) {
+        fun fromWireName(raw: String): ScheduledUntil? = when (raw.trim().uppercase(Locale.ROOT)) {
             "INDEFINETELY", "INDEFINITELY" -> INDEFINITELY
             "EXACTLY_TIMES" -> EXACTLY_TIMES
             "STOPS_ON_DATE" -> STOPS_ON_DATE
@@ -182,7 +183,7 @@ data class ScheduledRecurrence(
                 val normalized = geekyRRule.trim()
                     .removePrefix("RRULE:")
                     .removePrefix("rrule:")
-                    .uppercase()
+                    .uppercase(Locale.ROOT)
                 "GEEKY:$P_INTERVAL@$normalized#"
             }
         }
@@ -405,7 +406,7 @@ data class ScheduledRecurrence(
             val startDt = parseIsoDateTime(parts[0]) ?: return null
             val patternColon = parts[1].indexOf(':')
             if (patternColon <= 0) return null
-            val freqName = parts[1].substring(0, patternColon).trim().uppercase()
+            val freqName = parts[1].substring(0, patternColon).trim().uppercase(Locale.ROOT)
             val freq = ScheduledFrequency.entries.firstOrNull { it.name == freqName } ?: return null
             val patternParamsRaw = parts[1].substring(patternColon + 1)
             val patternMap = parseStateMap(patternParamsRaw)
@@ -647,7 +648,8 @@ data class ScheduledRecurrence(
                 if (part.isEmpty()) continue
                 val eq = part.indexOf('=')
                 if (eq <= 0 || eq == part.lastIndex) return null
-                kv[part.substring(0, eq).trim().uppercase()] = part.substring(eq + 1).trim().uppercase()
+                kv[part.substring(0, eq).trim().uppercase(Locale.ROOT)] =
+                    part.substring(eq + 1).trim().uppercase(Locale.ROOT)
             }
 
             val freq = when (kv["FREQ"]) {

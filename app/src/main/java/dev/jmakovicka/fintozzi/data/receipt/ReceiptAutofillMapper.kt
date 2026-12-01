@@ -14,6 +14,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import java.util.Locale
 import kotlin.time.Instant
 
 /**
@@ -54,7 +55,7 @@ object ReceiptAutofillMapper {
 
         val currencyCodes = currencies
             .filter { it.isActive && it.name.isNotBlank() }
-            .map { it.name.trim().uppercase() }
+            .map { it.name.trim().uppercase(Locale.ROOT) }
             .distinct()
 
         return ReceiptPromptContext(
@@ -177,7 +178,7 @@ object ReceiptAutofillMapper {
     ): Currency? {
         val token = rawCode.trim()
         if (token.isEmpty()) return null
-        val upper = token.uppercase()
+        val upper = token.uppercase(Locale.ROOT)
         val normalizedToken = FuzzySearchMatcher.normalize(token)
 
         val active = currencies.filter { it.isActive }

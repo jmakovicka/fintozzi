@@ -14,6 +14,7 @@ import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.TransactionAttribute
 import dev.jmakovicka.fintozzi.db.entities.TransactionTag
+import java.util.Locale
 
 enum class BackupFormat {
     FINANCISTO,
@@ -28,7 +29,7 @@ data class BackupHeader(
     val escapedNewlines: Boolean = true,
 ) {
     fun detectFormat(): BackupFormat {
-        val pkg = packageName?.lowercase().orEmpty()
+        val pkg = packageName?.lowercase(Locale.ROOT).orEmpty()
         return if ("fintozzi" in pkg || "fintiozzi" in pkg) {
             BackupFormat.FINTOZZI
         } else {

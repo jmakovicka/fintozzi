@@ -33,6 +33,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import kotlinx.datetime.LocalDate
+import java.util.Locale
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.io.IOException
@@ -302,7 +303,7 @@ class BackupParser(
     )
 
     private fun normalizeEntityName(entity: String): String? {
-        val lower = entity.lowercase()
+        val lower = entity.lowercase(Locale.ROOT)
         if (lower in BackupProtocol.IGNORED_ENTITIES) return null
         return when (lower) {
             BackupProtocol.LEGACY_ATTRIBUTES -> BackupProtocol.ENTITY_ATTRIBUTE
@@ -795,7 +796,7 @@ class BackupParser(
     }
 
     private fun normalizeAccountType(rawType: String?): AccountType {
-        val upper = rawType?.trim()?.uppercase()
+        val upper = rawType?.trim()?.uppercase(Locale.ROOT)
         if (upper in LEGACY_CARD_TYPES) {
             return AccountType.DEBIT_CARD
         }

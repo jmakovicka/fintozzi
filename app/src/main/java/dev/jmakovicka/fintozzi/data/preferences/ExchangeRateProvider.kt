@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.data.preferences
 
+import java.util.Locale
+
 /**
  * Supported online exchange rate providers configurable in Preferences.
  *
@@ -44,7 +46,7 @@ enum class ExchangeRateProvider(
             return entries.firstOrNull {
                 it.storageKey.equals(normalized, ignoreCase = true) ||
                     it.name.equals(normalized, ignoreCase = true)
-            } ?: when (normalized.lowercase()) {
+            } ?: when (normalized.lowercase(Locale.ROOT)) {
                 "freecurrency" -> FREE_CURRENCY
                 "floatrates" -> FLOAT_RATES
                 else -> DEFAULT

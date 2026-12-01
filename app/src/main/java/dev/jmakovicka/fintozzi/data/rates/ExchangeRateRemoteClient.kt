@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import retrofit2.HttpException
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -484,7 +485,7 @@ class FloatRatesRemoteClient @Inject constructor(
         feed: Map<String, FloatRatesEntry>,
         upperCode: String,
     ): FloatRatesEntry? =
-        feed[upperCode.lowercase()]
+        feed[upperCode.lowercase(Locale.ROOT)]
             ?: feed.entries.firstOrNull { (key, entry) ->
                 key.equals(upperCode, ignoreCase = true) ||
                     entry.code.equals(upperCode, ignoreCase = true)
@@ -505,7 +506,7 @@ class FloatRatesRemoteClient @Inject constructor(
     }
 }
 
-private fun normalizeCode(code: String): String = code.trim().uppercase()
+private fun normalizeCode(code: String): String = code.trim().uppercase(Locale.ROOT)
 
 private fun failure(
     fromCurrency: Currency,

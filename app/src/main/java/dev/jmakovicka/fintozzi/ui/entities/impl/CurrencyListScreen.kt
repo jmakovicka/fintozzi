@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -372,7 +373,7 @@ internal fun CurrencyListScreenContent(
 
     if (uiState.isPresetPickerVisible) {
         val existingCodes = remember(uiState.currencies) {
-            uiState.currencies.mapTo(mutableSetOf()) { it.name.uppercase() }
+            uiState.currencies.mapTo(mutableSetOf()) { it.name.uppercase(Locale.ROOT) }
         }
         CurrencyPresetPickerBottomSheet(
             presets = uiState.presets,
