@@ -2172,6 +2172,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                     secondaryAmountError = false,
                                     splitsEmptyError = false,
                                     unsplitAmountError = false,
+                                    conversionTransferHint = null,
                                 )
                             }
                         } else {
