@@ -72,7 +72,7 @@ class FreeCurrencyRemoteClient @Inject constructor(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            failure(fromCurrency, toCurrency, today, formatError(e))
+            failure(fromCurrency, toCurrency, today, formatExchangeRateHttpError(e))
         }
     }
 
@@ -125,7 +125,7 @@ class FreeCurrencyRemoteClient @Inject constructor(
                     results += fetchRate(from, target, today, today)
                 }
             } catch (e: Exception) {
-                val message = formatError(e)
+                val message = formatExchangeRateHttpError(e)
                 targets.forEach { target ->
                     results += failure(from, target, today, message)
                 }
@@ -155,16 +155,6 @@ class FreeCurrencyRemoteClient @Inject constructor(
         } else {
             failure(fromCurrency, toCurrency, rateDate, "Currency $toCode is not supported")
         }
-    }
-
-    private fun formatError(e: Exception): String = when (e) {
-        is HttpException -> {
-            val body = runCatching { e.response()?.errorBody()?.string()?.trim() }
-                .getOrNull()
-                ?.takeIf { it.isNotEmpty() && it.length <= 120 }
-            body ?: "HTTP ${e.code()}"
-        }
-        else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
     }
 }
 
@@ -319,19 +309,16 @@ class FrankfurterRemoteClient @Inject constructor(
                 else -> "HTTP ${e.code()}"
             }
         }
-        else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
+        else -> formatExchangeRateHttpError(e)
     }
 
     private fun extractApiErrorMessage(e: HttpException): String? {
-        val rawBody = runCatching { e.response()?.errorBody()?.string()?.trim() }
-            .getOrNull()
-            ?.takeIf { it.isNotEmpty() }
-            ?: return null
+        val rawBody = readRawHttpErrorBody(e) ?: return null
         val jsonMessage = runCatching {
             val obj = Json.parseToJsonElement(rawBody) as? JsonObject
             (obj?.get("message") as? JsonPrimitive)?.content?.trim()
         }.getOrNull()?.takeIf { it.isNotEmpty() }
-        return jsonMessage ?: rawBody.takeIf { it.length <= 120 && !it.startsWith("<") }
+        return jsonMessage ?: rawBody.takeShortPlainErrorText()
     }
 
     private fun formatApiMessage(
@@ -380,7 +367,7 @@ class FloatRatesRemoteClient @Inject constructor(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            failure(fromCurrency, toCurrency, today, formatError(e))
+            failure(fromCurrency, toCurrency, today, formatExchangeRateHttpError(e))
         }
     }
 
@@ -395,7 +382,7 @@ class FloatRatesRemoteClient @Inject constructor(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            val message = formatError(e)
+            val message = formatExchangeRateHttpError(e)
             return buildList {
                 for (i in 0 until currencies.lastIndex) {
                     val from = currencies[i]
@@ -491,19 +478,24 @@ class FloatRatesRemoteClient @Inject constructor(
                     entry.code.equals(upperCode, ignoreCase = true)
             }?.value
 
-    private fun formatError(e: Exception): String = when (e) {
-        is HttpException -> {
-            val body = runCatching { e.response()?.errorBody()?.string()?.trim() }
-                .getOrNull()
-                ?.takeIf { it.isNotEmpty() && it.length <= 120 && !it.startsWith("<") }
-            body ?: "HTTP ${e.code()}"
-        }
-        else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
-    }
-
     private companion object {
         const val USD_CODE = "USD"
     }
+}
+
+private const val MAX_PLAIN_ERROR_BODY_LENGTH = 120
+
+private fun readRawHttpErrorBody(e: HttpException): String? =
+    runCatching { e.response()?.errorBody()?.string()?.trim() }
+        .getOrNull()
+        ?.takeIf { it.isNotEmpty() }
+
+private fun String.takeShortPlainErrorText(): String? =
+    takeIf { it.length <= MAX_PLAIN_ERROR_BODY_LENGTH && !it.startsWith("<") }
+
+private fun formatExchangeRateHttpError(e: Exception): String = when (e) {
+    is HttpException -> readRawHttpErrorBody(e)?.takeShortPlainErrorText() ?: "HTTP ${e.code()}"
+    else -> e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
 }
 
 private fun normalizeCode(code: String): String = code.trim().uppercase(Locale.ROOT)
