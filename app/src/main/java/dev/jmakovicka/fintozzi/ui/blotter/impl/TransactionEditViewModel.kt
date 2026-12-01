@@ -1449,6 +1449,11 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 val currencyChanged = state.originalCurrencyId != effectiveCurrencyId
                 state.copy(
                     originalCurrencyId = effectiveCurrencyId,
+                    secondaryAmountText = if (currencyChanged && state.primaryAmountText.isNotBlank()) {
+                        ""
+                    } else {
+                        state.secondaryAmountText
+                    },
                     rateText = if (currencyChanged) "" else state.rateText,
                     secondaryAmountError = false,
                 )
@@ -1830,13 +1835,15 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         }
         val sameCurrency = fromCurrency != null && newToCurrency != null && fromCurrency.id == newToCurrency.id
 
+        val currencyChanged = sameCurrency || prevToCurrency?.id != newToCurrency?.id
+
         _uiState.update { current ->
             val currentEditor = current.splitEditor ?: return@update current
             current.copy(
                 splitEditor = currentEditor.copy(
                     toAccountId = accountId,
-                    toAmountText = if (sameCurrency) "" else currentEditor.toAmountText,
-                    rateText = if (sameCurrency || prevToCurrency?.id != newToCurrency?.id) "" else currentEditor.rateText,
+                    toAmountText = if (currencyChanged) "" else currentEditor.toAmountText,
+                    rateText = if (currencyChanged) "" else currentEditor.rateText,
                     toAccountError = false,
                     sameAccountError = false,
                     toAmountError = false,
@@ -2891,6 +2898,9 @@ internal fun applyFromAccountSelection(
             nextRateText = ""
             nextHint = null
         } else if (prevAccountCurrencyId != newAccountCurrencyId) {
+            if (state.primaryAmountText.isNotBlank()) {
+                nextSecondaryText = ""
+            }
             nextRateText = ""
             nextHint = null
         }
@@ -2947,8 +2957,9 @@ internal fun applyToAccountSelection(
             }
         }
         else -> {
-            nextSecondaryText = state.secondaryAmountText
-            nextRateText = if (prevToCurrencyId != newToAccount.currencyId) "" else state.rateText
+            val currencyChanged = prevToCurrencyId != newToAccount.currencyId
+            nextSecondaryText = if (currencyChanged) "" else state.secondaryAmountText
+            nextRateText = if (currencyChanged) "" else state.rateText
         }
     }
 

@@ -757,4 +757,38 @@ class TransactionEditValidationTest {
         )
         assertEquals(updateBalance, applyModeSelection(updateBalance, TransactionEditorMode.TRANSFER))
     }
+
+    @Test
+    fun `changing transfer account to a different foreign currency clears stale secondary amount and rate`() {
+        val czk = Currency(id = CurrencyId(3), name = "CZK", title = "Czech Koruna", symbol = "Kč")
+        val walletCzk = Account(id = AccountId(4), title = "CZK Wallet", creationDatetime = now, currencyId = czk.id)
+        val transferState = baseState().copy(
+            mode = TransactionEditorMode.TRANSFER,
+            accounts = listOf(checkingUsd, savingsUsd, cardEur, walletCzk),
+            currencies = listOf(usd, eur, czk),
+            fromAccountId = checkingUsd.id,
+            toAccountId = cardEur.id,
+            primaryAmountText = "100.00",
+            secondaryAmountText = "90.00",
+            rateText = "0.9",
+        )
+
+        val changedTo = applyToAccountSelection(transferState, walletCzk.id)
+        assertEquals(walletCzk.id, changedTo.toAccountId)
+        assertEquals("100.00", changedTo.primaryAmountText)
+        assertEquals("", changedTo.secondaryAmountText)
+        assertEquals("", changedTo.rateText)
+
+        val changedFrom = applyFromAccountSelection(transferState, walletCzk.id)
+        assertEquals(walletCzk.id, changedFrom.fromAccountId)
+        assertEquals("100.00", changedFrom.primaryAmountText)
+        assertEquals("", changedFrom.secondaryAmountText)
+        assertEquals("", changedFrom.rateText)
+
+        // Switching to a different account with the same currency keeps amounts and rate
+        val sameCurrencyFrom = applyFromAccountSelection(transferState, savingsUsd.id)
+        assertEquals(savingsUsd.id, sameCurrencyFrom.fromAccountId)
+        assertEquals("90.00", sameCurrencyFrom.secondaryAmountText)
+        assertEquals("0.9", sameCurrencyFrom.rateText)
+    }
 }
