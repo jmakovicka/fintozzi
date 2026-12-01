@@ -157,15 +157,6 @@ interface BlotterDao {
             )
         """
 
-        private const val V_FILTERED_BLOTTER_CURRENCY_JOINS = """
-            LEFT OUTER JOIN Currency AS c1 ON c1.id = a1.currencyId
-            LEFT OUTER JOIN Currency AS c2 ON c2.id = a2.currencyId
-            LEFT OUTER JOIN Currency AS orig_c ON orig_c.id = `Transaction`.originalCurrencyId
-            LEFT OUTER JOIN Account AS parent_a1 ON parent_a1.id = parent_tx.fromAccountId
-            LEFT OUTER JOIN Currency AS parent_c1 ON parent_c1.id = parent_a1.currencyId
-            LEFT OUTER JOIN Currency AS parent_orig_c ON parent_orig_c.id = parent_tx.originalCurrencyId
-        """
-
         private const val V_FILTERED_BLOTTER_SEARCH_JOINS = """
             INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
             LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
@@ -173,50 +164,67 @@ interface BlotterDao {
             LEFT OUTER JOIN Category AS cat ON cat.id = `Transaction`.categoryId
             LEFT OUTER JOIN Payee AS pp ON pp.id = `Transaction`.payeeId
             LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
-            $V_FILTERED_BLOTTER_CURRENCY_JOINS
         """
 
         private const val V_TX_SCALED_FROM_AMOUNT = """
-            (ABS(`Transaction`.fromAmount) * CASE
-                WHEN COALESCE(c1.decimals, 2) <= 0 THEN 1000
-                WHEN c1.decimals = 1 THEN 100
-                WHEN c1.decimals = 2 THEN 10
+            (ABS(`Transaction`.fromAmount) * CASE MAX(0, MIN(3, COALESCE(
+                (SELECT cur.decimals FROM Currency AS cur WHERE cur.id = a1.currencyId),
+                2
+            )))
+                WHEN 0 THEN 1000
+                WHEN 1 THEN 100
+                WHEN 2 THEN 10
                 ELSE 1
             END)
         """
 
         private const val V_TX_SCALED_TO_AMOUNT = """
-            (ABS(`Transaction`.toAmount) * CASE
-                WHEN COALESCE(c2.decimals, 2) <= 0 THEN 1000
-                WHEN c2.decimals = 1 THEN 100
-                WHEN c2.decimals = 2 THEN 10
+            (ABS(`Transaction`.toAmount) * CASE MAX(0, MIN(3, COALESCE(
+                (SELECT cur.decimals FROM Currency AS cur WHERE cur.id = a2.currencyId),
+                2
+            )))
+                WHEN 0 THEN 1000
+                WHEN 1 THEN 100
+                WHEN 2 THEN 10
                 ELSE 1
             END)
         """
 
         private const val V_TX_SCALED_ORIG_AMOUNT = """
-            (ABS(`Transaction`.originalFromAmount) * CASE
-                WHEN COALESCE(orig_c.decimals, 2) <= 0 THEN 1000
-                WHEN orig_c.decimals = 1 THEN 100
-                WHEN orig_c.decimals = 2 THEN 10
+            (ABS(`Transaction`.originalFromAmount) * CASE MAX(0, MIN(3, COALESCE(
+                (SELECT cur.decimals FROM Currency AS cur WHERE cur.id = `Transaction`.originalCurrencyId),
+                2
+            )))
+                WHEN 0 THEN 1000
+                WHEN 1 THEN 100
+                WHEN 2 THEN 10
                 ELSE 1
             END)
         """
 
         private const val V_PARENT_SCALED_FROM_AMOUNT = """
-            (ABS(parent_tx.fromAmount) * CASE
-                WHEN COALESCE(parent_c1.decimals, 2) <= 0 THEN 1000
-                WHEN parent_c1.decimals = 1 THEN 100
-                WHEN parent_c1.decimals = 2 THEN 10
+            (ABS(parent_tx.fromAmount) * CASE MAX(0, MIN(3, COALESCE(
+                (SELECT cur.decimals
+                 FROM Account AS parent_a1
+                 INNER JOIN Currency AS cur ON cur.id = parent_a1.currencyId
+                 WHERE parent_a1.id = parent_tx.fromAccountId),
+                2
+            )))
+                WHEN 0 THEN 1000
+                WHEN 1 THEN 100
+                WHEN 2 THEN 10
                 ELSE 1
             END)
         """
 
         private const val V_PARENT_SCALED_ORIG_AMOUNT = """
-            (ABS(parent_tx.originalFromAmount) * CASE
-                WHEN COALESCE(parent_orig_c.decimals, 2) <= 0 THEN 1000
-                WHEN parent_orig_c.decimals = 1 THEN 100
-                WHEN parent_orig_c.decimals = 2 THEN 10
+            (ABS(parent_tx.originalFromAmount) * CASE MAX(0, MIN(3, COALESCE(
+                (SELECT cur.decimals FROM Currency AS cur WHERE cur.id = parent_tx.originalCurrencyId),
+                2
+            )))
+                WHEN 0 THEN 1000
+                WHEN 1 THEN 100
+                WHEN 2 THEN 10
                 ELSE 1
             END)
         """
@@ -457,7 +465,6 @@ interface BlotterDao {
         """
         $V_BLOTTER
         LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
-        $V_FILTERED_BLOTTER_CURRENCY_JOINS
         WHERE
             $V_FILTERED_BLOTTER_PAGE_WHERE AND
             $V_FILTERED_BLOTTER_SEARCH_WHERE
