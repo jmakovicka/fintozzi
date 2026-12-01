@@ -5,6 +5,7 @@ import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TagId
@@ -18,6 +19,8 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.time.Instant
 
 enum class PeriodPreset {
@@ -207,9 +210,25 @@ data class CategoryTreeNode(
     val displayTitle: String = category.title,
 )
 
+/**
+ * Inclusive `[minScaled, maxScaled]` magnitude bounds for blotter quick-search amount matching,
+ * normalized to [Currency.MAX_DECIMALS] (`10^3` milli-units) so currencies with different
+ * decimal precisions (`0..3`) can be compared accurately with integer arithmetic in SQL.
+ *
+ * A `null` bound means unbounded on that side (e.g. `>100` or `>=100`).
+ */
+data class AmountSearchRange(
+    val minScaled: Long?,
+    val maxScaled: Long?,
+)
+
 object BlotterFilterUtils {
 
     private val whitespaceRegex = Regex("\\s+")
+    private val amountSearchRegex = Regex(
+        """^(<=|>=|<|>)?\s*(\d+(?:[.,]\d+)?)(?:\s*~\s*(\d+(?:[.,]\d+)?))?$""",
+    )
+    private val maxScaledAmountBigDecimal = BigDecimal.valueOf(Long.MAX_VALUE - 1L)
 
     /**
      * Builds a lowercase SQLite `LIKE` pattern (using `\` as the escape character) matching all
@@ -235,6 +254,86 @@ object BlotterFilterUtils {
      * quick search queries.
      */
     fun buildSearchLikePattern(rawQuery: String?): String? = buildNoteLikePattern(rawQuery)
+
+    /**
+     * Parses a blotter quick-search query into an inclusive magnitude range at
+     * [Currency.MAX_DECIMALS] (`10^3`) scale, or returns `null` when [rawQuery] is not an amount
+     * expression.
+     *
+     * Supported syntax (matching transaction amounts by magnitude):
+     * - Exact: `123.45`, `123,45`, `100`, `0`
+     * - Comparisons: `>100`, `>=100`, `<100`, `<=100`
+     * - Inclusive range: `100~900`, `12.5~25.5` (reversed bounds are normalized)
+     */
+    fun parseSearchAmountRange(rawQuery: String?): AmountSearchRange? {
+        val trimmed = rawQuery?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val match = amountSearchRegex.matchEntire(trimmed) ?: return null
+
+        val operator = match.groupValues[1].takeIf(String::isNotEmpty)
+        val firstRaw = match.groupValues[2].replace(',', '.')
+        val secondRaw = match.groupValues[3].takeIf(String::isNotEmpty)?.replace(',', '.')
+
+        if (operator != null && secondRaw != null) return null
+
+        val firstDecimal = firstRaw.toBigDecimalOrNull() ?: return null
+        val firstScaled = firstDecimal.movePointRight(Currency.MAX_DECIMALS)
+
+        return when {
+            secondRaw != null -> {
+                val secondDecimal = secondRaw.toBigDecimalOrNull() ?: return null
+                val secondScaled = secondDecimal.movePointRight(Currency.MAX_DECIMALS)
+                val (low, high) = if (firstScaled <= secondScaled) {
+                    firstScaled to secondScaled
+                } else {
+                    secondScaled to firstScaled
+                }
+                val min = low.toScaledLongOrNull(RoundingMode.CEILING) ?: return null
+                val max = high.toScaledLongOrNull(RoundingMode.FLOOR) ?: return null
+                if (min > max) null else AmountSearchRange(minScaled = min, maxScaled = max)
+            }
+            operator == null -> {
+                val exact = try {
+                    firstScaled.longValueExact()
+                } catch (_: ArithmeticException) {
+                    return null
+                }
+                if (exact < 0L) null else AmountSearchRange(minScaled = exact, maxScaled = exact)
+            }
+            operator == ">" -> {
+                val floor = firstScaled.toScaledLongOrNull(RoundingMode.FLOOR) ?: return null
+                AmountSearchRange(minScaled = floor + 1L, maxScaled = null)
+            }
+            operator == ">=" -> {
+                val ceil = firstScaled.toScaledLongOrNull(RoundingMode.CEILING) ?: return null
+                AmountSearchRange(minScaled = ceil, maxScaled = null)
+            }
+            operator == "<" -> {
+                val ceil = firstScaled.toScaledLongOrNull(RoundingMode.CEILING) ?: return null
+                val max = ceil - 1L
+                if (max < 1L) null else AmountSearchRange(minScaled = 1L, maxScaled = max)
+            }
+            operator == "<=" -> {
+                val floor = firstScaled.toScaledLongOrNull(RoundingMode.FLOOR) ?: return null
+                if (floor == 0L) {
+                    AmountSearchRange(minScaled = 0L, maxScaled = 0L)
+                } else {
+                    AmountSearchRange(minScaled = 1L, maxScaled = floor)
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun BigDecimal.toScaledLongOrNull(roundingMode: RoundingMode): Long? {
+        val rounded = setScale(0, roundingMode)
+        if (rounded.signum() < 0 || rounded > maxScaledAmountBigDecimal) return null
+        return try {
+            rounded.longValueExact()
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
 
     /**
      * Expands [selectedIds] to include every descendant category in [allCategories] when

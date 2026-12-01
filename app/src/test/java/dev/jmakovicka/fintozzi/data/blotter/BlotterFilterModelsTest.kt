@@ -217,6 +217,46 @@ class BlotterFilterModelsTest {
     }
 
     @Test
+    fun `parseSearchAmountRange parses exact, comparison, and range expressions at 3-decimal scale`() {
+        // Exact values (dot and comma decimal separators, trailing zeros, zero)
+        assertEquals(AmountSearchRange(123_450L, 123_450L), BlotterFilterUtils.parseSearchAmountRange("123.45"))
+        assertEquals(AmountSearchRange(123_450L, 123_450L), BlotterFilterUtils.parseSearchAmountRange("  123,45 "))
+        assertEquals(AmountSearchRange(100_000L, 100_000L), BlotterFilterUtils.parseSearchAmountRange("100"))
+        assertEquals(AmountSearchRange(12_500L, 12_500L), BlotterFilterUtils.parseSearchAmountRange("12.5000"))
+        assertEquals(AmountSearchRange(1_235L, 1_235L), BlotterFilterUtils.parseSearchAmountRange("1.235"))
+        assertEquals(AmountSearchRange(0L, 0L), BlotterFilterUtils.parseSearchAmountRange("0"))
+
+        // Greater-than / greater-or-equal
+        assertEquals(AmountSearchRange(100_001L, null), BlotterFilterUtils.parseSearchAmountRange(">100"))
+        assertEquals(AmountSearchRange(100_001L, null), BlotterFilterUtils.parseSearchAmountRange("> 100.00"))
+        assertEquals(AmountSearchRange(100_000L, null), BlotterFilterUtils.parseSearchAmountRange(">=100"))
+        assertEquals(AmountSearchRange(12_346L, null), BlotterFilterUtils.parseSearchAmountRange(">12.3456"))
+
+        // Less-than / less-or-equal (excludes 0 unless <=0)
+        assertEquals(AmountSearchRange(1L, 99_999L), BlotterFilterUtils.parseSearchAmountRange("<100"))
+        assertEquals(AmountSearchRange(1L, 100_000L), BlotterFilterUtils.parseSearchAmountRange("<= 100"))
+        assertEquals(AmountSearchRange(1L, 12_345L), BlotterFilterUtils.parseSearchAmountRange("<12.3456"))
+        assertEquals(AmountSearchRange(0L, 0L), BlotterFilterUtils.parseSearchAmountRange("<=0"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("<0"))
+
+        // Inclusive range (including reversed bounds and whitespace)
+        assertEquals(AmountSearchRange(100_000L, 900_000L), BlotterFilterUtils.parseSearchAmountRange("100~900"))
+        assertEquals(AmountSearchRange(100_000L, 900_000L), BlotterFilterUtils.parseSearchAmountRange("900 ~ 100"))
+        assertEquals(AmountSearchRange(12_500L, 25_750L), BlotterFilterUtils.parseSearchAmountRange("12,5~25.75"))
+        assertEquals(AmountSearchRange(0L, 10_000L), BlotterFilterUtils.parseSearchAmountRange("0~10"))
+
+        // Non-amount or invalid inputs fall back to text search only
+        assertNull(BlotterFilterUtils.parseSearchAmountRange(null))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("   "))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("groceries"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("50%"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("100 groceries"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("<100~900"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("12.3456"))
+        assertNull(BlotterFilterUtils.parseSearchAmountRange("999999999999999999999"))
+    }
+
+    @Test
     fun `expandCategoryIds includes all nested descendants and handles cycles`() {
         val categories = listOf(
             Category(id = CategoryId(1), title = "Food", parentId = null),

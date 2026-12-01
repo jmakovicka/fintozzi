@@ -1005,4 +1005,279 @@ class BlotterQuickSearchTest {
         ).map { it.id }.toSet()
         assertEquals(setOf(txNoPayee.id, splitNoPayeeChild.id), reportRowIds)
     }
+
+    @Test
+    fun quickSearchMatchesAmountsRangesCurrenciesSplitsAndTextTogether() = runBlocking {
+        val eurId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "EUR", title = "Euro", symbol = "€", decimals = 2, isDefault = true),
+            ),
+        )
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "USD", title = "US Dollar", symbol = "$", decimals = 2),
+            ),
+        )
+        val jpyId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "JPY", title = "Japanese Yen", symbol = "¥", decimals = 0),
+            ),
+        )
+        val kwdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "KWD", title = "Kuwaiti Dinar", symbol = "KD", decimals = 3),
+            ),
+        )
+        val storedEur = currencyDao.getAll().first { it.id == eurId }
+        val storedJpy = currencyDao.getAll().first { it.id == jpyId }
+        val storedKwd = currencyDao.getAll().first { it.id == kwdId }
+        val currenciesMap = currencyDao.getAll().associateBy { it.id }
+
+        val ts1 = Instant.fromEpochMilliseconds(1_740_200_000_000L)
+        val ts2 = Instant.fromEpochMilliseconds(1_740_200_010_000L)
+        val ts3 = Instant.fromEpochMilliseconds(1_740_200_020_000L)
+        val ts4 = Instant.fromEpochMilliseconds(1_740_200_030_000L)
+        val ts5 = Instant.fromEpochMilliseconds(1_740_200_040_000L)
+        val ts6 = Instant.fromEpochMilliseconds(1_740_200_050_000L)
+        val ts7 = Instant.fromEpochMilliseconds(1_740_200_060_000L)
+        val ts8 = Instant.fromEpochMilliseconds(1_740_200_070_000L)
+        val ts9 = Instant.fromEpochMilliseconds(1_740_200_080_000L)
+
+        val eurAccountId = AccountId(
+            accountDao.insert(Account(title = "EUR Checking", creationDatetime = ts1, currencyId = eurId)),
+        )
+        val usdAccountId = AccountId(
+            accountDao.insert(Account(title = "USD Wallet", creationDatetime = ts1, currencyId = usdId)),
+        )
+        val jpyAccountId = AccountId(
+            accountDao.insert(Account(title = "JPY Cash", creationDatetime = ts1, currencyId = jpyId)),
+        )
+        val kwdAccountId = AccountId(
+            accountDao.insert(Account(title = "KWD Cash", creationDatetime = ts1, currencyId = kwdId)),
+        )
+        val accountsMap = accountDao.getAll().associateBy { it.id }
+
+        val catGroceries = CategoryId(categoryDao.insert(Category(title = "Groceries")))
+        val catGarden = CategoryId(categoryDao.insert(Category(title = "Garden")))
+
+        // -50.00 EUR expense
+        val txExpense50 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                categoryId = catGroceries,
+                fromAmount = Amount(-5_000L),
+                note = "Weekly groceries",
+                datetime = ts1,
+            ),
+        )
+        // +50.00 EUR income
+        val txIncome50 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                fromAmount = Amount(5_000L),
+                note = "Refund",
+                datetime = ts2,
+            ),
+        )
+        // -12.50 EUR with "50" in note (verifies OR with text search!)
+        val txNote50 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                fromAmount = Amount(-1_250L),
+                note = "Room 50 coffee",
+                datetime = ts3,
+            ),
+        )
+        // 0.00 EUR placeholder transaction (excluded by <20, matched by 0)
+        val txZero = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                fromAmount = Amount.ZERO,
+                note = "Zero check",
+                datetime = ts4,
+            ),
+        )
+        // Foreign original currency: -80.00 EUR, original -88.50 USD
+        val txOriginalUsd = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                fromAmount = Amount(-8_000L),
+                originalCurrencyId = usdId,
+                originalFromAmount = Amount(-8_850L),
+                note = "Online order",
+                datetime = ts5,
+            ),
+        )
+        // Cross-currency transfer: -100.00 EUR -> +115.25 USD
+        val txCrossTransfer = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                toAccountId = usdAccountId,
+                fromAmount = Amount(-10_000L),
+                toAmount = Amount(11_525L),
+                note = "FX transfer",
+                datetime = ts6,
+            ),
+        )
+        // Split parent: -40.00 EUR (-12.00 Groceries + -28.00 Garden)
+        val txSplitParent = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = eurAccountId,
+                fromAmount = Amount(-4_000L),
+                note = "Weekend shopping",
+                datetime = ts7,
+            ),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = eurAccountId,
+                    categoryId = catGroceries,
+                    fromAmount = Amount(-1_200L),
+                    datetime = ts7,
+                ),
+                Transaction(
+                    fromAccountId = eurAccountId,
+                    categoryId = catGarden,
+                    fromAmount = Amount(-2_800L),
+                    datetime = ts7,
+                ),
+            ),
+        )
+        val grocerySplitChild = transactionDao.getSplitsForTransaction(txSplitParent.id)
+            .first { it.categoryId == catGroceries }
+
+        // 0-decimal JPY transaction: -1,500 JPY (stored as -1500)
+        val txJpy1500 = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = jpyAccountId,
+                fromAmount = Amount(-1_500L),
+                note = "Ramen",
+                datetime = ts8,
+            ),
+        )
+        // 3-decimal KWD transaction: -1.235 KD (stored as -1235)
+        val txKwd = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = kwdAccountId,
+                fromAmount = Amount(-1_235L),
+                note = "Tea",
+                datetime = ts9,
+            ),
+        )
+
+        val today = LocalDate(2025, 3, 1)
+        val eurOnly = BlotterFilterCriteria(accountId = eurAccountId)
+
+        suspend fun searchIds(
+            query: String,
+            criteria: BlotterFilterCriteria = BlotterFilterCriteria.EMPTY,
+        ): Set<dev.jmakovicka.fintozzi.db.entities.TransactionId> {
+            val pageIds = blotterRepository.getFilteredBlotterPage(
+                criteria = criteria,
+                expandedCategoryIds = criteria.categoryIds,
+                today = today,
+                limit = 50,
+                offset = 0,
+                searchQuery = query,
+            ).map { it.transaction.id }
+            val count = blotterRepository.getFilteredBlotterCount(
+                criteria = criteria,
+                expandedCategoryIds = criteria.categoryIds,
+                today = today,
+                searchQuery = query,
+            )
+            assertEquals(pageIds.size, count)
+            return pageIds.toSet()
+        }
+
+        // Exact amount OR text: "50" matches -50.00, +50.00, and note "Room 50 coffee"
+        assertEquals(setOf(txExpense50.id, txIncome50.id, txNote50.id), searchIds("50", eurOnly))
+        // "50.00" / "50,00" matches exact ±50.00 without matching "Room 50"
+        assertEquals(setOf(txExpense50.id, txIncome50.id), searchIds("50.00", eurOnly))
+        assertEquals(setOf(txExpense50.id, txIncome50.id), searchIds("50,00", eurOnly))
+
+        // Exact zero matches 0.00 (and not unused toAmount/originalFromAmount columns);
+        // "0" also matches "Room 50 coffee" via text search, while <15 excludes 0.00.
+        assertEquals(setOf(txZero.id), searchIds("0.00", eurOnly))
+        assertEquals(setOf(txZero.id, txNote50.id), searchIds("0", eurOnly))
+        assertEquals(setOf(txNote50.id, txSplitParent.id), searchIds("<15", eurOnly))
+        assertEquals(setOf(txNote50.id, txSplitParent.id, txKwd.id), searchIds("<15"))
+
+        // Greater than / range
+        assertEquals(setOf(txOriginalUsd.id, txCrossTransfer.id), searchIds(">75", eurOnly))
+        assertEquals(
+            setOf(txExpense50.id, txIncome50.id, txSplitParent.id),
+            searchIds("30~60", eurOnly),
+        )
+        assertEquals(
+            setOf(txExpense50.id, txIncome50.id, txSplitParent.id),
+            searchIds("60~30", eurOnly),
+        )
+
+        // Original currency amount & cross-currency transfer toAmount
+        assertEquals(setOf(txOriginalUsd.id), searchIds("88.50"))
+        assertEquals(setOf(txCrossTransfer.id), searchIds("115.25"))
+
+        // Multi-decimal currency scaling: JPY 1500 matches "1500" and NOT "15"; KWD matches "1.235"
+        assertEquals(setOf(txJpy1500.id), searchIds("1500"))
+        assertEquals(emptySet<Any>(), searchIds("15", BlotterFilterCriteria(accountId = jpyAccountId)))
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-1_500L), currency = storedJpy),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = BlotterFilterCriteria(accountId = jpyAccountId),
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+                searchQuery = "1500",
+            ),
+        )
+        assertEquals(setOf(txKwd.id), searchIds("1.235"))
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-1_235L), currency = storedKwd),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = BlotterFilterCriteria(accountId = kwdAccountId),
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+                searchQuery = "1.235",
+            ),
+        )
+
+        // Split parent total ("40") matches split parent AND sums both split children (-40.00)
+        assertEquals(setOf(txSplitParent.id), searchIds("40", eurOnly))
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-4_000L), currency = storedEur),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = eurOnly,
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+                searchQuery = "40",
+            ),
+        )
+
+        // Split child amount ("12") finds split parent in normal blotter and sums matching child (-12.00)
+        assertEquals(setOf(txSplitParent.id), searchIds("12", eurOnly))
+        assertEquals(
+            BlotterTotalResult.Value(amount = Amount(-1_200L), currency = storedEur),
+            blotterRepository.getFilteredBlotterTotal(
+                criteria = eurOnly,
+                expandedCategoryIds = emptySet(),
+                accounts = accountsMap,
+                currencies = currenciesMap,
+                today = today,
+                searchQuery = "12",
+            ),
+        )
+
+        // Expanded split children (category filter) match only their own amount, not parent total
+        val groceriesFilter = BlotterFilterCriteria(
+            accountId = eurAccountId,
+            categoryIds = setOf(catGroceries),
+        )
+        assertEquals(setOf(grocerySplitChild.id), searchIds("12", groceriesFilter))
+        assertEquals(setOf(txExpense50.id), searchIds(">30", groceriesFilter))
+    }
 }

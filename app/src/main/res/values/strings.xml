@@ -77,7 +77,7 @@
     <!-- Blotter screen -->
     <string name="blotter_search">Search transactions</string>
     <string name="blotter_search_close">Close search</string>
-    <string name="blotter_search_placeholder">Search transactions…</string>
+    <string name="blotter_search_placeholder">Search text or amount (e.g. &gt;50, 10~50)…</string>
     <string name="blotter_search_clear">Clear search</string>
     <string name="blotter_filter">Filter transactions</string>
     <string name="blotter_total_content_description">Blotter total, view breakdown</string>

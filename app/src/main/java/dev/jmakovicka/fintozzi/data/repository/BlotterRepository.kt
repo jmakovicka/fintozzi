@@ -82,6 +82,8 @@ class BlotterRepository @Inject constructor(
         val hasStatusFilter: Boolean,
         val statuses: List<TransactionStatus>,
         val searchPattern: String?,
+        val searchAmountMin: Long?,
+        val searchAmountMax: Long?,
     )
 
     private fun prepareFilter(
@@ -103,6 +105,7 @@ class BlotterRepository @Inject constructor(
         val hasPayeeFilter = criteria.payeeIds.isNotEmpty()
         val hasTagFilter = criteria.tagIds.isNotEmpty()
         val hasStatusFilter = criteria.statuses.isNotEmpty()
+        val searchAmountRange = BlotterFilterUtils.parseSearchAmountRange(searchQuery)
 
         return PreparedBlotterFilter(
             periodStart = periodStart,
@@ -121,6 +124,8 @@ class BlotterRepository @Inject constructor(
             hasStatusFilter = hasStatusFilter,
             statuses = if (hasStatusFilter) criteria.statuses.toList() else SENTINEL_STATUSES,
             searchPattern = BlotterFilterUtils.buildSearchLikePattern(searchQuery),
+            searchAmountMin = searchAmountRange?.minScaled,
+            searchAmountMax = searchAmountRange?.maxScaled,
         )
     }
 
@@ -208,6 +213,8 @@ class BlotterRepository @Inject constructor(
             limit = limit,
             offset = offset,
             searchPattern = filter.searchPattern,
+            searchAmountMin = filter.searchAmountMin,
+            searchAmountMax = filter.searchAmountMax,
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
@@ -247,6 +254,8 @@ class BlotterRepository @Inject constructor(
             statuses = filter.statuses,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
+            searchAmountMin = filter.searchAmountMin,
+            searchAmountMax = filter.searchAmountMax,
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
@@ -286,6 +295,8 @@ class BlotterRepository @Inject constructor(
             statuses = filter.statuses,
             expandSplits = criteria.shouldExpandSplits,
             searchPattern = filter.searchPattern,
+            searchAmountMin = filter.searchAmountMin,
+            searchAmountMax = filter.searchAmountMax,
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
@@ -399,6 +410,8 @@ class BlotterRepository @Inject constructor(
             hasStatusFilter = filter.hasStatusFilter,
             statuses = filter.statuses,
             searchPattern = filter.searchPattern,
+            searchAmountMin = filter.searchAmountMin,
+            searchAmountMax = filter.searchAmountMax,
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
@@ -469,6 +482,8 @@ class BlotterRepository @Inject constructor(
             hasStatusFilter = filter.hasStatusFilter,
             statuses = filter.statuses,
             searchPattern = filter.searchPattern,
+            searchAmountMin = filter.searchAmountMin,
+            searchAmountMax = filter.searchAmountMax,
             reportsOnly = criteria.reportsOnly,
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
@@ -570,6 +585,8 @@ class BlotterRepository @Inject constructor(
         hasStatusFilter = filter.hasStatusFilter,
         statuses = filter.statuses,
         searchPattern = filter.searchPattern,
+        searchAmountMin = filter.searchAmountMin,
+        searchAmountMax = filter.searchAmountMax,
         reportsOnly = reportsOnly,
         includeNoCategory = filter.includeNoCategory,
         includeNoPayee = filter.includeNoPayee,

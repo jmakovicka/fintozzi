@@ -157,6 +157,15 @@ interface BlotterDao {
             )
         """
 
+        private const val V_FILTERED_BLOTTER_CURRENCY_JOINS = """
+            LEFT OUTER JOIN Currency AS c1 ON c1.id = a1.currencyId
+            LEFT OUTER JOIN Currency AS c2 ON c2.id = a2.currencyId
+            LEFT OUTER JOIN Currency AS orig_c ON orig_c.id = `Transaction`.originalCurrencyId
+            LEFT OUTER JOIN Account AS parent_a1 ON parent_a1.id = parent_tx.fromAccountId
+            LEFT OUTER JOIN Currency AS parent_c1 ON parent_c1.id = parent_a1.currencyId
+            LEFT OUTER JOIN Currency AS parent_orig_c ON parent_orig_c.id = parent_tx.originalCurrencyId
+        """
+
         private const val V_FILTERED_BLOTTER_SEARCH_JOINS = """
             INNER JOIN Account AS a1 ON a1.id = `Transaction`.fromAccountId
             LEFT OUTER JOIN `Transaction` AS parent_tx ON parent_tx.id = `Transaction`.parentId
@@ -164,6 +173,120 @@ interface BlotterDao {
             LEFT OUTER JOIN Category AS cat ON cat.id = `Transaction`.categoryId
             LEFT OUTER JOIN Payee AS pp ON pp.id = `Transaction`.payeeId
             LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
+            $V_FILTERED_BLOTTER_CURRENCY_JOINS
+        """
+
+        private const val V_TX_SCALED_FROM_AMOUNT = """
+            (ABS(`Transaction`.fromAmount) * CASE
+                WHEN COALESCE(c1.decimals, 2) <= 0 THEN 1000
+                WHEN c1.decimals = 1 THEN 100
+                WHEN c1.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_TX_SCALED_TO_AMOUNT = """
+            (ABS(`Transaction`.toAmount) * CASE
+                WHEN COALESCE(c2.decimals, 2) <= 0 THEN 1000
+                WHEN c2.decimals = 1 THEN 100
+                WHEN c2.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_TX_SCALED_ORIG_AMOUNT = """
+            (ABS(`Transaction`.originalFromAmount) * CASE
+                WHEN COALESCE(orig_c.decimals, 2) <= 0 THEN 1000
+                WHEN orig_c.decimals = 1 THEN 100
+                WHEN orig_c.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_PARENT_SCALED_FROM_AMOUNT = """
+            (ABS(parent_tx.fromAmount) * CASE
+                WHEN COALESCE(parent_c1.decimals, 2) <= 0 THEN 1000
+                WHEN parent_c1.decimals = 1 THEN 100
+                WHEN parent_c1.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_PARENT_SCALED_ORIG_AMOUNT = """
+            (ABS(parent_tx.originalFromAmount) * CASE
+                WHEN COALESCE(parent_orig_c.decimals, 2) <= 0 THEN 1000
+                WHEN parent_orig_c.decimals = 1 THEN 100
+                WHEN parent_orig_c.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_SPLIT_SCALED_FROM_AMOUNT = """
+            (ABS(split_tx.fromAmount) * CASE
+                WHEN COALESCE(split_c1.decimals, 2) <= 0 THEN 1000
+                WHEN split_c1.decimals = 1 THEN 100
+                WHEN split_c1.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_SPLIT_SCALED_TO_AMOUNT = """
+            (ABS(split_tx.toAmount) * CASE
+                WHEN COALESCE(split_c2.decimals, 2) <= 0 THEN 1000
+                WHEN split_c2.decimals = 1 THEN 100
+                WHEN split_c2.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_SPLIT_SCALED_ORIG_AMOUNT = """
+            (ABS(split_tx.originalFromAmount) * CASE
+                WHEN COALESCE(split_orig_c.decimals, 2) <= 0 THEN 1000
+                WHEN split_orig_c.decimals = 1 THEN 100
+                WHEN split_orig_c.decimals = 2 THEN 10
+                ELSE 1
+            END)
+        """
+
+        private const val V_SEARCH_AMOUNT_ACTIVE =
+            "(:searchAmountMin IS NOT NULL OR :searchAmountMax IS NOT NULL)"
+
+        private const val V_TX_AMOUNT_SEARCH_MATCH = """
+            ($V_SEARCH_AMOUNT_ACTIVE AND (
+                ((:searchAmountMin IS NULL OR $V_TX_SCALED_FROM_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_TX_SCALED_FROM_AMOUNT <= :searchAmountMax))
+                OR (`Transaction`.toAccountId IS NOT NULL
+                    AND (:searchAmountMin IS NULL OR $V_TX_SCALED_TO_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_TX_SCALED_TO_AMOUNT <= :searchAmountMax))
+                OR (`Transaction`.originalCurrencyId IS NOT NULL
+                    AND (:searchAmountMin IS NULL OR $V_TX_SCALED_ORIG_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_TX_SCALED_ORIG_AMOUNT <= :searchAmountMax))
+                OR (`Transaction`.parentId IS NOT NULL
+                    AND :hasCategoryFilter = 0
+                    AND :includeNoCategory = 0
+                    AND :hasTagFilter = 0
+                    AND (:accountId IS NULL OR parent_tx.fromAccountId = :accountId)
+                    AND (
+                        ((:searchAmountMin IS NULL OR $V_PARENT_SCALED_FROM_AMOUNT >= :searchAmountMin)
+                            AND (:searchAmountMax IS NULL OR $V_PARENT_SCALED_FROM_AMOUNT <= :searchAmountMax))
+                        OR (parent_tx.originalCurrencyId IS NOT NULL
+                            AND (:searchAmountMin IS NULL OR $V_PARENT_SCALED_ORIG_AMOUNT >= :searchAmountMin)
+                            AND (:searchAmountMax IS NULL OR $V_PARENT_SCALED_ORIG_AMOUNT <= :searchAmountMax))
+                    ))
+            ))
+        """
+
+        private const val V_SPLIT_AMOUNT_SEARCH_MATCH = """
+            ($V_SEARCH_AMOUNT_ACTIVE AND (
+                ((:searchAmountMin IS NULL OR $V_SPLIT_SCALED_FROM_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_SPLIT_SCALED_FROM_AMOUNT <= :searchAmountMax))
+                OR (split_tx.toAccountId IS NOT NULL
+                    AND (:searchAmountMin IS NULL OR $V_SPLIT_SCALED_TO_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_SPLIT_SCALED_TO_AMOUNT <= :searchAmountMax))
+                OR (split_tx.originalCurrencyId IS NOT NULL
+                    AND (:searchAmountMin IS NULL OR $V_SPLIT_SCALED_ORIG_AMOUNT >= :searchAmountMin)
+                    AND (:searchAmountMax IS NULL OR $V_SPLIT_SCALED_ORIG_AMOUNT <= :searchAmountMax))
+            ))
         """
 
         private const val V_FILTERED_BLOTTER_SEARCH_WHERE = """
@@ -177,6 +300,7 @@ interface BlotterDao {
                     COALESCE(`Transaction`.note, '') || ' ' ||
                     COALESCE(parent_tx.note, '')
                 ) LIKE :searchPattern ESCAPE '\' OR
+                $V_TX_AMOUNT_SEARCH_MATCH OR
                 EXISTS (
                     SELECT 1
                     FROM TransactionTag AS search_tt
@@ -191,6 +315,9 @@ interface BlotterDao {
                     LEFT OUTER JOIN Category AS split_cat ON split_cat.id = split_tx.categoryId
                     LEFT OUTER JOIN Account AS split_a1 ON split_a1.id = split_tx.fromAccountId
                     LEFT OUTER JOIN Account AS split_a2 ON split_a2.id = split_tx.toAccountId
+                    LEFT OUTER JOIN Currency AS split_c1 ON split_c1.id = split_a1.currencyId
+                    LEFT OUTER JOIN Currency AS split_c2 ON split_c2.id = split_a2.currencyId
+                    LEFT OUTER JOIN Currency AS split_orig_c ON split_orig_c.id = split_tx.originalCurrencyId
                     WHERE split_tx.parentId = `Transaction`.id AND (
                         LOWER(
                             COALESCE(split_cat.title, '') || ' ' ||
@@ -198,6 +325,7 @@ interface BlotterDao {
                             COALESCE(split_a2.title, '') || ' ' ||
                             COALESCE(split_tx.note, '')
                         ) LIKE :searchPattern ESCAPE '\' OR
+                        $V_SPLIT_AMOUNT_SEARCH_MATCH OR
                         EXISTS (
                             SELECT 1
                             FROM TransactionTag AS split_tt
@@ -329,6 +457,7 @@ interface BlotterDao {
         """
         $V_BLOTTER
         LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
+        $V_FILTERED_BLOTTER_CURRENCY_JOINS
         WHERE
             $V_FILTERED_BLOTTER_PAGE_WHERE AND
             $V_FILTERED_BLOTTER_SEARCH_WHERE
@@ -354,6 +483,8 @@ interface BlotterDao {
         limit: Int,
         offset: Int,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
@@ -386,6 +517,8 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         expandSplits: Boolean,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
@@ -419,6 +552,8 @@ interface BlotterDao {
         statuses: List<TransactionStatus>,
         expandSplits: Boolean,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
@@ -453,6 +588,8 @@ interface BlotterDao {
         hasStatusFilter: Boolean,
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
@@ -506,6 +643,8 @@ interface BlotterDao {
         hasStatusFilter: Boolean,
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
@@ -542,6 +681,8 @@ interface BlotterDao {
         hasStatusFilter: Boolean,
         statuses: List<TransactionStatus>,
         searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
