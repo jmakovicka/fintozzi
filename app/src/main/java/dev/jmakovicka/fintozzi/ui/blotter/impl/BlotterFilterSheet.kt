@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -707,25 +709,35 @@ private fun PeriodPickerPage(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp),
     ) {
-        STANDARD_PERIOD_PRESETS.forEach { preset ->
-            val isSelected = selectedPeriod is BlotterPeriod.Preset && selectedPeriod.preset == preset
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelectPeriod(BlotterPeriod.Preset(preset)) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = isSelected,
-                    onClick = null,
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(preset.labelRes()),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+        ) {
+            STANDARD_PERIOD_PRESETS.forEach { preset ->
+                val isSelected = selectedPeriod is BlotterPeriod.Preset && selectedPeriod.preset == preset
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = { onSelectPeriod(BlotterPeriod.Preset(preset)) },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = null,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(preset.labelRes()),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -172,26 +173,17 @@ fun TagColorPicker(
         )
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Default (no custom color) swatch
             val isDefaultSelected = selectedColor == null
             val defaultColorDescription = stringResource(R.string.tag_edit_color_default)
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        width = if (isDefaultSelected) 2.5.dp else 1.dp,
-                        color = if (isDefaultSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        shape = CircleShape,
-                    )
                     .semantics { contentDescription = defaultColorDescription }
                     .selectable(
                         selected = isDefaultSelected,
@@ -200,16 +192,33 @@ fun TagColorPicker(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (isDefaultSelected) Icons.Default.Check else Icons.Default.Block,
-                    contentDescription = null,
-                    tint = if (isDefaultSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(20.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(
+                            width = if (isDefaultSelected) 2.5.dp else 1.dp,
+                            color = if (isDefaultSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isDefaultSelected) Icons.Default.Check else Icons.Default.Block,
+                        contentDescription = null,
+                        tint = if (isDefaultSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
 
             for (argb in palette) {
@@ -219,18 +228,8 @@ fun TagColorPicker(
                 val hexLabel = String.format(Locale.ROOT, "#%06X", argb and 0xFFFFFF)
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(swatchColor)
-                        .border(
-                            width = if (isSelected) 2.5.dp else 1.dp,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                Color.Black.copy(alpha = 0.12f)
-                            },
-                            shape = CircleShape,
-                        )
                         .semantics { contentDescription = hexLabel }
                         .selectable(
                             selected = isSelected,
@@ -239,13 +238,30 @@ fun TagColorPicker(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = checkTint,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(swatchColor)
+                            .border(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    Color.Black.copy(alpha = 0.12f)
+                                },
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = checkTint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
