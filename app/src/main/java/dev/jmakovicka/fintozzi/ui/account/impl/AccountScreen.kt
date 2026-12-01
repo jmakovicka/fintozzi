@@ -182,6 +182,7 @@ internal fun AccountScreenContent(
     var isReorderMode by remember { mutableStateOf(initialReorderMode && canReorder) }
     var localAccounts by remember { mutableStateOf(uiState.accounts) }
     var orderBeforeDrag by remember { mutableStateOf<List<AccountId>>(emptyList()) }
+    var pendingReorderedIds by remember { mutableStateOf<List<AccountId>?>(null) }
 
     val dragState = rememberAccountReorderDragState(
         lazyListState = listState,
@@ -198,6 +199,7 @@ internal fun AccountScreenContent(
         onDragEnd = {
             val currentIds = localAccounts.map { it.id }
             if (AccountReorder.hasOrderChanged(orderBeforeDrag, currentIds)) {
+                pendingReorderedIds = currentIds
                 onReorderAccounts(currentIds)
             }
         },
@@ -209,9 +211,26 @@ internal fun AccountScreenContent(
         }
     }
 
-    LaunchedEffect(uiState.accounts, dragState.isDragging) {
-        if (!dragState.isDragging) {
+    LaunchedEffect(uiState.accounts, dragState.isDragging, isReorderMode) {
+        if (!isReorderMode) {
+            pendingReorderedIds = null
             localAccounts = uiState.accounts
+            return@LaunchedEffect
+        }
+        if (dragState.isDragging) return@LaunchedEffect
+
+        val expectedIds = pendingReorderedIds
+        val incomingIds = uiState.accounts.map { it.id }
+        val incomingById = uiState.accounts.associateBy { it.id }
+        if (expectedIds == null) {
+            localAccounts = uiState.accounts
+        } else if (incomingIds == expectedIds || incomingById.keys != expectedIds.toSet()) {
+            pendingReorderedIds = null
+            localAccounts = uiState.accounts
+        } else {
+            // Preserve the optimistic order until Room emits the persisted order, while still
+            // reflecting live field updates on individual accounts.
+            localAccounts = expectedIds.mapNotNull { incomingById[it] }
         }
     }
 
@@ -249,6 +268,7 @@ internal fun AccountScreenContent(
                 } else {
                     if (canReorder) {
                         IconButton(onClick = {
+                            pendingReorderedIds = null
                             localAccounts = uiState.accounts
                             isReorderMode = true
                         }) {
@@ -354,8 +374,10 @@ internal fun AccountScreenContent(
                                                         toIndex = index - 1,
                                                         groupOf = { it.isActive },
                                                     )
+                                                    val updatedIds = updated.map { it.id }
                                                     localAccounts = updated
-                                                    onReorderAccounts(updated.map { it.id })
+                                                    pendingReorderedIds = updatedIds
+                                                    onReorderAccounts(updatedIds)
                                                     true
                                                 },
                                             )
@@ -369,8 +391,10 @@ internal fun AccountScreenContent(
                                                         toIndex = index + 1,
                                                         groupOf = { it.isActive },
                                                     )
+                                                    val updatedIds = updated.map { it.id }
                                                     localAccounts = updated
-                                                    onReorderAccounts(updated.map { it.id })
+                                                    pendingReorderedIds = updatedIds
+                                                    onReorderAccounts(updatedIds)
                                                     true
                                                 },
                                             )
