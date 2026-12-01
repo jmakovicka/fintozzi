@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -15,6 +16,8 @@ import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.ui.account.api.AccountEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.AccountBlotterNavKey
@@ -25,9 +28,15 @@ import dev.jmakovicka.fintozzi.ui.blotter.api.MassOperationsNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditNavKey
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import dev.jmakovicka.fintozzi.ui.common.TotalsBreakdownScreen
+import dev.jmakovicka.fintozzi.ui.entities.api.CategoryEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.PayeeEditNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
+
+private const val TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY = "transaction_edit_created_payee"
+private const val TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY = "transaction_edit_created_category"
+private const val TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY = "transaction_edit_created_split_category"
 
 internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
     navigator: Navigator,
@@ -73,9 +82,70 @@ internal fun EntryProviderScope<NavKey>.blotterEntryBuilder(
                 )
             },
         )
+        val createdPayeeId = navigator.peekResult(TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY)
+        LaunchedEffect(createdPayeeId) {
+            if (createdPayeeId != null) {
+                navigator.consumeResult(TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY)
+                viewModel.onCreatedPayeeReturned(PayeeId(createdPayeeId))
+            }
+        }
+        val createdCategoryId = navigator.peekResult(TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY)
+        LaunchedEffect(createdCategoryId) {
+            if (createdCategoryId != null) {
+                navigator.consumeResult(TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY)
+                viewModel.onCreatedCategoryReturned(CategoryId(createdCategoryId), forSplit = false)
+            }
+        }
+        val createdSplitCategoryId = navigator.peekResult(TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY)
+        LaunchedEffect(createdSplitCategoryId) {
+            if (createdSplitCategoryId != null) {
+                navigator.consumeResult(TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY)
+                viewModel.onCreatedCategoryReturned(CategoryId(createdSplitCategoryId), forSplit = true)
+            }
+        }
+
         TransactionEditScreen(
             viewModel = viewModel,
-            onNavigateBack = navigator::navigateBack,
+            onNavigateBack = {
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY)
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY)
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY)
+                navigator.navigateBack()
+            },
+            onCreateNewPayee = { initialTitle ->
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY)
+                navigator.navigate(
+                    PayeeEditNavKey(
+                        payeeId = null,
+                        initialTitle = initialTitle,
+                        resultKey = TRANSACTION_EDIT_CREATED_PAYEE_RESULT_KEY,
+                    ),
+                )
+            },
+            onCreateNewCategory = { initialType, initialTitle ->
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY)
+                navigator.navigate(
+                    CategoryEditNavKey(
+                        categoryId = null,
+                        initialParentId = null,
+                        initialType = initialType,
+                        initialTitle = initialTitle,
+                        resultKey = TRANSACTION_EDIT_CREATED_CATEGORY_RESULT_KEY,
+                    ),
+                )
+            },
+            onCreateNewSplitCategory = { initialType, initialTitle ->
+                navigator.clearResult(TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY)
+                navigator.navigate(
+                    CategoryEditNavKey(
+                        categoryId = null,
+                        initialParentId = null,
+                        initialType = initialType,
+                        initialTitle = initialTitle,
+                        resultKey = TRANSACTION_EDIT_CREATED_SPLIT_CATEGORY_RESULT_KEY,
+                    ),
+                )
+            },
         )
     }
     entry<BlotterTotalsNavKey> { key ->

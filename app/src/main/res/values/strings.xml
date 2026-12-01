@@ -314,6 +314,7 @@
     <string name="action_back">Back</string>
     <string name="action_delete">Delete</string>
     <string name="action_sort">Sort</string>
+    <string name="action_new">New</string>
 
     <!-- Calculator bottom sheet -->
     <string name="calculator_clear">Clear</string>

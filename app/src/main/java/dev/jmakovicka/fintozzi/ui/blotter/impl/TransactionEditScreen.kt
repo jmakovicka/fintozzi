@@ -146,6 +146,9 @@ internal fun TransactionEditScreen(
     viewModel: TransactionEditViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateNewPayee: (initialTitle: String?) -> Unit = {},
+    onCreateNewCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
+    onCreateNewSplitCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -331,6 +334,9 @@ internal fun TransactionEditScreen(
         onSplitAttributeValueChanged = viewModel::onSplitAttributeValueChanged,
         onSaveSplit = viewModel::onSaveSplit,
         onDismissSplitEditor = viewModel::onDismissSplitEditor,
+        onCreateNewPayee = onCreateNewPayee,
+        onCreateNewCategory = onCreateNewCategory,
+        onCreateNewSplitCategory = onCreateNewSplitCategory,
         modifier = modifier,
     )
 }
@@ -390,6 +396,9 @@ internal fun TransactionEditScreenContent(
     onSaveSplit: () -> Unit,
     onDismissSplitEditor: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateNewPayee: (initialTitle: String?) -> Unit = {},
+    onCreateNewCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
+    onCreateNewSplitCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
 ) {
     var showStatusPicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -848,6 +857,10 @@ internal fun TransactionEditScreenContent(
                 showPayeePicker = false
             },
             onDismiss = { showPayeePicker = false },
+            onCreateNew = { initialTitle ->
+                showPayeePicker = false
+                onCreateNewPayee(initialTitle)
+            },
         )
     }
 
@@ -867,6 +880,15 @@ internal fun TransactionEditScreenContent(
             },
             onDismiss = { showCategoryPicker = false },
             recentCategoryIds = uiState.recentCategoryIds,
+            onCreateNew = { initialTitle ->
+                showCategoryPicker = false
+                val initialType = if (uiState.mode == TransactionEditorMode.TRANSACTION) {
+                    if (uiState.isExpense) CategoryType.EXPENSE else CategoryType.INCOME
+                } else {
+                    null
+                }
+                onCreateNewCategory(initialType, initialTitle)
+            },
         )
     }
 
@@ -908,6 +930,10 @@ internal fun TransactionEditScreenContent(
             onAttributeValueChanged = onSplitAttributeValueChanged,
             onSave = onSaveSplit,
             onDismiss = onDismissSplitEditor,
+            onCreateNewCategory = { initialTitle ->
+                val initialType = if (editor.isExpense) CategoryType.EXPENSE else CategoryType.INCOME
+                onCreateNewSplitCategory(initialType, initialTitle)
+            },
         )
     }
 

@@ -68,8 +68,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -706,6 +708,12 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         viewModelScope.launch {
             observeRecentCategories()
         }
+        viewModelScope.launch {
+            observePayees()
+        }
+        viewModelScope.launch {
+            observeCategories()
+        }
     }
 
     private suspend fun observeRecentCategories() {
@@ -717,6 +725,44 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 val recentIds = categoryDao.getRecentlyUsedCategoryIds(accountId)
                 _uiState.update { it.copy(recentCategoryIds = recentIds) }
             }
+    }
+
+    private suspend fun observePayees() {
+        _uiState.first { !it.isLoading }
+        if (_uiState.value.transactionNotFound) return
+        payeeDao.observeAll().collect { allPayees ->
+            val sortedPayees = sortPayees(allPayees)
+            _uiState.update { state ->
+                state.copy(payees = filterVisiblePayees(sortedPayees, state.payeeId))
+            }
+        }
+    }
+
+    private suspend fun observeCategories() {
+        _uiState.first { !it.isLoading }
+        if (_uiState.value.transactionNotFound) return
+        combine(
+            categoryDao.observeAll(),
+            categoryAttributeDao.observeAll(),
+            attributeDao.observeAll(),
+        ) { allCategories, allCategoryAttributes, allAttributes ->
+            Triple(allCategories, allCategoryAttributes, allAttributes)
+        }.collect { (allCategories, allCategoryAttributes, allAttributes) ->
+            _uiState.update { state ->
+                val selectedIds = buildSet {
+                    state.categoryId?.let(::add)
+                    state.splits.mapNotNullTo(this) { it.categoryId }
+                    state.splitEditor?.categoryId?.let(::add)
+                }
+                val visibleCategories = filterVisibleCategories(allCategories, selectedIds)
+                state.copy(
+                    categories = visibleCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categoryAttributes = allCategoryAttributes,
+                    attributes = allAttributes,
+                )
+            }
+        }
     }
 
     override fun onCleared() {
@@ -980,10 +1026,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 .thenBy { it.name.lowercase(Locale.getDefault()) },
         )
         val currenciesById = sortedCurrencies.associateBy { it.id }
-        val sortedPayees = loaded.payees.sortedWith(
-            compareBy<Payee> { it.sortOrder }
-                .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
-        )
+        val sortedPayees = sortPayees(loaded.payees)
         val sortedTags = loaded.tags.sortedWith(EntityFilterUtils.TAG_COMPARATOR)
 
         if (editingTransactionId != null) {
@@ -1312,8 +1355,59 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(payeeId = payeeId) }
     }
 
+    fun onCreatedPayeeReturned(payeeId: PayeeId) {
+        viewModelScope.launch {
+            _uiState.first { !it.isLoading }
+            if (_uiState.value.transactionNotFound) return@launch
+            val sortedPayees = sortPayees(payeeDao.getAll())
+            _uiState.update { state ->
+                state.copy(
+                    payees = filterVisiblePayees(sortedPayees, payeeId),
+                    payeeId = payeeId,
+                )
+            }
+        }
+    }
+
     fun onCategorySelected(categoryId: CategoryId?) {
         _uiState.update { state -> applyCategorySelection(state, categoryId) }
+    }
+
+    fun onCreatedCategoryReturned(categoryId: CategoryId, forSplit: Boolean) {
+        viewModelScope.launch {
+            _uiState.first { !it.isLoading }
+            if (_uiState.value.transactionNotFound) return@launch
+            val (allCategories, allCategoryAttributes, allAttributes) = coroutineScope {
+                val categoriesDeferred = async { categoryDao.getAll() }
+                val categoryAttributesDeferred = async { categoryAttributeDao.getAll() }
+                val attributesDeferred = async { attributeDao.getAll() }
+                Triple(
+                    categoriesDeferred.await(),
+                    categoryAttributesDeferred.await(),
+                    attributesDeferred.await(),
+                )
+            }
+            _uiState.update { state ->
+                val selectedIds = buildSet {
+                    add(categoryId)
+                    state.categoryId?.let(::add)
+                    state.splits.mapNotNullTo(this) { it.categoryId }
+                    state.splitEditor?.categoryId?.let(::add)
+                }
+                val visibleCategories = filterVisibleCategories(allCategories, selectedIds)
+                val refreshed = state.copy(
+                    categories = visibleCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categoryAttributes = allCategoryAttributes,
+                    attributes = allAttributes,
+                )
+                if (forSplit && refreshed.splitEditor != null) {
+                    applySplitCategorySelection(refreshed, categoryId)
+                } else {
+                    applyCategorySelection(refreshed, categoryId)
+                }
+            }
+        }
     }
 
     fun onSplitModeSelected() {
@@ -2322,6 +2416,11 @@ private fun filterVisiblePayees(
     all: List<Payee>,
     selectedId: PayeeId?,
 ): List<Payee> = all.filter { it.isActive || it.id == selectedId }
+
+private fun sortPayees(payees: List<Payee>): List<Payee> = payees.sortedWith(
+    compareBy<Payee> { it.sortOrder }
+        .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
+)
 
 private fun filterVisibleTags(
     all: List<Tag>,

@@ -30,6 +30,7 @@ internal data class CategoryEditUiState(
     val isEditing: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
+    val savedCategoryId: CategoryId? = null,
     val title: String = "",
     val parentId: CategoryId? = null,
     val parentPath: String? = null,
@@ -61,6 +62,8 @@ internal data class CategoryEditUiState(
 internal class CategoryEditViewModel @AssistedInject constructor(
     @Assisted("categoryId") private val categoryId: Long?,
     @Assisted("initialParentId") private val initialParentId: Long?,
+    @Assisted("initialType") private val initialType: CategoryType?,
+    @Assisted("initialTitle") private val initialTitle: String?,
     private val categoryRepository: CategoryRepository,
     private val attributeRepository: AttributeRepository,
 ) : ViewModel() {
@@ -70,6 +73,8 @@ internal class CategoryEditViewModel @AssistedInject constructor(
         fun create(
             @Assisted("categoryId") categoryId: Long?,
             @Assisted("initialParentId") initialParentId: Long?,
+            @Assisted("initialType") initialType: CategoryType? = null,
+            @Assisted("initialTitle") initialTitle: String? = null,
         ): CategoryEditViewModel
     }
 
@@ -134,13 +139,15 @@ internal class CategoryEditViewModel @AssistedInject constructor(
                     categoryAttributes = allCategoryAttributes,
                     attributes = allAttributes,
                 )
+                val prefilledTitle = initialTitle?.trim().orEmpty().take(CategoryTreeHelper.MAX_TITLE_LENGTH)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isEditing = false,
+                        title = prefilledTitle,
                         parentId = initialParent?.id,
                         parentPath = CategoryTreeHelper.formatCategoryPath(initialParent?.id, allCategories),
-                        type = initialParent?.type ?: CategoryType.EXPENSE,
+                        type = initialParent?.type ?: initialType ?: CategoryType.EXPENSE,
                         hasSubcategories = false,
                         selectableParents = selectableParents,
                         allAttributes = allAttributes,
@@ -217,12 +224,20 @@ internal class CategoryEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                if (categoryId != null && current.isEditing) {
-                    categoryRepository.updateCategory(CategoryId(categoryId), fields)
+                val savedId = if (categoryId != null && current.isEditing) {
+                    val id = CategoryId(categoryId)
+                    categoryRepository.updateCategory(id, fields)
+                    id
                 } else {
                     categoryRepository.createCategory(fields)
                 }
-                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        isSaved = true,
+                        savedCategoryId = savedId,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {

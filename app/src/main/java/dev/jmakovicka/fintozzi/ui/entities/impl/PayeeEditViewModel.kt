@@ -9,7 +9,8 @@ import dev.jmakovicka.fintozzi.db.entities.PayeeId
 
 @HiltViewModel(assistedFactory = PayeeEditViewModel.Factory::class)
 internal class PayeeEditViewModel @AssistedInject constructor(
-    @Assisted payeeId: Long?,
+    @Assisted("payeeId") payeeId: Long?,
+    @Assisted("initialTitle") initialTitle: String?,
     payeeRepository: PayeeRepository,
 ) : BaseSimpleEntityEditViewModel(
     entityId = payeeId,
@@ -20,14 +21,18 @@ internal class PayeeEditViewModel @AssistedInject constructor(
         }
     },
     createEntity = { title, isActive ->
-        payeeRepository.createPayee(title = title, isActive = isActive)
+        payeeRepository.createPayee(title = title, isActive = isActive).value
     },
     updateEntity = { id, title, isActive ->
         payeeRepository.updatePayee(payeeId = PayeeId(id), title = title, isActive = isActive)
     },
+    initialTitle = initialTitle,
 ) {
     @AssistedFactory
     interface Factory {
-        fun create(payeeId: Long?): PayeeEditViewModel
+        fun create(
+            @Assisted("payeeId") payeeId: Long?,
+            @Assisted("initialTitle") initialTitle: String? = null,
+        ): PayeeEditViewModel
     }
 }

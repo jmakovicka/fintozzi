@@ -1,6 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.entities.api
 
 import androidx.navigation3.runtime.NavKey
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,6 +40,9 @@ data object CategoryListNavKey : NavKey
 data class CategoryEditNavKey(
     val categoryId: Long? = null,
     val initialParentId: Long? = null,
+    val initialType: CategoryType? = null,
+    val initialTitle: String? = null,
+    val resultKey: String? = null,
 ) : NavKey
 
 @Serializable
@@ -47,6 +51,8 @@ data object PayeeListNavKey : NavKey
 @Serializable
 data class PayeeEditNavKey(
     val payeeId: Long? = null,
+    val initialTitle: String? = null,
+    val resultKey: String? = null,
 ) : NavKey
 
 @Serializable

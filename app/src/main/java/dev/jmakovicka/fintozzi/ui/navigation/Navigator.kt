@@ -43,4 +43,16 @@ class Navigator(val state: NavigationState) {
             state.topLevelRoute = state.startRoute
         }
     }
+
+    fun setResult(key: String, value: Long) {
+        state.results[key] = value
+    }
+
+    fun peekResult(key: String): Long? = state.results[key]
+
+    fun consumeResult(key: String): Long? = state.results.remove(key)
+
+    fun clearResult(key: String) {
+        state.results.remove(key)
+    }
 }

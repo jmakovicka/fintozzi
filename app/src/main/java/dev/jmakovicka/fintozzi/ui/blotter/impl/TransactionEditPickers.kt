@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
@@ -618,6 +620,45 @@ internal fun RecentCategoryChipsSection(
 }
 
 @Composable
+private fun PickerSheetHeader(
+    title: String,
+    onCreateNew: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 24.dp,
+                end = if (onCreateNew != null) 12.dp else 24.dp,
+                top = if (onCreateNew != null) 4.dp else 12.dp,
+                bottom = if (onCreateNew != null) 4.dp else 12.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onCreateNew != null) {
+            TextButton(onClick = onCreateNew) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = stringResource(R.string.action_new))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun CategoryPickerSheet(
     categoryTree: List<CategoryTreeNode>,
     selectedCategoryId: CategoryId?,
@@ -627,6 +668,7 @@ internal fun CategoryPickerSheet(
     onSelectSplit: () -> Unit,
     onDismiss: () -> Unit,
     recentCategoryIds: List<CategoryId> = emptyList(),
+    onCreateNew: ((initialTitle: String?) -> Unit)? = null,
 ) {
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         CategoryPickerContent(
@@ -637,6 +679,7 @@ internal fun CategoryPickerSheet(
             onSelectCategory = onSelectCategory,
             onSelectSplit = onSelectSplit,
             recentCategoryIds = recentCategoryIds,
+            onCreateNew = onCreateNew,
         )
     }
 }
@@ -650,6 +693,7 @@ private fun CategoryPickerContent(
     onSelectCategory: (CategoryId?) -> Unit,
     onSelectSplit: () -> Unit,
     recentCategoryIds: List<CategoryId> = emptyList(),
+    onCreateNew: ((initialTitle: String?) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val filteredTree = remember(categoryTree, query) {
@@ -680,11 +724,11 @@ private fun CategoryPickerContent(
             .navigationBarsPadding()
             .padding(bottom = 16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.transaction_edit_category_label),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        PickerSheetHeader(
+            title = stringResource(R.string.transaction_edit_category_label),
+            onCreateNew = onCreateNew?.let { callback ->
+                { callback(query.trim().takeIf(String::isNotEmpty)) }
+            },
         )
         PickerSearchField(
             query = query,
@@ -855,6 +899,7 @@ private fun CategoryPickerContentLightPreview() {
                 onSelectCategory = {},
                 onSelectSplit = {},
                 recentCategoryIds = listOf(CategoryId(2), CategoryId(3), CategoryId(4)),
+                onCreateNew = {},
             )
         }
     }
@@ -993,6 +1038,28 @@ internal fun <T> SimpleEntityPickerSheet(
     selectedId: T?,
     onSelect: (T?) -> Unit,
     onDismiss: () -> Unit,
+    onCreateNew: ((initialTitle: String?) -> Unit)? = null,
+) {
+    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
+        SimpleEntityPickerContent(
+            title = title,
+            noneLabel = noneLabel,
+            options = options,
+            selectedId = selectedId,
+            onSelect = onSelect,
+            onCreateNew = onCreateNew,
+        )
+    }
+}
+
+@Composable
+private fun <T> SimpleEntityPickerContent(
+    title: String,
+    noneLabel: String,
+    options: List<SimplePickerOption<T>>,
+    selectedId: T?,
+    onSelect: (T?) -> Unit,
+    onCreateNew: ((initialTitle: String?) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val filteredOptions = remember(options, query) {
@@ -1004,101 +1071,121 @@ internal fun <T> SimpleEntityPickerSheet(
         )
     }
 
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp),
+    ) {
+        PickerSheetHeader(
+            title = title,
+            onCreateNew = onCreateNew?.let { callback ->
+                { callback(query.trim().takeIf(String::isNotEmpty)) }
+            },
+        )
+
+        if (options.size >= 6) {
+            PickerSearchField(
+                query = query,
+                onQueryChange = { query = it },
+            )
+        }
+
+        HorizontalDivider(thickness = Dp.Hairline)
+
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp),
+                .heightIn(max = 420.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            )
-
-            if (options.size >= 6) {
-                PickerSearchField(
-                    query = query,
-                    onQueryChange = { query = it },
-                )
-            }
-
-            HorizontalDivider(thickness = Dp.Hairline)
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "none_option") {
-                        val isNone = selectedId == null
-                        ListItem(
-                            onClick = { onSelect(null) },
-                            trailingContent = if (isNone) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        ) {
-                            Text(
-                                text = noneLabel,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (isNone) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        }
-                    }
-                }
-
-                if (filteredOptions.isEmpty()) {
-                    item(key = "empty_options") {
+            if (query.isBlank()) {
+                item(key = "none_option") {
+                    val isNone = selectedId == null
+                    ListItem(
+                        onClick = { onSelect(null) },
+                        trailingContent = if (isNone) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
                         Text(
-                            text = stringResource(R.string.blotter_filter_empty_options),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = noneLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(24.dp),
+                            fontWeight = if (isNone) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
-                } else {
-                    items(filteredOptions, key = { it.id.hashCode() }) { option ->
-                        val isSelected = option.id == selectedId
-                        ListItem(
-                            onClick = { onSelect(option.id) },
-                            supportingContent = option.subtitle?.takeIf(String::isNotBlank)?.let { sub ->
-                                { Text(text = sub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            },
-                            trailingContent = if (isSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        ) {
-                            Text(
-                                text = option.title,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                }
+            }
+
+            if (filteredOptions.isEmpty()) {
+                item(key = "empty_options") {
+                    Text(
+                        text = stringResource(R.string.blotter_filter_empty_options),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+            } else {
+                items(filteredOptions, key = { it.id.hashCode() }) { option ->
+                    val isSelected = option.id == selectedId
+                    ListItem(
+                        onClick = { onSelect(option.id) },
+                        supportingContent = option.subtitle?.takeIf(String::isNotBlank)?.let { sub ->
+                            { Text(text = sub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        },
+                        trailingContent = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
+                        Text(
+                            text = option.title,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "Payee Picker Light", showBackground = true)
+@Composable
+private fun PayeePickerContentLightPreview() {
+    val options = listOf(
+        SimplePickerOption(id = 1L, title = "Supermarket"),
+        SimplePickerOption(id = 2L, title = "Coffee Shop"),
+        SimplePickerOption(id = 3L, title = "Utility Company"),
+    )
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            SimpleEntityPickerContent(
+                title = stringResource(R.string.transaction_edit_payee_label),
+                noneLabel = stringResource(R.string.transaction_edit_no_payee),
+                options = options,
+                selectedId = 2L,
+                onSelect = {},
+                onCreateNew = {},
+            )
         }
     }
 }
@@ -1340,6 +1427,7 @@ internal fun SplitEditorBottomSheet(
     onAttributeValueChanged: (AttributeId, String?) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    onCreateNewCategory: ((initialTitle: String?) -> Unit)? = null,
 ) {
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showToAccountPicker by remember { mutableStateOf(false) }
@@ -1668,6 +1756,12 @@ internal fun SplitEditorBottomSheet(
             onSelectSplit = {},
             onDismiss = { showCategoryPicker = false },
             recentCategoryIds = parentState.recentCategoryIds,
+            onCreateNew = onCreateNewCategory?.let { callback ->
+                { initialTitle ->
+                    showCategoryPicker = false
+                    callback(initialTitle)
+                }
+            },
         )
     }
 

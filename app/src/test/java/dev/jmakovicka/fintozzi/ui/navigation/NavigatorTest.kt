@@ -10,6 +10,7 @@ import dev.jmakovicka.fintozzi.ui.menu.api.MenuNavKey
 import dev.jmakovicka.fintozzi.ui.menu.api.PreferencesList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -118,5 +119,25 @@ class NavigatorTest {
         navigator.navigate(accountBlotter)
 
         assertEquals(2, navigator.state.backStacks[AccountNavKey]?.size)
+    }
+
+    @Test
+    fun `setResult peekResult consumeResult and clearResult manage keyed navigation results`() {
+        val navigator = createNavigator()
+
+        assertNull(navigator.peekResult("payee"))
+        assertNull(navigator.consumeResult("payee"))
+
+        navigator.setResult("payee", 42L)
+        navigator.setResult("category", 99L)
+
+        assertEquals(42L, navigator.peekResult("payee"))
+        assertEquals(42L, navigator.consumeResult("payee"))
+        assertNull(navigator.peekResult("payee"))
+        assertNull(navigator.consumeResult("payee"))
+
+        assertEquals(99L, navigator.peekResult("category"))
+        navigator.clearResult("category")
+        assertNull(navigator.peekResult("category"))
     }
 }

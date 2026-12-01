@@ -84,12 +84,18 @@ internal fun CategoryEditScreen(
     viewModel: CategoryEditViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaved: ((CategoryId) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.isSaved) {
+    LaunchedEffect(uiState.isSaved, uiState.savedCategoryId) {
         if (uiState.isSaved) {
-            onNavigateBack()
+            val savedId = uiState.savedCategoryId
+            if (savedId != null && onSaved != null) {
+                onSaved(savedId)
+            } else {
+                onNavigateBack()
+            }
         }
     }
 

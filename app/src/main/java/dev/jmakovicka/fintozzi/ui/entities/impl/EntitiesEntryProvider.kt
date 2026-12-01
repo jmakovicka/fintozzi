@@ -130,12 +130,20 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                 factory.create(
                     categoryId = key.categoryId,
                     initialParentId = key.initialParentId,
+                    initialType = key.initialType,
+                    initialTitle = key.initialTitle,
                 )
             },
         )
         CategoryEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
+            onSaved = { savedId ->
+                key.resultKey?.let { resultKey ->
+                    navigator.setResult(resultKey, savedId.value)
+                }
+                navigator.navigateBack()
+            },
         )
     }
     entry<AttributeListNavKey> {
@@ -179,11 +187,22 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
     }
     entry<PayeeEditNavKey> { key ->
         val viewModel = hiltViewModel<PayeeEditViewModel, PayeeEditViewModel.Factory>(
-            creationCallback = { factory -> factory.create(payeeId = key.payeeId) },
+            creationCallback = { factory ->
+                factory.create(
+                    payeeId = key.payeeId,
+                    initialTitle = key.initialTitle,
+                )
+            },
         )
         PayeeEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
+            onSaved = { savedId ->
+                key.resultKey?.let { resultKey ->
+                    navigator.setResult(resultKey, savedId.value)
+                }
+                navigator.navigateBack()
+            },
         )
     }
     entry<TagListNavKey> {

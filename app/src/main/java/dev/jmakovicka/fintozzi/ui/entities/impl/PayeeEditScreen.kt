@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 private val PayeeEditConfig = SimpleEntityEditConfig(
@@ -24,11 +25,13 @@ internal fun PayeeEditScreen(
     viewModel: PayeeEditViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaved: ((PayeeId) -> Unit)? = null,
 ) {
     SimpleEntityEditScreen(
         viewModel = viewModel,
         config = PayeeEditConfig,
         onNavigateBack = onNavigateBack,
+        onSaved = onSaved?.let { callback -> { id -> callback(PayeeId(id)) } },
         modifier = modifier,
     )
 }

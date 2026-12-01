@@ -56,6 +56,7 @@ internal data class SimpleEntityEditUiState(
     val isEditing: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
+    val savedEntityId: Long? = null,
     val title: String = "",
     val isActive: Boolean = true,
     val showTitleError: Boolean = false,
@@ -82,8 +83,9 @@ internal abstract class BaseSimpleEntityEditViewModel(
     private val entityId: Long?,
     private val maxTitleLength: Int,
     private val loadEntity: suspend (Long) -> SimpleEntityEditInitialData?,
-    private val createEntity: suspend (title: String, isActive: Boolean) -> Unit,
+    private val createEntity: suspend (title: String, isActive: Boolean) -> Long,
     private val updateEntity: suspend (id: Long, title: String, isActive: Boolean) -> Unit,
+    private val initialTitle: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SimpleEntityEditUiState(isEditing = entityId != null))
@@ -91,6 +93,7 @@ internal abstract class BaseSimpleEntityEditViewModel(
 
     init {
         viewModelScope.launch {
+            val prefilledTitle = initialTitle?.trim().orEmpty().take(maxTitleLength)
             if (entityId != null) {
                 val existing = loadEntity(entityId)
                 if (existing != null) {
@@ -103,10 +106,22 @@ internal abstract class BaseSimpleEntityEditViewModel(
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(isLoading = false, isEditing = false) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isEditing = false,
+                            title = prefilledTitle,
+                        )
+                    }
                 }
             } else {
-                _uiState.update { it.copy(isLoading = false, isEditing = false) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isEditing = false,
+                        title = prefilledTitle,
+                    )
+                }
             }
         }
     }
@@ -133,12 +148,19 @@ internal abstract class BaseSimpleEntityEditViewModel(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                if (entityId != null && current.isEditing) {
+                val savedId = if (entityId != null && current.isEditing) {
                     updateEntity(entityId, trimmedTitle, current.isActive)
+                    entityId
                 } else {
                     createEntity(trimmedTitle, current.isActive)
                 }
-                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        isSaved = true,
+                        savedEntityId = savedId,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
@@ -154,12 +176,18 @@ internal fun SimpleEntityEditScreen(
     config: SimpleEntityEditConfig,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaved: ((Long) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.isSaved) {
+    LaunchedEffect(uiState.isSaved, uiState.savedEntityId) {
         if (uiState.isSaved) {
-            onNavigateBack()
+            val savedId = uiState.savedEntityId
+            if (savedId != null && onSaved != null) {
+                onSaved(savedId)
+            } else {
+                onNavigateBack()
+            }
         }
     }
 
