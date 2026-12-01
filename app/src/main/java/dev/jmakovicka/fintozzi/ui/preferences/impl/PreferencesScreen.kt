@@ -61,6 +61,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -803,8 +804,8 @@ private fun FiscalYearStartPickerBottomSheet(
     onConfirm: (FiscalYearStart) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selectedMonth by remember(currentStart) { mutableStateOf(currentStart.month) }
-    var selectedDay by remember(currentStart) { mutableStateOf(currentStart.day) }
+    var selectedMonth by remember(currentStart) { mutableIntStateOf(currentStart.month) }
+    var selectedDay by remember(currentStart) { mutableIntStateOf(currentStart.day) }
 
     val maxDays = remember(selectedMonth) { FiscalYearStart.maxDayForMonth(selectedMonth) }
     val clampedDay = selectedDay.coerceAtMost(maxDays)
