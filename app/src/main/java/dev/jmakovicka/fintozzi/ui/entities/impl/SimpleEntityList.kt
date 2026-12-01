@@ -73,6 +73,7 @@ import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
+import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
@@ -420,6 +421,13 @@ internal fun SimpleEntityListScreenContent(
                             }
                         }
                     }
+
+                    LazyColumnFastScrollbar(
+                        listState = listState,
+                        onDraggingChanged = { dragging ->
+                            if (dragging) bottomBarVisibility.hide()
+                        },
+                    )
                 }
             }
 
