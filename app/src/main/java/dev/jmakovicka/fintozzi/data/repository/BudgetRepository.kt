@@ -280,7 +280,6 @@ class BudgetRepository @Inject constructor(
                     endDate = period.endDate,
                     recur = serializedRecur,
                     recurNum = index,
-                    isCurrent = true,
                     parentBudgetId = if (index == 0) null else rootBudgetId,
                     expanded = draft.expanded,
                     includeCredit = draft.includeCredit,

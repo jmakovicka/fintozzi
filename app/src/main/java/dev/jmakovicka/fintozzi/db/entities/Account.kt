@@ -14,17 +14,10 @@ import kotlin.time.Instant
             childColumns = ["currencyId"],
             onDelete = ForeignKey.CASCADE
         ),
-        ForeignKey(
-            entity = Category::class,
-            parentColumns = ["id"],
-            childColumns = ["lastCategoryId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
     ],
     indices = [
         // Foreign keys
         Index(value = ["currencyId"]),
-        Index(value = ["lastCategoryId"]),
     ]
 )
 data class Account(
@@ -40,10 +33,7 @@ data class Account(
     val isActive: Boolean = true,
     val isIncludeIntoTotals: Boolean = true,
     val isIncludeIntoReports: Boolean = true,
-    val lastCategoryId: CategoryId? = null,
     val totalLimit: Amount = Amount.ZERO,
-    val closingDay: Int = 0,
-    val paymentDay: Int = 0,
     val note: String? = null,
     val lastTransactionDatetime: Instant? = null,
     val updateDatetime: Instant? = null,

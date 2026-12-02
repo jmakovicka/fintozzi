@@ -106,7 +106,7 @@ class BackupParser(
 
         // 5. Accounts
         val accounts = grouped[BackupProtocol.ENTITY_ACCOUNT].orEmpty()
-            .mapNotNull { parseAccount(it, currencyIds, categoryIds, isLegacy) }
+            .mapNotNull { parseAccount(it, currencyIds, isLegacy) }
             .distinctBy { it.id }
         val accountIds = accounts.mapTo(HashSet()) { it.id }
 
@@ -549,7 +549,6 @@ class BackupParser(
     private fun parseAccount(
         row: Map<String, String>,
         currencyIds: Set<CurrencyId>,
-        categoryIds: Set<CategoryId>,
         isLegacy: Boolean,
     ): Account? {
         val id = row.entityId() ?: return null
@@ -575,11 +574,7 @@ class BackupParser(
             isActive = row.booleanValue("is_active", true),
             isIncludeIntoTotals = row.booleanValue("is_include_into_totals", true),
             isIncludeIntoReports = row.booleanValue("is_include_into_reports", true),
-            lastCategoryId = row.positiveLong("last_category_id")
-                ?.let(::CategoryId)?.takeIf { it in categoryIds },
             totalLimit = Amount(row.longValue("total_limit", 0L)),
-            closingDay = row.intValue("closing_day", 0),
-            paymentDay = row.intValue("payment_day", 0),
             note = row["note"],
             lastTransactionDatetime = row.optionalInstant(
                 keys = listOf("last_transaction_datetime", "last_transaction_date"),
@@ -745,10 +740,8 @@ class BackupParser(
                 includeSubcategories = row.booleanValue("include_subcategories", true),
                 startDate = row.optionalInstant(listOf("start_date"), treatZeroAsNull = isLegacy),
                 endDate = row.optionalInstant(listOf("end_date"), treatZeroAsNull = isLegacy),
-                repeat = row["repeat"]?.toIntOrNull(),
                 recur = row["recur"],
                 recurNum = row.intValue("recur_num", 0),
-                isCurrent = row.booleanValue("is_current", true),
                 parentBudgetId = row.positiveLong("parent_budget_id")?.let(::BudgetId)
                     ?.takeIf { it != budgetId && it in allBudgetIds },
                 expanded = row.booleanValue("expanded", false),

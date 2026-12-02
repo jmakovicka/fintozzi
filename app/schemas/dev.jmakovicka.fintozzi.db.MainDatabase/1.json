@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "0a4568ad519b6056b7bd48de41a12f41",
+    "identityHash": "52c789e7a67c755454859821852f2a19",
     "entities": [
       {
         "tableName": "Account",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `isIncludeIntoReports` INTEGER NOT NULL, `lastCategoryId` INTEGER, `totalLimit` INTEGER NOT NULL, `closingDay` INTEGER NOT NULL, `paymentDay` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lastCategoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `creationDatetime` INTEGER NOT NULL, `currencyId` INTEGER NOT NULL, `totalAmount` INTEGER NOT NULL, `type` TEXT NOT NULL, `issuer` TEXT, `number` TEXT, `sortOrder` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `isIncludeIntoTotals` INTEGER NOT NULL, `isIncludeIntoReports` INTEGER NOT NULL, `totalLimit` INTEGER NOT NULL, `note` TEXT, `lastTransactionDatetime` INTEGER, `updateDatetime` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -79,25 +79,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "lastCategoryId",
-            "columnName": "lastCategoryId",
-            "affinity": "INTEGER"
-          },
-          {
             "fieldPath": "totalLimit",
             "columnName": "totalLimit",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "closingDay",
-            "columnName": "closingDay",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "paymentDay",
-            "columnName": "paymentDay",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -132,15 +115,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_Account_currencyId` ON `${TABLE_NAME}` (`currencyId`)"
-          },
-          {
-            "name": "index_Account_lastCategoryId",
-            "unique": false,
-            "columnNames": [
-              "lastCategoryId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_Account_lastCategoryId` ON `${TABLE_NAME}` (`lastCategoryId`)"
           }
         ],
         "foreignKeys": [
@@ -150,17 +124,6 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "currencyId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "Category",
-            "onDelete": "SET NULL",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "lastCategoryId"
             ],
             "referencedColumns": [
               "id"
@@ -220,7 +183,7 @@
       },
       {
         "tableName": "Budget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `currencyId` INTEGER, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `repeat` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL, `parentBudgetId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentBudgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `currencyId` INTEGER, `amount` INTEGER NOT NULL, `includeSubcategories` INTEGER NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `recur` TEXT, `recurNum` INTEGER NOT NULL, `parentBudgetId` INTEGER, `expanded` INTEGER NOT NULL, `includeCredit` INTEGER NOT NULL, `updateDatetime` INTEGER, `budgetAccountId` INTEGER, `budgetCurrencyId` INTEGER, FOREIGN KEY(`currencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`parentBudgetId`) REFERENCES `Budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`budgetCurrencyId`) REFERENCES `Currency`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`budgetAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -261,11 +224,6 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "repeat",
-            "columnName": "repeat",
-            "affinity": "INTEGER"
-          },
-          {
             "fieldPath": "recur",
             "columnName": "recur",
             "affinity": "TEXT"
@@ -273,12 +231,6 @@
           {
             "fieldPath": "recurNum",
             "columnName": "recurNum",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "isCurrent",
-            "columnName": "isCurrent",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1438,7 +1390,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0a4568ad519b6056b7bd48de41a12f41')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '52c789e7a67c755454859821852f2a19')"
     ]
   }
 }

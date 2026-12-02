@@ -342,7 +342,6 @@ class BackupCodecAndParserTest {
         val accountsById = snapshot.accounts.associateBy { it.id }
         val visaAccount = accountsById[AccountId(100)]!!
         assertEquals(AccountType.DEBIT_CARD, visaAccount.type)
-        assertNull(visaAccount.lastCategoryId)
         assertNull(visaAccount.lastTransactionDatetime)
         assertEquals(Instant.fromEpochMilliseconds(1700000100000), visaAccount.updateDatetime)
 
@@ -451,7 +450,6 @@ class BackupCodecAndParserTest {
                     currencyId = CurrencyId(1),
                     totalAmount = Amount(-450),
                     type = AccountType.CASH,
-                    lastCategoryId = CategoryId(2),
                     lastTransactionDatetime = Instant.fromEpochMilliseconds(1_700_000_500_000),
                 ),
             ),
@@ -1213,6 +1211,9 @@ class BackupCodecAndParserTest {
             currency_id:1
             type:CASH
             sort_order:3
+            last_category_id:1
+            closing_day:15
+            payment_day:25
             ${'$'}${'$'}
             ${'$'}ENTITY:attribute
             id:1
@@ -1226,6 +1227,8 @@ class BackupCodecAndParserTest {
             currency_id:1
             amount:10000
             sort_order:5
+            repeat:1
+            is_current:0
             ${'$'}${'$'}
             #END
         """.trimIndent()
@@ -1256,8 +1259,13 @@ class BackupCodecAndParserTest {
         assertFalse(recordsByEntity.getValue("payee").contains("sort_order:"))
         assertFalse(recordsByEntity.getValue("attribute").contains("sort_order:"))
         assertFalse(recordsByEntity.getValue("budget").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("budget").contains("repeat:"))
+        assertFalse(recordsByEntity.getValue("budget").contains("is_current:"))
         assertTrue(recordsByEntity.getValue("category").contains("sort_order:4"))
         assertTrue(recordsByEntity.getValue("account").contains("sort_order:3"))
+        assertFalse(recordsByEntity.getValue("account").contains("last_category_id:"))
+        assertFalse(recordsByEntity.getValue("account").contains("closing_day:"))
+        assertFalse(recordsByEntity.getValue("account").contains("payment_day:"))
     }
 
     @Test
