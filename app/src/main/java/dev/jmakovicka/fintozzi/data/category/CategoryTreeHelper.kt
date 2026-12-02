@@ -352,7 +352,7 @@ object CategoryTreeHelper {
 
     /**
      * Resolves all active [Attribute]s inherited from [parentId] and its ancestors (cycle-safe),
-     * deduplicated and sorted by `sortOrder` then `title`.
+     * deduplicated and sorted by `title` then `id`.
      */
     fun inheritedAttributes(
         parentId: CategoryId?,
@@ -378,8 +378,8 @@ object CategoryTreeHelper {
         return attrIds.mapNotNull { attrById[it] }
             .filter { it.isActive }
             .sortedWith(
-                compareBy<Attribute> { it.sortOrder }
-                    .thenBy { it.title.orEmpty().lowercase() },
+                compareBy<Attribute> { it.title.orEmpty().lowercase() }
+                    .thenBy { it.id.value },
             )
     }
 

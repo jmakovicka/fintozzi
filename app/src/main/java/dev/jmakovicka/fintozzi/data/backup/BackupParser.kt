@@ -335,7 +335,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                sortOrder = row.intValue("sort_order", 0),
                 isActive = row.booleanValue("is_active", true),
             ),
             rawDecimals = rawDecimals,
@@ -353,7 +352,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            sortOrder = row.intValue("sort_order", 0),
         )
     }
 
@@ -409,7 +407,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                sortOrder = row.intValue("sort_order", 0),
             )
             tags.add(tag)
             projectIdToTagId[rawProjectId] = assignedId
@@ -545,7 +542,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
         )
     }
@@ -608,7 +604,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            sortOrder = row.intValue("sort_order", 0),
             isActive = row.booleanValue("is_active", true),
         )
     }
@@ -766,7 +761,6 @@ class BackupParser(
                     ?.takeIf { it in accountIds },
                 budgetCurrencyId = row.positiveLong("budget_currency_id")?.let(::CurrencyId)
                     ?.takeIf { it in currencyIds },
-                sortOrder = row.intValue("sort_order", 0),
             )
         }
 

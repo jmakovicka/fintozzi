@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test
 
 class TotalsCalculatorUtilsTest {
 
-    private val eur = Currency(id = CurrencyId(1), name = "EUR", title = "Euro", symbol = "€", sortOrder = 2)
-    private val usd = Currency(id = CurrencyId(2), name = "USD", title = "US Dollar", symbol = "$", sortOrder = 1)
-    private val czk = Currency(id = CurrencyId(3), name = "CZK", title = "Czech Koruna", symbol = "Kč", sortOrder = 3)
+    private val eur = Currency(id = CurrencyId(1), name = "EUR", title = "Euro", symbol = "€")
+    private val usd = Currency(id = CurrencyId(2), name = "USD", title = "US Dollar", symbol = "$")
+    private val czk = Currency(id = CurrencyId(3), name = "CZK", title = "Czech Koruna", symbol = "Kč")
 
     @Test
     fun `selectValidRate ignores zero, negative, and non-finite rates`() {
@@ -159,7 +159,7 @@ class TotalsCalculatorUtilsTest {
     }
 
     @Test
-    fun `resolveHomeCurrency prefers default then single preferred currency then fallback then sortOrder`() {
+    fun `resolveHomeCurrency prefers default then single preferred currency then fallback then lowest id`() {
         val noDefault = listOf(eur, usd, czk).associateBy { it.id }
 
         assertEquals(
@@ -179,7 +179,7 @@ class TotalsCalculatorUtilsTest {
             ),
         )
         assertEquals(
-            usd,
+            eur,
             TotalsCalculatorUtils.resolveHomeCurrency(
                 currencies = noDefault,
                 preferredCurrencies = listOf(czk, usd),

@@ -49,7 +49,7 @@ interface CurrencyDao {
     @Query("SELECT id FROM Currency ORDER BY isDefault DESC, name COLLATE NOCASE ASC, id ASC LIMIT 1")
     suspend fun getFirstOrderedId(): CurrencyId?
 
-    @Query("SELECT id FROM Currency WHERE isDefault = 1 ORDER BY sortOrder ASC, id ASC LIMIT 1")
+    @Query("SELECT id FROM Currency WHERE isDefault = 1 ORDER BY id ASC LIMIT 1")
     suspend fun getDefaultCurrencyId(): CurrencyId?
 
     @Query("UPDATE Currency SET isDefault = 0 WHERE isDefault != 0")

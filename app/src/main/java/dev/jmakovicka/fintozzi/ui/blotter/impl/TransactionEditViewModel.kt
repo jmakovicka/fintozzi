@@ -2426,8 +2426,8 @@ private fun filterVisiblePayees(
 ): List<Payee> = all.filter { it.isActive || it.id == selectedId }
 
 private fun sortPayees(payees: List<Payee>): List<Payee> = payees.sortedWith(
-    compareBy<Payee> { it.sortOrder }
-        .thenBy { it.title.orEmpty().lowercase(Locale.getDefault()) },
+    compareBy<Payee> { it.title.orEmpty().lowercase(Locale.getDefault()) }
+        .thenBy { it.id.value },
 )
 
 private fun filterVisibleTags(

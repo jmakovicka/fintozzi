@@ -47,7 +47,7 @@ interface TransactionTagDao {
         SELECT t.* FROM Tag t
         INNER JOIN TransactionTag tt ON tt.tagId = t.id
         WHERE tt.transactionId = :transactionId
-        ORDER BY t.sortOrder ASC, t.title COLLATE NOCASE ASC, t.id ASC
+        ORDER BY t.title COLLATE NOCASE ASC, t.id ASC
         """,
     )
     suspend fun getTagsForTransaction(transactionId: TransactionId): List<Tag>

@@ -80,16 +80,15 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrderedPreservesLastCategoryAndSortOrder() = runBlocking {
+    fun createUpdateAndObserveOrderedPreservesLastCategory() = runBlocking {
         val catId = CategoryId(categoryDao.insertAll(Category(title = "Groceries")).single())
 
-        // Insert a pre-existing payee with lastCategoryId & sortOrder set
+        // Insert a pre-existing payee with lastCategoryId set
         val albertId = PayeeId(
             payeeDao.insert(
                 Payee(
                     title = "Albert",
                     lastCategoryId = catId,
-                    sortOrder = 7,
                     isActive = true,
                     updateDatetime = t0,
                 ),
@@ -103,7 +102,7 @@ class PayeeRepositoryTest {
         assertEquals(listOf(albertId, zebraId, inactiveId), initial.map { it.payee.id })
         assertEquals("Zebra Cafe", initial[1].payee.title)
 
-        // Updating editable fields must not clobber lastCategoryId or sortOrder
+        // Updating editable fields must not clobber lastCategoryId
         payeeRepository.updatePayee(
             payeeId = albertId,
             title = "  Albert Hypermarket  ",
@@ -116,7 +115,6 @@ class PayeeRepositoryTest {
         assertEquals("Albert Hypermarket", updated!!.title)
         assertFalse(updated.isActive)
         assertEquals(catId.value, updated.lastCategoryId?.value)
-        assertEquals(7, updated.sortOrder)
         assertEquals(t1, updated.updateDatetime)
 
         // Toggle active back on

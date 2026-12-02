@@ -19,7 +19,6 @@ data class Currency(
     val groupSeparator: String? = null,
     val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
     val updateDatetime: Instant? = null,
-    val sortOrder: Int = 0,
     val isActive: Boolean = true
 ) {
     /**

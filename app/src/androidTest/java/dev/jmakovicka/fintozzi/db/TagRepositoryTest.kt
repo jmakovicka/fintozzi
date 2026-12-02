@@ -95,14 +95,13 @@ class TagRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrderedPreservesSortOrderAndColor() = runBlocking {
+    fun createUpdateAndObserveOrderedPreservesColor() = runBlocking {
         val homeId = TagId(
             tagDao.insert(
                 Tag(
                     title = "Home Renovation",
                     color = 0xFF43A047.toInt(),
                     isActive = true,
-                    sortOrder = 5,
                     updateDatetime = t0,
                 ),
             ),
@@ -125,7 +124,7 @@ class TagRepositoryTest {
         assertEquals("Summer Trip", initial[1].tag.title)
         assertEquals(0xFF039BE5.toInt(), initial[1].tag.color)
 
-        // Updating editable fields preserves sortOrder and updates color
+        // Updating editable fields updates color
         tagRepository.updateTag(
             tagId = homeId,
             title = "  Kitchen Remodel  ",
@@ -139,7 +138,6 @@ class TagRepositoryTest {
         assertEquals("Kitchen Remodel", updated!!.title)
         assertEquals(0xFFE53935.toInt(), updated.color)
         assertFalse(updated.isActive)
-        assertEquals(5, updated.sortOrder)
         assertEquals(t1, updated.updateDatetime)
 
         // Toggle active back on

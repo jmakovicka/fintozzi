@@ -25,6 +25,5 @@ data class Payee(
     val title: String?,
     val lastCategoryId: CategoryId? = null,
     val updateDatetime: Instant? = null,
-    val sortOrder: Int = 0,
     val isActive: Boolean = true
 )

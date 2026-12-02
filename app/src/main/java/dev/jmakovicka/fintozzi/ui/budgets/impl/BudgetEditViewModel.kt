@@ -55,7 +55,6 @@ data class BudgetEditUiState(
     val isSavingBudget: Boolean = false,
     val amountText: String = "",
     val recurrence: BudgetRecurrence = BudgetRecurrence.createDefault(),
-    val preservedSortOrder: Int = 0,
     // Reference data
     val accounts: List<Account> = emptyList(),
     val currencies: List<Currency> = emptyList(),
@@ -271,7 +270,6 @@ class BudgetEditViewModel @AssistedInject constructor(
                     isSavingBudget = isSaving,
                     amountText = formattedAmount,
                     recurrence = parsedRecurrence,
-                    preservedSortOrder = root.sortOrder,
                     accounts = visibleAccounts,
                     currencies = sortedCurrencies,
                     categories = visibleCategories,
@@ -391,7 +389,6 @@ class BudgetEditViewModel @AssistedInject constructor(
                 categoryIds = current.selectedCategoryIds,
                 tagIds = current.selectedTagIds,
                 recurrence = current.recurrence,
-                sortOrder = current.preservedSortOrder,
             )
             try {
                 budgetRepository.saveBudget(draft)

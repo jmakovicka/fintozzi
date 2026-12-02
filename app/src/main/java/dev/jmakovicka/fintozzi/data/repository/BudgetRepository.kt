@@ -79,7 +79,6 @@ data class BudgetDraftForSave(
     val categoryIds: Set<CategoryId>,
     val tagIds: Set<TagId>,
     val recurrence: BudgetRecurrence,
-    val sortOrder: Int = 0,
 )
 
 data class BudgetBlotterTransactionItem(
@@ -288,7 +287,6 @@ class BudgetRepository @Inject constructor(
                     updateDatetime = now,
                     budgetAccountId = draft.budgetAccountId,
                     budgetCurrencyId = draft.budgetCurrencyId,
-                    sortOrder = draft.sortOrder,
                 )
                 val insertedId = BudgetId(budgetDao.insert(budget))
                 if (index == 0) {

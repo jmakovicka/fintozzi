@@ -888,7 +888,7 @@ interface BlotterDao {
         FROM TransactionAttribute AS ta
         INNER JOIN Attribute AS a ON a.id = ta.attributeId
         WHERE ta.transactionId = :transactionId
-        ORDER BY a.sortOrder ASC, a.title ASC
+        ORDER BY a.title COLLATE NOCASE ASC, a.id ASC
         """
     )
     suspend fun getAttributesForTransaction(transactionId: TransactionId): List<TransactionAttributeDetail>

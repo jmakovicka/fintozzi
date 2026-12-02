@@ -62,7 +62,6 @@ class BackupSerializer {
         putOptional("group_separator", c.groupSeparator)
         put("symbol_format", c.symbolFormat.code)
         putInstant("update_datetime", c.updateDatetime)
-        put("sort_order", c.sortOrder)
         putBool("is_active", c.isActive)
     }
 
@@ -72,7 +71,6 @@ class BackupSerializer {
         putOptional("color", t.color)
         putBool("is_active", t.isActive)
         putInstant("update_datetime", t.updateDatetime)
-        put("sort_order", t.sortOrder)
     }
 
     private fun serializeCategory(c: Category): RawBackupRecord = record(BackupProtocol.ENTITY_CATEGORY) {
@@ -90,7 +88,6 @@ class BackupSerializer {
         putOptional("title", p.title)
         putOptional("last_category_id", p.lastCategoryId?.value)
         putInstant("update_datetime", p.updateDatetime)
-        put("sort_order", p.sortOrder)
         putBool("is_active", p.isActive)
     }
 
@@ -123,7 +120,6 @@ class BackupSerializer {
         putOptional("list_values", a.listValues)
         putOptional("default_value", a.defaultValue)
         putInstant("update_datetime", a.updateDatetime)
-        put("sort_order", a.sortOrder)
         putBool("is_active", a.isActive)
     }
 
@@ -197,7 +193,6 @@ class BackupSerializer {
         putInstant("update_datetime", b.updateDatetime)
         putOptional("budget_account_id", b.budgetAccountId?.value)
         putOptional("budget_currency_id", b.budgetCurrencyId?.value)
-        put("sort_order", b.sortOrder)
     }
 
     private fun serializeBudgetCategory(bc: BudgetCategory): RawBackupRecord =

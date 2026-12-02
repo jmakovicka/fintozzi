@@ -205,8 +205,7 @@ object CategoryAttributeResolver {
 
     /**
      * Returns all active [Attribute]s assigned to [categoryId] or any of its ancestor categories,
-     * deduplicated and sorted by `sortOrder` then `title`, mirroring Financisto's
-     * `DatabaseAdapter.getAllAttributesForCategory`.
+     * deduplicated and sorted by `title` then `id`.
      */
     fun attributesForCategory(
         categoryId: CategoryId?,

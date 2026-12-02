@@ -12,7 +12,6 @@ data class Tag(
     val color: Int? = null,
     val isActive: Boolean = true,
     val updateDatetime: Instant? = null,
-    val sortOrder: Int = 0,
 )
 
 fun parseTagIdsCsv(csv: String?): List<TagId> {

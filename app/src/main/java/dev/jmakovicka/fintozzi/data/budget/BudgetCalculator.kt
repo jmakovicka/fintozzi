@@ -97,8 +97,7 @@ object BudgetCalculator {
         val comparator = when (sortOrder) {
             BudgetSortOrder.DATE -> compareByDescending<BudgetComputedItem> {
                 it.budget.startDate ?: Instant.DISTANT_PAST
-            }.thenBy { it.budget.sortOrder }
-                .thenBy { it.budget.title.orEmpty().lowercase() }
+            }.thenBy { it.budget.title.orEmpty().lowercase() }
                 .thenByDescending { it.budget.id.value }
 
             BudgetSortOrder.NAME -> compareBy<BudgetComputedItem> {

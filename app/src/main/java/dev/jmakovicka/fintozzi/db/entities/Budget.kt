@@ -59,5 +59,4 @@ data class Budget(
     val updateDatetime: Instant? = null,
     val budgetAccountId: AccountId? = null,
     val budgetCurrencyId: CurrencyId? = null,
-    val sortOrder: Int = 0
 )

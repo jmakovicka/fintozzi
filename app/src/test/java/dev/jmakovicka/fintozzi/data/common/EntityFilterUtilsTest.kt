@@ -74,11 +74,11 @@ class EntityFilterUtilsTest {
     }
 
     @Test
-    fun `filterVisibleTags keeps active and pinned tags and sorts by sortOrder ascending`() {
+    fun `filterVisibleTags keeps active and pinned tags and sorts alphabetically`() {
         val tags = listOf(
-            Tag(id = TagId(1), title = "Zeta", isActive = true, sortOrder = 2),
-            Tag(id = TagId(2), title = "Alpha", isActive = false, sortOrder = 1),
-            Tag(id = TagId(3), title = "Hidden", isActive = false, sortOrder = 0),
+            Tag(id = TagId(1), title = "Zeta", isActive = true),
+            Tag(id = TagId(2), title = "Alpha", isActive = false),
+            Tag(id = TagId(3), title = "Hidden", isActive = false),
         )
 
         val visible = EntityFilterUtils

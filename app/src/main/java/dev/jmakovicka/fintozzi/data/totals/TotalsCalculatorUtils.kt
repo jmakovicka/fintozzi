@@ -11,7 +11,7 @@ import kotlinx.datetime.LocalDate
 object TotalsCalculatorUtils {
 
     private val CURRENCY_ORDER: Comparator<Currency> =
-        compareBy<Currency> { it.sortOrder }.thenBy { it.id.value }
+        compareBy { it.id.value }
 
     fun findDefaultCurrency(currencies: Map<CurrencyId, Currency>): Currency? =
         currencies.values

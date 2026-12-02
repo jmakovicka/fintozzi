@@ -156,8 +156,8 @@ class TransactionEditorMathTest {
         val child = Category(id = CategoryId(2), title = "Car", parentId = CategoryId(1))
         val grandChild = Category(id = CategoryId(3), title = "Fuel", parentId = CategoryId(2))
 
-        val attrRoot = Attribute(id = AttributeId(10), type = AttributeType.TEXT, title = "Vehicle", sortOrder = 1)
-        val attrChild = Attribute(id = AttributeId(11), type = AttributeType.NUMBER, title = "Odometer", sortOrder = 2)
+        val attrRoot = Attribute(id = AttributeId(10), type = AttributeType.TEXT, title = "Vehicle")
+        val attrChild = Attribute(id = AttributeId(11), type = AttributeType.NUMBER, title = "Odometer")
         val attrInactive = Attribute(id = AttributeId(12), type = AttributeType.TEXT, title = "Legacy", isActive = false)
 
         val resolved = CategoryAttributeResolver.attributesForCategory(
@@ -171,7 +171,7 @@ class TransactionEditorMathTest {
             ),
             attributes = listOf(attrChild, attrRoot, attrInactive),
         )
-        assertEquals(listOf(attrRoot, attrChild), resolved)
+        assertEquals(listOf(attrChild, attrRoot), resolved)
 
         // Cycle safety
         val cyclicA = Category(id = CategoryId(20), title = "A", parentId = CategoryId(21))

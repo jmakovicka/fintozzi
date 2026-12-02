@@ -15,8 +15,8 @@ object EntityFilterUtils {
             .thenBy { it.title.lowercase() }
 
     val TAG_COMPARATOR: Comparator<Tag> =
-        compareBy<Tag> { it.sortOrder }
-            .thenBy { it.title.orEmpty().lowercase() }
+        compareBy<Tag> { it.title.orEmpty().lowercase() }
+            .thenBy { it.id.value }
 
     fun filterVisibleAccounts(
         allAccounts: List<Account>,

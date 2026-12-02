@@ -423,7 +423,6 @@ class BackupCodecAndParserTest {
                     groupSeparator = " ",
                     symbolFormat = SymbolFormat.RIGHT_SPACE,
                     updateDatetime = Instant.fromEpochMilliseconds(1_700_000_000_000),
-                    sortOrder = 1,
                     isActive = true,
                 ),
             ),
@@ -1174,6 +1173,91 @@ class BackupCodecAndParserTest {
         assertTrue(rtById.getValue(AccountId(1)).isIncludeIntoReports)
         assertFalse(rtById.getValue(AccountId(2)).isIncludeIntoReports)
         assertTrue(rtById.getValue(AccountId(3)).isIncludeIntoReports)
+    }
+
+    @Test
+    fun `discards sort_order for dropped entities on parse and omits it on export`() {
+        val backupWithSortOrder = """
+            PACKAGE:dev.jmakovicka.fintozzi
+            VERSION_CODE:1
+            VERSION_NAME:1.0
+            DATABASE_VERSION:1
+            #START
+            ${'$'}ENTITY:currency
+            id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            sort_order:9
+            ${'$'}${'$'}
+            ${'$'}ENTITY:tag
+            id:1
+            title:Trip
+            sort_order:7
+            ${'$'}${'$'}
+            ${'$'}ENTITY:category
+            id:1
+            title:Food
+            sort_order:4
+            ${'$'}${'$'}
+            ${'$'}ENTITY:payee
+            id:1
+            title:Bakery
+            sort_order:6
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            id:1
+            title:Cash
+            creation_datetime:1700000000000
+            currency_id:1
+            type:CASH
+            sort_order:3
+            ${'$'}${'$'}
+            ${'$'}ENTITY:attribute
+            id:1
+            type:1
+            title:Notes
+            sort_order:8
+            ${'$'}${'$'}
+            ${'$'}ENTITY:budget
+            id:1
+            title:Monthly
+            currency_id:1
+            amount:10000
+            sort_order:5
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(backupWithSortOrder.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(1, parsed.snapshot.currencies.size)
+        assertEquals(1, parsed.snapshot.tags.size)
+        assertEquals(1, parsed.snapshot.payees.size)
+        assertEquals(1, parsed.snapshot.attributes.size)
+        assertEquals(1, parsed.snapshot.budgets.size)
+        assertEquals(4, parsed.snapshot.categories.single().sortOrder)
+        assertEquals(3, parsed.snapshot.accounts.single().sortOrder)
+
+        val plainBytes = ByteArrayOutputStream()
+        serializer.write(
+            outputStream = plainBytes,
+            snapshot = parsed.snapshot,
+            header = BackupHeader(packageName = "dev.jmakovicka.fintozzi"),
+            useGzip = false,
+        )
+        val plainText = plainBytes.toString(StandardCharsets.UTF_8.name())
+        val recordsByEntity = plainText.split("\$ENTITY:").drop(1).associate { block ->
+            val entity = block.substringBefore('\n').trim()
+            entity to block
+        }
+        assertFalse(recordsByEntity.getValue("currency").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("tag").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("payee").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("attribute").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("budget").contains("sort_order:"))
+        assertTrue(recordsByEntity.getValue("category").contains("sort_order:4"))
+        assertTrue(recordsByEntity.getValue("account").contains("sort_order:3"))
     }
 
     @Test

@@ -25,22 +25,22 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionTag
 @Dao
 abstract class BackupDao {
 
-    @Query("SELECT * FROM Currency ORDER BY sortOrder ASC, id ASC")
+    @Query("SELECT * FROM Currency ORDER BY id ASC")
     protected abstract suspend fun getAllCurrencies(): List<Currency>
 
-    @Query("SELECT * FROM Tag ORDER BY sortOrder ASC, id ASC")
+    @Query("SELECT * FROM Tag ORDER BY id ASC")
     protected abstract suspend fun getAllTags(): List<Tag>
 
     @Query("SELECT * FROM Category ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllCategories(): List<Category>
 
-    @Query("SELECT * FROM Payee ORDER BY sortOrder ASC, id ASC")
+    @Query("SELECT * FROM Payee ORDER BY id ASC")
     protected abstract suspend fun getAllPayees(): List<Payee>
 
     @Query("SELECT * FROM Account ORDER BY sortOrder ASC, id ASC")
     protected abstract suspend fun getAllAccounts(): List<Account>
 
-    @Query("SELECT * FROM Attribute ORDER BY sortOrder ASC, id ASC")
+    @Query("SELECT * FROM Attribute ORDER BY id ASC")
     protected abstract suspend fun getAllAttributes(): List<Attribute>
 
     @Query("SELECT * FROM CategoryAttribute ORDER BY categoryId ASC, attributeId ASC")
@@ -68,7 +68,7 @@ abstract class BackupDao {
     @Query("SELECT * FROM CurrencyExchangeRate ORDER BY fromCurrencyId ASC, toCurrencyId ASC, rateDate ASC")
     protected abstract suspend fun getAllExchangeRates(): List<CurrencyExchangeRate>
 
-    @Query("SELECT * FROM Budget ORDER BY CASE WHEN parentBudgetId IS NULL THEN 0 ELSE 1 END, sortOrder ASC, id ASC")
+    @Query("SELECT * FROM Budget ORDER BY CASE WHEN parentBudgetId IS NULL THEN 0 ELSE 1 END, id ASC")
     protected abstract suspend fun getAllBudgets(): List<Budget>
 
     @Query("SELECT * FROM BudgetCategory ORDER BY budgetId ASC, categoryId ASC")
