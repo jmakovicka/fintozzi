@@ -6,15 +6,12 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.repository.PayeeRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
-import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
-import dev.jmakovicka.fintozzi.db.entities.Category
-import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
@@ -55,9 +52,6 @@ class PayeeRepositoryTest {
     lateinit var payeeDao: PayeeDao
 
     @Inject
-    lateinit var categoryDao: CategoryDao
-
-    @Inject
     lateinit var currencyDao: CurrencyDao
 
     @Inject
@@ -80,15 +74,11 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrderedPreservesLastCategory() = runBlocking {
-        val catId = CategoryId(categoryDao.insertAll(Category(title = "Groceries")).single())
-
-        // Insert a pre-existing payee with lastCategoryId set
+    fun createUpdateAndObserveOrdered() = runBlocking {
         val albertId = PayeeId(
             payeeDao.insert(
                 Payee(
                     title = "Albert",
-                    lastCategoryId = catId,
                     isActive = true,
                     updateDatetime = t0,
                 ),
@@ -102,7 +92,6 @@ class PayeeRepositoryTest {
         assertEquals(listOf(albertId, zebraId, inactiveId), initial.map { it.payee.id })
         assertEquals("Zebra Cafe", initial[1].payee.title)
 
-        // Updating editable fields must not clobber lastCategoryId
         payeeRepository.updatePayee(
             payeeId = albertId,
             title = "  Albert Hypermarket  ",
@@ -114,7 +103,6 @@ class PayeeRepositoryTest {
         assertNotNull(updated)
         assertEquals("Albert Hypermarket", updated!!.title)
         assertFalse(updated.isActive)
-        assertEquals(catId.value, updated.lastCategoryId?.value)
         assertEquals(t1, updated.updateDatetime)
 
         // Toggle active back on

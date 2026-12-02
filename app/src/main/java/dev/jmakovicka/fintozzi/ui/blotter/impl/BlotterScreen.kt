@@ -1933,8 +1933,8 @@ private fun BlotterScreenFilteredPreview() {
     val options = BlotterFilterOptions(
         accounts = listOf(AccountFilterOption(AccountId(1), "Main Checking", "€", true)),
         categories = listOf(
-            CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE, true),
-            CategoryFilterOption(CategoryId(2), "Rent", 0, CategoryType.EXPENSE, true),
+            CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE),
+            CategoryFilterOption(CategoryId(2), "Rent", 0, CategoryType.EXPENSE),
         ),
     )
     val activeFilter = BlotterFilterCriteria(

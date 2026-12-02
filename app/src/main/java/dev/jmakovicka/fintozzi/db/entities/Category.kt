@@ -27,5 +27,4 @@ data class Category(
     val sortOrder: Int = 0,
     val type: CategoryType = CategoryType.EXPENSE,
     val updateDatetime: Instant? = null,
-    val isActive: Boolean = true
 )

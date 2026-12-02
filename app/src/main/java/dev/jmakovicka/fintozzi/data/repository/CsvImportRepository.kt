@@ -272,7 +272,6 @@ class CsvImportRepository @Inject constructor(
                                 sortOrder = sortOrder,
                                 type = effectiveType,
                                 updateDatetime = now,
-                                isActive = true,
                             )
                             val newId = CategoryId(categoryDao.insert(newCategory))
                             val persisted = newCategory.copy(id = newId)
@@ -341,7 +340,6 @@ class CsvImportRepository @Inject constructor(
                                 symbol = code,
                                 isDefault = false,
                                 updateDatetime = now,
-                                isActive = true,
                             ),
                         ),
                     )

@@ -61,7 +61,6 @@ interface CategoryDao {
             )
         ) AS t
         INNER JOIN Category AS c ON c.id = t.categoryId
-        WHERE c.isActive = 1
         GROUP BY t.categoryId
         ORDER BY COUNT(*) DESC, MAX(t.datetime) DESC, t.categoryId ASC
         LIMIT :limit
@@ -96,7 +95,6 @@ interface CategoryDao {
             )
         ) AS t
         INNER JOIN Category AS c ON c.id = t.categoryId
-        WHERE c.isActive = 1
         GROUP BY t.categoryId
         ORDER BY COUNT(*) DESC, MAX(t.datetime) DESC, t.categoryId ASC
         LIMIT :limit
@@ -132,7 +130,6 @@ interface CategoryDao {
             )
         ) AS t
         INNER JOIN Category AS c ON c.id = t.categoryId
-        WHERE c.isActive = 1
         GROUP BY t.categoryId
         ORDER BY COUNT(*) DESC, MAX(t.datetime) DESC, t.categoryId ASC
         LIMIT :limit
@@ -167,7 +164,6 @@ interface CategoryDao {
             )
         ) AS t
         INNER JOIN Category AS c ON c.id = t.categoryId
-        WHERE c.isActive = 1
         GROUP BY t.categoryId
         ORDER BY COUNT(*) DESC, MAX(t.datetime) DESC, t.categoryId ASC
         LIMIT :limit

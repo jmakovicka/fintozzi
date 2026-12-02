@@ -1077,11 +1077,7 @@ private fun CategoryMultiPickerPage(
                     Text(
                         text = if (isSearching) option.displayTitle else option.title,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (option.isActive) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -1406,10 +1402,10 @@ private val previewFilterOptions = BlotterFilterOptions(
         CurrencyFilterOption(CurrencyId(2), "USD", "US Dollar", "$"),
     ),
     categories = listOf(
-        CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE, true, hasChildren = true),
-        CategoryFilterOption(CategoryId(2), "Groceries", 1, CategoryType.EXPENSE, true),
-        CategoryFilterOption(CategoryId(3), "Dining", 1, CategoryType.EXPENSE, true),
-        CategoryFilterOption(CategoryId(4), "Salary", 0, CategoryType.INCOME, true),
+        CategoryFilterOption(CategoryId(1), "Food", 0, CategoryType.EXPENSE, hasChildren = true),
+        CategoryFilterOption(CategoryId(2), "Groceries", 1, CategoryType.EXPENSE),
+        CategoryFilterOption(CategoryId(3), "Dining", 1, CategoryType.EXPENSE),
+        CategoryFilterOption(CategoryId(4), "Salary", 0, CategoryType.INCOME),
     ),
     recentCategoryIds = listOf(CategoryId(2), CategoryId(3), CategoryId(4)),
     payees = listOf(

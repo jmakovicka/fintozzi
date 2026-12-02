@@ -39,7 +39,7 @@ object ReceiptAutofillMapper {
     ): ReceiptPromptContext {
         val categoriesById = categories.associateBy { it.id }
         val categoryPaths = categories
-            .filter { it.isActive && it.title.isNotBlank() }
+            .filter { it.title.isNotBlank() }
             .mapNotNull { category ->
                 CategoryTreeHelper.formatCategoryPath(
                     categoryId = category.id,
@@ -54,7 +54,7 @@ object ReceiptAutofillMapper {
             .distinct()
 
         val currencyCodes = currencies
-            .filter { it.isActive && it.name.isNotBlank() }
+            .filter { it.name.isNotBlank() }
             .map { it.name.trim().uppercase(Locale.ROOT) }
             .distinct()
 
@@ -98,9 +98,7 @@ object ReceiptAutofillMapper {
         val matchedCategory = matchCategory(
             modelCategory = extracted.matchedCategory,
             categories = categories,
-        ) ?: matchedPayee?.lastCategoryId?.let { fallbackId ->
-            categories.firstOrNull { it.id == fallbackId && it.isActive }
-        }
+        )
 
         val parsedDatetime = parseDateTime(
             rawDate = extracted.date,
@@ -196,14 +194,11 @@ object ReceiptAutofillMapper {
         val upper = token.uppercase(Locale.ROOT)
         val normalizedToken = FuzzySearchMatcher.normalize(token)
 
-        val active = currencies.filter { it.isActive }
-        val pool = active.ifEmpty { currencies }
-
         // 1. Exact ISO code match (`Currency.name`, e.g., "CZK", "EUR", "USD")
-        pool.firstOrNull { it.name.trim().equals(upper, ignoreCase = true) }?.let { return it }
+        currencies.firstOrNull { it.name.trim().equals(upper, ignoreCase = true) }?.let { return it }
 
         // 2. Exact currency symbol match (e.g., "Kč", "€", "$")
-        val symbolMatches = pool.filter {
+        val symbolMatches = currencies.filter {
             it.symbol.isNotBlank() && FuzzySearchMatcher.normalize(it.symbol.trim()) == normalizedToken
         }
         if (symbolMatches.size == 1) return symbolMatches.first()
@@ -212,7 +207,7 @@ object ReceiptAutofillMapper {
         // 3. Common alias mapping (e.g., "Kč" / "Kc" -> "CZK", "€" -> "EUR")
         val aliasIso = CURRENCY_SYMBOL_ALIASES[normalizedToken]
         if (aliasIso != null) {
-            pool.firstOrNull { it.name.trim().equals(aliasIso, ignoreCase = true) }?.let { return it }
+            currencies.firstOrNull { it.name.trim().equals(aliasIso, ignoreCase = true) }?.let { return it }
         }
         return null
     }
@@ -269,13 +264,12 @@ object ReceiptAutofillMapper {
         val raw = modelCategory.trim()
         if (raw.isEmpty()) return null
 
-        val active = categories.filter { it.isActive }
         val categoriesById = categories.associateBy { it.id }
         val normalizedQuery = normalizeCategoryPath(raw)
         if (normalizedQuery.isEmpty()) return null
 
         // 1. Exact normalized full path match ("Home > Furniture")
-        active.firstOrNull { category ->
+        categories.firstOrNull { category ->
             val path = CategoryTreeHelper.formatCategoryPath(
                 categoryId = category.id,
                 categoriesById = categoriesById,
@@ -287,7 +281,7 @@ object ReceiptAutofillMapper {
         // 2. Fallback: match leaf title if unambiguous
         val leafSegment = normalizedQuery.substringAfterLast('>').trim()
         if (leafSegment.isNotEmpty()) {
-            val leafMatches = active.filter {
+            val leafMatches = categories.filter {
                 FuzzySearchMatcher.normalize(it.title).trim() == leafSegment
             }
             if (leafMatches.size == 1) return leafMatches.first()

@@ -1,29 +1,14 @@
 package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room3.Entity
-import androidx.room3.ForeignKey
-import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import kotlin.time.Instant
 
-@Entity(
-    foreignKeys = [
-        ForeignKey(
-            entity = Category::class,
-            parentColumns = ["id"],
-            childColumns = ["lastCategoryId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
-    ],
-    indices = [
-        Index(value = ["lastCategoryId"]),
-    ]
-)
+@Entity
 data class Payee(
     @PrimaryKey(autoGenerate = true)
     val id: PayeeId = PayeeId(0),
     val title: String?,
-    val lastCategoryId: CategoryId? = null,
     val updateDatetime: Instant? = null,
     val isActive: Boolean = true
 )

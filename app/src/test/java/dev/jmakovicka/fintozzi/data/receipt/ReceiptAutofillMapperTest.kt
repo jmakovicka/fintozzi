@@ -39,11 +39,10 @@ class ReceiptAutofillMapperTest {
         type = CategoryType.EXPENSE,
     )
     private val groceriesCat = Category(id = CategoryId(12), title = "Potraviny", type = CategoryType.EXPENSE)
-    private val inactiveCat = Category(id = CategoryId(13), title = "Archived", isActive = false)
 
-    private val ikeaPayee = Payee(id = PayeeId(100), title = "IKEA", lastCategoryId = CategoryId(11))
-    private val albertPayee = Payee(id = PayeeId(101), title = "Albert", lastCategoryId = CategoryId(12))
-    private val olderPayee = Payee(id = PayeeId(102), title = "Česká pošta", lastCategoryId = null)
+    private val ikeaPayee = Payee(id = PayeeId(100), title = "IKEA")
+    private val albertPayee = Payee(id = PayeeId(101), title = "Albert")
+    private val olderPayee = Payee(id = PayeeId(102), title = "Česká pošta")
 
     @Test
     fun `maps IKEA CZK receipt fields accurately into CZK account`() {
@@ -62,7 +61,7 @@ class ReceiptAutofillMapperTest {
 
         val result = ReceiptAutofillMapper.map(
             extracted = extracted,
-            categories = listOf(homeCat, furnitureCat, groceriesCat, inactiveCat),
+            categories = listOf(homeCat, furnitureCat, groceriesCat),
             allActivePayees = listOf(ikeaPayee, albertPayee, olderPayee),
             recentPayees = listOf(ikeaPayee, albertPayee),
             currencies = listOf(czk, eur, usd),
@@ -112,8 +111,7 @@ class ReceiptAutofillMapperTest {
 
         assertEquals(1L, result.originalCurrencyId?.value)
         assertEquals("1654.00", result.primaryAmountText)
-        // Falls back to matched payee's lastCategoryId when model left category blank
-        assertEquals(11L, result.categoryId?.value)
+        assertNull(result.categoryId)
         // Missing time preserves fallback time of day (19:30)
         assertEquals(
             LocalDateTime(LocalDate(2026, 10, 10), LocalTime(19, 30, 0)),
@@ -203,17 +201,17 @@ class ReceiptAutofillMapperTest {
     }
 
     @Test
-    fun `buildPromptContext filters inactive entities and formats category hierarchy`() {
+    fun `buildPromptContext formats category hierarchy and currency codes`() {
         val context = ReceiptAutofillMapper.buildPromptContext(
-            categories = listOf(homeCat, furnitureCat, inactiveCat),
+            categories = listOf(homeCat, furnitureCat),
             recentPayees = listOf(ikeaPayee, albertPayee),
-            currencies = listOf(czk, eur.copy(isActive = false)),
+            currencies = listOf(czk, eur),
             today = LocalDate(2026, 10, 10),
         )
 
         assertEquals(listOf("Home", "Home > Furniture"), context.categoryPaths)
         assertEquals(listOf("IKEA", "Albert"), context.recentPayees)
-        assertEquals(listOf("CZK"), context.currencyCodes)
+        assertEquals(listOf("CZK", "EUR"), context.currencyCodes)
     }
 
     @Test

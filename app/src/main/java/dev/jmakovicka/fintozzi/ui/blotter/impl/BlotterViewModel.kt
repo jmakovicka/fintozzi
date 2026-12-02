@@ -205,7 +205,6 @@ internal data class CategoryFilterOption(
     val title: String,
     val depth: Int,
     val type: CategoryType,
-    val isActive: Boolean,
     val displayTitle: String = title,
     val hasChildren: Boolean = false,
 )
@@ -275,7 +274,6 @@ internal fun buildBlotterFilterOptions(
                 title = node.category.title,
                 depth = node.depth,
                 type = node.category.type,
-                isActive = node.category.isActive,
                 displayTitle = node.displayTitle,
                 hasChildren = node.category.id in parentIdsWithChildren,
             )

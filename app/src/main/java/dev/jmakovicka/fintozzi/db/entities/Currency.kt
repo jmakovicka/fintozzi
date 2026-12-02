@@ -19,7 +19,6 @@ data class Currency(
     val groupSeparator: String? = null,
     val symbolFormat: SymbolFormat = SymbolFormat.RIGHT_SPACE,
     val updateDatetime: Instant? = null,
-    val isActive: Boolean = true
 ) {
     /**
      * Number of fractional digits used to store [Amount] minor units for this currency,

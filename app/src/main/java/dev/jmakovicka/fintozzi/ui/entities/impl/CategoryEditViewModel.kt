@@ -54,7 +54,7 @@ internal data class CategoryEditUiState(
     val availableAttributesToAdd: List<Attribute>
         get() {
             val assignedSet = assignedAttributeIds.toSet()
-            return allAttributes.filter { it.isActive && it.id !in assignedSet }
+            return allAttributes.filter { it.id !in assignedSet }
         }
 }
 

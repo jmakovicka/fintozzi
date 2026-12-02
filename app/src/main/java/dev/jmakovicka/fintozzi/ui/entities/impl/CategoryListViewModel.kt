@@ -42,7 +42,6 @@ internal class CategoryListViewModel @Inject constructor(
         expandedIdsFlow,
     ) { categories, categoryAttributes, attributes, expandedIds ->
         val attrTitleById = attributes
-            .filter { it.isActive }
             .associate { attr -> attr.id to attr.title.orEmpty().trim() }
 
         val attrNamesByCategory: Map<CategoryId, List<String>> = categoryAttributes

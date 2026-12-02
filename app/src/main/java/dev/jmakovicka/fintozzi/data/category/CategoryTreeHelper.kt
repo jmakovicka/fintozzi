@@ -351,7 +351,7 @@ object CategoryTreeHelper {
     }
 
     /**
-     * Resolves all active [Attribute]s inherited from [parentId] and its ancestors (cycle-safe),
+     * Resolves all [Attribute]s inherited from [parentId] and its ancestors (cycle-safe),
      * deduplicated and sorted by `title` then `id`.
      */
     fun inheritedAttributes(
@@ -376,7 +376,6 @@ object CategoryTreeHelper {
         if (attrIds.isEmpty()) return emptyList()
         val attrById = attributes.associateBy { it.id }
         return attrIds.mapNotNull { attrById[it] }
-            .filter { it.isActive }
             .sortedWith(
                 compareBy<Attribute> { it.title.orEmpty().lowercase() }
                     .thenBy { it.id.value },

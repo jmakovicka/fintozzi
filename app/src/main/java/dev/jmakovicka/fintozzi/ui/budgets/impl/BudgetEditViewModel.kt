@@ -223,10 +223,6 @@ class BudgetEditViewModel @AssistedInject constructor(
                     allAccounts = refs.accounts,
                     pinnedAccountId = (initialScope as? BudgetScope.AccountScope)?.accountId,
                 )
-                val visibleCategories = filterCategories(
-                    allCategories = refs.categories,
-                    pinnedCategoryIds = loaded.categoryIds,
-                )
                 val visibleTags = filterTags(
                     allTags = refs.tags,
                     pinnedTagIds = loaded.tagIds,
@@ -272,18 +268,14 @@ class BudgetEditViewModel @AssistedInject constructor(
                     recurrence = parsedRecurrence,
                     accounts = visibleAccounts,
                     currencies = sortedCurrencies,
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = refs.categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(refs.categories),
                     tags = visibleTags,
                 )
             } else {
                 val visibleAccounts = filterAccounts(
                     allAccounts = refs.accounts,
                     pinnedAccountId = null,
-                )
-                val visibleCategories = filterCategories(
-                    allCategories = refs.categories,
-                    pinnedCategoryIds = emptySet(),
                 )
                 val visibleTags = filterTags(
                     allTags = refs.tags,
@@ -302,8 +294,8 @@ class BudgetEditViewModel @AssistedInject constructor(
                     recurrence = BudgetRecurrence.createDefault(),
                     accounts = visibleAccounts,
                     currencies = sortedCurrencies,
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = refs.categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(refs.categories),
                     tags = visibleTags,
                 )
             }
@@ -407,11 +399,6 @@ class BudgetEditViewModel @AssistedInject constructor(
     ): List<Account> = EntityFilterUtils
         .filterVisibleAccounts(allAccounts, setOfNotNull(pinnedAccountId))
         .sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
-
-    private fun filterCategories(
-        allCategories: List<Category>,
-        pinnedCategoryIds: Set<CategoryId>,
-    ): List<Category> = EntityFilterUtils.filterVisibleCategories(allCategories, pinnedCategoryIds)
 
     private fun filterTags(
         allTags: List<Tag>,

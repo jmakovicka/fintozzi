@@ -19,7 +19,6 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Attribute
 import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
-import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -254,9 +253,6 @@ class CategoryRepositoryTest {
             CategoryEditableFields("Salary", null, CategoryType.INCOME, emptyList()),
             now = t0,
         )
-        val inactiveId = CategoryId(
-            categoryDao.insert(Category(title = "Archived", type = CategoryType.EXPENSE, isActive = false)),
-        )
 
         // Wallet: Groceries x2 (older), Coffee x2 (more recent) -> tie broken by MAX(datetime) DESC => Coffee, Groceries
         transactionDao.insertTransaction(
@@ -271,10 +267,7 @@ class CategoryRepositoryTest {
         transactionDao.insertTransaction(
             Transaction(fromAccountId = walletId, categoryId = coffeeId, fromAmount = Amount(-350L), datetime = now - 1.days),
         )
-        // Ignored rows on Wallet: inactive category, uncategorized, template, scheduled
-        transactionDao.insertTransaction(
-            Transaction(fromAccountId = walletId, categoryId = inactiveId, fromAmount = Amount(-500L), datetime = now - 1.hours),
-        )
+        // Ignored rows on Wallet: uncategorized, template, scheduled
         transactionDao.insertTransaction(
             Transaction(fromAccountId = walletId, categoryId = null, fromAmount = Amount(-500L), datetime = now - 1.hours),
         )

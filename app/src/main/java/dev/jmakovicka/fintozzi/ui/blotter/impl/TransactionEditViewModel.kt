@@ -749,15 +749,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             Triple(allCategories, allCategoryAttributes, allAttributes)
         }.collect { (allCategories, allCategoryAttributes, allAttributes) ->
             _uiState.update { state ->
-                val selectedIds = buildSet {
-                    state.categoryId?.let(::add)
-                    state.splits.mapNotNullTo(this) { it.categoryId }
-                    state.splitEditor?.categoryId?.let(::add)
-                }
-                val visibleCategories = filterVisibleCategories(allCategories, selectedIds)
                 state.copy(
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = allCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(allCategories),
                     categoryAttributes = allCategoryAttributes,
                     attributes = allAttributes,
                 )
@@ -1154,14 +1148,6 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 )
             }
 
-            val visibleCategories = filterVisibleCategories(
-                all = loaded.categories,
-                selectedIds = buildSet {
-                    tx.categoryId?.let(::add)
-                    splitDrafts.mapNotNullTo(this) { it.categoryId }
-                },
-            )
-
             val initialAttrValues = initializeAttributeValues(
                 categoryId = if (isSplitMode) null else tx.categoryId,
                 existingValues = existing.attributes,
@@ -1215,8 +1201,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                         },
                     ),
                     currencies = sortedCurrencies,
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = loaded.categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(loaded.categories),
                     payees = filterVisiblePayees(sortedPayees, tx.payeeId),
                     tags = filterVisibleTags(
                         sortedTags,
@@ -1248,7 +1234,6 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 sortedAccounts,
                 setOfNotNull(preferredAccount?.id),
             )
-            val visibleCategories = filterVisibleCategories(loaded.categories, emptySet())
             val initialCurrentBalance = if (effectiveUpdateBalanceMode) {
                 preferredAccount?.totalAmount ?: Amount.ZERO
             } else {
@@ -1281,8 +1266,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     isExpense = initialIsExpense,
                     accounts = visibleAccounts,
                     currencies = sortedCurrencies,
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = loaded.categories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(loaded.categories),
                     payees = filterVisiblePayees(sortedPayees, null),
                     tags = filterVisibleTags(sortedTags, emptySet()),
                     attributes = loaded.attributes,
@@ -1388,16 +1373,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 )
             }
             _uiState.update { state ->
-                val selectedIds = buildSet {
-                    add(categoryId)
-                    state.categoryId?.let(::add)
-                    state.splits.mapNotNullTo(this) { it.categoryId }
-                    state.splitEditor?.categoryId?.let(::add)
-                }
-                val visibleCategories = filterVisibleCategories(allCategories, selectedIds)
                 val refreshed = state.copy(
-                    categories = visibleCategories,
-                    categoryTree = BlotterFilterUtils.flattenCategoryTree(visibleCategories),
+                    categories = allCategories,
+                    categoryTree = BlotterFilterUtils.flattenCategoryTree(allCategories),
                     categoryAttributes = allCategoryAttributes,
                     attributes = allAttributes,
                 )
@@ -2414,11 +2392,6 @@ private fun filterVisibleAccounts(
     all: List<Account>,
     selectedIds: Set<AccountId>,
 ): List<Account> = EntityFilterUtils.filterVisibleAccounts(all, selectedIds)
-
-private fun filterVisibleCategories(
-    all: List<Category>,
-    selectedIds: Set<CategoryId>,
-): List<Category> = EntityFilterUtils.filterVisibleCategories(all, selectedIds)
 
 private fun filterVisiblePayees(
     all: List<Payee>,

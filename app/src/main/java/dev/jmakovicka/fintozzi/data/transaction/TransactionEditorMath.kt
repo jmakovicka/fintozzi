@@ -204,7 +204,7 @@ object ExchangeRateMath {
 object CategoryAttributeResolver {
 
     /**
-     * Returns all active [Attribute]s assigned to [categoryId] or any of its ancestor categories,
+     * Returns all [Attribute]s assigned to [categoryId] or any of its ancestor categories,
      * deduplicated and sorted by `title` then `id`.
      */
     fun attributesForCategory(

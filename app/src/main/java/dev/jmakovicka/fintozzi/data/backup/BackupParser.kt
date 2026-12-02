@@ -100,7 +100,7 @@ class BackupParser(
 
         // 4. Payees
         val payees = grouped[BackupProtocol.ENTITY_PAYEE].orEmpty()
-            .mapNotNull { parsePayee(it, categoryIds, isLegacy) }
+            .mapNotNull { parsePayee(it, isLegacy) }
             .distinctBy { it.id }
         val payeeIds = payees.mapTo(HashSet()) { it.id }
 
@@ -335,7 +335,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                isActive = row.booleanValue("is_active", true),
             ),
             rawDecimals = rawDecimals,
         )
@@ -486,7 +485,6 @@ class BackupParser(
                         keys = listOf("update_datetime", "updated_on"),
                         treatZeroAsNull = isLegacy,
                     ),
-                    isActive = row.booleanValue("is_active", true),
                 )
             )
             stack.addLast(item)
@@ -515,7 +513,6 @@ class BackupParser(
                     keys = listOf("update_datetime", "updated_on"),
                     treatZeroAsNull = isLegacy,
                 ),
-                isActive = row.booleanValue("is_active", true),
             )
         }
 
@@ -529,15 +526,12 @@ class BackupParser(
 
     private fun parsePayee(
         row: Map<String, String>,
-        categoryIds: Set<CategoryId>,
         isLegacy: Boolean,
     ): Payee? {
         val id = row.entityId() ?: return null
         return Payee(
             id = PayeeId(id),
             title = row["title"],
-            lastCategoryId = row.positiveLong("last_category_id")
-                ?.let(::CategoryId)?.takeIf { it in categoryIds },
             updateDatetime = row.optionalInstant(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
@@ -599,7 +593,6 @@ class BackupParser(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,
             ),
-            isActive = row.booleanValue("is_active", true),
         )
     }
 

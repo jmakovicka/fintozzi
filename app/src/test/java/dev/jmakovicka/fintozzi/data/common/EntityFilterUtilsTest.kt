@@ -2,8 +2,6 @@ package dev.jmakovicka.fintozzi.data.common
 
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.Category
-import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
@@ -52,25 +50,6 @@ class EntityFilterUtilsTest {
 
         val visible = EntityFilterUtils.filterVisibleAccounts(accounts, pinnedIds = setOf(AccountId(2)))
         assertEquals(listOf(AccountId(1), AccountId(2)), visible.map { it.id })
-    }
-
-    @Test
-    fun `filterVisibleCategories retains ancestors of active and pinned categories`() {
-        val rootInactive = Category(id = CategoryId(1), title = "Root", isActive = false)
-        val childPinned = Category(id = CategoryId(2), title = "Pinned Child", parentId = CategoryId(1), isActive = false)
-        val hiddenSibling = Category(id = CategoryId(3), title = "Hidden", parentId = CategoryId(1), isActive = false)
-        val activeParentInactive = Category(id = CategoryId(4), title = "Inactive Parent", isActive = false)
-        val activeChild = Category(id = CategoryId(5), title = "Active Child", parentId = CategoryId(4), isActive = true)
-
-        val visible = EntityFilterUtils.filterVisibleCategories(
-            allCategories = listOf(rootInactive, childPinned, hiddenSibling, activeParentInactive, activeChild),
-            pinnedIds = setOf(CategoryId(2)),
-        )
-
-        assertEquals(
-            listOf(CategoryId(1), CategoryId(2), CategoryId(4), CategoryId(5)),
-            visible.map { it.id },
-        )
     }
 
     @Test

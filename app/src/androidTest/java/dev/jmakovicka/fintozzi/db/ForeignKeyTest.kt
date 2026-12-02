@@ -11,7 +11,6 @@ import dev.jmakovicka.fintozzi.db.dao.BudgetDao
 import dev.jmakovicka.fintozzi.db.dao.BudgetTagDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
-import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
@@ -26,7 +25,6 @@ import dev.jmakovicka.fintozzi.db.entities.BudgetTag
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
-import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -63,9 +61,6 @@ class ForeignKeyTest {
     lateinit var categoryDao: CategoryDao
 
     @Inject
-    lateinit var payeeDao: PayeeDao
-
-    @Inject
     lateinit var attributeDao: AttributeDao
 
     @Inject
@@ -97,22 +92,6 @@ class ForeignKeyTest {
     @After
     fun tearDown() {
         db.close()
-    }
-
-    @Test
-    fun `payee lastCategoryId references Category and sets null on delete`() = runBlocking {
-        val categoryId = CategoryId(categoryDao.insert(Category(title = "Groceries")))
-        payeeDao.insertAll(Payee(title = "Supermarket", lastCategoryId = categoryId))
-
-        val payeesBefore = payeeDao.getAll()
-        assertThat(payeesBefore).hasSize(1)
-        assertThat(payeesBefore.single().lastCategoryId).isEqualTo(categoryId)
-
-        categoryDao.delete(Category(id = categoryId, title = "Groceries"))
-
-        val payeesAfter = payeeDao.getAll()
-        assertThat(payeesAfter).hasSize(1)
-        assertThat(payeesAfter.single().lastCategoryId).isNull()
     }
 
     @Test

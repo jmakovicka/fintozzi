@@ -62,7 +62,6 @@ class BackupSerializer {
         putOptional("group_separator", c.groupSeparator)
         put("symbol_format", c.symbolFormat.code)
         putInstant("update_datetime", c.updateDatetime)
-        putBool("is_active", c.isActive)
     }
 
     private fun serializeTag(t: Tag): RawBackupRecord = record(BackupProtocol.ENTITY_TAG) {
@@ -80,13 +79,11 @@ class BackupSerializer {
         put("sort_order", c.sortOrder)
         put("type", c.type.code)
         putInstant("update_datetime", c.updateDatetime)
-        putBool("is_active", c.isActive)
     }
 
     private fun serializePayee(p: Payee): RawBackupRecord = record(BackupProtocol.ENTITY_PAYEE) {
         put("id", p.id.value)
         putOptional("title", p.title)
-        putOptional("last_category_id", p.lastCategoryId?.value)
         putInstant("update_datetime", p.updateDatetime)
         putBool("is_active", p.isActive)
     }
@@ -117,7 +114,6 @@ class BackupSerializer {
         putOptional("list_values", a.listValues)
         putOptional("default_value", a.defaultValue)
         putInstant("update_datetime", a.updateDatetime)
-        putBool("is_active", a.isActive)
     }
 
     private fun serializeCategoryAttribute(ca: CategoryAttribute): RawBackupRecord =

@@ -333,10 +333,10 @@ class BackupCodecAndParserTest {
         assertEquals(1, categoriesById[CategoryId(4)]?.sortOrder)
         assertEquals(CategoryType.INCOME, categoriesById[CategoryId(4)]?.type)
 
-        // Dangling payee FK cleared
+        // Payees imported with legacy last_category_id discarded
         val payeesById = snapshot.payees.associateBy { it.id }
-        assertEquals(2L, payeesById[PayeeId(30)]?.lastCategoryId?.value)
-        assertNull(payeesById[PayeeId(31)]?.lastCategoryId)
+        assertEquals("Local Bakery", payeesById[PayeeId(30)]?.title)
+        assertEquals("Dangling Payee", payeesById[PayeeId(31)]?.title)
 
         // Account legacy type normalization
         val accountsById = snapshot.accounts.associateBy { it.id }
@@ -422,7 +422,6 @@ class BackupCodecAndParserTest {
                     groupSeparator = " ",
                     symbolFormat = SymbolFormat.RIGHT_SPACE,
                     updateDatetime = Instant.fromEpochMilliseconds(1_700_000_000_000),
-                    isActive = true,
                 ),
             ),
             tags = listOf(
@@ -440,7 +439,7 @@ class BackupCodecAndParserTest {
                 ),
             ),
             payees = listOf(
-                Payee(id = PayeeId(1), title = "Roastery", lastCategoryId = CategoryId(2)),
+                Payee(id = PayeeId(1), title = "Roastery"),
             ),
             accounts = listOf(
                 Account(
@@ -1174,8 +1173,8 @@ class BackupCodecAndParserTest {
     }
 
     @Test
-    fun `discards sort_order for dropped entities on parse and omits it on export`() {
-        val backupWithSortOrder = """
+    fun `discards dropped fields on parse and omits them on export`() {
+        val backupWithDroppedFields = """
             PACKAGE:dev.jmakovicka.fintozzi
             VERSION_CODE:1
             VERSION_NAME:1.0
@@ -1187,21 +1186,26 @@ class BackupCodecAndParserTest {
             title:Euro
             symbol:€
             is_default:1
+            is_active:0
             sort_order:9
             ${'$'}${'$'}
             ${'$'}ENTITY:tag
             id:1
             title:Trip
+            is_active:0
             sort_order:7
             ${'$'}${'$'}
             ${'$'}ENTITY:category
             id:1
             title:Food
+            is_active:0
             sort_order:4
             ${'$'}${'$'}
             ${'$'}ENTITY:payee
             id:1
             title:Bakery
+            last_category_id:1
+            is_active:0
             sort_order:6
             ${'$'}${'$'}
             ${'$'}ENTITY:account
@@ -1210,6 +1214,7 @@ class BackupCodecAndParserTest {
             creation_datetime:1700000000000
             currency_id:1
             type:CASH
+            is_active:0
             sort_order:3
             last_category_id:1
             closing_day:15
@@ -1219,6 +1224,7 @@ class BackupCodecAndParserTest {
             id:1
             type:1
             title:Notes
+            is_active:0
             sort_order:8
             ${'$'}${'$'}
             ${'$'}ENTITY:budget
@@ -1233,7 +1239,7 @@ class BackupCodecAndParserTest {
             #END
         """.trimIndent()
 
-        val parsed = parser.parse(ByteArrayInputStream(backupWithSortOrder.toByteArray(StandardCharsets.UTF_8)))
+        val parsed = parser.parse(ByteArrayInputStream(backupWithDroppedFields.toByteArray(StandardCharsets.UTF_8)))
         assertEquals(1, parsed.snapshot.currencies.size)
         assertEquals(1, parsed.snapshot.tags.size)
         assertEquals(1, parsed.snapshot.payees.size)
@@ -1241,6 +1247,9 @@ class BackupCodecAndParserTest {
         assertEquals(1, parsed.snapshot.budgets.size)
         assertEquals(4, parsed.snapshot.categories.single().sortOrder)
         assertEquals(3, parsed.snapshot.accounts.single().sortOrder)
+        assertFalse(parsed.snapshot.accounts.single().isActive)
+        assertFalse(parsed.snapshot.payees.single().isActive)
+        assertFalse(parsed.snapshot.tags.single().isActive)
 
         val plainBytes = ByteArrayOutputStream()
         serializer.write(
@@ -1255,14 +1264,21 @@ class BackupCodecAndParserTest {
             entity to block
         }
         assertFalse(recordsByEntity.getValue("currency").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("currency").contains("is_active:"))
         assertFalse(recordsByEntity.getValue("tag").contains("sort_order:"))
+        assertTrue(recordsByEntity.getValue("tag").contains("is_active:0"))
         assertFalse(recordsByEntity.getValue("payee").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("payee").contains("last_category_id:"))
+        assertTrue(recordsByEntity.getValue("payee").contains("is_active:0"))
         assertFalse(recordsByEntity.getValue("attribute").contains("sort_order:"))
+        assertFalse(recordsByEntity.getValue("attribute").contains("is_active:"))
         assertFalse(recordsByEntity.getValue("budget").contains("sort_order:"))
         assertFalse(recordsByEntity.getValue("budget").contains("repeat:"))
         assertFalse(recordsByEntity.getValue("budget").contains("is_current:"))
         assertTrue(recordsByEntity.getValue("category").contains("sort_order:4"))
+        assertFalse(recordsByEntity.getValue("category").contains("is_active:"))
         assertTrue(recordsByEntity.getValue("account").contains("sort_order:3"))
+        assertTrue(recordsByEntity.getValue("account").contains("is_active:0"))
         assertFalse(recordsByEntity.getValue("account").contains("last_category_id:"))
         assertFalse(recordsByEntity.getValue("account").contains("closing_day:"))
         assertFalse(recordsByEntity.getValue("account").contains("payment_day:"))

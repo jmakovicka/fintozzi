@@ -136,27 +136,20 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun inheritedAttributesAggregatesActiveAncestorAttributes() {
+    fun inheritedAttributesAggregatesAncestorAttributes() {
         val receipt = Attribute(id = AttributeId(1), type = AttributeType.CHECKBOX, title = "Receipt")
         val store = Attribute(id = AttributeId(2), type = AttributeType.TEXT, title = "Store")
-        val inactive = Attribute(
-            id = AttributeId(3),
-            type = AttributeType.TEXT,
-            title = "Legacy",
-            isActive = false,
-        )
         val links = listOf(
             CategoryAttribute(categoryId = food.id, attributeId = receipt.id),
             CategoryAttribute(categoryId = groceries.id, attributeId = store.id),
             CategoryAttribute(categoryId = groceries.id, attributeId = receipt.id),
-            CategoryAttribute(categoryId = groceries.id, attributeId = inactive.id),
         )
 
         val inheritedForOrganic = CategoryTreeHelper.inheritedAttributes(
             parentId = groceries.id,
             categories = all,
             categoryAttributes = links,
-            attributes = listOf(store, receipt, inactive),
+            attributes = listOf(store, receipt),
         )
         assertEquals(listOf(receipt.id, store.id), inheritedForOrganic.map { it.id })
         assertTrue(

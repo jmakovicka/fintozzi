@@ -151,14 +151,13 @@ class TransactionEditorMathTest {
     }
 
     @Test
-    fun `category attribute resolver collects ancestor attributes, skips inactive, and resists cycles`() {
+    fun `category attribute resolver collects ancestor attributes and resists cycles`() {
         val root = Category(id = CategoryId(1), title = "Transport")
         val child = Category(id = CategoryId(2), title = "Car", parentId = CategoryId(1))
         val grandChild = Category(id = CategoryId(3), title = "Fuel", parentId = CategoryId(2))
 
         val attrRoot = Attribute(id = AttributeId(10), type = AttributeType.TEXT, title = "Vehicle")
         val attrChild = Attribute(id = AttributeId(11), type = AttributeType.NUMBER, title = "Odometer")
-        val attrInactive = Attribute(id = AttributeId(12), type = AttributeType.TEXT, title = "Legacy", isActive = false)
 
         val resolved = CategoryAttributeResolver.attributesForCategory(
             categoryId = grandChild.id,
@@ -167,9 +166,8 @@ class TransactionEditorMathTest {
                 CategoryAttribute(root.id, attrRoot.id),
                 CategoryAttribute(child.id, attrChild.id),
                 CategoryAttribute(grandChild.id, attrRoot.id), // duplicate across levels
-                CategoryAttribute(grandChild.id, attrInactive.id),
             ),
-            attributes = listOf(attrChild, attrRoot, attrInactive),
+            attributes = listOf(attrChild, attrRoot),
         )
         assertEquals(listOf(attrChild, attrRoot), resolved)
 
