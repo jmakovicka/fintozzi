@@ -769,11 +769,12 @@
     <string name="category_action_edit">Edit</string>
     <string name="category_action_add_child">Add subcategory</string>
     <string name="category_action_delete">Delete</string>
-    <string name="category_order_section_label">Order</string>
-    <string name="category_move_top">Move to top</string>
-    <string name="category_move_up">Move up</string>
-    <string name="category_move_down">Move down</string>
-    <string name="category_move_bottom">Move to bottom</string>
+    <string name="category_reorder">Reorder categories</string>
+    <string name="category_reorder_title">Reorder categories</string>
+    <string name="category_reorder_done">Done</string>
+    <string name="category_reorder_drag_handle">Drag to reorder %1$s</string>
+    <string name="category_reorder_move_up">Move up</string>
+    <string name="category_reorder_move_down">Move down</string>
     <string name="category_delete_confirm_title">Delete category?</string>
     <string name="category_delete_confirm_message">Delete \"%1$s\"? Transactions using it will become uncategorized.</string>
     <string name="category_delete_confirm_message_with_children">Delete \"%1$s\" and its %2$s? Transactions using them will become uncategorized.</string>

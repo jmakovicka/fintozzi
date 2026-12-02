@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
@@ -69,7 +68,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -89,11 +87,14 @@ import dev.jmakovicka.fintozzi.data.setup.SetupRequirement
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
 import dev.jmakovicka.fintozzi.ui.common.amountColor
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.ReorderDragHandle
 import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapGuide
 import dev.jmakovicka.fintozzi.ui.common.SetupBootstrapViewModel
 import dev.jmakovicka.fintozzi.ui.common.TopBarTotalPill
+import dev.jmakovicka.fintozzi.ui.common.rememberLazyListReorderDragState
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
 import dev.jmakovicka.fintozzi.ui.common.rememberSetupRestoreLauncher
+import dev.jmakovicka.fintozzi.ui.common.reorderDragHandle
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 import dev.jmakovicka.fintozzi.ui.theme.increaseFontSize
@@ -184,10 +185,10 @@ internal fun AccountScreenContent(
     var orderBeforeDrag by remember { mutableStateOf<List<AccountId>>(emptyList()) }
     var pendingReorderedIds by remember { mutableStateOf<List<AccountId>?>(null) }
 
-    val dragState = rememberAccountReorderDragState(
+    val dragState = rememberLazyListReorderDragState(
         lazyListState = listState,
         groupBounds = { index -> accountGroupBounds(localAccounts, index) },
-        onDragStart = { orderBeforeDrag = localAccounts.map { it.id } },
+        onDragStart = { _ -> orderBeforeDrag = localAccounts.map { it.id } },
         onMove = { fromIndex, toIndex ->
             localAccounts = AccountReorder.moveWithinGroup(
                 items = localAccounts,
@@ -636,8 +637,8 @@ private fun AccountListRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isReorderMode) {
-                AccountDragHandle(
-                    accountTitle = item.title,
+                ReorderDragHandle(
+                    contentDescription = stringResource(R.string.account_reorder_drag_handle, item.title),
                     enabled = canDrag,
                     isDragging = isDragging,
                     modifier = dragHandleModifier,
@@ -735,35 +736,6 @@ private fun AccountListRow(
                 drawStopIndicator = {},
             )
         }
-    }
-}
-
-@Composable
-private fun AccountDragHandle(
-    accountTitle: String,
-    enabled: Boolean,
-    isDragging: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val handleDescription = stringResource(R.string.account_reorder_drag_handle, accountTitle)
-    val tint = when {
-        isDragging -> MaterialTheme.colorScheme.primary
-        enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    }
-
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .semantics { contentDescription = handleDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.DragHandle,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(24.dp),
-        )
     }
 }
 

@@ -170,30 +170,113 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun reorderSiblingsSupportsTopUpDownBottomAndNoOps() {
-        val roots = listOf(food, salary, transport)
+    fun canReorderChecksWhetherAnySiblingGroupHasAtLeastTwoItems() {
+        assertFalse(CategoryTreeHelper.canReorder(emptyList()))
+        assertFalse(CategoryTreeHelper.canReorder(listOf(food)))
+        // Single linear chain: Food -> Groceries -> Organic (each parent has 1 child)
+        assertFalse(CategoryTreeHelper.canReorder(listOf(food, groceries, organic)))
+        // Nested siblings under single root: Food -> (Groceries, Dining)
+        assertTrue(CategoryTreeHelper.canReorder(listOf(food, groceries, dining)))
+        // Multiple roots
+        assertTrue(CategoryTreeHelper.canReorder(listOf(food, salary)))
+    }
 
-        assertNull(CategoryTreeHelper.reorderSiblings(roots, food.id, CategoryMoveDirection.UP))
-        assertNull(CategoryTreeHelper.reorderSiblings(roots, food.id, CategoryMoveDirection.TOP))
-        assertNull(CategoryTreeHelper.reorderSiblings(roots, transport.id, CategoryMoveDirection.DOWN))
-        assertNull(CategoryTreeHelper.reorderSiblings(roots, transport.id, CategoryMoveDirection.BOTTOM))
+    @Test
+    fun hierarchyBoundsAndParentResolutionWorkAcrossNestedSubtrees() {
+        val visible = CategoryTreeHelper.buildVisibleHierarchy(
+            categories = all,
+            expandedIds = setOf(food.id, groceries.id),
+        )
+        // Order: 0:Food, 1:Groceries, 2:Organic, 3:Dining, 4:Salary, 5:Transport
+        assertEquals(
+            listOf(food.id, groceries.id, organic.id, dining.id, salary.id, transport.id),
+            visible.map { it.category.id },
+        )
 
+        assertEquals(0..3, CategoryTreeHelper.subtreeBounds(visible, 0))
+        assertEquals(1..2, CategoryTreeHelper.subtreeBounds(visible, 1))
+        assertEquals(2..2, CategoryTreeHelper.subtreeBounds(visible, 2))
+        assertEquals(0..5, CategoryTreeHelper.siblingGroupBounds(visible, 0))
+        assertEquals(1..3, CategoryTreeHelper.siblingGroupBounds(visible, 1))
+        assertEquals(2..2, CategoryTreeHelper.siblingGroupBounds(visible, 2))
+
+        // From Salary (index 4, depth 0), adjacent index 3 (Dining, depth 1) belongs to Food's block 0..3
+        assertEquals(0..3, CategoryTreeHelper.siblingSubtreeBlockBounds(visible, 4, 3))
+        // From Dining (index 3, depth 1), adjacent index 2 (Organic, depth 2) belongs to Groceries' block 1..2
+        assertEquals(1..2, CategoryTreeHelper.siblingSubtreeBlockBounds(visible, 3, 2))
+
+        assertNull(CategoryTreeHelper.effectiveParentIdAt(visible, 0))
+        assertEquals(food.id, CategoryTreeHelper.effectiveParentIdAt(visible, 1))
+        assertEquals(groceries.id, CategoryTreeHelper.effectiveParentIdAt(visible, 2))
+        assertEquals(food.id, CategoryTreeHelper.effectiveParentIdAt(visible, 3))
+
+        assertEquals(listOf(food.id, salary.id, transport.id), CategoryTreeHelper.siblingIdsAt(visible, 4))
+        assertEquals(listOf(groceries.id, dining.id), CategoryTreeHelper.siblingIdsAt(visible, 3))
+    }
+
+    @Test
+    fun collapseSubtreeAndMoveVisibleNodeWithinSiblingsHandleBlocksAndBounds() {
+        val visible = CategoryTreeHelper.buildVisibleHierarchy(
+            categories = all,
+            expandedIds = setOf(food.id, groceries.id),
+        )
+        // Collapse Food (index 0) during drag: [Food, Salary, Transport]
+        val collapsedFood = CategoryTreeHelper.collapseSubtreeInVisibleNodes(visible, 0)
+        assertEquals(listOf(food.id, salary.id, transport.id), collapsedFood.map { it.category.id })
+        assertFalse(collapsedFood[0].isExpanded)
+
+        // Move Salary (index 4) up past Food's expanded block (0..3) -> [Salary, Food, Groceries, Organic, Dining, Transport]
+        val salaryUp = CategoryTreeHelper.moveVisibleNodeWithinSiblings(visible, fromIndex = 4, toIndex = 3)
         assertEquals(
-            listOf(salary.id, food.id, transport.id),
-            CategoryTreeHelper.reorderSiblings(roots, food.id, CategoryMoveDirection.DOWN),
+            listOf(salary.id, food.id, groceries.id, organic.id, dining.id, transport.id),
+            salaryUp.map { it.category.id },
+        )
+        assertEquals(0, salaryUp[0].siblingIndex)
+        assertEquals(1, salaryUp[1].siblingIndex)
+        assertEquals(2, salaryUp[5].siblingIndex)
+
+        // Move Dining (index 3) up past Groceries+Organic (1..2) within Food -> [Food, Dining, Groceries, Organic, Salary, Transport]
+        val diningUp = CategoryTreeHelper.moveVisibleNodeWithinSiblings(visible, fromIndex = 3, toIndex = 2)
+        assertEquals(
+            listOf(food.id, dining.id, groceries.id, organic.id, salary.id, transport.id),
+            diningUp.map { it.category.id },
+        )
+        assertEquals(0, diningUp[1].siblingIndex)
+        assertEquals(1, diningUp[2].siblingIndex)
+
+        // Moving Dining outside its sibling group (to Salary at index 4) is a no-op
+        assertEquals(visible, CategoryTreeHelper.moveVisibleNodeWithinSiblings(visible, fromIndex = 3, toIndex = 4))
+
+        // Moving an expanded node (Food, 0..3) down past Salary (index 4) keeps its subtree attached
+        val foodDown = CategoryTreeHelper.moveVisibleNodeWithinSiblings(visible, fromIndex = 0, toIndex = 4)
+        assertEquals(
+            listOf(salary.id, food.id, groceries.id, organic.id, dining.id, transport.id),
+            foodDown.map { it.category.id },
+        )
+    }
+
+    @Test
+    fun applyOptimisticSiblingOrdersReordersRootAndNestedGroupsPreservingSubtrees() {
+        val visible = CategoryTreeHelper.buildVisibleHierarchy(
+            categories = all,
+            expandedIds = setOf(food.id, groceries.id),
+        )
+        val reordered = CategoryTreeHelper.applyOptimisticSiblingOrders(
+            nodes = visible,
+            pendingOrders = mapOf(
+                food.id to listOf(dining.id, groceries.id),
+                null to listOf(transport.id, food.id, salary.id),
+            ),
         )
         assertEquals(
-            listOf(salary.id, transport.id, food.id),
-            CategoryTreeHelper.reorderSiblings(roots, food.id, CategoryMoveDirection.BOTTOM),
+            listOf(transport.id, food.id, dining.id, groceries.id, organic.id, salary.id),
+            reordered.map { it.category.id },
         )
-        assertEquals(
-            listOf(transport.id, food.id, salary.id),
-            CategoryTreeHelper.reorderSiblings(roots, transport.id, CategoryMoveDirection.TOP),
-        )
-        assertEquals(
-            listOf(food.id, transport.id, salary.id),
-            CategoryTreeHelper.reorderSiblings(roots, transport.id, CategoryMoveDirection.UP),
-        )
+        assertEquals(0, reordered[0].siblingIndex)
+        assertEquals(1, reordered[1].siblingIndex)
+        assertEquals(0, reordered[2].siblingIndex)
+        assertEquals(1, reordered[3].siblingIndex)
+        assertEquals(2, reordered[5].siblingIndex)
     }
 
     @Test

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.category.CategoryHierarchyNode
-import dev.jmakovicka.fintozzi.data.category.CategoryMoveDirection
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.repository.AttributeRepository
 import dev.jmakovicka.fintozzi.data.repository.CategoryRepository
@@ -25,6 +24,7 @@ internal data class CategoryListUiState(
     val visibleNodes: List<CategoryHierarchyNode> = emptyList(),
     val hasExpandableCategories: Boolean = false,
     val areAllExpanded: Boolean = false,
+    val canReorder: Boolean = false,
 )
 
 @HiltViewModel
@@ -67,6 +67,7 @@ internal class CategoryListViewModel @Inject constructor(
             visibleNodes = visibleNodes,
             hasExpandableCategories = expandableIds.isNotEmpty(),
             areAllExpanded = expandableIds.isNotEmpty() && effectiveExpanded.containsAll(expandableIds),
+            canReorder = CategoryTreeHelper.canReorder(categories),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -94,9 +95,9 @@ internal class CategoryListViewModel @Inject constructor(
         }
     }
 
-    fun moveCategory(categoryId: CategoryId, direction: CategoryMoveDirection) {
+    fun reorderSiblings(parentId: CategoryId?, orderedCategoryIds: List<CategoryId>) {
         viewModelScope.launch {
-            categoryRepository.moveCategory(categoryId, direction)
+            categoryRepository.reorderSiblings(parentId, orderedCategoryIds)
         }
     }
 

@@ -9,13 +9,6 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import java.util.Locale
 
-enum class CategoryMoveDirection {
-    TOP,
-    UP,
-    DOWN,
-    BOTTOM,
-}
-
 data class CategoryHierarchyNode(
     val category: Category,
     val depth: Int,
@@ -93,6 +86,13 @@ object CategoryTreeHelper {
         val childrenByParent = groupChildrenByParent(categories)
         return childrenByParent.keys.filterNotNullTo(LinkedHashSet())
     }
+
+    /**
+     * Returns `true` when at least one sibling group (top-level or under any parent) contains
+     * 2 or more categories that can meaningfully change relative order.
+     */
+    fun canReorder(categories: List<Category>): Boolean =
+        groupChildrenByParent(categories).values.any { it.size >= 2 }
 
     /**
      * Builds the visible pre-order list of [CategoryHierarchyNode]s for [CategoryListScreen],
@@ -384,29 +384,245 @@ object CategoryTreeHelper {
     }
 
     /**
-     * Computes the new ordered sibling IDs after moving [targetId] in [direction], or returns
-     * `null` if the move is a no-op.
+     * Returns the inclusive index range of the node at [index] and all of its currently visible
+     * descendants in [nodes].
      */
-    fun reorderSiblings(
-        siblings: List<Category>,
-        targetId: CategoryId,
-        direction: CategoryMoveDirection,
-    ): List<CategoryId>? {
-        val ordered = siblings.sortedWith(siblingComparator).map { it.id }.toMutableList()
-        val index = ordered.indexOf(targetId)
-        if (index == -1) return null
-
-        val newIndex = when (direction) {
-            CategoryMoveDirection.TOP -> 0
-            CategoryMoveDirection.UP -> index - 1
-            CategoryMoveDirection.DOWN -> index + 1
-            CategoryMoveDirection.BOTTOM -> ordered.lastIndex
+    fun subtreeBounds(
+        nodes: List<CategoryHierarchyNode>,
+        index: Int,
+    ): IntRange {
+        if (index !in nodes.indices) return IntRange.EMPTY
+        val baseDepth = nodes[index].depth
+        var end = index
+        while (end + 1 < nodes.size && nodes[end + 1].depth > baseDepth) {
+            end++
         }
-        if (newIndex !in ordered.indices || newIndex == index) return null
+        return index..end
+    }
 
-        val item = ordered.removeAt(index)
-        ordered.add(newIndex, item)
-        return ordered
+    /**
+     * Returns the inclusive index range covering all visible siblings of [nodes] at [index]
+     * together with their visible descendants.
+     */
+    fun siblingGroupBounds(
+        nodes: List<CategoryHierarchyNode>,
+        index: Int,
+    ): IntRange {
+        if (index !in nodes.indices) return IntRange.EMPTY
+        val targetDepth = nodes[index].depth
+        var start = index
+        while (start > 0 && nodes[start - 1].depth >= targetDepth) {
+            start--
+        }
+        var end = index
+        while (end + 1 < nodes.size && nodes[end + 1].depth >= targetDepth) {
+            end++
+        }
+        return start..end
+    }
+
+    /**
+     * Given a node at [draggedIndex] and an [adjacentIndex] inside its sibling group, returns the
+     * inclusive index range of the sibling (at `nodes[draggedIndex].depth`) and all of its visible
+     * descendants that owns [adjacentIndex].
+     */
+    fun siblingSubtreeBlockBounds(
+        nodes: List<CategoryHierarchyNode>,
+        draggedIndex: Int,
+        adjacentIndex: Int,
+    ): IntRange {
+        if (draggedIndex !in nodes.indices || adjacentIndex !in nodes.indices) return IntRange.EMPTY
+        val targetDepth = nodes[draggedIndex].depth
+        if (nodes[adjacentIndex].depth < targetDepth) return IntRange.EMPTY
+
+        var start = adjacentIndex
+        while (start > 0 && nodes[start].depth > targetDepth) {
+            start--
+        }
+        if (nodes[start].depth != targetDepth) return IntRange.EMPTY
+
+        var end = adjacentIndex
+        while (end + 1 < nodes.size && nodes[end + 1].depth > targetDepth) {
+            end++
+        }
+        return start..end
+    }
+
+    /**
+     * Resolves the effective parent ID of the node at [index] in a visible pre-order list
+     * (`null` for top-level categories).
+     */
+    fun effectiveParentIdAt(
+        nodes: List<CategoryHierarchyNode>,
+        index: Int,
+    ): CategoryId? {
+        if (index !in nodes.indices) return null
+        val targetDepth = nodes[index].depth
+        if (targetDepth == 0) return null
+        for (i in (index - 1) downTo 0) {
+            if (nodes[i].depth == targetDepth - 1) {
+                return nodes[i].category.id
+            }
+        }
+        return null
+    }
+
+    /**
+     * Returns the ordered sibling IDs (in their current visible order) for the sibling group
+     * containing the node at [index].
+     */
+    fun siblingIdsAt(
+        nodes: List<CategoryHierarchyNode>,
+        index: Int,
+    ): List<CategoryId> {
+        val group = siblingGroupBounds(nodes, index)
+        if (group.isEmpty()) return emptyList()
+        val targetDepth = nodes[index].depth
+        return buildList {
+            for (i in group) {
+                if (nodes[i].depth == targetDepth) {
+                    add(nodes[i].category.id)
+                }
+            }
+        }
+    }
+
+    /**
+     * Collapses the expanded node at [index] in [nodes], removing its currently visible
+     * descendants immediately beneath it. Returns [nodes] unchanged if not expanded.
+     */
+    fun collapseSubtreeInVisibleNodes(
+        nodes: List<CategoryHierarchyNode>,
+        index: Int,
+    ): List<CategoryHierarchyNode> {
+        if (index !in nodes.indices || !nodes[index].isExpanded) return nodes
+        val subtree = subtreeBounds(nodes, index)
+        val result = ArrayList<CategoryHierarchyNode>(nodes.size - (subtree.last - subtree.first))
+        for (i in 0 until index) {
+            result.add(nodes[i])
+        }
+        result.add(nodes[index].copy(isExpanded = false))
+        for (i in (subtree.last + 1) until nodes.size) {
+            result.add(nodes[i])
+        }
+        return result
+    }
+
+    /**
+     * Moves the visible subtree rooted at [fromIndex] before or after the sibling block containing
+     * [toIndex] within the same sibling group, updating `siblingIndex` metadata for affected
+     * siblings. Returns [nodes] unchanged when the move is invalid or a no-op.
+     */
+    fun moveVisibleNodeWithinSiblings(
+        nodes: List<CategoryHierarchyNode>,
+        fromIndex: Int,
+        toIndex: Int,
+    ): List<CategoryHierarchyNode> {
+        if (fromIndex !in nodes.indices || toIndex !in nodes.indices) return nodes
+        val group = siblingGroupBounds(nodes, fromIndex)
+        if (toIndex !in group) return nodes
+
+        val fromBlock = subtreeBounds(nodes, fromIndex)
+        if (toIndex in fromBlock) return nodes
+
+        val targetDepth = nodes[fromIndex].depth
+        val result = ArrayList<CategoryHierarchyNode>(nodes.size)
+
+        if (toIndex > fromBlock.last) {
+            val targetBlock = siblingSubtreeBlockBounds(nodes, fromIndex, toIndex)
+            if (targetBlock.isEmpty()) return nodes
+            val targetEnd = targetBlock.last
+            for (i in 0 until fromBlock.first) result.add(nodes[i])
+            for (i in (fromBlock.last + 1)..targetEnd) result.add(nodes[i])
+            for (i in fromBlock) result.add(nodes[i])
+            for (i in (targetEnd + 1) until nodes.size) result.add(nodes[i])
+        } else {
+            val targetBlock = siblingSubtreeBlockBounds(nodes, fromIndex, toIndex)
+            if (targetBlock.isEmpty()) return nodes
+            val targetStart = targetBlock.first
+            for (i in 0 until targetStart) result.add(nodes[i])
+            for (i in fromBlock) result.add(nodes[i])
+            for (i in targetStart until fromBlock.first) result.add(nodes[i])
+            for (i in (fromBlock.last + 1) until nodes.size) result.add(nodes[i])
+        }
+
+        var siblingOrdinal = 0
+        for (i in group) {
+            if (result[i].depth == targetDepth) {
+                result[i] = result[i].copy(siblingIndex = siblingOrdinal++)
+            }
+        }
+        return result
+    }
+
+    /**
+     * Reorders visible sibling blocks in [nodes] according to [pendingOrders] (keyed by effective
+     * parent ID) so optimistic drag results remain intact until Room emits the persisted order.
+     */
+    fun applyOptimisticSiblingOrders(
+        nodes: List<CategoryHierarchyNode>,
+        pendingOrders: Map<CategoryId?, List<CategoryId>>,
+    ): List<CategoryHierarchyNode> {
+        if (nodes.isEmpty() || pendingOrders.isEmpty()) return nodes
+        var current = nodes
+        for ((parentId, orderedIds) in pendingOrders) {
+            current = applyOptimisticSiblingOrder(current, parentId, orderedIds)
+        }
+        return current
+    }
+
+    private fun applyOptimisticSiblingOrder(
+        nodes: List<CategoryHierarchyNode>,
+        parentId: CategoryId?,
+        orderedIds: List<CategoryId>,
+    ): List<CategoryHierarchyNode> {
+        val (group, targetDepth) = if (parentId == null) {
+            (0..nodes.lastIndex) to 0
+        } else {
+            val parentIdx = nodes.indexOfFirst { it.category.id == parentId }
+            if (parentIdx == -1 || !nodes[parentIdx].isExpanded) return nodes
+            val subtree = subtreeBounds(nodes, parentIdx)
+            if (subtree.last <= parentIdx) return nodes
+            ((parentIdx + 1)..subtree.last) to (nodes[parentIdx].depth + 1)
+        }
+        if (group.isEmpty()) return nodes
+
+        val blocksById = LinkedHashMap<CategoryId, List<CategoryHierarchyNode>>()
+        var cursor = group.first
+        while (cursor <= group.last) {
+            val block = subtreeBounds(nodes, cursor)
+            val head = nodes[cursor]
+            if (head.depth == targetDepth) {
+                blocksById[head.category.id] = nodes.subList(block.first, block.last + 1)
+            }
+            cursor = block.last + 1
+        }
+        if (blocksById.size < 2) return nodes
+
+        val reorderedBlocks = ArrayList<List<CategoryHierarchyNode>>(blocksById.size)
+        val placed = HashSet<CategoryId>(blocksById.size)
+        for (id in orderedIds) {
+            val block = blocksById[id] ?: continue
+            if (placed.add(id)) {
+                reorderedBlocks.add(block)
+            }
+        }
+        for ((id, block) in blocksById) {
+            if (placed.add(id)) {
+                reorderedBlocks.add(block)
+            }
+        }
+
+        val result = ArrayList<CategoryHierarchyNode>(nodes.size)
+        for (i in 0 until group.first) result.add(nodes[i])
+        reorderedBlocks.forEachIndexed { siblingIdx, block ->
+            result.add(block.first().copy(siblingIndex = siblingIdx))
+            for (j in 1 until block.size) {
+                result.add(block[j])
+            }
+        }
+        for (i in (group.last + 1) until nodes.size) result.add(nodes[i])
+        return result
     }
 
     /**

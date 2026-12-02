@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,22 +28,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.filled.VerticalAlignBottom
-import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,7 +50,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,19 +60,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.category.CategoryHierarchyNode
-import dev.jmakovicka.fintozzi.data.category.CategoryMoveDirection
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -81,8 +85,11 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FloatingBottomBar
+import dev.jmakovicka.fintozzi.ui.common.ReorderDragHandle
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
+import dev.jmakovicka.fintozzi.ui.common.rememberLazyListReorderDragState
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import dev.jmakovicka.fintozzi.ui.common.reorderDragHandle
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 
@@ -124,7 +131,7 @@ internal fun CategoryListScreen(
             onAddCategory(parentId)
         },
         onEditCategory = onEditCategory,
-        onMoveCategory = viewModel::moveCategory,
+        onReorderSiblings = viewModel::reorderSiblings,
         onSortChildrenByTitle = viewModel::sortChildrenByTitle,
         onDeleteCategory = viewModel::deleteCategory,
         modifier = modifier,
@@ -142,10 +149,11 @@ internal fun CategoryListScreenContent(
     onAddRootCategory: () -> Unit,
     onAddSubcategory: (CategoryId) -> Unit,
     onEditCategory: (CategoryId) -> Unit,
-    onMoveCategory: (CategoryId, CategoryMoveDirection) -> Unit,
+    onReorderSiblings: (parentId: CategoryId?, orderedCategoryIds: List<CategoryId>) -> Unit,
     onSortChildrenByTitle: (CategoryId) -> Unit,
     onDeleteCategory: (CategoryId) -> Unit,
     modifier: Modifier = Modifier,
+    initialReorderMode: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val bottomBarVisibility = rememberScrollAwareVisibilityState(listState = listState)
@@ -154,26 +162,151 @@ internal fun CategoryListScreenContent(
     var pendingDelete by remember { mutableStateOf<CategoryHierarchyNode?>(null) }
     var pendingSortAll by remember { mutableStateOf(false) }
 
+    val canReorder = uiState.canReorder
+    var isReorderMode by remember { mutableStateOf(initialReorderMode && canReorder) }
+    var localNodes by remember { mutableStateOf(uiState.visibleNodes) }
+    var pendingReorders by remember { mutableStateOf<Map<CategoryId?, List<CategoryId>>>(emptyMap()) }
+    var draggingCategoryId by remember { mutableStateOf<CategoryId?>(null) }
+    var draggingParentId by remember { mutableStateOf<CategoryId?>(null) }
+    var orderBeforeDrag by remember { mutableStateOf<List<CategoryId>>(emptyList()) }
+    var dragBottomSpacerPx by remember { mutableIntStateOf(0) }
+
+    val dragState = rememberLazyListReorderDragState(
+        lazyListState = listState,
+        groupBounds = { index -> CategoryTreeHelper.siblingGroupBounds(localNodes, index) },
+        siblingBlockBounds = { draggedIndex, adjacentIndex ->
+            CategoryTreeHelper.siblingSubtreeBlockBounds(localNodes, draggedIndex, adjacentIndex)
+        },
+        onDragStart = { key ->
+            val startIndex = localNodes.indexOfFirst { it.category.id.value == key }
+            if (startIndex == -1) return@rememberLazyListReorderDragState
+            val node = localNodes[startIndex]
+            draggingCategoryId = node.category.id
+            draggingParentId = CategoryTreeHelper.effectiveParentIdAt(localNodes, startIndex)
+            orderBeforeDrag = CategoryTreeHelper.siblingIdsAt(localNodes, startIndex)
+            if (node.isExpanded) {
+                val subtree = CategoryTreeHelper.subtreeBounds(localNodes, startIndex)
+                val descendantRange = (startIndex + 1)..subtree.last
+                dragBottomSpacerPx = listState.layoutInfo.visibleItemsInfo
+                    .filter { it.index in descendantRange }
+                    .sumOf { it.size }
+                localNodes = CategoryTreeHelper.collapseSubtreeInVisibleNodes(localNodes, startIndex)
+            } else {
+                dragBottomSpacerPx = 0
+            }
+        },
+        onMove = { fromIndex, toIndex ->
+            localNodes = CategoryTreeHelper.moveVisibleNodeWithinSiblings(
+                nodes = localNodes,
+                fromIndex = fromIndex,
+                toIndex = toIndex,
+            )
+        },
+        onDragEnd = {
+            val movedId = draggingCategoryId
+            val parentId = draggingParentId
+            val currentIndex = if (movedId != null) {
+                localNodes.indexOfFirst { it.category.id == movedId }
+            } else {
+                -1
+            }
+            val currentOrder = if (currentIndex != -1) {
+                CategoryTreeHelper.siblingIdsAt(localNodes, currentIndex)
+            } else {
+                orderBeforeDrag
+            }
+
+            dragBottomSpacerPx = 0
+            draggingCategoryId = null
+            draggingParentId = null
+
+            if (currentOrder.isNotEmpty() && currentOrder != orderBeforeDrag) {
+                val updatedPending = pendingReorders + (parentId to currentOrder)
+                pendingReorders = updatedPending
+                localNodes = CategoryTreeHelper.applyOptimisticSiblingOrders(
+                    nodes = uiState.visibleNodes,
+                    pendingOrders = updatedPending,
+                )
+                onReorderSiblings(parentId, currentOrder)
+            } else {
+                localNodes = CategoryTreeHelper.applyOptimisticSiblingOrders(
+                    nodes = uiState.visibleNodes,
+                    pendingOrders = pendingReorders,
+                )
+            }
+        },
+    )
+
+    LaunchedEffect(canReorder) {
+        if (!canReorder && isReorderMode) {
+            isReorderMode = false
+        }
+    }
+
+    LaunchedEffect(uiState.allCategories, uiState.visibleNodes, dragState.isDragging, isReorderMode) {
+        if (!isReorderMode) {
+            pendingReorders = emptyMap()
+            dragBottomSpacerPx = 0
+            localNodes = uiState.visibleNodes
+            return@LaunchedEffect
+        }
+        if (dragState.isDragging) return@LaunchedEffect
+
+        if (pendingReorders.isEmpty()) {
+            localNodes = uiState.visibleNodes
+        } else {
+            val childrenByParent = CategoryTreeHelper.groupChildrenByParent(uiState.allCategories)
+            val remainingPending = pendingReorders.filter { (parentId, expectedIds) ->
+                val actualIds = childrenByParent[parentId].orEmpty().map { it.id }
+                actualIds != expectedIds && actualIds.toSet() == expectedIds.toSet()
+            }
+            if (remainingPending != pendingReorders) {
+                pendingReorders = remainingPending
+            }
+            localNodes = CategoryTreeHelper.applyOptimisticSiblingOrders(
+                nodes = uiState.visibleNodes,
+                pendingOrders = remainingPending,
+            )
+        }
+    }
+
+    BackHandler(enabled = isReorderMode) {
+        isReorderMode = false
+    }
+
+    val displayedNodes = if (isReorderMode) localNodes else uiState.visibleNodes
+    val moveUpLabel = stringResource(R.string.category_reorder_move_up)
+    val moveDownLabel = stringResource(R.string.category_reorder_move_down)
+    val baseBottomPadding = if (isReorderMode) 24.dp else 88.dp
+    val extraDragBottomPadding = with(LocalDensity.current) { dragBottomSpacerPx.toDp() }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.entities_navigate_back),
-                    )
+                if (!isReorderMode) {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.entities_navigate_back),
+                        )
+                    }
                 }
             },
             title = {
                 Text(
-                    text = stringResource(R.string.categories_title),
+                    text = stringResource(
+                        if (isReorderMode) R.string.category_reorder_title else R.string.categories_title,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             actions = {
                 if (uiState.hasExpandableCategories) {
-                    IconButton(onClick = onToggleExpandCollapseAll) {
+                    IconButton(
+                        onClick = onToggleExpandCollapseAll,
+                        enabled = !dragState.isDragging,
+                    ) {
                         Icon(
                             imageVector = if (uiState.areAllExpanded) {
                                 Icons.Default.UnfoldLess
@@ -190,12 +323,35 @@ internal fun CategoryListScreenContent(
                         )
                     }
                 }
-                if (uiState.allCategories.size >= 2) {
-                    IconButton(onClick = { pendingSortAll = true }) {
-                        Icon(
-                            imageVector = Icons.Default.SortByAlpha,
-                            contentDescription = stringResource(R.string.category_sort_all_by_title),
-                        )
+                if (isReorderMode) {
+                    TextButton(
+                        onClick = { isReorderMode = false },
+                        modifier = Modifier.padding(end = 4.dp),
+                    ) {
+                        Text(text = stringResource(R.string.category_reorder_done))
+                    }
+                } else {
+                    if (canReorder) {
+                        IconButton(
+                            onClick = {
+                                pendingReorders = emptyMap()
+                                localNodes = uiState.visibleNodes
+                                isReorderMode = true
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SwapVert,
+                                contentDescription = stringResource(R.string.category_reorder),
+                            )
+                        }
+                    }
+                    if (uiState.allCategories.size >= 2) {
+                        IconButton(onClick = { pendingSortAll = true }) {
+                            Icon(
+                                imageVector = Icons.Default.SortByAlpha,
+                                contentDescription = stringResource(R.string.category_sort_all_by_title),
+                            )
+                        }
                     }
                 }
             },
@@ -222,7 +378,7 @@ internal fun CategoryListScreenContent(
                         CircularProgressIndicator()
                     }
                 }
-                uiState.visibleNodes.isEmpty() -> {
+                displayedNodes.isEmpty() -> {
                     EmptyStatePlaceholder(
                         icon = Icons.Default.Category,
                         title = stringResource(R.string.category_empty_title),
@@ -234,45 +390,147 @@ internal fun CategoryListScreenContent(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 88.dp),
+                        contentPadding = PaddingValues(bottom = baseBottomPadding + extraDragBottomPadding),
                     ) {
                         itemsIndexed(
-                            items = uiState.visibleNodes,
+                            items = displayedNodes,
                             key = { _, node -> node.category.id.value },
                         ) { index, node ->
-                            CategoryListRow(
-                                node = node,
-                                onToggleExpand = { onToggleExpanded(node.category.id) },
-                                onClick = { selectedForSheet = node },
-                            )
-                            if (index < uiState.visibleNodes.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = Dp.Hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
+                            val isDragged = isReorderMode && dragState.isDraggingItem(node.category.id.value)
+                            val canDragItem = isReorderMode && node.siblingCount > 1
+
+                            val itemModifier = if (isDragged) {
+                                Modifier
+                                    .zIndex(1f)
+                                    .graphicsLayer { translationY = dragState.draggingItemOffset }
+                            } else {
+                                Modifier.animateItem()
+                            }
+
+                            val accessibilityModifier = if (canDragItem) {
+                                Modifier.semantics {
+                                    customActions = buildList {
+                                        if (node.canMoveUp) {
+                                            add(
+                                                CustomAccessibilityAction(moveUpLabel) {
+                                                    val parentId = CategoryTreeHelper.effectiveParentIdAt(
+                                                        nodes = localNodes,
+                                                        index = index,
+                                                    )
+                                                    val updated = CategoryTreeHelper.moveVisibleNodeWithinSiblings(
+                                                        nodes = localNodes,
+                                                        fromIndex = index,
+                                                        toIndex = index - 1,
+                                                    )
+                                                    val newIdx = updated.indexOfFirst {
+                                                        it.category.id == node.category.id
+                                                    }
+                                                    if (newIdx != -1) {
+                                                        val orderedIds = CategoryTreeHelper.siblingIdsAt(
+                                                            nodes = updated,
+                                                            index = newIdx,
+                                                        )
+                                                        localNodes = updated
+                                                        pendingReorders = pendingReorders + (parentId to orderedIds)
+                                                        onReorderSiblings(parentId, orderedIds)
+                                                    }
+                                                    true
+                                                },
+                                            )
+                                        }
+                                        if (node.canMoveDown) {
+                                            add(
+                                                CustomAccessibilityAction(moveDownLabel) {
+                                                    val parentId = CategoryTreeHelper.effectiveParentIdAt(
+                                                        nodes = localNodes,
+                                                        index = index,
+                                                    )
+                                                    val subtree = CategoryTreeHelper.subtreeBounds(localNodes, index)
+                                                    val targetIndex = subtree.last + 1
+                                                    val updated = CategoryTreeHelper.moveVisibleNodeWithinSiblings(
+                                                        nodes = localNodes,
+                                                        fromIndex = index,
+                                                        toIndex = targetIndex,
+                                                    )
+                                                    val newIdx = updated.indexOfFirst {
+                                                        it.category.id == node.category.id
+                                                    }
+                                                    if (newIdx != -1) {
+                                                        val orderedIds = CategoryTreeHelper.siblingIdsAt(
+                                                            nodes = updated,
+                                                            index = newIdx,
+                                                        )
+                                                        localNodes = updated
+                                                        pendingReorders = pendingReorders + (parentId to orderedIds)
+                                                        onReorderSiblings(parentId, orderedIds)
+                                                    }
+                                                    true
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+
+                            Column(modifier = itemModifier.then(accessibilityModifier)) {
+                                Surface(
+                                    color = if (isDragged) {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shadowElevation = if (isDragged) 6.dp else 0.dp,
+                                ) {
+                                    CategoryListRow(
+                                        node = node,
+                                        onToggleExpand = { onToggleExpanded(node.category.id) },
+                                        onClick = { selectedForSheet = node },
+                                        isReorderMode = isReorderMode,
+                                        canDrag = canDragItem,
+                                        isDragging = isDragged,
+                                        isAnyDragging = dragState.isDragging,
+                                        dragHandleModifier = if (canDragItem) {
+                                            Modifier.reorderDragHandle(
+                                                key = node.category.id.value,
+                                                dragState = dragState,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                }
+                                if (index < displayedNodes.lastIndex && !isDragged) {
+                                    HorizontalDivider(
+                                        thickness = Dp.Hairline,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            FloatingBottomBar(
-                visible = bottomBarVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    FloatingActionButton(onClick = onAddRootCategory) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.category_add),
-                        )
-                    }
-                },
-            )
+            if (!isReorderMode) {
+                FloatingBottomBar(
+                    visible = bottomBarVisibility.isVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    trailingContent = {
+                        FloatingActionButton(onClick = onAddRootCategory) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.category_add),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 
     selectedForSheet?.let { node ->
-        // Refresh node metadata from current state in case the list reordered while sheet is open
         val liveNode = uiState.visibleNodes.firstOrNull { it.category.id == node.category.id } ?: node
         val parentPath = remember(liveNode.category.parentId, uiState.allCategories) {
             CategoryTreeHelper.formatCategoryPath(liveNode.category.parentId, uiState.allCategories)
@@ -288,9 +546,6 @@ internal fun CategoryListScreenContent(
             onAddSubcategory = {
                 selectedForSheet = null
                 onAddSubcategory(liveNode.category.id)
-            },
-            onMove = { direction ->
-                onMoveCategory(liveNode.category.id, direction)
             },
             onSortChildrenByTitle = {
                 selectedForSheet = null
@@ -382,6 +637,11 @@ private fun CategoryListRow(
     node: CategoryHierarchyNode,
     onToggleExpand: () -> Unit,
     onClick: () -> Unit,
+    isReorderMode: Boolean = false,
+    canDrag: Boolean = false,
+    isDragging: Boolean = false,
+    isAnyDragging: Boolean = false,
+    dragHandleModifier: Modifier = Modifier,
 ) {
     val typeColor = categoryTypeColor(node.category.type)
     val typeText = categoryTypeLabel(node.category.type)
@@ -406,12 +666,23 @@ private fun CategoryListRow(
         }
     }
 
+    val rowClickModifier = if (isReorderMode) {
+        Modifier
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(rowClickModifier)
             .heightIn(min = 56.dp)
-            .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .padding(
+                start = 12.dp,
+                end = if (isReorderMode) 8.dp else 16.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -427,6 +698,7 @@ private fun CategoryListRow(
         if (node.hasChildren) {
             IconButton(
                 onClick = onToggleExpand,
+                enabled = !isAnyDragging,
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(
@@ -483,6 +755,19 @@ private fun CategoryListRow(
                 )
             }
         }
+
+        if (isReorderMode) {
+            Spacer(modifier = Modifier.width(4.dp))
+            ReorderDragHandle(
+                contentDescription = stringResource(
+                    R.string.category_reorder_drag_handle,
+                    node.category.title,
+                ),
+                enabled = canDrag,
+                isDragging = isDragging,
+                modifier = dragHandleModifier,
+            )
+        }
     }
 }
 
@@ -493,7 +778,6 @@ private fun CategoryActionsBottomSheet(
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onAddSubcategory: () -> Unit,
-    onMove: (CategoryMoveDirection) -> Unit,
     onSortChildrenByTitle: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -553,60 +837,6 @@ private fun CategoryActionsBottomSheet(
                 }
             }
 
-            if (node.siblingCount > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.category_order_section_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalIconButton(
-                            onClick = { onMove(CategoryMoveDirection.TOP) },
-                            enabled = node.canMoveUp,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VerticalAlignTop,
-                                contentDescription = stringResource(R.string.category_move_top),
-                            )
-                        }
-                        FilledTonalIconButton(
-                            onClick = { onMove(CategoryMoveDirection.UP) },
-                            enabled = node.canMoveUp,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowUpward,
-                                contentDescription = stringResource(R.string.category_move_up),
-                            )
-                        }
-                        FilledTonalIconButton(
-                            onClick = { onMove(CategoryMoveDirection.DOWN) },
-                            enabled = node.canMoveDown,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowDownward,
-                                contentDescription = stringResource(R.string.category_move_down),
-                            )
-                        }
-                        FilledTonalIconButton(
-                            onClick = { onMove(CategoryMoveDirection.BOTTOM) },
-                            enabled = node.canMoveDown,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VerticalAlignBottom,
-                                contentDescription = stringResource(R.string.category_move_bottom),
-                            )
-                        }
-                    }
-                }
-            }
-
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
                 thickness = Dp.Hairline,
@@ -640,9 +870,7 @@ private fun CategoryActionsBottomSheet(
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun CategoryListScreenPreview() {
+private fun sampleCategoryListUiState(): CategoryListUiState {
     val food = Category(id = CategoryId(1L), title = "Food", type = CategoryType.EXPENSE, sortOrder = 0)
     val groceries = Category(
         id = CategoryId(2L),
@@ -677,16 +905,23 @@ private fun CategoryListScreenPreview() {
         ),
     )
 
+    return CategoryListUiState(
+        isLoading = false,
+        allCategories = all,
+        visibleNodes = visible,
+        hasExpandableCategories = true,
+        areAllExpanded = false,
+        canReorder = true,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CategoryListScreenPreview() {
     FintozziTheme {
         Surface {
             CategoryListScreenContent(
-                uiState = CategoryListUiState(
-                    isLoading = false,
-                    allCategories = all,
-                    visibleNodes = visible,
-                    hasExpandableCategories = true,
-                    areAllExpanded = false,
-                ),
+                uiState = sampleCategoryListUiState(),
                 onNavigateBack = {},
                 onToggleExpanded = {},
                 onToggleExpandCollapseAll = {},
@@ -694,9 +929,32 @@ private fun CategoryListScreenPreview() {
                 onAddRootCategory = {},
                 onAddSubcategory = {},
                 onEditCategory = {},
-                onMoveCategory = { _, _ -> },
+                onReorderSiblings = { _, _ -> },
                 onSortChildrenByTitle = {},
                 onDeleteCategory = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CategoryListScreenReorderPreview() {
+    FintozziTheme {
+        Surface {
+            CategoryListScreenContent(
+                uiState = sampleCategoryListUiState(),
+                onNavigateBack = {},
+                onToggleExpanded = {},
+                onToggleExpandCollapseAll = {},
+                onSortAllByTitle = {},
+                onAddRootCategory = {},
+                onAddSubcategory = {},
+                onEditCategory = {},
+                onReorderSiblings = { _, _ -> },
+                onSortChildrenByTitle = {},
+                onDeleteCategory = {},
+                initialReorderMode = true,
             )
         }
     }

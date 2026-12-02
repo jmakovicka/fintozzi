@@ -3,7 +3,6 @@ package dev.jmakovicka.fintozzi.data.repository
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.data.category.CategoryEditableFields
-import dev.jmakovicka.fintozzi.data.category.CategoryMoveDirection
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
@@ -173,23 +172,26 @@ class CategoryRepository @Inject constructor(
             }
         }
 
-    suspend fun moveCategory(
-        categoryId: CategoryId,
-        direction: CategoryMoveDirection,
+    suspend fun reorderSiblings(
+        parentId: CategoryId?,
+        orderedCategoryIds: List<CategoryId>,
         now: Instant = Clock.System.now(),
     ): Boolean = database.useWriterConnection { transactor ->
         transactor.immediateTransaction {
             val all = categoryDao.getAll()
-            val target = all.firstOrNull { it.id == categoryId } ?: return@immediateTransaction false
             val childrenByParent = CategoryTreeHelper.groupChildrenByParent(all)
-            val effectiveParentId = target.parentId?.takeIf { parentId ->
-                parentId != target.id && all.any { it.id == parentId }
-            }
-            val siblings = childrenByParent[effectiveParentId].orEmpty()
-            val reordered = CategoryTreeHelper.reorderSiblings(siblings, categoryId, direction)
-                ?: return@immediateTransaction false
+            val siblings = childrenByParent[parentId].orEmpty()
+            if (siblings.size < 2) return@immediateTransaction false
 
-            reordered.forEachIndexed { index, id ->
+            val currentOrder = siblings.map { it.id }
+            val siblingIdSet = currentOrder.toSet()
+            val requested = orderedCategoryIds.distinct().filter { it in siblingIdSet }
+            val requestedSet = requested.toSet()
+            val remaining = currentOrder.filterNot { it in requestedSet }
+            val finalOrder = requested + remaining
+            if (finalOrder == currentOrder) return@immediateTransaction false
+
+            finalOrder.forEachIndexed { index, id ->
                 categoryDao.updateSortOrder(categoryId = id, sortOrder = index, updateDatetime = now)
             }
             true

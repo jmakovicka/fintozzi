@@ -5,7 +5,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.category.CategoryEditableFields
-import dev.jmakovicka.fintozzi.data.category.CategoryMoveDirection
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.repository.CategoryRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -165,11 +164,25 @@ class CategoryRepositoryTest {
             now = t0,
         )
 
-        assertTrue(categoryRepository.moveCategory(bId, CategoryMoveDirection.TOP, now = t1))
-        assertFalse(categoryRepository.moveCategory(bId, CategoryMoveDirection.TOP, now = t1))
+        val child1Id = categoryRepository.createCategory(
+            CategoryEditableFields("First", cId, CategoryType.EXPENSE, emptyList()),
+            now = t0,
+        )
+        val child2Id = categoryRepository.createCategory(
+            CategoryEditableFields("Second", cId, CategoryType.EXPENSE, emptyList()),
+            now = t0,
+        )
 
-        val afterTop = CategoryTreeHelper.groupChildrenByParent(categoryRepository.getAll())[null].orEmpty()
-        assertEquals(listOf(bId, cId, aId), afterTop.map { it.id })
+        assertTrue(categoryRepository.reorderSiblings(null, listOf(bId, cId, aId), now = t1))
+        assertFalse(categoryRepository.reorderSiblings(null, listOf(bId, cId, aId), now = t1))
+
+        val afterRootReorder = CategoryTreeHelper.groupChildrenByParent(categoryRepository.getAll())[null].orEmpty()
+        assertEquals(listOf(bId, cId, aId), afterRootReorder.map { it.id })
+
+        // Reordering subcategories ignores unrelated IDs and preserves parent grouping
+        assertTrue(categoryRepository.reorderSiblings(cId, listOf(child2Id, aId, child1Id), now = t1))
+        val afterChildReorder = CategoryTreeHelper.groupChildrenByParent(categoryRepository.getAll())[cId].orEmpty()
+        assertEquals(listOf(child2Id, child1Id), afterChildReorder.map { it.id })
 
         categoryRepository.sortAllByTitle(now = t1)
         val afterSort = CategoryTreeHelper.groupChildrenByParent(categoryRepository.getAll())[null].orEmpty()

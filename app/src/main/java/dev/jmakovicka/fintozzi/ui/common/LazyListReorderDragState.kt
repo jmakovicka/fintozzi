@@ -1,9 +1,15 @@
-package dev.jmakovicka.fintozzi.ui.account.impl
+package dev.jmakovicka.fintozzi.ui.common
 
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,36 +19,46 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun rememberAccountReorderDragState(
+internal fun rememberLazyListReorderDragState(
     lazyListState: LazyListState,
     groupBounds: (index: Int) -> IntRange,
-    onDragStart: () -> Unit,
+    onDragStart: (key: Long) -> Unit,
     onMove: (fromIndex: Int, toIndex: Int) -> Unit,
     onDragEnd: () -> Unit,
-): AccountReorderDragState {
+    siblingBlockBounds: (draggedIndex: Int, adjacentIndex: Int) -> IntRange = { _, adjacent ->
+        adjacent..adjacent
+    },
+): LazyListReorderDragState {
     val haptic = LocalHapticFeedback.current
     val overscrollThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
     val currentGroupBounds by rememberUpdatedState(groupBounds)
+    val currentSiblingBlockBounds by rememberUpdatedState(siblingBlockBounds)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnMove by rememberUpdatedState(onMove)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
     val state = remember(lazyListState, overscrollThresholdPx) {
-        AccountReorderDragState(
+        LazyListReorderDragState(
             lazyListState = lazyListState,
             haptic = haptic,
             overscrollThresholdPx = overscrollThresholdPx,
             groupBounds = { index -> currentGroupBounds(index) },
-            onDragStarted = { currentOnDragStart() },
+            siblingBlockBounds = { draggedIndex, adjacentIndex ->
+                currentSiblingBlockBounds(draggedIndex, adjacentIndex)
+            },
+            onDragStarted = { key -> currentOnDragStart(key) },
             onMove = { from, to -> currentOnMove(from, to) },
             onDragEnd = { currentOnDragEnd() },
         )
@@ -63,12 +79,13 @@ internal fun rememberAccountReorderDragState(
     return state
 }
 
-internal class AccountReorderDragState(
+internal class LazyListReorderDragState(
     private val lazyListState: LazyListState,
     private val haptic: HapticFeedback,
     private val overscrollThresholdPx: Float,
     private val groupBounds: (index: Int) -> IntRange,
-    private val onDragStarted: () -> Unit,
+    private val siblingBlockBounds: (draggedIndex: Int, adjacentIndex: Int) -> IntRange,
+    private val onDragStarted: (key: Long) -> Unit,
     private val onMove: (fromIndex: Int, toIndex: Int) -> Unit,
     private val onDragEnd: () -> Unit,
 ) {
@@ -96,7 +113,7 @@ internal class AccountReorderDragState(
         draggingItemKey = key
         draggingItemInitialOffset = info.offset
         draggingItemDraggedDelta = 0f
-        onDragStarted()
+        onDragStarted(key)
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
@@ -126,16 +143,35 @@ internal class AccountReorderDragState(
             currentInfo = currentInfo,
             rawTargetTop = draggingItemInitialOffset + draggingItemDraggedDelta,
         )
-        val draggedMiddle = draggedStart + currentInfo.size / 2f
+        val draggedEnd = draggedStart + currentInfo.size
+        val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
 
-        val targetInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-            item.index != currentIndex &&
-                item.index in allowedRange &&
-                draggedMiddle >= item.offset &&
-                draggedMiddle <= (item.offset + item.size)
-        } ?: return
+        val targetIndex: Int? = if (currentIndex > allowedRange.first) {
+            val prevBlock = siblingBlockBounds(currentIndex, currentIndex - 1)
+            val prevStart = prevBlock.first.coerceAtLeast(allowedRange.first)
+            val prevStartInfo = visibleItems.firstOrNull { it.index == prevStart }
+            if (prevStartInfo != null && draggedStart < prevStartInfo.offset + prevStartInfo.size / 2f) {
+                prevStart
+            } else {
+                null
+            }
+        } else {
+            null
+        } ?: if (currentIndex < allowedRange.last) {
+            val nextBlock = siblingBlockBounds(currentIndex, currentIndex + 1)
+            val nextEnd = nextBlock.last.coerceAtMost(allowedRange.last)
+            val nextEndInfo = visibleItems.firstOrNull { it.index == nextEnd }
+            if (nextEndInfo != null && draggedEnd > nextEndInfo.offset + nextEndInfo.size / 2f) {
+                nextEnd
+            } else {
+                null
+            }
+        } else {
+            null
+        }
 
-        val targetIndex = targetInfo.index
+        if (targetIndex == null || targetIndex == currentIndex) return
+
         val firstVisibleIndex = lazyListState.firstVisibleItemIndex
         val firstVisibleScrollOffset = lazyListState.firstVisibleItemScrollOffset
         onMove(currentIndex, targetIndex)
@@ -213,7 +249,7 @@ internal class AccountReorderDragState(
 
 internal fun Modifier.reorderDragHandle(
     key: Long,
-    dragState: AccountReorderDragState,
+    dragState: LazyListReorderDragState,
 ): Modifier = pointerInput(key, dragState) {
     detectDragGestures(
         onDragStart = { dragState.onDragStart(key) },
@@ -224,4 +260,32 @@ internal fun Modifier.reorderDragHandle(
             dragState.onDrag(dragAmount.y)
         },
     )
+}
+
+@Composable
+internal fun ReorderDragHandle(
+    contentDescription: String,
+    enabled: Boolean,
+    isDragging: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tint = when {
+        isDragging -> MaterialTheme.colorScheme.primary
+        enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    }
+
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.DragHandle,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }
