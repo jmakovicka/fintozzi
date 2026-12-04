@@ -59,7 +59,8 @@
     <string name="account_edit_issuer_placeholder">Bank or card issuer</string>
     <string name="account_edit_issuer_electronic_placeholder">Provider (e.g. PayPal)</string>
     <string name="account_edit_card_number_label">Card number</string>
-    <string name="account_edit_card_number_placeholder">Last 4 digits</string>
+    <string name="account_edit_card_number_placeholder">e.g. 1234 or 1234, 5678</string>
+    <string name="account_edit_card_number_supporting">Last 4 digits (comma-separated for multiple cards, matched by {{a}} in notification templates)</string>
     <string name="account_edit_credit_limit_label">Credit limit</string>
     <string name="account_edit_credit_limit_error">Enter a valid credit limit</string>
     <string name="account_edit_opening_amount_label">Opening amount</string>
@@ -553,6 +554,8 @@
     <string name="entity_payees_description">People and merchants you transact with</string>
     <string name="entity_tags_title">Tags</string>
     <string name="entity_tags_description">Label transactions and budgets with custom tags</string>
+    <string name="entity_notification_templates_title">Notification templates</string>
+    <string name="entity_notification_templates_description">Create transactions automatically from incoming app notifications</string>
 
     <!-- Currencies list & editor -->
     <string name="currencies_title">Currencies</string>
@@ -1208,4 +1211,105 @@
     <string name="notification_template_channel_description">Notifications when a transaction is automatically created from an incoming notification</string>
     <string name="notification_template_created_title">Transaction created: %1$s</string>
     <string name="notification_template_created_body_with_detail">%1$s · %2$s</string>
+
+    <!-- Notification Templates UI -->
+    <string name="notification_templates_title">Notification templates</string>
+    <string name="notification_templates_reorder_title">Reorder templates</string>
+    <string name="notification_templates_reorder">Reorder templates</string>
+    <string name="notification_templates_reorder_done">Done</string>
+    <string name="notification_templates_reorder_drag_handle">Drag to reorder %1$s</string>
+    <string name="notification_templates_reorder_move_up">Move up</string>
+    <string name="notification_templates_reorder_move_down">Move down</string>
+    <string name="notification_templates_search_placeholder">Search templates…</string>
+    <string name="notification_templates_search_no_matches">No matching templates</string>
+    <string name="notification_templates_empty_title">No notification templates</string>
+    <string name="notification_templates_empty_subtitle">Create templates to turn incoming bank and payment notifications into transactions automatically.</string>
+    <string name="notification_templates_add">Add notification template</string>
+    <string name="notification_templates_active_notifications_cd">Active notifications</string>
+    <string name="notification_templates_access_banner_title">Notification access required</string>
+    <string name="notification_templates_access_banner_body">Grant notification access in Android settings so Fintozzi can read incoming bank notifications.</string>
+    <string name="notification_templates_access_grant_action">Grant access</string>
+    <string name="notification_templates_badge_income">Income</string>
+    <string name="notification_templates_badge_expense">Expense</string>
+    <string name="notification_templates_badge_transfer">Transfer</string>
+    <string name="notification_templates_badge_group_summary">Group summary</string>
+    <string name="notification_templates_badge_disabled">Disabled</string>
+    <string name="notification_templates_more_actions">More actions</string>
+    <string name="notification_templates_action_edit">Edit</string>
+    <string name="notification_templates_action_duplicate">Duplicate</string>
+    <string name="notification_templates_action_delete">Delete</string>
+    <string name="notification_templates_delete_confirm_title">Delete template?</string>
+    <string name="notification_templates_delete_confirm_message">Delete notification template \"%1$s\"?</string>
+
+    <!-- Active Notifications Inspector -->
+    <string name="active_notifications_title">Active notifications</string>
+    <string name="active_notifications_empty_title">No active notifications</string>
+    <string name="active_notifications_empty_subtitle">Incoming notifications from other apps appear here so you can inspect them and create templates.</string>
+    <string name="active_notifications_create_template">Create template</string>
+    <string name="active_notifications_copy_body">Copy text</string>
+    <string name="active_notifications_copy_package">Copy package</string>
+    <string name="active_notifications_copied">Copied to clipboard</string>
+
+    <!-- Notification Template Editor -->
+    <string name="notification_template_edit_new_title">New notification template</string>
+    <string name="notification_template_edit_title">Edit notification template</string>
+    <string name="notification_template_edit_save">Save</string>
+    <string name="notification_template_edit_enabled_label">Enabled</string>
+    <string name="notification_template_edit_enabled_summary">Match incoming notifications against this template</string>
+    <string name="notification_template_edit_description_label">Description (optional)</string>
+    <string name="notification_template_edit_description_placeholder">e.g. Visa card purchase</string>
+    <string name="notification_template_edit_sender_label">Sender title or app package</string>
+    <string name="notification_template_edit_sender_placeholder" formatted="false">e.g. com.example.bank or Bank%</string>
+    <string name="notification_template_edit_sender_supporting" formatted="false">Exact app package name or notification title pattern (use % as wildcard)</string>
+    <string name="notification_template_edit_sender_error">Enter a sender title or app package name</string>
+    <string name="notification_template_edit_group_summary_label">Match group summary</string>
+    <string name="notification_template_edit_group_summary_summary">Enable only for apps that put transaction details in grouped summary notifications</string>
+    <string name="notification_template_edit_pattern_label">Pattern</string>
+    <string name="notification_template_edit_pattern_placeholder">e.g. Card *{{a}} paid {{p}} at {{e}}</string>
+    <string name="notification_template_edit_pattern_error_empty">Enter a notification pattern</string>
+    <string name="notification_template_edit_pattern_error_price">Pattern must include {{p}} for the amount</string>
+    <string name="notification_template_edit_placeholders_label">Insert placeholder</string>
+    <string name="notification_template_edit_tester_title">Test pattern</string>
+    <string name="notification_template_edit_tester_sample_label">Sample notification text</string>
+    <string name="notification_template_edit_tester_sample_placeholder">Paste a sample notification here to verify matching</string>
+    <string name="notification_template_edit_tester_matched">Matched</string>
+    <string name="notification_template_edit_tester_no_match">Does not match</string>
+    <string name="notification_template_edit_tester_invalid_price">Matched, but amount could not be parsed</string>
+    <string name="notification_template_edit_tester_amount">Amount</string>
+    <string name="notification_template_edit_tester_account">Account</string>
+    <string name="notification_template_edit_tester_to_account">To account</string>
+    <string name="notification_template_edit_tester_payee">Payee</string>
+    <string name="notification_template_edit_tester_category">Category</string>
+    <string name="notification_template_edit_tester_tag">Tag</string>
+    <string name="notification_template_edit_tester_currency">Currency</string>
+    <string name="notification_template_edit_tester_note">Note</string>
+    <string name="notification_template_edit_tester_account_missing">Not resolved — select a fallback account or match via {{a}} / {{c}}</string>
+    <string name="notification_template_edit_tester_payee_new">%1$s (new payee)</string>
+    <string name="notification_template_edit_section_transaction">Transaction defaults</string>
+    <string name="notification_template_edit_type_expense">Expense</string>
+    <string name="notification_template_edit_type_income">Income</string>
+    <string name="notification_template_edit_account_label">Account</string>
+    <string name="notification_template_edit_account_none">Match from {{a}} or {{c}}</string>
+    <string name="notification_template_edit_to_account_label">Transfer to account</string>
+    <string name="notification_template_edit_to_account_none">None (regular transaction)</string>
+    <string name="notification_template_edit_category_label">Category</string>
+    <string name="notification_template_edit_category_none">Use payee\'s last category</string>
+    <string name="notification_template_edit_payee_label">Payee</string>
+    <string name="notification_template_edit_payee_none">Extract from {{e}} or none</string>
+    <string name="notification_template_edit_tag_label">Tag</string>
+    <string name="notification_template_edit_tag_none">Extract from {{r}} or none</string>
+    <string name="notification_template_edit_note_label">Note template (optional)</string>
+    <string name="notification_template_edit_note_placeholder">Use {{t}} to insert extracted text</string>
+
+    <!-- Preferences: Notification templates -->
+    <string name="preferences_section_notification_templates">Notification templates</string>
+    <string name="preferences_notification_access_title">Notification access</string>
+    <string name="preferences_notification_access_granted">Granted — tap to manage in Android settings</string>
+    <string name="preferences_notification_access_denied">Not granted — tap to enable in Android settings</string>
+    <string name="preferences_notification_manage_templates_title">Manage templates</string>
+    <string name="preferences_notification_manage_templates_summary">Create, test, reorder, and toggle notification templates</string>
+    <string name="preferences_notification_default_status_title">Default transaction status</string>
+    <string name="preferences_notification_default_status_picker_title">Default transaction status</string>
+    <string name="preferences_notification_save_body_title">Save notification text as note</string>
+    <string name="preferences_notification_save_body_summary">Store the full notification text in the note when the template does not set one</string>
 </resources>

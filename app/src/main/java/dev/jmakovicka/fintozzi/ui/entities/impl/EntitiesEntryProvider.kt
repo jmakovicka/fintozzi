@@ -10,6 +10,7 @@ import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.ui.blotter.api.FilteredBlotterNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.ActiveNotificationsNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.AttributeListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.CategoryEditNavKey
@@ -19,6 +20,8 @@ import dev.jmakovicka.fintozzi.ui.entities.api.CurrencyListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.EntitiesNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.ExchangeRateListNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.NotificationTemplateEditNavKey
+import dev.jmakovicka.fintozzi.ui.entities.api.NotificationTemplateListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeEditNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.PayeeListNavKey
 import dev.jmakovicka.fintozzi.ui.entities.api.TagEditNavKey
@@ -40,6 +43,7 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
                     EntityMenuItem.ATTRIBUTES -> navigator.navigate(AttributeListNavKey)
                     EntityMenuItem.PAYEES -> navigator.navigate(PayeeListNavKey)
                     EntityMenuItem.TAGS -> navigator.navigate(TagListNavKey)
+                    EntityMenuItem.NOTIFICATION_TEMPLATES -> navigator.navigate(NotificationTemplateListNavKey)
                 }
             },
         )
@@ -231,6 +235,51 @@ internal fun EntryProviderScope<NavKey>.entitiesEntryBuilder(
         TagEditScreen(
             viewModel = viewModel,
             onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<NotificationTemplateListNavKey> {
+        NotificationTemplateListScreen(
+            onNavigateBack = navigator::navigateBack,
+            onAddTemplate = {
+                navigator.navigate(NotificationTemplateEditNavKey())
+            },
+            onEditTemplate = { templateId ->
+                navigator.navigate(NotificationTemplateEditNavKey(templateId = templateId.value))
+            },
+            onOpenActiveNotifications = {
+                navigator.navigate(ActiveNotificationsNavKey)
+            },
+        )
+    }
+    entry<NotificationTemplateEditNavKey> { key ->
+        val viewModel = hiltViewModel<NotificationTemplateEditViewModel, NotificationTemplateEditViewModel.Factory>(
+            creationCallback = { factory ->
+                factory.create(
+                    templateId = key.templateId,
+                    initialSender = key.initialSender,
+                    initialSampleBody = key.initialSampleBody,
+                    initialMatchGroupSummary = key.initialMatchGroupSummary,
+                )
+            },
+        )
+        NotificationTemplateEditScreen(
+            viewModel = viewModel,
+            onNavigateBack = navigator::navigateBack,
+        )
+    }
+    entry<ActiveNotificationsNavKey> {
+        ActiveNotificationsScreen(
+            onNavigateBack = navigator::navigateBack,
+            onCreateTemplate = { notification ->
+                navigator.navigate(
+                    NotificationTemplateEditNavKey(
+                        templateId = null,
+                        initialSender = notification.packageName,
+                        initialSampleBody = notification.body,
+                        initialMatchGroupSummary = notification.isGroupSummary,
+                    ),
+                )
+            },
         )
     }
 }

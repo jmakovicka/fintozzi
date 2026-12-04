@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.multibindings.IntoSet
+import dev.jmakovicka.fintozzi.ui.entities.api.NotificationTemplateListNavKey
 import dev.jmakovicka.fintozzi.ui.navigation.EntryProviderInstaller
 import dev.jmakovicka.fintozzi.ui.navigation.Navigator
 import dev.jmakovicka.fintozzi.ui.preferences.api.PreferencesNavKey
@@ -17,6 +18,9 @@ internal fun EntryProviderScope<NavKey>.preferencesEntryBuilder(
     entry<PreferencesNavKey> {
         PreferencesScreen(
             onNavigateBack = navigator::navigateBack,
+            onOpenNotificationTemplates = {
+                navigator.navigate(NotificationTemplateListNavKey)
+            },
         )
     }
 }

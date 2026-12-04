@@ -302,9 +302,10 @@ internal fun AccountEditScreenContent(
                             onValueChange = onNumberChanged,
                             label = { Text(stringResource(R.string.account_edit_card_number_label)) },
                             placeholder = { Text(stringResource(R.string.account_edit_card_number_placeholder)) },
+                            supportingText = { Text(stringResource(R.string.account_edit_card_number_supporting)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
+                                keyboardType = KeyboardType.Text,
                                 imeAction = ImeAction.Next,
                             ),
                             modifier = Modifier.fillMaxWidth(),

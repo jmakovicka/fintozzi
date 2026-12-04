@@ -62,3 +62,17 @@ data object TagListNavKey : NavKey
 data class TagEditNavKey(
     val tagId: Long? = null,
 ) : NavKey
+
+@Serializable
+data object NotificationTemplateListNavKey : NavKey
+
+@Serializable
+data class NotificationTemplateEditNavKey(
+    val templateId: Long? = null,
+    val initialSender: String? = null,
+    val initialSampleBody: String? = null,
+    val initialMatchGroupSummary: Boolean = false,
+) : NavKey
+
+@Serializable
+data object ActiveNotificationsNavKey : NavKey

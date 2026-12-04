@@ -13,6 +13,7 @@ import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,8 @@ internal data class PreferencesUiState(
     val exchangeRateSource: ExchangeRateSource = ExchangeRateSource.DEFAULT,
     val firstDayOfWeek: FirstDayOfWeek = FirstDayOfWeek.DEFAULT,
     val fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
+    val notificationTemplates: AppPreferencesStore.NotificationTemplateSettings =
+        AppPreferencesStore.NotificationTemplateSettings(),
 )
 
 internal sealed interface PreferencesMessage {
@@ -52,11 +55,12 @@ internal class PreferencesViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<PreferencesMessage>(extraBufferCapacity = 1)
     val messages: SharedFlow<PreferencesMessage> = _messages.asSharedFlow()
 
-    private val calendarPreferences = combine(
+    private val calendarAndNotificationPreferences = combine(
         appPreferencesStore.firstDayOfWeek,
         appPreferencesStore.fiscalYearStart,
-    ) { firstDayOfWeek, fiscalYearStart ->
-        firstDayOfWeek to fiscalYearStart
+        appPreferencesStore.notificationTemplateSettings,
+    ) { firstDayOfWeek, fiscalYearStart, notificationTemplates ->
+        Triple(firstDayOfWeek, fiscalYearStart, notificationTemplates)
     }
 
     val uiState: StateFlow<PreferencesUiState> = combine(
@@ -64,8 +68,8 @@ internal class PreferencesViewModel @Inject constructor(
         folderAccessLost,
         appPreferencesStore.exchangeRateProvider,
         appPreferencesStore.exchangeRateSource,
-        calendarPreferences,
-    ) { autoBackup, accessLost, provider, rateSource, (firstDayOfWeek, fiscalYearStart) ->
+        calendarAndNotificationPreferences,
+    ) { autoBackup, accessLost, provider, rateSource, (firstDayOfWeek, fiscalYearStart, notificationTemplates) ->
         PreferencesUiState(
             autoBackup = autoBackup,
             isBackupFolderAccessLost = accessLost,
@@ -73,6 +77,7 @@ internal class PreferencesViewModel @Inject constructor(
             exchangeRateSource = rateSource,
             firstDayOfWeek = firstDayOfWeek,
             fiscalYearStart = fiscalYearStart,
+            notificationTemplates = notificationTemplates,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -83,6 +88,7 @@ internal class PreferencesViewModel @Inject constructor(
             exchangeRateSource = appPreferencesStore.exchangeRateSource.value,
             firstDayOfWeek = appPreferencesStore.firstDayOfWeek.value,
             fiscalYearStart = appPreferencesStore.fiscalYearStart.value,
+            notificationTemplates = appPreferencesStore.notificationTemplateSettings.value,
         ),
     )
 
@@ -132,11 +138,38 @@ internal class PreferencesViewModel @Inject constructor(
                     settings = settings,
                     replaceExisting = false,
                 )
+                viewModelScope.launch {
+            try {
+                appPreferencesStore.loadNotificationTemplateSettings()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
-                // Keep default auto-backup settings on read failure
+                // Keep default notification template settings on read failure
             }
+        }
+    } catch (ce: CancellationException) {
+                throw ce
+                viewModelScope.launch {
+            try {
+                appPreferencesStore.loadNotificationTemplateSettings()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep default notification template settings on read failure
+            }
+        }
+    } catch (_: Exception) {
+                // Keep default auto-backup settings on read failure
+                viewModelScope.launch {
+            try {
+                appPreferencesStore.loadNotificationTemplateSettings()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep default notification template settings on read failure
+            }
+        }
+    }
         }
     }
 
@@ -239,6 +272,18 @@ internal class PreferencesViewModel @Inject constructor(
     fun onFiscalYearStartSelected(fiscalYearStart: FiscalYearStart) {
         viewModelScope.launch {
             appPreferencesStore.setFiscalYearStart(fiscalYearStart)
+        }
+    }
+
+    fun onNotificationDefaultStatusSelected(status: TransactionStatus) {
+        viewModelScope.launch {
+            appPreferencesStore.setNotificationDefaultStatus(status)
+        }
+    }
+
+    fun onNotificationSaveBodyToNoteToggled(enabled: Boolean) {
+        viewModelScope.launch {
+            appPreferencesStore.setNotificationSaveBodyToNote(enabled)
         }
     }
 }

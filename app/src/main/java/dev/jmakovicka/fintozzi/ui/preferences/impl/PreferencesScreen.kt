@@ -1,5 +1,7 @@
 package dev.jmakovicka.fintozzi.ui.preferences.impl
 
+import android.content.Intent
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,15 +30,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -86,8 +94,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
+import dev.jmakovicka.fintozzi.data.notification.FintozziNotificationListenerService
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupRunOutcome
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
@@ -95,9 +106,11 @@ import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateProvider
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.preferences.FirstDayOfWeek
 import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
+import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.isoDayNumber
 import java.time.DayOfWeek as JavaDayOfWeek
@@ -156,13 +169,26 @@ private fun formatFiscalYearStart(
 @Composable
 internal fun PreferencesScreen(
     onNavigateBack: () -> Unit,
+    onOpenNotificationTemplates: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PreferencesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val context = LocalContext.current
     var pendingEnableAfterFolderPick by remember { mutableStateOf(false) }
+    var isNotificationAccessGranted by remember {
+        mutableStateOf(FintozziNotificationListenerService.isAccessGranted(context))
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val granted = FintozziNotificationListenerService.isAccessGranted(context)
+        isNotificationAccessGranted = granted
+        if (granted) {
+            FintozziNotificationListenerService.requestRebindIfGranted(context)
+        }
+    }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -200,6 +226,7 @@ internal fun PreferencesScreen(
 
     PreferencesScreenContent(
         uiState = uiState,
+        isNotificationAccessGranted = isNotificationAccessGranted,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onPickBackupFolder = {
@@ -225,6 +252,14 @@ internal fun PreferencesScreen(
         onExchangeRateSourceSelected = viewModel::onExchangeRateSourceSelected,
         onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
         onFiscalYearStartSelected = viewModel::onFiscalYearStartSelected,
+        onOpenNotificationSettings = {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        },
+        onOpenNotificationTemplates = onOpenNotificationTemplates,
+        onNotificationDefaultStatusSelected = viewModel::onNotificationDefaultStatusSelected,
+        onNotificationSaveBodyToNoteToggled = viewModel::onNotificationSaveBodyToNoteToggled,
         modifier = modifier,
     )
 }
@@ -232,6 +267,7 @@ internal fun PreferencesScreen(
 @Composable
 internal fun PreferencesScreenContent(
     uiState: PreferencesUiState,
+    isNotificationAccessGranted: Boolean,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
     onPickBackupFolder: () -> Unit,
@@ -243,6 +279,10 @@ internal fun PreferencesScreenContent(
     onExchangeRateSourceSelected: (ExchangeRateSource) -> Unit,
     onFirstDayOfWeekSelected: (FirstDayOfWeek) -> Unit,
     onFiscalYearStartSelected: (FiscalYearStart) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenNotificationTemplates: () -> Unit,
+    onNotificationDefaultStatusSelected: (TransactionStatus) -> Unit,
+    onNotificationSaveBodyToNoteToggled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
@@ -250,6 +290,7 @@ internal fun PreferencesScreenContent(
     var showFirstDayOfWeekPicker by remember { mutableStateOf(false) }
     var showFiscalYearStartPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showNotificationStatusPicker by remember { mutableStateOf(false) }
 
     val locale = LocalLocale.current.platformLocale
     val timeFormatter = remember(locale) {
@@ -476,6 +517,76 @@ internal fun PreferencesScreenContent(
                         onClick = { showFiscalYearStartPicker = true },
                     )
                 }
+
+                item(key = "section_divider_notification_templates") {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 8.dp),
+                        thickness = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+
+                // Notification Templates section
+                item(key = "section_notification_templates") {
+                    SectionHeader(
+                        title = stringResource(R.string.preferences_section_notification_templates),
+                    )
+                }
+
+                item(key = "notification_access") {
+                    PreferenceActionRow(
+                        icon = if (isNotificationAccessGranted) {
+                            Icons.Default.NotificationsActive
+                        } else {
+                            Icons.Default.NotificationsOff
+                        },
+                        title = stringResource(R.string.preferences_notification_access_title),
+                        summary = stringResource(
+                            if (isNotificationAccessGranted) {
+                                R.string.preferences_notification_access_granted
+                            } else {
+                                R.string.preferences_notification_access_denied
+                            },
+                        ),
+                        summaryColor = if (isNotificationAccessGranted) {
+                            Color.Unspecified
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        onClick = onOpenNotificationSettings,
+                    )
+                    PreferenceItemDivider()
+                }
+
+                item(key = "notification_manage_templates") {
+                    PreferenceActionRow(
+                        icon = Icons.Default.Tune,
+                        title = stringResource(R.string.preferences_notification_manage_templates_title),
+                        summary = stringResource(R.string.preferences_notification_manage_templates_summary),
+                        onClick = onOpenNotificationTemplates,
+                    )
+                    PreferenceItemDivider()
+                }
+
+                item(key = "notification_default_status") {
+                    PreferenceActionRow(
+                        icon = Icons.Default.Flag,
+                        title = stringResource(R.string.preferences_notification_default_status_title),
+                        summary = stringResource(uiState.notificationTemplates.defaultStatus.statusLabelRes()),
+                        onClick = { showNotificationStatusPicker = true },
+                    )
+                    PreferenceItemDivider()
+                }
+
+                item(key = "notification_save_body") {
+                    PreferenceSwitchRow(
+                        icon = Icons.AutoMirrored.Filled.Notes,
+                        title = stringResource(R.string.preferences_notification_save_body_title),
+                        summary = stringResource(R.string.preferences_notification_save_body_summary),
+                        checked = uiState.notificationTemplates.saveBodyToNote,
+                        onCheckedChange = onNotificationSaveBodyToNoteToggled,
+                    )
+                }
             }
 
             SnackbarHost(
@@ -563,6 +674,20 @@ internal fun PreferencesScreenContent(
                 onFiscalYearStartSelected(selected)
             },
             onDismiss = { showFiscalYearStartPicker = false },
+        )
+    }
+
+    if (showNotificationStatusPicker) {
+        SingleChoicePreferencePickerBottomSheet(
+            titleRes = R.string.preferences_notification_default_status_picker_title,
+            options = TransactionStatus.entries,
+            selectedOption = uiState.notificationTemplates.defaultStatus,
+            optionLabel = { stringResource(it.statusLabelRes()) },
+            onSelect = { status ->
+                showNotificationStatusPicker = false
+                onNotificationDefaultStatusSelected(status)
+            },
+            onDismiss = { showNotificationStatusPicker = false },
         )
     }
 }
@@ -1041,6 +1166,7 @@ private fun PreferencesScreenPreview() {
                     firstDayOfWeek = FirstDayOfWeek.SYSTEM_DEFAULT,
                     fiscalYearStart = FiscalYearStart.DEFAULT,
                 ),
+                isNotificationAccessGranted = false,
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
                 onPickBackupFolder = {},
@@ -1052,6 +1178,10 @@ private fun PreferencesScreenPreview() {
                 onExchangeRateSourceSelected = {},
                 onFirstDayOfWeekSelected = {},
                 onFiscalYearStartSelected = {},
+                onOpenNotificationSettings = {},
+                onOpenNotificationTemplates = {},
+                onNotificationDefaultStatusSelected = {},
+                onNotificationSaveBodyToNoteToggled = {},
             )
         }
     }
