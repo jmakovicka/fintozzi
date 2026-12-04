@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
@@ -260,6 +261,9 @@ internal fun PreferencesScreen(
         onOpenNotificationTemplates = onOpenNotificationTemplates,
         onNotificationDefaultStatusSelected = viewModel::onNotificationDefaultStatusSelected,
         onNotificationSaveBodyToNoteToggled = viewModel::onNotificationSaveBodyToNoteToggled,
+        onNotificationSpecializationEnabledToggled = viewModel::onNotificationSpecializationEnabledToggled,
+        onNotificationSpecializationDefaultStatusSelected =
+            viewModel::onNotificationSpecializationDefaultStatusSelected,
         modifier = modifier,
     )
 }
@@ -283,6 +287,8 @@ internal fun PreferencesScreenContent(
     onOpenNotificationTemplates: () -> Unit,
     onNotificationDefaultStatusSelected: (TransactionStatus) -> Unit,
     onNotificationSaveBodyToNoteToggled: (Boolean) -> Unit,
+    onNotificationSpecializationEnabledToggled: (String, Boolean) -> Unit,
+    onNotificationSpecializationDefaultStatusSelected: (String, TransactionStatus) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showProviderPicker by remember { mutableStateOf(false) }
@@ -291,6 +297,9 @@ internal fun PreferencesScreenContent(
     var showFiscalYearStartPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showNotificationStatusPicker by remember { mutableStateOf(false) }
+    var activeSpecializationStatusPicker by remember {
+        mutableStateOf<NotificationSpecializationUiItem?>(null)
+    }
 
     val locale = LocalLocale.current.platformLocale
     val timeFormatter = remember(locale) {
@@ -587,6 +596,54 @@ internal fun PreferencesScreenContent(
                         onCheckedChange = onNotificationSaveBodyToNoteToggled,
                     )
                 }
+
+                if (uiState.notificationSpecializations.isNotEmpty()) {
+                    item(key = "section_divider_notification_specializations") {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = 8.dp),
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+
+                    item(key = "section_notification_specializations") {
+                        SectionHeader(
+                            title = stringResource(R.string.preferences_section_notification_specializations),
+                        )
+                    }
+
+                    uiState.notificationSpecializations.forEachIndexed { index, spec ->
+                        item(key = "notification_spec_enabled_${spec.id}") {
+                            PreferenceSwitchRow(
+                                icon = Icons.Default.AutoAwesome,
+                                title = stringResource(spec.titleRes),
+                                summary = stringResource(spec.summaryRes),
+                                checked = spec.enabled,
+                                onCheckedChange = { enabled ->
+                                    onNotificationSpecializationEnabledToggled(spec.id, enabled)
+                                },
+                            )
+                            PreferenceItemDivider()
+                        }
+
+                        item(key = "notification_spec_status_${spec.id}") {
+                            val specTitle = stringResource(spec.titleRes)
+                            PreferenceActionRow(
+                                icon = Icons.Default.Flag,
+                                title = stringResource(
+                                    R.string.preferences_notification_specialization_status_title,
+                                    specTitle,
+                                ),
+                                summary = stringResource(spec.defaultStatus.statusLabelRes()),
+                                enabled = spec.enabled,
+                                onClick = { activeSpecializationStatusPicker = spec },
+                            )
+                            if (index < uiState.notificationSpecializations.lastIndex) {
+                                PreferenceItemDivider()
+                            }
+                        }
+                    }
+                }
             }
 
             SnackbarHost(
@@ -688,6 +745,24 @@ internal fun PreferencesScreenContent(
                 onNotificationDefaultStatusSelected(status)
             },
             onDismiss = { showNotificationStatusPicker = false },
+        )
+    }
+
+    activeSpecializationStatusPicker?.let { spec ->
+        val pickerTitle = stringResource(
+            R.string.preferences_notification_specialization_status_picker_title,
+            stringResource(spec.titleRes),
+        )
+        SingleChoicePreferencePickerBottomSheet(
+            title = pickerTitle,
+            options = TransactionStatus.entries,
+            selectedOption = spec.defaultStatus,
+            optionLabel = { stringResource(it.statusLabelRes()) },
+            onSelect = { status ->
+                activeSpecializationStatusPicker = null
+                onNotificationSpecializationDefaultStatusSelected(spec.id, status)
+            },
+            onDismiss = { activeSpecializationStatusPicker = null },
         )
     }
 }
@@ -862,6 +937,27 @@ private fun <T> SingleChoicePreferencePickerBottomSheet(
     onDismiss: () -> Unit,
     optionSupportingText: (@Composable (T) -> String?)? = null,
 ) {
+    SingleChoicePreferencePickerBottomSheet(
+        title = stringResource(titleRes),
+        options = options,
+        selectedOption = selectedOption,
+        optionLabel = optionLabel,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+        optionSupportingText = optionSupportingText,
+    )
+}
+
+@Composable
+private fun <T> SingleChoicePreferencePickerBottomSheet(
+    title: String,
+    options: List<T>,
+    selectedOption: T,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    optionSupportingText: (@Composable (T) -> String?)? = null,
+) {
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -870,7 +966,7 @@ private fun <T> SingleChoicePreferencePickerBottomSheet(
                 .padding(bottom = 12.dp),
         ) {
             Text(
-                text = stringResource(titleRes),
+                text = title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
@@ -1165,6 +1261,15 @@ private fun PreferencesScreenPreview() {
                     exchangeRateSource = ExchangeRateSource.HISTORICAL_TRANSACTIONS,
                     firstDayOfWeek = FirstDayOfWeek.SYSTEM_DEFAULT,
                     fiscalYearStart = FiscalYearStart.DEFAULT,
+                    notificationSpecializations = listOf(
+                        NotificationSpecializationUiItem(
+                            id = "google_wallet",
+                            titleRes = R.string.notification_specialization_google_wallet_title,
+                            summaryRes = R.string.notification_specialization_google_wallet_summary,
+                            enabled = true,
+                            defaultStatus = TransactionStatus.PENDING,
+                        ),
+                    ),
                 ),
                 isNotificationAccessGranted = false,
                 snackbarHostState = remember { SnackbarHostState() },
@@ -1182,6 +1287,8 @@ private fun PreferencesScreenPreview() {
                 onOpenNotificationTemplates = {},
                 onNotificationDefaultStatusSelected = {},
                 onNotificationSaveBodyToNoteToggled = {},
+                onNotificationSpecializationEnabledToggled = { _, _ -> },
+                onNotificationSpecializationDefaultStatusSelected = { _, _ -> },
             )
         }
     }

@@ -1,10 +1,13 @@
 package dev.jmakovicka.fintozzi.ui.preferences.impl
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.backup.AutoBackupScheduler
+import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecializationRegistry
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
@@ -26,6 +29,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
+internal data class NotificationSpecializationUiItem(
+    val id: String,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val summaryRes: Int,
+    val enabled: Boolean = false,
+    val defaultStatus: TransactionStatus = TransactionStatus.PENDING,
+)
+
 internal data class PreferencesUiState(
     val autoBackup: AutoBackupSettings = AutoBackupSettings(),
     val isBackupFolderAccessLost: Boolean = false,
@@ -35,6 +47,7 @@ internal data class PreferencesUiState(
     val fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     val notificationTemplates: AppPreferencesStore.NotificationTemplateSettings =
         AppPreferencesStore.NotificationTemplateSettings(),
+    val notificationSpecializations: List<NotificationSpecializationUiItem> = emptyList(),
 )
 
 internal sealed interface PreferencesMessage {
@@ -48,6 +61,7 @@ internal class PreferencesViewModel @Inject constructor(
     private val appPreferencesStore: AppPreferencesStore,
     private val backupRepository: BackupRepository,
     private val autoBackupScheduler: AutoBackupScheduler,
+    private val specializationRegistry: NotificationSpecializationRegistry,
 ) : ViewModel() {
 
     private val folderAccessLost = MutableStateFlow(false)
@@ -55,12 +69,38 @@ internal class PreferencesViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<PreferencesMessage>(extraBufferCapacity = 1)
     val messages: SharedFlow<PreferencesMessage> = _messages.asSharedFlow()
 
+    private data class CalendarAndNotificationPrefs(
+        val firstDayOfWeek: FirstDayOfWeek,
+        val fiscalYearStart: FiscalYearStart,
+        val notificationTemplates: AppPreferencesStore.NotificationTemplateSettings,
+        val specializations: List<NotificationSpecializationUiItem>,
+    )
+
+    private fun buildSpecializationItems(
+        settingsById: Map<String, AppPreferencesStore.NotificationSpecializationSettings>,
+    ): List<NotificationSpecializationUiItem> = specializationRegistry.all.map { spec ->
+        val settings = settingsById[spec.id] ?: AppPreferencesStore.NotificationSpecializationSettings()
+        NotificationSpecializationUiItem(
+            id = spec.id,
+            titleRes = spec.titleRes,
+            summaryRes = spec.summaryRes,
+            enabled = settings.enabled,
+            defaultStatus = settings.defaultStatus,
+        )
+    }
+
     private val calendarAndNotificationPreferences = combine(
         appPreferencesStore.firstDayOfWeek,
         appPreferencesStore.fiscalYearStart,
         appPreferencesStore.notificationTemplateSettings,
-    ) { firstDayOfWeek, fiscalYearStart, notificationTemplates ->
-        Triple(firstDayOfWeek, fiscalYearStart, notificationTemplates)
+        appPreferencesStore.notificationSpecializationSettings,
+    ) { firstDayOfWeek, fiscalYearStart, notificationTemplates, specializationSettings ->
+        CalendarAndNotificationPrefs(
+            firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
+            notificationTemplates = notificationTemplates,
+            specializations = buildSpecializationItems(specializationSettings),
+        )
     }
 
     val uiState: StateFlow<PreferencesUiState> = combine(
@@ -69,15 +109,16 @@ internal class PreferencesViewModel @Inject constructor(
         appPreferencesStore.exchangeRateProvider,
         appPreferencesStore.exchangeRateSource,
         calendarAndNotificationPreferences,
-    ) { autoBackup, accessLost, provider, rateSource, (firstDayOfWeek, fiscalYearStart, notificationTemplates) ->
+    ) { autoBackup, accessLost, provider, rateSource, extra ->
         PreferencesUiState(
             autoBackup = autoBackup,
             isBackupFolderAccessLost = accessLost,
             exchangeRateProvider = provider,
             exchangeRateSource = rateSource,
-            firstDayOfWeek = firstDayOfWeek,
-            fiscalYearStart = fiscalYearStart,
-            notificationTemplates = notificationTemplates,
+            firstDayOfWeek = extra.firstDayOfWeek,
+            fiscalYearStart = extra.fiscalYearStart,
+            notificationTemplates = extra.notificationTemplates,
+            notificationSpecializations = extra.specializations,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -89,6 +130,9 @@ internal class PreferencesViewModel @Inject constructor(
             firstDayOfWeek = appPreferencesStore.firstDayOfWeek.value,
             fiscalYearStart = appPreferencesStore.fiscalYearStart.value,
             notificationTemplates = appPreferencesStore.notificationTemplateSettings.value,
+            notificationSpecializations = buildSpecializationItems(
+                appPreferencesStore.notificationSpecializationSettings.value,
+            ),
         ),
     )
 
@@ -138,29 +182,13 @@ internal class PreferencesViewModel @Inject constructor(
                     settings = settings,
                     replaceExisting = false,
                 )
-                viewModelScope.launch {
-            try {
-                appPreferencesStore.loadNotificationTemplateSettings()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
-                // Keep default notification template settings on read failure
-            }
-        }
-    } catch (ce: CancellationException) {
-                throw ce
-                viewModelScope.launch {
-            try {
-                appPreferencesStore.loadNotificationTemplateSettings()
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Exception) {
-                // Keep default notification template settings on read failure
-            }
-        }
-    } catch (_: Exception) {
                 // Keep default auto-backup settings on read failure
-                viewModelScope.launch {
+            }
+        }
+        viewModelScope.launch {
             try {
                 appPreferencesStore.loadNotificationTemplateSettings()
             } catch (ce: CancellationException) {
@@ -169,7 +197,16 @@ internal class PreferencesViewModel @Inject constructor(
                 // Keep default notification template settings on read failure
             }
         }
-    }
+        viewModelScope.launch {
+            try {
+                appPreferencesStore.loadNotificationSpecializationSettings(
+                    specializationRegistry.all.map { it.id },
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep default specialization settings on read failure
+            }
         }
     }
 
@@ -284,6 +321,24 @@ internal class PreferencesViewModel @Inject constructor(
     fun onNotificationSaveBodyToNoteToggled(enabled: Boolean) {
         viewModelScope.launch {
             appPreferencesStore.setNotificationSaveBodyToNote(enabled)
+        }
+    }
+
+    fun onNotificationSpecializationEnabledToggled(
+        specializationId: String,
+        enabled: Boolean,
+    ) {
+        viewModelScope.launch {
+            appPreferencesStore.setNotificationSpecializationEnabled(specializationId, enabled)
+        }
+    }
+
+    fun onNotificationSpecializationDefaultStatusSelected(
+        specializationId: String,
+        status: TransactionStatus,
+    ) {
+        viewModelScope.launch {
+            appPreferencesStore.setNotificationSpecializationDefaultStatus(specializationId, status)
         }
     }
 }

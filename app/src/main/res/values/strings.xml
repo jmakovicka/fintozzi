@@ -1315,4 +1315,8 @@
     <string name="preferences_notification_default_status_picker_title">Default transaction status</string>
     <string name="preferences_notification_save_body_title">Save notification text as note</string>
     <string name="preferences_notification_save_body_summary">Store the full notification text in the note when the template does not set one</string>
+    <string name="preferences_section_notification_specializations">Built-in app parsers</string>
+    <string name="preferences_notification_specialization_status_title">%1$s transaction status</string>
+    <string name="preferences_notification_specialization_status_picker_title">%1$s transaction status</string>
+    <string name="active_notifications_specialization_badge">Built-in: %1$s</string>
 </resources>

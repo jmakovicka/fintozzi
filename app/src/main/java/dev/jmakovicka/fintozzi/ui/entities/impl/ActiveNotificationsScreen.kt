@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,14 +67,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.notification.CapturedNotification
 import dev.jmakovicka.fintozzi.data.notification.FintozziNotificationListenerService
 import dev.jmakovicka.fintozzi.data.notification.NotificationCache
+import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecializationRegistry
 import dev.jmakovicka.fintozzi.ui.common.EmptyStatePlaceholder
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant as JavaInstant
 import java.time.ZoneId
@@ -80,11 +87,36 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
+@Immutable
+internal data class ActiveNotificationUiItem(
+    val notification: CapturedNotification,
+    @param:StringRes val matchedSpecializationTitleRes: Int? = null,
+)
+
 @HiltViewModel
 internal class ActiveNotificationsViewModel @Inject constructor(
     notificationCache: NotificationCache,
+    private val specializationRegistry: NotificationSpecializationRegistry,
 ) : ViewModel() {
-    val notifications: StateFlow<List<CapturedNotification>> = notificationCache.notifications
+    val items: StateFlow<List<ActiveNotificationUiItem>> = notificationCache.notifications
+        .map { list ->
+            list.map { notification ->
+                val matchedSpec = specializationRegistry
+                    .matchingPackage(notification.packageName)
+                    .firstOrNull { spec ->
+                        (!notification.isGroupSummary || spec.supportsGroupSummary) &&
+                            spec.parse(notification) != null
+                    }
+                ActiveNotificationUiItem(
+                    notification = notification,
+                    matchedSpecializationTitleRes = matchedSpec?.titleRes,
+                )
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
 }
 
 @Composable
@@ -94,7 +126,7 @@ internal fun ActiveNotificationsScreen(
     modifier: Modifier = Modifier,
     viewModel: ActiveNotificationsViewModel = hiltViewModel(),
 ) {
-    val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -122,7 +154,7 @@ internal fun ActiveNotificationsScreen(
     }
 
     ActiveNotificationsScreenContent(
-        notifications = notifications,
+        items = items,
         isAccessGranted = isAccessGranted,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
@@ -140,7 +172,7 @@ internal fun ActiveNotificationsScreen(
 
 @Composable
 internal fun ActiveNotificationsScreenContent(
-    notifications: List<CapturedNotification>,
+    items: List<ActiveNotificationUiItem>,
     isAccessGranted: Boolean,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
@@ -205,7 +237,7 @@ internal fun ActiveNotificationsScreenContent(
                     }
                 }
 
-                notifications.isEmpty() -> {
+                items.isEmpty() -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -225,9 +257,10 @@ internal fun ActiveNotificationsScreenContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(
-                            items = notifications,
-                            key = { it.key },
-                        ) { notification ->
+                            items = items,
+                            key = { it.notification.key },
+                        ) { item ->
+                            val notification = item.notification
                             val formattedTime = remember(notification.postTimeMillis, timeFormatter) {
                                 timeFormatter.format(
                                     JavaInstant.ofEpochMilli(notification.postTimeMillis)
@@ -236,6 +269,7 @@ internal fun ActiveNotificationsScreenContent(
                             }
                             ActiveNotificationCard(
                                 notification = notification,
+                                matchedSpecializationTitleRes = item.matchedSpecializationTitleRes,
                                 formattedTime = formattedTime,
                                 onCreateTemplate = { onCreateTemplate(notification) },
                                 onCopyBody = { onCopyBody(notification) },
@@ -261,6 +295,7 @@ internal fun ActiveNotificationsScreenContent(
 @Composable
 private fun ActiveNotificationCard(
     notification: CapturedNotification,
+    @StringRes matchedSpecializationTitleRes: Int?,
     formattedTime: String,
     onCreateTemplate: () -> Unit,
     onCopyBody: () -> Unit,
@@ -309,6 +344,22 @@ private fun ActiveNotificationCard(
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (matchedSpecializationTitleRes != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.active_notifications_specialization_badge,
+                            stringResource(matchedSpecializationTitleRes),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(6.dp),
+                            )
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
                 if (notification.isGroupSummary) {
                     Text(
                         text = stringResource(R.string.notification_templates_badge_group_summary),
@@ -394,24 +445,29 @@ private fun ActiveNotificationsPreview() {
     FintozziTheme {
         Surface {
             ActiveNotificationsScreenContent(
-                notifications = listOf(
-                    CapturedNotification(
-                        key = "0|com.example.bank|1|null|10001",
-                        packageName = "com.example.bank",
-                        title = "Bank Alert",
-                        text = "Card *4821 paid 14.50 EUR at COFFEE SHOP",
-                        body = "Bank Alert Card *4821 paid 14.50 EUR at COFFEE SHOP",
-                        isGroupSummary = false,
-                        postTimeMillis = 1_770_000_000_000L,
+                items = listOf(
+                    ActiveNotificationUiItem(
+                        notification = CapturedNotification(
+                            key = "0|com.google.android.apps.walletnfcrel|1|null|10001",
+                            packageName = "com.google.android.apps.walletnfcrel",
+                            title = "COFFEE SHOP",
+                            text = "EUR14.50 with Visa •••• 4821",
+                            body = "COFFEE SHOP EUR14.50 with Visa •••• 4821",
+                            isGroupSummary = false,
+                            postTimeMillis = 1_770_000_000_000L,
+                        ),
+                        matchedSpecializationTitleRes = R.string.notification_specialization_google_wallet_title,
                     ),
-                    CapturedNotification(
-                        key = "0|com.example.wallet|2|null|10001",
-                        packageName = "com.example.wallet",
-                        title = "2 new alerts",
-                        text = "Summary text",
-                        body = "2 new alerts Summary text",
-                        isGroupSummary = true,
-                        postTimeMillis = 1_769_999_500_000L,
+                    ActiveNotificationUiItem(
+                        notification = CapturedNotification(
+                            key = "0|com.example.wallet|2|null|10001",
+                            packageName = "com.example.wallet",
+                            title = "2 new alerts",
+                            text = "Summary text",
+                            body = "2 new alerts Summary text",
+                            isGroupSummary = true,
+                            postTimeMillis = 1_769_999_500_000L,
+                        ),
                     ),
                 ),
                 isAccessGranted = true,
@@ -432,7 +488,7 @@ private fun ActiveNotificationsNoAccessPreview() {
     FintozziTheme {
         Surface {
             ActiveNotificationsScreenContent(
-                notifications = emptyList(),
+                items = emptyList(),
                 isAccessGranted = false,
                 snackbarHostState = remember { SnackbarHostState() },
                 onNavigateBack = {},
