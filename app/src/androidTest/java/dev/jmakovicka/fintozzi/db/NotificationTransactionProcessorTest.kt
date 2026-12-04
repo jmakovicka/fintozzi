@@ -4,7 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.jmakovicka.fintozzi.data.notification.CapturedNotification
 import dev.jmakovicka.fintozzi.data.notification.NotificationTransactionProcessor
+import dev.jmakovicka.fintozzi.data.notification.specialization.GoogleWalletSpecialization
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.NotificationTemplateRepository
 import dev.jmakovicka.fintozzi.data.repository.PayeeRepository
@@ -220,5 +222,131 @@ class NotificationTransactionProcessorTest {
         assertEquals(Amount(-10_000L), transferResult.transaction.fromAmount)
         assertEquals(Amount(10_000L), transferResult.transaction.toAmount)
         assertNull(transferResult.transaction.note)
+    }
+
+    @Test
+    fun googleWalletSpecializationMatchesAccountsAliasesAndFallsBackToTemplates() = runBlocking {
+        preferencesStore.setNotificationSaveBodyToNote(false)
+        preferencesStore.setNotificationSpecializationEnabled(GoogleWalletSpecialization.ID, false)
+
+        val uahId = CurrencyId(currencyDao.insert(Currency(name = "UAH", title = "Hryvnia", symbol = "₴", decimals = 2)))
+        val eurId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", decimals = 2)))
+        val namedAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Сільпо",
+                    creationDatetime = t0,
+                    currencyId = uahId,
+                ),
+            ),
+        )
+        val privatAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "PrivatBank",
+                    number = "6810",
+                    creationDatetime = t0,
+                    currencyId = uahId,
+                ),
+            ),
+        )
+        val groceriesCatId = CategoryId(categoryDao.insert(Category(title = "Groceries")))
+        val silpoPayeeId = payeeRepository.createPayee(
+            title = "Silpo Market",
+            aliases = "SILPO",
+            now = t0,
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = namedAccountId,
+                payeeId = silpoPayeeId,
+                categoryId = groceriesCatId,
+                fromAmount = Amount(-100L),
+                datetime = t0,
+                updateDatetime = t0,
+            ),
+        )
+
+        val walletNotification = CapturedNotification(
+            key = "wallet-1",
+            packageName = "com.google.android.apps.walletnfcrel",
+            title = "SILPO",
+            text = "UAH198.00 with Visa PrivatBank ••6810",
+            body = "SILPO UAH198.00 with Visa PrivatBank ••6810",
+            isGroupSummary = false,
+            postTimeMillis = t1.toEpochMilliseconds(),
+        )
+
+        // Disabled by default -> ignored
+        assertNull(processor.processNotification(walletNotification, now = t1))
+
+        // Enable Google Wallet specialization with CLEARED default status
+        preferencesStore.setNotificationSpecializationEnabled(GoogleWalletSpecialization.ID, true)
+        preferencesStore.setNotificationSpecializationDefaultStatus(
+            GoogleWalletSpecialization.ID,
+            TransactionStatus.CLEARED,
+        )
+
+        // Matches card last-4, payee alias SILPO -> Silpo Market, remembered Groceries category, note=null when saveBodyToNote=false
+        val created = processor.processNotification(walletNotification, now = t1)
+        assertNotNull(created)
+        assertEquals(GoogleWalletSpecialization.ID, created!!.specialization?.id)
+        assertNull(created.template)
+        assertEquals(privatAccountId, created.transaction.fromAccountId)
+        assertEquals(Amount(-19_800L), created.transaction.fromAmount)
+        assertEquals(silpoPayeeId, created.transaction.payeeId)
+        assertEquals(groceriesCatId, created.transaction.categoryId)
+        assertEquals(TransactionStatus.CLEARED, created.transaction.status)
+        assertNull(created.transaction.note)
+
+        // Group summary notification is ignored by Google Wallet specialization
+        assertNull(
+            processor.processNotification(
+                walletNotification.copy(key = "wallet-group", isGroupSummary = true),
+                now = t1,
+            ),
+        )
+
+        // Foreign ISO currency (EUR on UAH account) matched by exact account title ("Сільпо")
+        val fxWallet = CapturedNotification(
+            key = "wallet-2",
+            packageName = "com.google.android.apps.walletnfcrel",
+            title = "Duty Free",
+            text = "EUR15.50 with Сільпо",
+            body = "Duty Free EUR15.50 with Сільпо",
+            isGroupSummary = false,
+            postTimeMillis = t1.toEpochMilliseconds(),
+        )
+        val fxCreated = processor.processNotification(fxWallet, now = t1)
+        assertNotNull(fxCreated)
+        assertEquals(namedAccountId, fxCreated!!.transaction.fromAccountId)
+        assertEquals(Amount.ZERO, fxCreated.transaction.fromAmount)
+        assertEquals(eurId, fxCreated.transaction.originalCurrencyId)
+        assertEquals(Amount(-1_550L), fxCreated.transaction.originalFromAmount)
+
+        // Unmatched account falls back to user-defined notification template
+        templateRepository.save(
+            NotificationTemplate(
+                title = "com.google.android.apps.walletnfcrel",
+                template = "{{*}} {{f}}{{p}} with UnknownCard",
+                accountId = namedAccountId,
+            ),
+            now = t0,
+        )
+        val fallbackNotif = CapturedNotification(
+            key = "wallet-3",
+            packageName = "com.google.android.apps.walletnfcrel",
+            title = "Cafe",
+            text = "UAH45.00 with UnknownCard",
+            body = "Cafe UAH45.00 with UnknownCard",
+            isGroupSummary = false,
+            postTimeMillis = t1.toEpochMilliseconds(),
+        )
+        val fallbackCreated = processor.processNotification(fallbackNotif, now = t1)
+        assertNotNull(fallbackCreated)
+        assertNull(fallbackCreated!!.specialization)
+        assertNotNull(fallbackCreated.template)
+        assertEquals(namedAccountId, fallbackCreated.transaction.fromAccountId)
+        assertEquals(Amount(-4_500L), fallbackCreated.transaction.fromAmount)
     }
 }

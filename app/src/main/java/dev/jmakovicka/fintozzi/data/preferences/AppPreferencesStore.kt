@@ -26,12 +26,19 @@ class AppPreferencesStore @Inject constructor(
         val saveBodyToNote: Boolean = true,
     )
 
+    data class NotificationSpecializationSettings(
+        val enabled: Boolean = false,
+        val defaultStatus: TransactionStatus = TransactionStatus.PENDING,
+    )
+
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     private val autoBackupMutex = Mutex()
     private val notificationSettingsMutex = Mutex()
+    private val notificationSpecializationMutex = Mutex()
+    private val loadedSpecializationIds = mutableSetOf<String>()
 
     @Volatile
     private var isProviderLoaded: Boolean = false
@@ -69,6 +76,11 @@ class AppPreferencesStore @Inject constructor(
     private val _notificationTemplateSettings = MutableStateFlow(NotificationTemplateSettings())
     val notificationTemplateSettings: StateFlow<NotificationTemplateSettings> =
         _notificationTemplateSettings.asStateFlow()
+
+    private val _notificationSpecializationSettings =
+        MutableStateFlow<Map<String, NotificationSpecializationSettings>>(emptyMap())
+    val notificationSpecializationSettings: StateFlow<Map<String, NotificationSpecializationSettings>> =
+        _notificationSpecializationSettings.asStateFlow()
 
     suspend fun loadExchangeRateProvider(): ExchangeRateProvider {
         if (isProviderLoaded) return _exchangeRateProvider.value
@@ -423,6 +435,88 @@ class AppPreferencesStore @Inject constructor(
             }
         }
 
+    suspend fun loadNotificationSpecializationSettings(
+        specializationIds: Collection<String>,
+    ): Map<String, NotificationSpecializationSettings> = withContext(Dispatchers.IO) {
+        notificationSpecializationMutex.withLock {
+            val missing = specializationIds.filter { it !in loadedSpecializationIds }
+            if (missing.isNotEmpty()) {
+                val updates = missing.associateWith { id ->
+                    readNotificationSpecializationSettingsFromPrefs(id)
+                }
+                _notificationSpecializationSettings.update { current -> current + updates }
+                loadedSpecializationIds.addAll(missing)
+            }
+            val snapshot = _notificationSpecializationSettings.value
+            specializationIds.associateWith { id ->
+                snapshot[id] ?: NotificationSpecializationSettings()
+            }
+        }
+    }
+
+    suspend fun loadNotificationSpecializationSettings(
+        specializationId: String,
+    ): NotificationSpecializationSettings =
+        loadNotificationSpecializationSettings(listOf(specializationId))[specializationId]
+            ?: NotificationSpecializationSettings()
+
+    suspend fun setNotificationSpecializationEnabled(
+        specializationId: String,
+        enabled: Boolean,
+    ): NotificationSpecializationSettings = withContext(Dispatchers.IO) {
+        notificationSpecializationMutex.withLock {
+            val current = getOrLoadSpecializationLocked(specializationId)
+            val updated = current.copy(enabled = enabled)
+            _notificationSpecializationSettings.update { it + (specializationId to updated) }
+            prefs.edit {
+                putBoolean(specializationEnabledKey(specializationId), enabled)
+            }
+            updated
+        }
+    }
+
+    suspend fun setNotificationSpecializationDefaultStatus(
+        specializationId: String,
+        status: TransactionStatus,
+    ): NotificationSpecializationSettings = withContext(Dispatchers.IO) {
+        notificationSpecializationMutex.withLock {
+            val current = getOrLoadSpecializationLocked(specializationId)
+            val updated = current.copy(defaultStatus = status)
+            _notificationSpecializationSettings.update { it + (specializationId to updated) }
+            prefs.edit {
+                putString(specializationStatusKey(specializationId), status.code)
+            }
+            updated
+        }
+    }
+
+    private fun getOrLoadSpecializationLocked(
+        specializationId: String,
+    ): NotificationSpecializationSettings {
+        if (specializationId !in loadedSpecializationIds) {
+            val loaded = readNotificationSpecializationSettingsFromPrefs(specializationId)
+            _notificationSpecializationSettings.update { it + (specializationId to loaded) }
+            loadedSpecializationIds.add(specializationId)
+            return loaded
+        }
+        return _notificationSpecializationSettings.value[specializationId]
+            ?: NotificationSpecializationSettings()
+    }
+
+    private fun readNotificationSpecializationSettingsFromPrefs(
+        specializationId: String,
+    ): NotificationSpecializationSettings {
+        val enabled = prefs.getBoolean(specializationEnabledKey(specializationId), false)
+        val statusCode = prefs.getString(specializationStatusKey(specializationId), null)
+        val status = statusCode?.let { code ->
+            runCatching { TransactionStatus.fromCode(code) }.getOrNull()
+        } ?: TransactionStatus.PENDING
+        return NotificationSpecializationSettings(
+            enabled = enabled,
+            defaultStatus = status,
+        )
+    }
+
     private fun readNotificationTemplateSettingsFromPrefs(): NotificationTemplateSettings {
         val statusCode = prefs.getString(KEY_NOTIFICATION_DEFAULT_STATUS, null)
         val status = statusCode?.let { code ->
@@ -457,5 +551,11 @@ class AppPreferencesStore @Inject constructor(
         const val KEY_AUTO_BACKUP_LAST_REMINDER_CHECK = "auto_backup_last_reminder_check"
         const val KEY_NOTIFICATION_DEFAULT_STATUS = "notification_template_default_status"
         const val KEY_NOTIFICATION_SAVE_BODY_TO_NOTE = "notification_template_save_body_to_note"
+
+        fun specializationEnabledKey(specializationId: String): String =
+            "notification_spec_${specializationId}_enabled"
+
+        fun specializationStatusKey(specializationId: String): String =
+            "notification_spec_${specializationId}_status"
     }
 }

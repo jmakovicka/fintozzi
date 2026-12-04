@@ -1211,6 +1211,9 @@
     <string name="notification_template_channel_description">Notifications when a transaction is automatically created from an incoming notification</string>
     <string name="notification_template_created_title">Transaction created: %1$s</string>
     <string name="notification_template_created_body_with_detail">%1$s · %2$s</string>
+    <string name="notification_specialization_google_wallet_title">Google Wallet</string>
+    <string name="notification_specialization_google_wallet_summary">Create transactions from Google Wallet payment notifications without a template. Matches accounts by card last 4 digits or card label.</string>
+    <string name="notification_specialization_google_wallet_created_title">Google Wallet: %1$s</string>
 
     <!-- Notification Templates UI -->
     <string name="notification_templates_title">Notification templates</string>

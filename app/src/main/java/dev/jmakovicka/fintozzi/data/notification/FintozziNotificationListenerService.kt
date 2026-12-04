@@ -84,12 +84,7 @@ class FintozziNotificationListenerService : NotificationListenerService() {
 
         serviceScope.launch {
             try {
-                val created = transactionProcessor.processNotification(
-                    packageName = captured.packageName,
-                    title = captured.title,
-                    body = captured.body,
-                    isGroupSummary = captured.isGroupSummary,
-                )
+                val created = transactionProcessor.processNotification(captured)
                 if (created != null) {
                     transactionNotifier.notifyCreated(
                         processed = created,

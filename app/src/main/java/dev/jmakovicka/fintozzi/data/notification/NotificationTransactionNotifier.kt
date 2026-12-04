@@ -42,14 +42,16 @@ class NotificationTransactionNotifier @Inject constructor(
             addPlus = displayAmount.isPositive,
         )
 
+        val titleRes = processed.specialization?.createdNotificationTitleRes
+            ?: R.string.notification_template_created_title
         val title = context.getString(
-            R.string.notification_template_created_title,
+            titleRes,
             formattedAmount,
         )
 
         val detail = listOfNotNull(
             processed.payeeTitle?.takeIf(String::isNotBlank),
-            processed.template.description.takeIf(String::isNotBlank),
+            processed.template?.description?.takeIf(String::isNotBlank),
             senderTitle.takeIf(String::isNotBlank),
         ).firstOrNull()
 
