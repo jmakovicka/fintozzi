@@ -1201,4 +1201,11 @@
     <string name="setup_guide_action_accounts">Set up accounts</string>
     <string name="setup_guide_action_transaction">Record a transaction</string>
     <string name="setup_guide_step_completed_cd">Completed</string>
+
+    <!-- Notification Templates (service & alerts) -->
+    <string name="notification_listener_service_label">Fintozzi Notification Templates</string>
+    <string name="notification_template_channel_name">Notification template transactions</string>
+    <string name="notification_template_channel_description">Notifications when a transaction is automatically created from an incoming notification</string>
+    <string name="notification_template_created_title">Transaction created: %1$s</string>
+    <string name="notification_template_created_body_with_detail">%1$s · %2$s</string>
 </resources>

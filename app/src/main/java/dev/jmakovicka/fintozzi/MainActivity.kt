@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jmakovicka.fintozzi.data.notification.FintozziNotificationListenerService
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupFailureNotice
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupStartupNotice
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingDeepLink.value = ScheduledNotificationDeepLink.resolveNavKey(intent)
+            FintozziNotificationListenerService.requestRebindIfGranted(this)
         }
         enableEdgeToEdge()
         setContent {
