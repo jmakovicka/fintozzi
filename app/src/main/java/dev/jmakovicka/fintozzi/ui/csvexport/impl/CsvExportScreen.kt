@@ -5,9 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,11 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,20 +50,14 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.ui.common.BlockingProgressDialog
-import dev.jmakovicka.fintozzi.ui.common.CustomDateRangeSelector
+import dev.jmakovicka.fintozzi.ui.common.BlotterPeriodSelector
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
-import dev.jmakovicka.fintozzi.ui.common.STANDARD_PERIOD_PRESETS
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
-import dev.jmakovicka.fintozzi.ui.common.labelRes
-import dev.jmakovicka.fintozzi.ui.common.orderedCustomPeriod
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.time.Clock
 
 @Composable
 internal fun CsvExportScreen(
@@ -231,7 +220,6 @@ internal fun CsvExportScreenContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CsvExportPeriodPickerSheet(
     currentPeriod: BlotterPeriod?,
@@ -239,20 +227,6 @@ private fun CsvExportPeriodPickerSheet(
     onSelectPeriod: (BlotterPeriod?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val today = remember {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    }
-    val initialCustom = currentPeriod as? BlotterPeriod.Custom
-    var customStart by remember(initialCustom) {
-        mutableStateOf(initialCustom?.startDate ?: today)
-    }
-    var customEnd by remember(initialCustom) {
-        mutableStateOf(initialCustom?.endDate ?: today)
-    }
-    var showCustomControls by remember(currentPeriod) {
-        mutableStateOf(currentPeriod is BlotterPeriod.Custom)
-    }
-
     ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -269,76 +243,12 @@ private fun CsvExportPeriodPickerSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val allTimeSelected = currentPeriod == null && !showCustomControls
-                FilterChip(
-                    selected = allTimeSelected,
-                    onClick = {
-                        showCustomControls = false
-                        onSelectPeriod(null)
-                    },
-                    label = { Text(stringResource(R.string.csv_export_period_all_time)) },
-                    leadingIcon = if (allTimeSelected) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                )
-
-                STANDARD_PERIOD_PRESETS.forEach { preset ->
-                    val selected = !showCustomControls &&
-                        (currentPeriod as? BlotterPeriod.Preset)?.preset == preset
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            showCustomControls = false
-                            onSelectPeriod(BlotterPeriod.Preset(preset))
-                        },
-                        label = { Text(stringResource(preset.labelRes())) },
-                        leadingIcon = if (selected) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-
-                FilterChip(
-                    selected = showCustomControls,
-                    onClick = { showCustomControls = true },
-                    label = { Text(stringResource(R.string.blotter_filter_period_custom)) },
-                    leadingIcon = if (showCustomControls) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                )
-            }
-
-            if (showCustomControls) {
-                CustomDateRangeSelector(
-                    startDate = customStart,
-                    endDate = customEnd,
-                    dateFormatter = dateFormatter,
-                    onStartDateChange = { customStart = it },
-                    onEndDateChange = { customEnd = it },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(
-                        onClick = {
-                            onSelectPeriod(orderedCustomPeriod(customStart, customEnd))
-                        },
-                    ) {
-                        Text(stringResource(R.string.blotter_filter_apply))
-                    }
-                }
-            }
+            BlotterPeriodSelector(
+                selectedPeriod = currentPeriod,
+                dateFormatter = dateFormatter,
+                onSelectPeriod = onSelectPeriod,
+                allOptionLabel = stringResource(R.string.csv_export_period_all_time),
+            )
         }
     }
 }

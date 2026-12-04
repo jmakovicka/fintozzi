@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -43,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,16 +74,13 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
-import dev.jmakovicka.fintozzi.ui.common.CustomDateRangeSelector
+import dev.jmakovicka.fintozzi.ui.common.BlotterPeriodSelector
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.common.TagColorDot
-import dev.jmakovicka.fintozzi.ui.common.STANDARD_PERIOD_PRESETS
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
 import dev.jmakovicka.fintozzi.ui.common.indicatorColor
-import dev.jmakovicka.fintozzi.ui.common.labelRes
-import dev.jmakovicka.fintozzi.ui.common.orderedCustomPeriod
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
@@ -685,18 +679,6 @@ private fun PeriodPickerPage(
     onClear: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val initialRange = selectedPeriod?.toDateRange(
-        today = today,
-        firstDayOfWeek = firstDayOfWeek,
-        fiscalYearStart = fiscalYearStart,
-    )
-    var customStart by remember(selectedPeriod) {
-        mutableStateOf(initialRange?.start ?: today)
-    }
-    var customEnd by remember(selectedPeriod) {
-        mutableStateOf(initialRange?.endInclusive ?: today)
-    }
-
     FilterSubPageHeader(
         title = stringResource(R.string.blotter_filter_period),
         onBack = onBack,
@@ -708,77 +690,24 @@ private fun PeriodPickerPage(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-        ) {
-            STANDARD_PERIOD_PRESETS.forEach { preset ->
-                val isSelected = selectedPeriod is BlotterPeriod.Preset && selectedPeriod.preset == preset
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { onSelectPeriod(BlotterPeriod.Preset(preset)) },
-                        )
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = isSelected,
-                        onClick = null,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(preset.labelRes()),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            thickness = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-
-        Text(
-            text = stringResource(R.string.blotter_filter_period_custom),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
-        CustomDateRangeSelector(
-            startDate = customStart,
-            endDate = customEnd,
+        BlotterPeriodSelector(
+            selectedPeriod = selectedPeriod,
             dateFormatter = dateFormatter,
-            onStartDateChange = { customStart = it },
-            onEndDateChange = { customEnd = it },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            dismissLabelRes = R.string.blotter_filter_cancel,
+            onSelectPeriod = { period ->
+                if (period != null) {
+                    onSelectPeriod(period)
+                } else {
+                    onClear()
+                }
+            },
+            today = today,
+            firstDayOfWeek = firstDayOfWeek,
+            fiscalYearStart = fiscalYearStart,
+            applyCustomLabelRes = R.string.blotter_filter_done,
+            datePickerDismissLabelRes = R.string.blotter_filter_cancel,
         )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            Button(
-                onClick = {
-                    onSelectPeriod(orderedCustomPeriod(customStart, customEnd))
-                },
-            ) {
-                Text(text = stringResource(R.string.blotter_filter_done))
-            }
-        }
     }
 }
 
@@ -1468,6 +1397,22 @@ private fun BlotterFilterPayeesLightPreview() {
                 initialFilter = previewActiveFilter.copy(includeNoPayee = true),
                 options = previewFilterOptions,
                 initialPage = BlotterFilterPage.PAYEES,
+                onApply = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Blotter Filter Period Light", showBackground = true)
+@Composable
+private fun BlotterFilterPeriodLightPreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterFilterSheetContent(
+                initialFilter = previewActiveFilter,
+                options = previewFilterOptions,
+                initialPage = BlotterFilterPage.PERIOD,
                 onApply = {},
                 onDismiss = {},
             )
