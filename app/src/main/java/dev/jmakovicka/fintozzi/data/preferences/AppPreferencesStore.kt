@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.backup.AutoBackupScheduleCalculator
+import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +21,17 @@ import javax.inject.Singleton
 class AppPreferencesStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
+    data class NotificationTemplateSettings(
+        val defaultStatus: TransactionStatus = TransactionStatus.PENDING,
+        val saveBodyToNote: Boolean = true,
+    )
+
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     private val autoBackupMutex = Mutex()
+    private val notificationSettingsMutex = Mutex()
 
     @Volatile
     private var isProviderLoaded: Boolean = false
@@ -41,6 +48,9 @@ class AppPreferencesStore @Inject constructor(
     @Volatile
     private var isAutoBackupLoaded: Boolean = false
 
+    @Volatile
+    private var isNotificationSettingsLoaded: Boolean = false
+
     private val _exchangeRateProvider = MutableStateFlow(ExchangeRateProvider.DEFAULT)
     val exchangeRateProvider: StateFlow<ExchangeRateProvider> = _exchangeRateProvider.asStateFlow()
 
@@ -55,6 +65,10 @@ class AppPreferencesStore @Inject constructor(
 
     private val _autoBackupSettings = MutableStateFlow(AutoBackupSettings())
     val autoBackupSettings: StateFlow<AutoBackupSettings> = _autoBackupSettings.asStateFlow()
+
+    private val _notificationTemplateSettings = MutableStateFlow(NotificationTemplateSettings())
+    val notificationTemplateSettings: StateFlow<NotificationTemplateSettings> =
+        _notificationTemplateSettings.asStateFlow()
 
     suspend fun loadExchangeRateProvider(): ExchangeRateProvider {
         if (isProviderLoaded) return _exchangeRateProvider.value
@@ -364,6 +378,63 @@ class AppPreferencesStore @Inject constructor(
         )
     }
 
+    suspend fun loadNotificationTemplateSettings(): NotificationTemplateSettings =
+        withContext(Dispatchers.IO) {
+            notificationSettingsMutex.withLock {
+                if (isNotificationSettingsLoaded) {
+                    return@withLock _notificationTemplateSettings.value
+                }
+                val loaded = readNotificationTemplateSettingsFromPrefs()
+                _notificationTemplateSettings.update { loaded }
+                isNotificationSettingsLoaded = true
+                loaded
+            }
+        }
+
+    suspend fun setNotificationDefaultStatus(status: TransactionStatus): NotificationTemplateSettings =
+        withContext(Dispatchers.IO) {
+            notificationSettingsMutex.withLock {
+                if (!isNotificationSettingsLoaded) {
+                    _notificationTemplateSettings.update { readNotificationTemplateSettingsFromPrefs() }
+                    isNotificationSettingsLoaded = true
+                }
+                val updated = _notificationTemplateSettings.value.copy(defaultStatus = status)
+                _notificationTemplateSettings.update { updated }
+                prefs.edit {
+                    putString(KEY_NOTIFICATION_DEFAULT_STATUS, status.code)
+                }
+                updated
+            }
+        }
+
+    suspend fun setNotificationSaveBodyToNote(enabled: Boolean): NotificationTemplateSettings =
+        withContext(Dispatchers.IO) {
+            notificationSettingsMutex.withLock {
+                if (!isNotificationSettingsLoaded) {
+                    _notificationTemplateSettings.update { readNotificationTemplateSettingsFromPrefs() }
+                    isNotificationSettingsLoaded = true
+                }
+                val updated = _notificationTemplateSettings.value.copy(saveBodyToNote = enabled)
+                _notificationTemplateSettings.update { updated }
+                prefs.edit {
+                    putBoolean(KEY_NOTIFICATION_SAVE_BODY_TO_NOTE, enabled)
+                }
+                updated
+            }
+        }
+
+    private fun readNotificationTemplateSettingsFromPrefs(): NotificationTemplateSettings {
+        val statusCode = prefs.getString(KEY_NOTIFICATION_DEFAULT_STATUS, null)
+        val status = statusCode?.let { code ->
+            runCatching { TransactionStatus.fromCode(code) }.getOrNull()
+        } ?: TransactionStatus.PENDING
+        val saveBody = prefs.getBoolean(KEY_NOTIFICATION_SAVE_BODY_TO_NOTE, true)
+        return NotificationTemplateSettings(
+            defaultStatus = status,
+            saveBodyToNote = saveBody,
+        )
+    }
+
     private companion object {
         const val PREFS_NAME = "app_preferences"
         const val KEY_EXCHANGE_RATE_PROVIDER = "exchange_rate_provider"
@@ -384,5 +455,7 @@ class AppPreferencesStore @Inject constructor(
         const val KEY_AUTO_BACKUP_FAILED_ERROR = "auto_backup_failed_error"
         const val KEY_AUTO_BACKUP_FAILED_TIMESTAMP = "auto_backup_failed_timestamp"
         const val KEY_AUTO_BACKUP_LAST_REMINDER_CHECK = "auto_backup_last_reminder_check"
+        const val KEY_NOTIFICATION_DEFAULT_STATUS = "notification_template_default_status"
+        const val KEY_NOTIFICATION_SAVE_BODY_TO_NOTE = "notification_template_save_body_to_note"
     }
 }

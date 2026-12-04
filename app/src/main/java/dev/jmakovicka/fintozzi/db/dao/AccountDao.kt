@@ -35,6 +35,15 @@ interface AccountDao {
 
     @Query(
         """
+        SELECT id FROM Account
+        WHERE number LIKE '%' || :numberNeedle || '%'
+        ORDER BY isActive DESC, sortOrder ASC, id ASC
+        """,
+    )
+    suspend fun findIdsByNumberSubstring(numberNeedle: String): List<AccountId>
+
+    @Query(
+        """
         UPDATE Account
         SET
             totalAmount = :totalAmount,

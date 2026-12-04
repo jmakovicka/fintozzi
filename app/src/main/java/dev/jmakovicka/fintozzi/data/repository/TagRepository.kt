@@ -22,6 +22,31 @@ class TagRepository @Inject constructor(
 
     suspend fun getTag(tagId: TagId): Tag? = tagDao.getById(tagId)
 
+    suspend fun findOrCreateByTitle(
+        title: String,
+        now: Instant = Clock.System.now(),
+    ): Tag? {
+        val normalizedTitle = title.trim().take(MAX_TITLE_LENGTH)
+        if (normalizedTitle.isEmpty()) return null
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val existing = tagDao.getAll()
+                    .sortedWith(compareByDescending<Tag> { it.isActive }.thenBy { it.id.value })
+                    .firstOrNull { it.title?.trim()?.equals(normalizedTitle, ignoreCase = true) == true }
+                if (existing != null) {
+                    return@immediateTransaction existing
+                }
+                val newTag = Tag(
+                    title = normalizedTitle,
+                    isActive = true,
+                    updateDatetime = now,
+                )
+                val insertedId = TagId(tagDao.insert(newTag))
+                newTag.copy(id = insertedId)
+            }
+        }
+    }
+
     suspend fun createTag(
         title: String,
         color: Int? = null,
