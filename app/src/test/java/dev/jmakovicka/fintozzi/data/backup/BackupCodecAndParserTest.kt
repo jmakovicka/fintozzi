@@ -1319,6 +1319,128 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `imports legacy holo sms_template and round-trips notification_template`() {
+        val legacyBackup = """
+            PACKAGE:tw.tib.financisto
+            VERSION_CODE:200
+            VERSION_NAME:2.0
+            DATABASE_VERSION:220
+            ESCAPED_NEWLINES:1
+            #START
+            ${'$'}ENTITY:currency
+            _id:1
+            name:USD
+            title:US Dollar
+            symbol:${'$'}
+            is_default:1
+            decimals:2
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:10
+            title:Visa
+            currency_id:1
+            type:CREDIT_CARD
+            ${'$'}${'$'}
+            ${'$'}ENTITY:account
+            _id:11
+            title:Savings
+            currency_id:1
+            type:BANK
+            ${'$'}${'$'}
+            ${'$'}ENTITY:category
+            _id:20
+            title:Food
+            left:1
+            right:2
+            type:0
+            ${'$'}${'$'}
+            ${'$'}ENTITY:payee
+            _id:30
+            title:Market
+            ${'$'}${'$'}
+            ${'$'}ENTITY:project
+            _id:40
+            title:Trip
+            is_active:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:sms_template
+            _id:101
+            title:com.example.bank
+            description:Card purchase
+            template:Spent {{p}} at {{e}} with {{a}}
+            note:Auto {{t}}
+            category_id:20
+            payee_id:30
+            project_id:40
+            location_id:999
+            account_id:10
+            to_account_id:-1
+            is_income:0
+            match_group_summary:1
+            sort_order:3
+            ${'$'}${'$'}
+            ${'$'}ENTITY:sms_template
+            _id:102
+            title:Bank%
+            template:Transfer {{p}}
+            account_id:10
+            to_account_id:11
+            category_id:9999
+            is_income:1
+            sort_order:1
+            ${'$'}${'$'}
+            ${'$'}ENTITY:sms_template
+            _id:103
+            title:Incomplete Without Pattern
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(legacyBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(2, parsed.snapshot.notificationTemplates.size)
+
+        val first = parsed.snapshot.notificationTemplates.first { it.id.value == 101L }
+        assertEquals("com.example.bank", first.title)
+        assertEquals("Card purchase", first.description)
+        assertEquals("Spent {{p}} at {{e}} with {{a}}", first.template)
+        assertEquals("Auto {{t}}", first.note)
+        assertEquals(20L, first.categoryId?.value)
+        assertEquals(30L, first.payeeId?.value)
+        assertEquals(40L, first.tagId?.value)
+        assertEquals(10L, first.accountId?.value)
+        assertNull(first.toAccountId)
+        assertFalse(first.isIncome)
+        assertTrue(first.matchGroupSummary)
+        assertTrue(first.isActive)
+        assertEquals(3, first.sortOrder)
+
+        val second = parsed.snapshot.notificationTemplates.first { it.id.value == 102L }
+        assertEquals(10L, second.accountId?.value)
+        assertEquals(11L, second.toAccountId?.value)
+        assertNull(second.categoryId) // invalid FK dropped
+        assertTrue(second.isIncome)
+
+        // Round-trip with one disabled template
+        val modified = parsed.snapshot.copy(
+            notificationTemplates = parsed.snapshot.notificationTemplates.map {
+                if (it.id.value == 102L) it.copy(isActive = false) else it
+            },
+        )
+        val out = ByteArrayOutputStream()
+        serializer.write(
+            outputStream = out,
+            snapshot = modified,
+            header = BackupHeader(packageName = "dev.jmakovicka.fintozzi"),
+            useGzip = false,
+        )
+        val reparsed = parser.parse(ByteArrayInputStream(out.toByteArray()))
+        assertEquals(2, reparsed.snapshot.notificationTemplates.size)
+        val reparsedSecond = reparsed.snapshot.notificationTemplates.first { it.id.value == 102L }
+        assertFalse(reparsedSecond.isActive)
+        assertEquals(11L, reparsedSecond.toAccountId?.value)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {

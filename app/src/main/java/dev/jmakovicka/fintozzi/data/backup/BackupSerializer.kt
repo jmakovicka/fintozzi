@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -42,6 +43,7 @@ class BackupSerializer {
             snapshot.budgets.forEach { yield(serializeBudget(it)) }
             snapshot.budgetCategories.forEach { yield(serializeBudgetCategory(it)) }
             snapshot.budgetTags.forEach { yield(serializeBudgetTag(it)) }
+            snapshot.notificationTemplates.forEach { yield(serializeNotificationTemplate(it)) }
         }
         BackupStreamCodec.write(
             outputStream = outputStream,
@@ -197,6 +199,25 @@ class BackupSerializer {
         record(BackupProtocol.ENTITY_BUDGET_TAG) {
             put("budget_id", bt.budgetId.value)
             put("tag_id", bt.tagId.value)
+        }
+
+    private fun serializeNotificationTemplate(t: NotificationTemplate): RawBackupRecord =
+        record(BackupProtocol.ENTITY_NOTIFICATION_TEMPLATE) {
+            put("id", t.id.value)
+            put("title", t.title)
+            putOptional("description", t.description.takeIf(String::isNotEmpty))
+            put("template", t.template)
+            putOptional("note", t.note)
+            putOptional("category_id", t.categoryId?.value)
+            putOptional("payee_id", t.payeeId?.value)
+            putOptional("tag_id", t.tagId?.value)
+            putOptional("account_id", t.accountId?.value)
+            putOptional("to_account_id", t.toAccountId?.value)
+            putBool("is_income", t.isIncome)
+            putBool("match_group_summary", t.matchGroupSummary)
+            putBool("is_active", t.isActive)
+            put("sort_order", t.sortOrder)
+            putInstant("update_datetime", t.updateDatetime)
         }
 
     private inline fun record(

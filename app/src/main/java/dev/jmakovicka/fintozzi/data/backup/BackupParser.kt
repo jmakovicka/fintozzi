@@ -20,6 +20,8 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplateId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.normalizePayeeAliases
@@ -280,6 +282,20 @@ class BackupParser(
             Triple(accounts, transactions, parsedBudgets)
         }
 
+        val notificationTemplates = grouped[BackupProtocol.ENTITY_NOTIFICATION_TEMPLATE].orEmpty()
+            .mapNotNull { row ->
+                parseNotificationTemplate(
+                    row = row,
+                    accountIds = accountIds,
+                    categoryIds = categoryIds,
+                    payeeIds = payeeIds,
+                    tagIds = tagIds,
+                    projectIdToTagId = projectIdToTagId,
+                    isLegacy = isLegacy,
+                )
+            }
+            .distinctBy { it.id }
+
         return BackupSnapshot(
             currencies = currencies,
             tags = tags,
@@ -295,6 +311,7 @@ class BackupParser(
             budgets = finalBudgets,
             budgetCategories = budgetCategories,
             budgetTags = budgetTags,
+            notificationTemplates = notificationTemplates,
         )
     }
 
@@ -312,6 +329,7 @@ class BackupParser(
             BackupProtocol.LEGACY_TAGS -> BackupProtocol.ENTITY_TAG
             BackupProtocol.LEGACY_TRANSACTION_TAGS -> BackupProtocol.ENTITY_TRANSACTION_TAG
             BackupProtocol.LEGACY_BUDGET_TAGS -> BackupProtocol.ENTITY_BUDGET_TAG
+            BackupProtocol.LEGACY_SMS_TEMPLATE -> BackupProtocol.ENTITY_NOTIFICATION_TEMPLATE
             else -> lower
         }
     }
@@ -539,6 +557,44 @@ class BackupParser(
                 treatZeroAsNull = isLegacy,
             ),
             isActive = row.booleanValue("is_active", true),
+        )
+    }
+
+    private fun parseNotificationTemplate(
+        row: Map<String, String>,
+        accountIds: Set<AccountId>,
+        categoryIds: Set<CategoryId>,
+        payeeIds: Set<PayeeId>,
+        tagIds: Set<TagId>,
+        projectIdToTagId: Map<Long, TagId>,
+        isLegacy: Boolean,
+    ): NotificationTemplate? {
+        val id = row.entityId() ?: return null
+        val title = row["title"]?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val pattern = row["template"]?.trim()?.takeIf(String::isNotEmpty) ?: return null
+
+        val rawTagId = row.positiveLong("tag_id")?.let(::TagId)
+            ?: row.positiveLong("project_id")?.let { projectIdToTagId[it] }
+
+        return NotificationTemplate(
+            id = NotificationTemplateId(id),
+            title = title,
+            description = row["description"]?.trim().orEmpty(),
+            template = pattern,
+            note = row["note"]?.trim()?.takeIf(String::isNotEmpty),
+            categoryId = row.positiveLong("category_id")?.let(::CategoryId)?.takeIf { it in categoryIds },
+            payeeId = row.positiveLong("payee_id")?.let(::PayeeId)?.takeIf { it in payeeIds },
+            tagId = rawTagId?.takeIf { it in tagIds },
+            accountId = row.positiveLong("account_id")?.let(::AccountId)?.takeIf { it in accountIds },
+            toAccountId = row.positiveLong("to_account_id")?.let(::AccountId)?.takeIf { it in accountIds },
+            isIncome = row.booleanValue("is_income", false),
+            matchGroupSummary = row.booleanValue("match_group_summary", false),
+            isActive = row.booleanValue("is_active", true),
+            sortOrder = row.intValue("sort_order", 0),
+            updateDatetime = row.optionalInstant(
+                keys = listOf("update_datetime", "updated_on"),
+                treatZeroAsNull = isLegacy,
+            ),
         )
     }
 

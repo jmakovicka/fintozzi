@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -53,6 +54,7 @@ data class BackupSnapshot(
     val budgets: List<Budget> = emptyList(),
     val budgetCategories: List<BudgetCategory> = emptyList(),
     val budgetTags: List<BudgetTag> = emptyList(),
+    val notificationTemplates: List<NotificationTemplate> = emptyList(),
 )
 
 data class BackupRestoreSummary(
@@ -93,6 +95,7 @@ internal object BackupProtocol {
     const val ENTITY_BUDGET = "budget"
     const val ENTITY_BUDGET_CATEGORY = "budget_category"
     const val ENTITY_BUDGET_TAG = "budget_tag"
+    const val ENTITY_NOTIFICATION_TEMPLATE = "notification_template"
 
     // Legacy Financisto / pre-tag entity names converted on restore
     const val LEGACY_PROJECT = "project"
@@ -102,11 +105,11 @@ internal object BackupProtocol {
     const val LEGACY_TAGS = "tags"
     const val LEGACY_TRANSACTION_TAGS = "transaction_tags"
     const val LEGACY_BUDGET_TAGS = "budget_tags"
+    const val LEGACY_SMS_TEMPLATE = "sms_template"
 
     val IGNORED_ENTITIES = setOf(
         "location",
         "locations",
-        "sms_template",
         "split",
         "ccard_closing_date",
         "running_balance",

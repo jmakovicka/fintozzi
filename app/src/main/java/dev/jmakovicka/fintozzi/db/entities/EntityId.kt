@@ -16,6 +16,9 @@ value class CategoryId(val value: Long)
 value class CurrencyId(val value: Long)
 
 @JvmInline
+value class NotificationTemplateId(val value: Long)
+
+@JvmInline
 value class PayeeId(val value: Long)
 
 @JvmInline

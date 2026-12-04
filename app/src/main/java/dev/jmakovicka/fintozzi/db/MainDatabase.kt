@@ -26,6 +26,7 @@ import dev.jmakovicka.fintozzi.db.dao.CategoryAttributeDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
+import dev.jmakovicka.fintozzi.db.dao.NotificationTemplateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.RunningBalanceDao
 import dev.jmakovicka.fintozzi.db.dao.TagDao
@@ -41,6 +42,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
 import dev.jmakovicka.fintozzi.db.entities.Tag
@@ -59,6 +61,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionTag
         Category::class,
         Currency::class,
         CurrencyExchangeRate::class,
+        NotificationTemplate::class,
         Payee::class,
         RunningBalance::class,
         Tag::class,
@@ -89,6 +92,7 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao
     abstract fun currencyExchangeRateDao(): CurrencyExchangeRateDao
+    abstract fun notificationTemplateDao(): NotificationTemplateDao
     abstract fun payeeDao(): PayeeDao
     abstract fun runningBalanceDao(): RunningBalanceDao
     abstract fun tagDao(): TagDao
@@ -97,14 +101,62 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun transactionTagDao(): TransactionTagDao
 
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
 
         val MIGRATION_1_2: Migration = Migration(1, 2) { connection ->
             connection.execSQL("ALTER TABLE `Payee` ADD COLUMN `aliases` TEXT")
         }
 
+        val MIGRATION_2_3: Migration = Migration(2, 3) { connection ->
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `NotificationTemplate` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `template` TEXT NOT NULL,
+                    `note` TEXT,
+                    `categoryId` INTEGER,
+                    `payeeId` INTEGER,
+                    `tagId` INTEGER,
+                    `accountId` INTEGER,
+                    `toAccountId` INTEGER,
+                    `isIncome` INTEGER NOT NULL,
+                    `matchGroupSummary` INTEGER NOT NULL,
+                    `isActive` INTEGER NOT NULL,
+                    `sortOrder` INTEGER NOT NULL,
+                    `updateDatetime` INTEGER,
+                    FOREIGN KEY(`categoryId`) REFERENCES `Category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`payeeId`) REFERENCES `Payee`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`tagId`) REFERENCES `Tag`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`accountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`toAccountId`) REFERENCES `Account`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent(),
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_title` ON `NotificationTemplate` (`title`)",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_categoryId` ON `NotificationTemplate` (`categoryId`)",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_payeeId` ON `NotificationTemplate` (`payeeId`)",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_tagId` ON `NotificationTemplate` (`tagId`)",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_accountId` ON `NotificationTemplate` (`accountId`)",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_NotificationTemplate_toAccountId` ON `NotificationTemplate` (`toAccountId`)",
+            )
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
+            MIGRATION_2_3,
         )
 
         fun build(context: Context): MainDatabase {

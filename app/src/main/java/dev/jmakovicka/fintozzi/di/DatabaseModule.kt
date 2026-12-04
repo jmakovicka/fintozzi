@@ -57,6 +57,10 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    fun provideNotificationTemplateDao(db: MainDatabase) = db.notificationTemplateDao()
+
+    @Provides
+    @Singleton
     fun providePayeeDao(db: MainDatabase) = db.payeeDao()
 
     @Provides

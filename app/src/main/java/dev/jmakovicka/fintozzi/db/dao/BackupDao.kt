@@ -15,6 +15,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.RunningBalance
 import dev.jmakovicka.fintozzi.db.entities.Tag
@@ -77,11 +78,17 @@ abstract class BackupDao {
     @Query("SELECT * FROM BudgetTag ORDER BY budgetId ASC, tagId ASC")
     protected abstract suspend fun getAllBudgetTags(): List<BudgetTag>
 
+    @Query("SELECT * FROM NotificationTemplate ORDER BY sortOrder ASC, id ASC")
+    protected abstract suspend fun getAllNotificationTemplates(): List<NotificationTemplate>
+
     @Query("DELETE FROM RunningBalance")
     protected abstract suspend fun deleteAllRunningBalances()
 
     @Query("DELETE FROM BudgetTag")
     protected abstract suspend fun deleteAllBudgetTags()
+
+    @Query("DELETE FROM NotificationTemplate")
+    protected abstract suspend fun deleteAllNotificationTemplates()
 
     @Query("DELETE FROM BudgetCategory")
     protected abstract suspend fun deleteAllBudgetCategories()
@@ -174,6 +181,9 @@ abstract class BackupDao {
     protected abstract suspend fun insertBudgetTags(items: List<BudgetTag>)
 
     @Insert
+    protected abstract suspend fun insertNotificationTemplates(items: List<NotificationTemplate>)
+
+    @Insert
     protected abstract suspend fun insertRunningBalances(items: List<RunningBalance>)
 
     @RoomTransaction
@@ -193,6 +203,7 @@ abstract class BackupDao {
             budgets = getAllBudgets(),
             budgetCategories = getAllBudgetCategories(),
             budgetTags = getAllBudgetTags(),
+            notificationTemplates = getAllNotificationTemplates(),
         )
     }
 
@@ -219,11 +230,15 @@ abstract class BackupDao {
         if (snapshot.budgets.isNotEmpty()) insertBudgets(snapshot.budgets)
         if (snapshot.budgetCategories.isNotEmpty()) insertBudgetCategories(snapshot.budgetCategories)
         if (snapshot.budgetTags.isNotEmpty()) insertBudgetTags(snapshot.budgetTags)
+        if (snapshot.notificationTemplates.isNotEmpty()) {
+            insertNotificationTemplates(snapshot.notificationTemplates)
+        }
         if (rebuilt.runningBalances.isNotEmpty()) insertRunningBalances(rebuilt.runningBalances)
     }
 
     private suspend fun clearAllTables() {
         deleteAllRunningBalances()
+        deleteAllNotificationTemplates()
         deleteAllBudgetTags()
         deleteAllBudgetCategories()
         clearBudgetParents()
