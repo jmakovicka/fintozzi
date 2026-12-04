@@ -4,6 +4,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.repository.PayeeRepository
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.formattedAliasesSummary
+import dev.jmakovicka.fintozzi.db.entities.searchableAliasText
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -21,6 +23,8 @@ internal class PayeeListViewModel @Inject constructor(
                 title = item.payee.displayTitle(),
                 isActive = item.payee.isActive,
                 transactionCount = item.transactionCount,
+                secondaryText = item.payee.formattedAliasesSummary(),
+                searchKeywords = item.payee.searchableAliasText(),
             )
         }
     },

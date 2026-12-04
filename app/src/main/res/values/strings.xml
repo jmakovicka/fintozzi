@@ -837,6 +837,9 @@
     <string name="payee_edit_save">Save</string>
     <string name="payee_edit_name_label">Title</string>
     <string name="payee_edit_name_error">Enter a payee title</string>
+    <string name="payee_edit_aliases_label">Aliases</string>
+    <string name="payee_edit_aliases_placeholder">One alias per line</string>
+    <string name="payee_edit_aliases_supporting">Used for search and notification template matching (one per line)</string>
     <string name="payee_edit_active_label">Active</string>
     <string name="payee_edit_active_summary">Show this payee in transaction pickers</string>
 

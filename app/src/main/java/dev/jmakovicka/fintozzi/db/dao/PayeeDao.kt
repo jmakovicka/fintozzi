@@ -5,6 +5,7 @@ import androidx.room3.Delete
 import androidx.room3.Embedded
 import androidx.room3.Insert
 import androidx.room3.Query
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +77,7 @@ interface PayeeDao {
         """
         UPDATE Payee SET
             title = :title,
+            aliases = :aliases,
             isActive = :isActive,
             updateDatetime = :updateDatetime
         WHERE id = :payeeId
@@ -84,9 +86,23 @@ interface PayeeDao {
     suspend fun updateEditableFields(
         payeeId: PayeeId,
         title: String,
+        aliases: String?,
         isActive: Boolean,
         updateDatetime: Instant,
     )
+
+    @Query(
+        """
+        SELECT categoryId
+        FROM `Transaction`
+        WHERE payeeId = :payeeId
+          AND categoryId IS NOT NULL
+          AND type = 0
+        ORDER BY datetime DESC, id DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun findLastCategoryIdForPayee(payeeId: PayeeId): CategoryId?
 
     @Query("UPDATE Payee SET isActive = :isActive, updateDatetime = :updateDatetime WHERE id = :payeeId")
     suspend fun setActive(

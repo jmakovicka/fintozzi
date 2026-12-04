@@ -1286,6 +1286,41 @@ class BlotterQuickSearchTest {
     }
 
     @Test
+    fun quickSearchMatchesPayeeAliases() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(
+                Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
+            ),
+        )
+        val ts = Instant.fromEpochMilliseconds(1_740_200_000_000L)
+        val accountId = AccountId(
+            accountDao.insert(Account(title = "Checking", creationDatetime = ts, currencyId = usdId)),
+        )
+        val payeeId = PayeeId(
+            payeeDao.insert(Payee(title = "Supermarket", aliases = "AHOLD CR\nALBERT HYPERMARKET")),
+        )
+        val tx = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = payeeId,
+                fromAmount = Amount(-2_500L),
+                datetime = ts,
+            ),
+        )
+
+        val today = LocalDate(2025, 3, 1)
+        val byAlias = blotterRepository.getFilteredBlotterPage(
+            criteria = BlotterFilterCriteria.EMPTY,
+            expandedCategoryIds = emptySet(),
+            today = today,
+            limit = 50,
+            offset = 0,
+            searchQuery = "ahold",
+        )
+        assertEquals(listOf(tx.id), byAlias.map { it.transaction.id })
+    }
+
+    @Test
     fun futureTransactionCountMatchesIndexOfFirstOnOrBeforeTodayRow() = runBlocking {
         val tz = TimeZone.UTC
         val refToday = LocalDate(2025, 6, 15)

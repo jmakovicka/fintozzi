@@ -1285,6 +1285,40 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `round-trips payee aliases and imports legacy holo escaped aliases without header flag`() {
+        val legacyHoloBackup = """
+            PACKAGE:tw.tib.financisto
+            VERSION_CODE:200
+            VERSION_NAME:2.0
+            DATABASE_VERSION:220
+            #START
+            ${'$'}ENTITY:payee
+            _id:7
+            title:Albert
+            aliases:ALBERT #12\nALBERT HYPERMARKET\n  albert #12
+            is_active:1
+            ${'$'}${'$'}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(legacyHoloBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertEquals(1, parsed.snapshot.payees.size)
+        val imported = parsed.snapshot.payees.single()
+        assertEquals("Albert", imported.title)
+        assertEquals("ALBERT #12\nALBERT HYPERMARKET", imported.aliases)
+
+        val out = ByteArrayOutputStream()
+        serializer.write(
+            outputStream = out,
+            snapshot = parsed.snapshot,
+            header = BackupHeader(packageName = "dev.jmakovicka.fintozzi"),
+            useGzip = false,
+        )
+        val reparsed = parser.parse(ByteArrayInputStream(out.toByteArray()))
+        assertEquals("ALBERT #12\nALBERT HYPERMARKET", reparsed.snapshot.payees.single().aliases)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {

@@ -7,6 +7,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
+import dev.jmakovicka.fintozzi.db.entities.aliasList
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -236,9 +237,12 @@ object ReceiptAutofillMapper {
     private fun findExactNormalizedPayee(query: String, payees: List<Payee>): Payee? {
         val normalized = FuzzySearchMatcher.normalize(query).trim()
         if (normalized.isEmpty()) return null
-        return payees.firstOrNull { payee ->
+        payees.firstOrNull { payee ->
             val title = payee.title?.trim() ?: return@firstOrNull false
             FuzzySearchMatcher.normalize(title) == normalized
+        }?.let { return it }
+        return payees.firstOrNull { payee ->
+            payee.aliasList().any { alias -> FuzzySearchMatcher.normalize(alias) == normalized }
         }
     }
 
@@ -247,12 +251,17 @@ object ReceiptAutofillMapper {
         if (normalizedMerchant.length < 3) return null
         val merchantTokens = normalizedMerchant.split(TOKEN_SPLIT_REGEX).filter { it.length >= 3 }
         val matches = payees.filter { payee ->
-            val title = payee.title?.trim() ?: return@filter false
-            val normalizedTitle = FuzzySearchMatcher.normalize(title)
-            if (normalizedTitle.length < 3) return@filter false
-            normalizedMerchant.startsWith("$normalizedTitle ") ||
-                normalizedTitle.startsWith("$normalizedMerchant ") ||
-                (merchantTokens.isNotEmpty() && merchantTokens.first() == normalizedTitle)
+            val candidates = buildList {
+                payee.title?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+                addAll(payee.aliasList())
+            }
+            candidates.any { candidate ->
+                val normalizedCandidate = FuzzySearchMatcher.normalize(candidate)
+                if (normalizedCandidate.length < 3) return@any false
+                normalizedMerchant.startsWith("$normalizedCandidate ") ||
+                    normalizedCandidate.startsWith("$normalizedMerchant ") ||
+                    (merchantTokens.isNotEmpty() && merchantTokens.first() == normalizedCandidate)
+            }
         }
         return matches.singleOrNull()
     }

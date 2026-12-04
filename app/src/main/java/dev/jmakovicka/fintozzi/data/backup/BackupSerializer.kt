@@ -84,6 +84,7 @@ class BackupSerializer {
     private fun serializePayee(p: Payee): RawBackupRecord = record(BackupProtocol.ENTITY_PAYEE) {
         put("id", p.id.value)
         putOptional("title", p.title)
+        putOptional("aliases", p.aliases)
         putInstant("update_datetime", p.updateDatetime)
         putBool("is_active", p.isActive)
     }

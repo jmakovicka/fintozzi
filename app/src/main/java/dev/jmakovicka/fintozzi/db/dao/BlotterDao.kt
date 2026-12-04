@@ -304,7 +304,9 @@ interface BlotterDao {
                     COALESCE(a2.title, '') || ' ' ||
                     COALESCE(cat.title, '') || ' ' ||
                     COALESCE(pp.title, '') || ' ' ||
+                    COALESCE(pp.aliases, '') || ' ' ||
                     COALESCE(parent_pp.title, '') || ' ' ||
+                    COALESCE(parent_pp.aliases, '') || ' ' ||
                     COALESCE(`Transaction`.note, '') || ' ' ||
                     COALESCE(parent_tx.note, '')
                 ) LIKE :searchPattern ESCAPE '\' OR

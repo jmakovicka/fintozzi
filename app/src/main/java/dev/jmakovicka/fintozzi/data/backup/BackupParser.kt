@@ -22,6 +22,7 @@ import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.normalizePayeeAliases
 import dev.jmakovicka.fintozzi.db.entities.SplitTransactionRules
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.db.entities.Tag
@@ -532,6 +533,7 @@ class BackupParser(
         return Payee(
             id = PayeeId(id),
             title = row["title"],
+            aliases = normalizePayeeAliases(row["aliases"]),
             updateDatetime = row.optionalInstant(
                 keys = listOf("update_datetime", "updated_on"),
                 treatZeroAsNull = isLegacy,

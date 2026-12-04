@@ -117,6 +117,7 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.formattedAliasesSummary
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -845,7 +846,13 @@ internal fun TransactionEditScreenContent(
 
     if (showPayeePicker && uiState.showPayeeField) {
         val payeeOptions = remember(uiState.payees) {
-            uiState.payees.map { SimplePickerOption(id = it.id, title = it.title.orEmpty()) }
+            uiState.payees.map {
+                SimplePickerOption(
+                    id = it.id,
+                    title = it.title.orEmpty(),
+                    subtitle = it.formattedAliasesSummary(),
+                )
+            }
         }
         SimpleEntityPickerSheet(
             title = stringResource(R.string.transaction_edit_payee_label),

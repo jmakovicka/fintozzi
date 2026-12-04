@@ -58,6 +58,7 @@ internal data class SimpleEntityEditUiState(
     val isSaved: Boolean = false,
     val savedEntityId: Long? = null,
     val title: String = "",
+    val aliases: String = "",
     val isActive: Boolean = true,
     val showTitleError: Boolean = false,
 )
@@ -65,6 +66,7 @@ internal data class SimpleEntityEditUiState(
 internal data class SimpleEntityEditInitialData(
     val title: String,
     val isActive: Boolean,
+    val aliases: String = "",
 )
 
 @Immutable
@@ -77,14 +79,17 @@ internal data class SimpleEntityEditConfig(
     @param:StringRes val activeLabelRes: Int,
     @param:StringRes val activeSummaryRes: Int,
     val capitalization: KeyboardCapitalization,
+    @param:StringRes val aliasesLabelRes: Int? = null,
+    @param:StringRes val aliasesPlaceholderRes: Int? = null,
+    @param:StringRes val aliasesSupportingRes: Int? = null,
 )
 
 internal abstract class BaseSimpleEntityEditViewModel(
     private val entityId: Long?,
     private val maxTitleLength: Int,
     private val loadEntity: suspend (Long) -> SimpleEntityEditInitialData?,
-    private val createEntity: suspend (title: String, isActive: Boolean) -> Long,
-    private val updateEntity: suspend (id: Long, title: String, isActive: Boolean) -> Unit,
+    private val createEntity: suspend (title: String, isActive: Boolean, aliases: String?) -> Long,
+    private val updateEntity: suspend (id: Long, title: String, isActive: Boolean, aliases: String?) -> Unit,
     private val initialTitle: String? = null,
 ) : ViewModel() {
 
@@ -102,6 +107,7 @@ internal abstract class BaseSimpleEntityEditViewModel(
                             isLoading = false,
                             isEditing = true,
                             title = existing.title,
+                            aliases = existing.aliases,
                             isActive = existing.isActive,
                         )
                     }
@@ -131,6 +137,10 @@ internal abstract class BaseSimpleEntityEditViewModel(
         _uiState.update { it.copy(title = limited, showTitleError = false) }
     }
 
+    fun onAliasesChanged(value: String) {
+        _uiState.update { it.copy(aliases = value) }
+    }
+
     fun onActiveChanged(active: Boolean) {
         _uiState.update { it.copy(isActive = active) }
     }
@@ -148,11 +158,12 @@ internal abstract class BaseSimpleEntityEditViewModel(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
+                val aliasesArg = current.aliases.takeIf(String::isNotBlank)
                 val savedId = if (entityId != null && current.isEditing) {
-                    updateEntity(entityId, trimmedTitle, current.isActive)
+                    updateEntity(entityId, trimmedTitle, current.isActive, aliasesArg)
                     entityId
                 } else {
-                    createEntity(trimmedTitle, current.isActive)
+                    createEntity(trimmedTitle, current.isActive, aliasesArg)
                 }
                 _uiState.update {
                     it.copy(
@@ -197,6 +208,7 @@ internal fun SimpleEntityEditScreen(
         onNavigateBack = onNavigateBack,
         onSaveClick = viewModel::save,
         onTitleChanged = viewModel::onTitleChanged,
+        onAliasesChanged = viewModel::onAliasesChanged,
         onActiveChanged = viewModel::onActiveChanged,
         modifier = modifier,
     )
@@ -212,6 +224,7 @@ internal fun SimpleEntityEditScreenContent(
     onTitleChanged: (String) -> Unit,
     onActiveChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAliasesChanged: (String) -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -281,13 +294,36 @@ internal fun SimpleEntityEditScreenContent(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = config.capitalization,
-                        imeAction = ImeAction.Done,
+                        imeAction = if (config.aliasesLabelRes != null) ImeAction.Next else ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { onSaveClick() }),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 )
+
+                val aliasesLabelRes = config.aliasesLabelRes
+                if (aliasesLabelRes != null) {
+                    OutlinedTextField(
+                        value = uiState.aliases,
+                        onValueChange = onAliasesChanged,
+                        label = { Text(stringResource(aliasesLabelRes)) },
+                        placeholder = config.aliasesPlaceholderRes?.let { res ->
+                            { Text(stringResource(res)) }
+                        },
+                        supportingText = config.aliasesSupportingRes?.let { res ->
+                            { Text(stringResource(res)) }
+                        },
+                        minLines = 3,
+                        maxLines = 8,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = config.capitalization,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    )
+                }
 
                 LabeledSwitchRow(
                     title = stringResource(config.activeLabelRes),

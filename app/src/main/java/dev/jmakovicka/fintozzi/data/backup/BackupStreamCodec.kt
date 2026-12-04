@@ -90,7 +90,7 @@ internal object BackupStreamCodec {
                     if (colonIndex > 0) {
                         val columnName = line.substring(0, colonIndex)
                         val rawValue = line.substring(colonIndex + 1)
-                        currentValues[columnName] = if (escapedNewlines || forceUnescapeNewlines) {
+                        currentValues[columnName] = if (escapedNewlines || forceUnescapeNewlines || columnName == "aliases") {
                             unescapeValue(rawValue)
                         } else {
                             rawValue

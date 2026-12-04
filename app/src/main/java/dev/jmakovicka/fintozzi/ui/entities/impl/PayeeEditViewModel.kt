@@ -17,14 +17,23 @@ internal class PayeeEditViewModel @AssistedInject constructor(
     maxTitleLength = PayeeRepository.MAX_TITLE_LENGTH,
     loadEntity = { id ->
         payeeRepository.getPayee(PayeeId(id))?.let {
-            SimpleEntityEditInitialData(title = it.title.orEmpty(), isActive = it.isActive)
+            SimpleEntityEditInitialData(
+                title = it.title.orEmpty(),
+                isActive = it.isActive,
+                aliases = it.aliases.orEmpty(),
+            )
         }
     },
-    createEntity = { title, isActive ->
-        payeeRepository.createPayee(title = title, isActive = isActive).value
+    createEntity = { title, isActive, aliases ->
+        payeeRepository.createPayee(title = title, isActive = isActive, aliases = aliases).value
     },
-    updateEntity = { id, title, isActive ->
-        payeeRepository.updatePayee(payeeId = PayeeId(id), title = title, isActive = isActive)
+    updateEntity = { id, title, isActive, aliases ->
+        payeeRepository.updatePayee(
+            payeeId = PayeeId(id),
+            title = title,
+            isActive = isActive,
+            aliases = aliases,
+        )
     },
     initialTitle = initialTitle,
 ) {

@@ -280,6 +280,7 @@ internal fun BlotterFilterSheetContent(
                 selectedKeys = draft.payeeIds,
                 keyOf = { it.id },
                 labelOf = { it.title },
+                secondarySearchTextOf = { it.searchKeywords },
                 isActiveOf = { it.isActive },
                 noneOptionLabel = stringResource(R.string.blotter_no_payee),
                 includeNoneOption = draft.includeNoPayee,
@@ -1096,6 +1097,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
     keyOf: (T) -> K,
     labelOf: (T) -> String,
     isActiveOf: (T) -> Boolean,
+    secondarySearchTextOf: (T) -> String? = { null },
     colorOf: (T) -> Int? = { null },
     noneOptionLabel: String? = null,
     includeNoneOption: Boolean = false,
@@ -1110,6 +1112,7 @@ private fun <T, K> MultiChoiceSearchPickerPage(
             items = items,
             query = query,
             primaryText = labelOf,
+            secondaryText = secondarySearchTextOf,
         )
     }
     val showNoneRow = remember(noneOptionLabel, query) {

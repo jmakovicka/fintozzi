@@ -93,6 +93,8 @@ internal data class SimpleEntityListItem(
     val transactionCount: Int,
     val budgetCount: Int = 0,
     val colorArgb: Int? = null,
+    val secondaryText: String? = null,
+    val searchKeywords: String? = null,
 )
 
 @Immutable
@@ -167,6 +169,7 @@ internal abstract class BaseSimpleEntityListViewModel(
             items = visibleByStatus,
             query = query,
             primaryText = { it.title },
+            secondaryText = { it.searchKeywords },
         )
         SimpleEntityListUiState(
             isLoading = false,
@@ -622,6 +625,11 @@ private fun SimpleEntityListRow(
     val isActive = item.isActive
     val usageText = formatSimpleEntityUsageSummary(item = item, config = config)
         ?: stringResource(config.usageNoneRes)
+    val supportingText = if (!item.secondaryText.isNullOrBlank()) {
+        "$usageText · ${item.secondaryText}"
+    } else {
+        usageText
+    }
 
     ListItem(
         onClick = onClick,
@@ -634,7 +642,7 @@ private fun SimpleEntityListRow(
         },
         supportingContent = {
             Text(
-                text = usageText,
+                text = supportingText,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -5,6 +5,8 @@ import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.ColumnTypeConverters
+import androidx.room3.migration.Migration
+import androidx.sqlite.execSQL
 import dev.jmakovicka.fintozzi.db.converters.AccountTypeConverter
 import dev.jmakovicka.fintozzi.db.converters.AttributeTypeConverter
 import dev.jmakovicka.fintozzi.db.converters.CategoryTypeConverter
@@ -95,12 +97,19 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun transactionTagDao(): TransactionTagDao
 
     companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
+
+        val MIGRATION_1_2: Migration = Migration(1, 2) { connection ->
+            connection.execSQL("ALTER TABLE `Payee` ADD COLUMN `aliases` TEXT")
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+        )
 
         fun build(context: Context): MainDatabase {
             return Room.databaseBuilder(context, MainDatabase::class.java, "my_finances.db")
-                //.createFromAsset("financisto.db") // <--- Pre-load your legacy data here
-                // .addMigrations(...) // You might need to write migrations if you change schema
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
         }
     }

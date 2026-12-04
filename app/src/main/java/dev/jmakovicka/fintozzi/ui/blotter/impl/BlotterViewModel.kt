@@ -43,6 +43,7 @@ import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.searchableAliasText
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -213,6 +214,7 @@ internal data class PayeeFilterOption(
     val id: PayeeId,
     val title: String,
     val isActive: Boolean,
+    val searchKeywords: String? = null,
 )
 
 internal data class TagFilterOption(
@@ -282,7 +284,12 @@ internal fun buildBlotterFilterOptions(
     val payeeOptions = payees
         .mapNotNull { payee ->
             val title = payee.title?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-            PayeeFilterOption(id = payee.id, title = title, isActive = payee.isActive)
+            PayeeFilterOption(
+                id = payee.id,
+                title = title,
+                isActive = payee.isActive,
+                searchKeywords = payee.searchableAliasText(),
+            )
         }
         .sortedWith(
             compareByDescending<PayeeFilterOption> { it.isActive }

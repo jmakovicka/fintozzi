@@ -240,4 +240,24 @@ class ReceiptAutofillMapperTest {
         // 2-decimal currency still treats 1,500 as thousands separator (1500.00)
         assertEquals(150_000L, ReceiptAutofillMapper.parseAmountMinorUnits("1,500", usd)?.value)
     }
+
+    @Test
+    fun `matches payee via exact and prefix alias`() {
+        val payeeWithAlias = albertPayee.copy(aliases = "AHOLD CR\nHYPERMARKET ALBERT")
+        val exact = ReceiptAutofillMapper.matchPayee(
+            modelPayee = "",
+            merchantName = "Ahold CR",
+            recentPayees = emptyList(),
+            allActivePayees = listOf(ikeaPayee, payeeWithAlias),
+        )
+        assertEquals(payeeWithAlias.id, exact?.id)
+
+        val prefix = ReceiptAutofillMapper.matchPayee(
+            modelPayee = "",
+            merchantName = "HYPERMARKET ALBERT PRAGUE 4",
+            recentPayees = emptyList(),
+            allActivePayees = listOf(ikeaPayee, payeeWithAlias),
+        )
+        assertEquals(payeeWithAlias.id, prefix?.id)
+    }
 }

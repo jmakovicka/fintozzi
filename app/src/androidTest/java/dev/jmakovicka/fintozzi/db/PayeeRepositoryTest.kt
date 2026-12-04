@@ -12,6 +12,8 @@ import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
+import dev.jmakovicka.fintozzi.db.entities.Category
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.Payee
@@ -220,5 +222,62 @@ class PayeeRepositoryTest {
 
         val allActive = payeeDao.getMostRecentlyUsedActive(limit = 10)
         assertEquals(listOf(newestId, olderId, unusedId, templateOnlyId), allActive.map { it.id })
+    }
+
+    @Test
+    fun aliasesPersistAndMatchInFindOrCreateAndLastCategoryLookup() = runBlocking {
+        val payeeId = payeeRepository.createPayee(
+            title = "Albert",
+            aliases = "  ALBERT #42 \nAlbert Online\nalbert #42\n",
+            now = t0,
+        )
+        val created = payeeRepository.getPayee(payeeId)!!
+        assertEquals("ALBERT #42\nAlbert Online", created.aliases)
+
+        assertEquals(payeeId, payeeRepository.findByTitleOrAlias("albert #42")?.id)
+        assertEquals(payeeId, payeeRepository.findOrCreateByTitleOrAlias("Albert Online", now = t1)?.id)
+
+        val createdNew = payeeRepository.findOrCreateByTitleOrAlias("New Cafe", now = t1)!!
+        assertEquals("New Cafe", createdNew.title)
+
+        payeeRepository.updatePayee(
+            payeeId = payeeId,
+            title = "Albert",
+            isActive = true,
+            aliases = "ALBERT CZ",
+            now = t1,
+        )
+        assertNull(payeeRepository.findByTitleOrAlias("Albert Online"))
+        assertEquals(payeeId, payeeRepository.findByTitleOrAlias("albert cz")?.id)
+
+        // Last category lookup returns the most recent regular transaction's category
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "CZK", title = "Czech Koruna", symbol = "Kč")))
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Card", creationDatetime = t0, currencyId = currencyId),
+            ),
+        )
+        val groceriesCatId = CategoryId(db.categoryDao().insert(Category(title = "Groceries")))
+        val diningCatId = CategoryId(db.categoryDao().insert(Category(title = "Dining")))
+
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = payeeId,
+                categoryId = groceriesCatId,
+                fromAmount = Amount(-500L),
+                datetime = t0,
+            ),
+        )
+        transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = payeeId,
+                categoryId = diningCatId,
+                fromAmount = Amount(-800L),
+                datetime = t1,
+            ),
+        )
+        assertEquals(diningCatId, payeeRepository.findLastCategoryId(payeeId))
     }
 }

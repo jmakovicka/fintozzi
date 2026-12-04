@@ -18,6 +18,9 @@ private val PayeeEditConfig = SimpleEntityEditConfig(
     activeLabelRes = R.string.payee_edit_active_label,
     activeSummaryRes = R.string.payee_edit_active_summary,
     capitalization = KeyboardCapitalization.Words,
+    aliasesLabelRes = R.string.payee_edit_aliases_label,
+    aliasesPlaceholderRes = R.string.payee_edit_aliases_placeholder,
+    aliasesSupportingRes = R.string.payee_edit_aliases_supporting,
 )
 
 @Composable
@@ -68,6 +71,7 @@ private fun PayeeEditExistingPreview() {
                     isLoading = false,
                     isEditing = true,
                     title = "Supermarket",
+                    aliases = "SUPERMARKET #12\nSUPERMARKET ONLINE",
                     isActive = false,
                 ),
                 config = PayeeEditConfig,

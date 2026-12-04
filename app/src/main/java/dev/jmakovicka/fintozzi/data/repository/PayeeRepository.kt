@@ -5,8 +5,11 @@ import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeWithUsage
+import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
+import dev.jmakovicka.fintozzi.db.entities.aliasList
+import dev.jmakovicka.fintozzi.db.entities.normalizePayeeAliases
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,19 +25,51 @@ class PayeeRepository @Inject constructor(
 
     suspend fun getPayee(payeeId: PayeeId): Payee? = payeeDao.getById(payeeId)
 
+    suspend fun findByTitleOrAlias(query: String): Payee? {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return null
+        return matchPayeeByTitleOrAlias(trimmed, payeeDao.getAll())
+    }
+
+    suspend fun findOrCreateByTitleOrAlias(
+        name: String,
+        now: Instant = Clock.System.now(),
+    ): Payee? {
+        val normalizedTitle = name.trim().take(MAX_TITLE_LENGTH)
+        if (normalizedTitle.isEmpty()) return null
+        return database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                matchPayeeByTitleOrAlias(normalizedTitle, payeeDao.getAll())?.let { return@immediateTransaction it }
+                val newPayee = Payee(
+                    title = normalizedTitle,
+                    isActive = true,
+                    updateDatetime = now,
+                )
+                val insertedId = PayeeId(payeeDao.insert(newPayee))
+                newPayee.copy(id = insertedId)
+            }
+        }
+    }
+
+    suspend fun findLastCategoryId(payeeId: PayeeId): CategoryId? =
+        payeeDao.findLastCategoryIdForPayee(payeeId)
+
     suspend fun createPayee(
         title: String,
         isActive: Boolean = true,
+        aliases: String? = null,
         now: Instant = Clock.System.now(),
     ): PayeeId {
         val normalizedTitle = title.trim().take(MAX_TITLE_LENGTH)
         require(normalizedTitle.isNotEmpty()) { "Payee title must not be blank" }
+        val normalizedAliases = normalizePayeeAliases(aliases)
         return database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 PayeeId(
                     payeeDao.insert(
                         Payee(
                             title = normalizedTitle,
+                            aliases = normalizedAliases,
                             isActive = isActive,
                             updateDatetime = now,
                         ),
@@ -48,15 +83,18 @@ class PayeeRepository @Inject constructor(
         payeeId: PayeeId,
         title: String,
         isActive: Boolean,
+        aliases: String? = null,
         now: Instant = Clock.System.now(),
     ) {
         val normalizedTitle = title.trim().take(MAX_TITLE_LENGTH)
         require(normalizedTitle.isNotEmpty()) { "Payee title must not be blank" }
+        val normalizedAliases = normalizePayeeAliases(aliases)
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 payeeDao.updateEditableFields(
                     payeeId = payeeId,
                     title = normalizedTitle,
+                    aliases = normalizedAliases,
                     isActive = isActive,
                     updateDatetime = now,
                 )
@@ -104,5 +142,21 @@ class PayeeRepository @Inject constructor(
 
     companion object {
         const val MAX_TITLE_LENGTH: Int = 100
+
+        internal fun matchPayeeByTitleOrAlias(query: String, payees: List<Payee>): Payee? {
+            val trimmed = query.trim()
+            if (trimmed.isEmpty()) return null
+            val ordered = payees.sortedWith(
+                compareByDescending<Payee> { it.isActive }.thenBy { it.id.value },
+            )
+            // 1. Exact case-insensitive match on payee title
+            ordered.firstOrNull { payee ->
+                payee.title?.trim()?.equals(trimmed, ignoreCase = true) == true
+            }?.let { return it }
+            // 2. Exact case-insensitive match on any alias
+            return ordered.firstOrNull { payee ->
+                payee.aliasList().any { alias -> alias.equals(trimmed, ignoreCase = true) }
+            }
+        }
     }
 }
