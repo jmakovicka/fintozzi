@@ -196,30 +196,57 @@ class BlotterRepository @Inject constructor(
             fiscalYearStart = fiscalYearStart,
         )
 
-        return blotterDao.getFilteredBlotterPage(
-            periodStart = filter.periodStart,
-            periodEndExclusive = filter.periodEndExclusive,
-            accountId = filter.accountId,
-            currencyId = filter.currencyId,
-            hasCategoryFilter = filter.hasCategoryFilter,
-            categoryIds = filter.categoryIds,
-            hasPayeeFilter = filter.hasPayeeFilter,
-            payeeIds = filter.payeeIds,
-            hasTagFilter = filter.hasTagFilter,
-            tagIds = filter.tagIds,
-            notePattern = filter.notePattern,
-            hasStatusFilter = filter.hasStatusFilter,
-            statuses = filter.statuses,
-            expandSplits = criteria.shouldExpandSplits,
-            limit = limit,
-            offset = offset,
-            searchPattern = filter.searchPattern,
-            searchAmountMin = filter.searchAmountMin,
-            searchAmountMax = filter.searchAmountMax,
-            reportsOnly = criteria.reportsOnly,
-            includeNoCategory = filter.includeNoCategory,
-            includeNoPayee = filter.includeNoPayee,
-        )
+        return if (criteria.isSortAscending) {
+            blotterDao.getFilteredBlotterPageAsc(
+                periodStart = filter.periodStart,
+                periodEndExclusive = filter.periodEndExclusive,
+                accountId = filter.accountId,
+                currencyId = filter.currencyId,
+                hasCategoryFilter = filter.hasCategoryFilter,
+                categoryIds = filter.categoryIds,
+                hasPayeeFilter = filter.hasPayeeFilter,
+                payeeIds = filter.payeeIds,
+                hasTagFilter = filter.hasTagFilter,
+                tagIds = filter.tagIds,
+                notePattern = filter.notePattern,
+                hasStatusFilter = filter.hasStatusFilter,
+                statuses = filter.statuses,
+                expandSplits = criteria.shouldExpandSplits,
+                limit = limit,
+                offset = offset,
+                searchPattern = filter.searchPattern,
+                searchAmountMin = filter.searchAmountMin,
+                searchAmountMax = filter.searchAmountMax,
+                reportsOnly = criteria.reportsOnly,
+                includeNoCategory = filter.includeNoCategory,
+                includeNoPayee = filter.includeNoPayee,
+            )
+        } else {
+            blotterDao.getFilteredBlotterPage(
+                periodStart = filter.periodStart,
+                periodEndExclusive = filter.periodEndExclusive,
+                accountId = filter.accountId,
+                currencyId = filter.currencyId,
+                hasCategoryFilter = filter.hasCategoryFilter,
+                categoryIds = filter.categoryIds,
+                hasPayeeFilter = filter.hasPayeeFilter,
+                payeeIds = filter.payeeIds,
+                hasTagFilter = filter.hasTagFilter,
+                tagIds = filter.tagIds,
+                notePattern = filter.notePattern,
+                hasStatusFilter = filter.hasStatusFilter,
+                statuses = filter.statuses,
+                expandSplits = criteria.shouldExpandSplits,
+                limit = limit,
+                offset = offset,
+                searchPattern = filter.searchPattern,
+                searchAmountMin = filter.searchAmountMin,
+                searchAmountMax = filter.searchAmountMax,
+                reportsOnly = criteria.reportsOnly,
+                includeNoCategory = filter.includeNoCategory,
+                includeNoPayee = filter.includeNoPayee,
+            )
+        }
     }
 
     suspend fun getFilteredBlotterCount(
@@ -230,6 +257,7 @@ class BlotterRepository @Inject constructor(
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
         fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
         minDatetimeInclusive: Instant? = null,
+        maxDatetimeExclusive: Instant? = null,
     ): Int {
         val filter = prepareFilter(
             criteria = criteria,
@@ -262,6 +290,7 @@ class BlotterRepository @Inject constructor(
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
             minDatetimeInclusive = minDatetimeInclusive,
+            maxDatetimeExclusive = maxDatetimeExclusive,
         )
     }
 

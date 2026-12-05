@@ -147,6 +147,11 @@ fun LocalDate.startOfWeek(firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY): LocalDa
     return minus(daysSinceStart, DateTimeUnit.DAY)
 }
 
+enum class BlotterSortOrder {
+    NEWER_TO_OLDER,
+    OLDER_TO_NEWER,
+}
+
 data class BlotterFilterCriteria(
     val period: BlotterPeriod? = null,
     val accountId: AccountId? = null,
@@ -159,6 +164,7 @@ data class BlotterFilterCriteria(
     val tagIds: Set<TagId> = emptySet(),
     val noteQuery: String? = null,
     val statuses: Set<TransactionStatus> = emptySet(),
+    val sortOrder: BlotterSortOrder = BlotterSortOrder.NEWER_TO_OLDER,
     /**
      * When `true` (set on blotter drill-downs opened from Reports), restricts results to the same
      * report account scope: transactions whose `fromAccount` has both `isIncludeIntoTotals` and
@@ -168,6 +174,9 @@ data class BlotterFilterCriteria(
      */
     val reportsOnly: Boolean = false,
 ) {
+    val isSortAscending: Boolean
+        get() = sortOrder == BlotterSortOrder.OLDER_TO_NEWER
+
     val normalizedNoteQuery: String?
         get() = noteQuery?.trim()?.takeIf(String::isNotEmpty)
 

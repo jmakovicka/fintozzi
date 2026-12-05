@@ -120,6 +120,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.blotter.BlotterMassOperation
 import dev.jmakovicka.fintozzi.data.blotter.BlotterMassSelectionState
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.blotter.BlotterSortOrder
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
@@ -173,7 +174,7 @@ internal fun BlotterScreen(
     val setupUiState by setupViewModel.uiState.collectAsStateWithLifecycle()
     val onRestoreBackup = rememberSetupRestoreLauncher(setupViewModel)
     val total by viewModel.total.collectAsStateWithLifecycle()
-    val futureTransactionCount by viewModel.futureTransactionCount.collectAsStateWithLifecycle()
+    val itemsBeforeTodayCount by viewModel.itemsBeforeTodayCount.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsStateWithLifecycle()
     val fiscalYearStart by viewModel.fiscalYearStart.collectAsStateWithLifecycle()
@@ -274,7 +275,7 @@ internal fun BlotterScreen(
         itemAt = { index -> pagingItems[index] },
         isInitialLoading = isInitialLoading,
         total = total,
-        futureTransactionCount = futureTransactionCount,
+        itemsBeforeTodayCount = itemsBeforeTodayCount,
         filter = filter,
         filterOptions = filterOptions,
         now = now,
@@ -664,7 +665,7 @@ internal fun BlotterScreenContent(
     onNewTransferClick: () -> Unit,
     onNewFromTemplateClick: () -> Unit,
     modifier: Modifier = Modifier,
-    futureTransactionCount: Int = 0,
+    itemsBeforeTodayCount: Int = 0,
     isSearchVisible: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -714,7 +715,7 @@ internal fun BlotterScreenContent(
 
     val currentItemCount = itemCount()
     val todayJumpIndex = computeTodayJumpIndex(
-        futureTransactionCount = futureTransactionCount,
+        itemsBeforeTodayCount = itemsBeforeTodayCount,
         totalItemCount = currentItemCount,
     )
     val showGoToToday by remember(listState, todayJumpIndex, isMassOperationsMode) {
@@ -745,7 +746,8 @@ internal fun BlotterScreenContent(
         isMassOperationsMode -> stringResource(R.string.mass_op_title)
         else -> selectedAccountTitle ?: stringResource(R.string.nav_blotter)
     }
-    val showActiveFilterChips = isFilterEnabled && filter.isActive
+    val isFiltered = isFilterEnabled && filter.isActive
+    val showActiveFilterChips = isFilterEnabled && (filter.isActive || filter.isSortAscending)
 
     Column(
         modifier = modifier
@@ -839,6 +841,12 @@ internal fun BlotterScreenContent(
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
+                        } else if (filter.isSortAscending) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = stringResource(R.string.blotter_filter),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
@@ -901,7 +909,7 @@ internal fun BlotterScreenContent(
             !isSetupLoading &&
             currentItemCount == 0 &&
             !isMassOperationsMode &&
-            !showActiveFilterChips &&
+            !isFiltered &&
             !hasActiveSearch &&
             !setupSnapshot.isSatisfied(SetupRequirement.ACCOUNTS)
 
@@ -923,7 +931,7 @@ internal fun BlotterScreenContent(
                 }
                 !isInitialLoading && !isSetupLoading && currentItemCount == 0 -> {
                     EmptyBlotterState(
-                        isFiltered = showActiveFilterChips,
+                        isFiltered = isFiltered,
                         isSearched = hasActiveSearch,
                         onClearFilters = onClearFilters,
                         onClearSearch = onClearSearch,
@@ -1147,6 +1155,7 @@ internal fun ActiveFilterChipRow(
     onUpdateFilter: (BlotterFilterCriteria) -> Unit,
     onClearAll: () -> Unit,
     showPeriodFilter: Boolean = true,
+    showSortOrder: Boolean = true,
 ) {
     val chips = buildList {
         if (showPeriodFilter) {
@@ -1266,6 +1275,18 @@ internal fun ActiveFilterChipRow(
                 ),
             )
         }
+        if (showSortOrder && filter.isSortAscending) {
+            add(
+                ActiveFilterChipModel(
+                    key = "sort_order",
+                    label = stringResource(R.string.blotter_sort_older_to_newer),
+                    page = BlotterFilterPage.OVERVIEW,
+                    onRemove = {
+                        onUpdateFilter(filter.copy(sortOrder = BlotterSortOrder.NEWER_TO_OLDER))
+                    },
+                ),
+            )
+        }
     }
 
     LazyRow(
@@ -1309,11 +1330,11 @@ internal fun ActiveFilterChipRow(
 private const val GO_TO_TODAY_ANIMATE_THRESHOLD = 25
 
 internal fun computeTodayJumpIndex(
-    futureTransactionCount: Int,
+    itemsBeforeTodayCount: Int,
     totalItemCount: Int,
 ): Int? {
-    if (futureTransactionCount <= 0 || totalItemCount <= 0) return null
-    return futureTransactionCount.coerceAtMost(totalItemCount - 1)
+    if (itemsBeforeTodayCount <= 0 || totalItemCount <= 0) return null
+    return itemsBeforeTodayCount.coerceAtMost(totalItemCount - 1)
 }
 
 internal fun shouldShowGoToTodayButton(
@@ -2170,7 +2191,7 @@ private fun BlotterWithFutureTransactionsPreview() {
                 itemAt = { futureAndPastItems[it] },
                 isInitialLoading = false,
                 total = previewBlotterTotal,
-                futureTransactionCount = 3,
+                itemsBeforeTodayCount = 3,
                 filter = BlotterFilterCriteria.EMPTY,
                 filterOptions = BlotterFilterOptions(),
                 now = previewNow,

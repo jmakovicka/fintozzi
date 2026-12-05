@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
+import dev.jmakovicka.fintozzi.data.blotter.BlotterSortOrder
 import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
 import dev.jmakovicka.fintozzi.db.entities.AccountId
@@ -111,6 +116,7 @@ internal fun BlotterFilterBottomSheet(
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
+    showSortOrder: Boolean = true,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     onApply: (BlotterFilterCriteria) -> Unit,
@@ -122,6 +128,7 @@ internal fun BlotterFilterBottomSheet(
             options = options,
             initialPage = initialPage,
             showPeriodFilter = showPeriodFilter,
+            showSortOrder = showSortOrder,
             firstDayOfWeek = firstDayOfWeek,
             fiscalYearStart = fiscalYearStart,
             onApply = onApply,
@@ -136,6 +143,7 @@ internal fun BlotterFilterSheetContent(
     options: BlotterFilterOptions,
     initialPage: BlotterFilterPage = BlotterFilterPage.OVERVIEW,
     showPeriodFilter: Boolean = true,
+    showSortOrder: Boolean = true,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
     onApply: (BlotterFilterCriteria) -> Unit,
@@ -174,6 +182,7 @@ internal fun BlotterFilterSheetContent(
                 options = options,
                 dateFormatter = dateFormatter,
                 showPeriodFilter = showPeriodFilter,
+                showSortOrder = showSortOrder,
                 onOpenPage = { currentPage = it },
                 onUpdateDraft = { draft = it },
                 onClearAll = { draft = BlotterFilterCriteria.EMPTY },
@@ -342,6 +351,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
     options: BlotterFilterOptions,
     dateFormatter: DateTimeFormatter,
     showPeriodFilter: Boolean,
+    showSortOrder: Boolean,
     onOpenPage: (BlotterFilterPage) -> Unit,
     onUpdateDraft: (BlotterFilterCriteria) -> Unit,
     onClearAll: () -> Unit,
@@ -393,7 +403,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
         )
         TextButton(
             onClick = onClearAll,
-            enabled = draft.isActive,
+            enabled = draft.isActive || (showSortOrder && draft.isSortAscending),
         ) {
             Text(text = stringResource(R.string.blotter_filter_clear_all))
         }
@@ -501,6 +511,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             onClick = { onOpenPage(BlotterFilterPage.STATUS) },
             onClear = { onUpdateDraft(draft.copy(statuses = emptySet())) },
         )
+        if (showSortOrder) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            SortOrderRow(
+                sortOrder = draft.sortOrder,
+                onSelectSortOrder = { order ->
+                    onUpdateDraft(draft.copy(sortOrder = order))
+                },
+            )
+        }
     }
 
     HorizontalDivider(
@@ -522,6 +545,61 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilterOverviewPage(
             Text(text = stringResource(R.string.blotter_filter_apply))
         }
     }
+}
+
+@Composable
+private fun SortOrderRow(
+    sortOrder: BlotterSortOrder,
+    onSelectSortOrder: (BlotterSortOrder) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.SwapVert,
+                contentDescription = null,
+                tint = if (sortOrder != BlotterSortOrder.NEWER_TO_OLDER) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.blotter_filter_sort_order),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            val orders = BlotterSortOrder.entries
+            orders.forEachIndexed { index, order ->
+                SegmentedButton(
+                    selected = sortOrder == order,
+                    onClick = { onSelectSortOrder(order) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = orders.size),
+                ) {
+                    Text(
+                        text = stringResource(order.labelRes()),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun BlotterSortOrder.labelRes(): Int = when (this) {
+    BlotterSortOrder.NEWER_TO_OLDER -> R.string.blotter_sort_newer_to_older
+    BlotterSortOrder.OLDER_TO_NEWER -> R.string.blotter_sort_older_to_newer
 }
 
 @Composable

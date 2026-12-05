@@ -616,14 +616,14 @@ class BlotterPagingSourceTest {
     }
 
     @Test
-    fun `computeTodayJumpIndex returns null without future items and clamps to last row`() {
-        assertNull(computeTodayJumpIndex(futureTransactionCount = 0, totalItemCount = 10))
-        assertNull(computeTodayJumpIndex(futureTransactionCount = -1, totalItemCount = 10))
-        assertNull(computeTodayJumpIndex(futureTransactionCount = 3, totalItemCount = 0))
-        assertEquals(3, computeTodayJumpIndex(futureTransactionCount = 3, totalItemCount = 10))
-        // All matching rows are in the future -> clamp to the earliest future item (last index)
-        assertEquals(4, computeTodayJumpIndex(futureTransactionCount = 5, totalItemCount = 5))
-        assertEquals(4, computeTodayJumpIndex(futureTransactionCount = 8, totalItemCount = 5))
+    fun `computeTodayJumpIndex returns null without leading items before today and clamps to last row`() {
+        assertNull(computeTodayJumpIndex(itemsBeforeTodayCount = 0, totalItemCount = 10))
+        assertNull(computeTodayJumpIndex(itemsBeforeTodayCount = -1, totalItemCount = 10))
+        assertNull(computeTodayJumpIndex(itemsBeforeTodayCount = 3, totalItemCount = 0))
+        assertEquals(3, computeTodayJumpIndex(itemsBeforeTodayCount = 3, totalItemCount = 10))
+        // All matching rows precede the today anchor -> clamp to the nearest item (last index)
+        assertEquals(4, computeTodayJumpIndex(itemsBeforeTodayCount = 5, totalItemCount = 5))
+        assertEquals(4, computeTodayJumpIndex(itemsBeforeTodayCount = 8, totalItemCount = 5))
     }
 
     @Test

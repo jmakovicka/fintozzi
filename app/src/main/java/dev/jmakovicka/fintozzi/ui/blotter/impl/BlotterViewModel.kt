@@ -617,7 +617,7 @@ internal class BlotterViewModel @AssistedInject constructor(
             )
     }
 
-    val futureTransactionCount: StateFlow<Int> = if (isMassOperationsMode) {
+    val itemsBeforeTodayCount: StateFlow<Int> = if (isMassOperationsMode) {
         MutableStateFlow(0).asStateFlow()
     } else {
         combine(
@@ -644,6 +644,7 @@ internal class BlotterViewModel @AssistedInject constructor(
                     }
                     val timeZone = TimeZone.currentSystemDefault()
                     val today = Clock.System.now().toLocalDateTime(timeZone).date
+                    val startOfToday = today.atStartOfDayIn(timeZone)
                     val endOfTodayExclusive = today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
                     blotterRepository.getFilteredBlotterCount(
                         criteria = criteria,
@@ -652,7 +653,8 @@ internal class BlotterViewModel @AssistedInject constructor(
                         searchQuery = searchQuery,
                         firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
                         fiscalYearStart = fiscalYearStart,
-                        minDatetimeInclusive = endOfTodayExclusive,
+                        minDatetimeInclusive = if (criteria.isSortAscending) null else endOfTodayExclusive,
+                        maxDatetimeExclusive = if (criteria.isSortAscending) startOfToday else null,
                     )
                 }
             }

@@ -148,6 +148,7 @@ internal fun BarReportScreen(
             options = filterOptions,
             initialPage = initialPage,
             showPeriodFilter = showPeriodFilter,
+            showSortOrder = false,
             firstDayOfWeek = firstDayOfWeek.resolveDayOfWeek(),
             fiscalYearStart = fiscalYearStart,
             onApply = { updated ->
@@ -288,6 +289,7 @@ internal fun BarReportScreenContent(
                 onUpdateFilter = onUpdateFilter,
                 onClearAll = onClearFilters,
                 showPeriodFilter = showPeriodFilter,
+                showSortOrder = false,
             )
         }
 

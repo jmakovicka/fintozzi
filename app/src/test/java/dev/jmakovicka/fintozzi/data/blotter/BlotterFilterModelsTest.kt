@@ -389,5 +389,18 @@ class BlotterFilterModelsTest {
         )
         assertEquals(1, reportDrillDown.activeCount)
         assertEquals(reportDrillDown, SerializedBlotterFilter.from(reportDrillDown).toFilterCriteria())
+
+        val olderFirstOnly = BlotterFilterCriteria(
+            sortOrder = BlotterSortOrder.OLDER_TO_NEWER,
+        )
+        assertFalse(olderFirstOnly.isActive)
+        assertEquals(0, olderFirstOnly.activeCount)
+        assertTrue(olderFirstOnly.isSortAscending)
+        assertEquals(olderFirstOnly, SerializedBlotterFilter.from(olderFirstOnly).toFilterCriteria())
+
+        val filteredAndSorted = full.copy(sortOrder = BlotterSortOrder.OLDER_TO_NEWER)
+        assertEquals(8, filteredAndSorted.activeCount)
+        assertTrue(filteredAndSorted.isSortAscending)
+        assertEquals(filteredAndSorted, SerializedBlotterFilter.from(filteredAndSorted).toFilterCriteria())
     }
 }

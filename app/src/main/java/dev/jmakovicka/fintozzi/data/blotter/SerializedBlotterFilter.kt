@@ -28,6 +28,7 @@ data class SerializedBlotterFilter(
     val tagIds: List<Long> = emptyList(),
     val noteQuery: String? = null,
     val statuses: List<TransactionStatus> = emptyList(),
+    val sortOrder: BlotterSortOrder = BlotterSortOrder.NEWER_TO_OLDER,
     val reportsOnly: Boolean = false,
 ) {
     fun toFilterCriteria(): BlotterFilterCriteria {
@@ -60,6 +61,7 @@ data class SerializedBlotterFilter(
             tagIds = tagIds.map(::TagId).toSet(),
             noteQuery = noteQuery,
             statuses = statuses.toSet(),
+            sortOrder = sortOrder,
             reportsOnly = reportsOnly,
         )
     }
@@ -82,6 +84,7 @@ data class SerializedBlotterFilter(
                 tagIds = criteria.tagIds.map { it.value }.sorted(),
                 noteQuery = criteria.normalizedNoteQuery,
                 statuses = criteria.statuses.sortedBy { it.ordinal },
+                sortOrder = criteria.sortOrder,
                 reportsOnly = criteria.reportsOnly,
             )
         }

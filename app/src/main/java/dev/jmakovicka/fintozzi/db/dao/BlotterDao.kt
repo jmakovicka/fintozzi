@@ -502,13 +502,51 @@ interface BlotterDao {
 
     @Query(
         """
+        $V_BLOTTER
+        LEFT OUTER JOIN Payee AS parent_pp ON parent_pp.id = parent_tx.payeeId
+        WHERE
+            $V_FILTERED_BLOTTER_PAGE_WHERE AND
+            $V_FILTERED_BLOTTER_SEARCH_WHERE
+        ORDER BY `Transaction`.datetime ASC, `Transaction`.id ASC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun getFilteredBlotterPageAsc(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
+        notePattern: String?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
+        expandSplits: Boolean,
+        limit: Int,
+        offset: Int,
+        searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
+        reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterEntry>
+
+    @Query(
+        """
         SELECT COUNT(*)
         FROM `Transaction`
         $V_FILTERED_BLOTTER_SEARCH_JOINS
         WHERE
             $V_FILTERED_BLOTTER_PAGE_WHERE AND
             $V_FILTERED_BLOTTER_SEARCH_WHERE AND
-            (:minDatetimeInclusive IS NULL OR `Transaction`.datetime >= :minDatetimeInclusive)
+            (:minDatetimeInclusive IS NULL OR `Transaction`.datetime >= :minDatetimeInclusive) AND
+            (:maxDatetimeExclusive IS NULL OR `Transaction`.datetime < :maxDatetimeExclusive)
         """
     )
     suspend fun getFilteredBlotterCount(
@@ -533,6 +571,7 @@ interface BlotterDao {
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
         minDatetimeInclusive: Instant? = null,
+        maxDatetimeExclusive: Instant? = null,
         type: TransactionType = TransactionType.REGULAR,
     ): Int
 

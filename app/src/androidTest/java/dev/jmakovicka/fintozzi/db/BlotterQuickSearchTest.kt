@@ -6,6 +6,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
+import dev.jmakovicka.fintozzi.data.blotter.BlotterSortOrder
 import dev.jmakovicka.fintozzi.data.repository.BlotterRepository
 import dev.jmakovicka.fintozzi.data.repository.BlotterTotalResult
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
@@ -1479,5 +1480,26 @@ class BlotterQuickSearchTest {
         )
         assertEquals(1, searchTotal)
         assertEquals(1, searchCount)
+
+        // 5) Ascending sort order (Older-to-Newer) reverses chronological order and uses startOfToday anchor
+        val startOfToday = refToday.atStartOfDayIn(tz)
+        val ascCriteria = BlotterFilterCriteria(sortOrder = BlotterSortOrder.OLDER_TO_NEWER)
+        val ascPage = blotterRepository.getFilteredBlotterPage(
+            criteria = ascCriteria,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            limit = 50,
+            offset = 0,
+        )
+        assertEquals(allPage.map { it.transaction.id }.reversed(), ascPage.map { it.transaction.id })
+
+        val pastCount = blotterRepository.getFilteredBlotterCount(
+            criteria = ascCriteria,
+            expandedCategoryIds = emptySet(),
+            today = refToday,
+            maxDatetimeExclusive = startOfToday,
+        )
+        assertEquals(1, pastCount)
+        assertEquals(txTodaySavings.id, ascPage[pastCount].transaction.id)
     }
 }

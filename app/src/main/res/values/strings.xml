@@ -252,6 +252,9 @@
     <string name="blotter_filter_note_hint">Matches transactions whose note contains all entered words.</string>
     <string name="blotter_filter_note_summary">Contains \"%1$s\"</string>
     <string name="blotter_filter_status">Status</string>
+    <string name="blotter_filter_sort_order">Sort order</string>
+    <string name="blotter_sort_newer_to_older">Newer to older</string>
+    <string name="blotter_sort_older_to_newer">Older to newer</string>
     <string name="blotter_filter_period_today">Today</string>
     <string name="blotter_filter_period_yesterday">Yesterday</string>
     <string name="blotter_filter_period_this_week">This week</string>
