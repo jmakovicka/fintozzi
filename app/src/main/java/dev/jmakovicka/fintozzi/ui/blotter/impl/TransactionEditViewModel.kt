@@ -706,6 +706,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     private var receiptScanJob: Job? = null
     private var mainRateDownloadJob: Job? = null
     private var splitRateDownloadJob: Job? = null
+    private var payeeLastCategoryJob: Job? = null
+    private var autoSelectedCategoryId: CategoryId? = null
+    private var hasUserTouchedCategory: Boolean = false
     private var nextLocalSplitId: Long = -1L
 
     private val effectiveUpdateBalanceMode: Boolean = editingTransactionId == null && isUpdateBalanceMode
@@ -785,6 +788,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
         receiptScanJob?.cancel()
         mainRateDownloadJob?.cancel()
         splitRateDownloadJob?.cancel()
+        payeeLastCategoryJob?.cancel()
         receiptScannerSession.close()
     }
 
@@ -955,6 +959,13 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                 receiptScanStage = null,
                                 receiptScanFeedback = ReceiptScanFeedback.FILLED,
                             )
+                        }
+                        if (autofill.categoryId != null) {
+                            payeeLastCategoryJob?.cancel()
+                            payeeLastCategoryJob = null
+                            autoSelectedCategoryId = null
+                        } else if (autofill.payeeId != null) {
+                            maybeAutofillLastCategoryForPayee(autofill.payeeId)
                         }
                         if (shouldFetchRate) {
                             maybeFetchExchangeRateForMain()
@@ -1299,6 +1310,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     fun onModeSelected(mode: TransactionEditorMode) {
         if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode == mode) return
         cancelMainRateDownload()
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = null
+        autoSelectedCategoryId = null
         val contextAccountId = preselectedAccountId?.let(::AccountId)
         _uiState.update { state -> applyModeSelection(state, mode, contextAccountId) }
         maybeFetchExchangeRateForMain()
@@ -1385,10 +1399,17 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onPayeeSelected(payeeId: PayeeId?) {
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = null
         _uiState.update { it.copy(payeeId = payeeId) }
+        if (payeeId != null) {
+            maybeAutofillLastCategoryForPayee(payeeId)
+        }
     }
 
     fun onCreatedPayeeReturned(payeeId: PayeeId) {
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = null
         viewModelScope.launch {
             _uiState.first { !it.isLoading }
             if (_uiState.value.transactionNotFound) return@launch
@@ -1403,10 +1424,20 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onCategorySelected(categoryId: CategoryId?) {
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = null
+        autoSelectedCategoryId = null
+        hasUserTouchedCategory = true
         _uiState.update { state -> applyCategorySelection(state, categoryId) }
     }
 
     fun onCreatedCategoryReturned(categoryId: CategoryId, forSplit: Boolean) {
+        if (!forSplit) {
+            payeeLastCategoryJob?.cancel()
+            payeeLastCategoryJob = null
+            autoSelectedCategoryId = null
+            hasUserTouchedCategory = true
+        }
         viewModelScope.launch {
             _uiState.first { !it.isLoading }
             if (_uiState.value.transactionNotFound) return@launch
@@ -1438,6 +1469,10 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onSplitModeSelected() {
         if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = null
+        autoSelectedCategoryId = null
+        hasUserTouchedCategory = true
         _uiState.update { state ->
             state.copy(
                 categoryId = null,
@@ -1446,6 +1481,43 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 splitsEmptyError = false,
                 unsplitAmountError = false,
             )
+        }
+    }
+
+    private fun maybeAutofillLastCategoryForPayee(payeeId: PayeeId) {
+        val snapshot = _uiState.value
+        if (
+            snapshot.isUpdateBalanceMode ||
+            snapshot.mode != TransactionEditorMode.TRANSACTION ||
+            snapshot.isSplitMode ||
+            hasUserTouchedCategory
+        ) {
+            return
+        }
+        val canOverwriteCategory = snapshot.categoryId == null ||
+            (autoSelectedCategoryId != null && snapshot.categoryId == autoSelectedCategoryId)
+        if (!canOverwriteCategory) return
+
+        payeeLastCategoryJob?.cancel()
+        payeeLastCategoryJob = viewModelScope.launch {
+            try {
+                val lastCategoryId = payeeDao.findLastCategoryIdForPayee(payeeId) ?: return@launch
+                _uiState.update { state ->
+                    val result = applyPayeeLastCategoryAutofill(
+                        state = state,
+                        expectedPayeeId = payeeId,
+                        lastCategoryId = lastCategoryId,
+                        autoSelectedCategoryId = autoSelectedCategoryId,
+                        hasUserTouchedCategory = hasUserTouchedCategory,
+                    )
+                    autoSelectedCategoryId = result.autoSelectedCategoryId
+                    result.state
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Non-critical convenience autofill
+            }
         }
     }
 
@@ -2348,6 +2420,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             is TransactionValidationResult.Valid -> {
                 cancelMainRateDownload()
                 cancelSplitRateDownload()
+                payeeLastCategoryJob?.cancel()
+                payeeLastCategoryJob = null
                 _uiState.update { it.copy(isSaving = true) }
                 viewModelScope.launch {
                     try {
@@ -2356,6 +2430,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                             scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.NORMAL)
                         }
                         if (saveAndNew && !current.isEditMode && !current.isUpdateBalanceMode) {
+                            autoSelectedCategoryId = null
+                            hasUserTouchedCategory = false
                             _uiState.update { state ->
                                 state.copy(
                                     isSaving = false,
@@ -3412,4 +3488,38 @@ internal fun applyDownloadedRateToSplit(
             rateDownloadError = null,
         ),
     )
+}
+
+internal data class PayeeCategoryAutofillResult(
+    val state: TransactionEditUiState,
+    val autoSelectedCategoryId: CategoryId?,
+)
+
+internal fun applyPayeeLastCategoryAutofill(
+    state: TransactionEditUiState,
+    expectedPayeeId: PayeeId,
+    lastCategoryId: CategoryId?,
+    autoSelectedCategoryId: CategoryId?,
+    hasUserTouchedCategory: Boolean,
+): PayeeCategoryAutofillResult {
+    if (
+        lastCategoryId == null ||
+        state.isUpdateBalanceMode ||
+        state.mode != TransactionEditorMode.TRANSACTION ||
+        state.isSplitMode ||
+        state.payeeId != expectedPayeeId ||
+        hasUserTouchedCategory
+    ) {
+        return PayeeCategoryAutofillResult(state, autoSelectedCategoryId)
+    }
+    val canOverwriteCategory = state.categoryId == null ||
+        (autoSelectedCategoryId != null && state.categoryId == autoSelectedCategoryId)
+    if (!canOverwriteCategory) {
+        return PayeeCategoryAutofillResult(state, autoSelectedCategoryId)
+    }
+    if (state.categories.none { it.id == lastCategoryId }) {
+        return PayeeCategoryAutofillResult(state, autoSelectedCategoryId)
+    }
+    val updated = applyCategorySelection(state, lastCategoryId)
+    return PayeeCategoryAutofillResult(updated, lastCategoryId)
 }

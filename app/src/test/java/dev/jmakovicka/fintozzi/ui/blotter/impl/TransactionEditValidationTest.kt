@@ -960,4 +960,110 @@ class TransactionEditValidationTest {
         assertEquals("0.9", staleEditor.rateText)
         assertTrue(staleEditor.isDownloadingRate)
     }
+
+    @Test
+    fun `applyPayeeLastCategoryAutofill fills category, sign, and attributes and updates when switching payees`() {
+        val payeeLidl = PayeeId(10)
+        val payeeEmployer = PayeeId(11)
+
+        // 1. Fresh transaction with no category selected -> autofills Groceries + attribute
+        val initial = baseState().copy(payeeId = payeeLidl, isExpense = false)
+        val afterLidl = applyPayeeLastCategoryAutofill(
+            state = initial,
+            expectedPayeeId = payeeLidl,
+            lastCategoryId = groceries.id,
+            autoSelectedCategoryId = null,
+            hasUserTouchedCategory = false,
+        )
+        assertEquals(groceries.id.value, afterLidl.state.categoryId?.value)
+        assertEquals(groceries.id.value, afterLidl.autoSelectedCategoryId?.value)
+        assertTrue(afterLidl.state.isExpense)
+        assertTrue(attrTax.id in afterLidl.state.attributeValues)
+
+        // 2. Switching to another payee before touching category replaces the auto-selected category
+        val switchedPayee = afterLidl.state.copy(payeeId = payeeEmployer)
+        val afterEmployer = applyPayeeLastCategoryAutofill(
+            state = switchedPayee,
+            expectedPayeeId = payeeEmployer,
+            lastCategoryId = salary.id,
+            autoSelectedCategoryId = afterLidl.autoSelectedCategoryId,
+            hasUserTouchedCategory = false,
+        )
+        assertEquals(salary.id.value, afterEmployer.state.categoryId?.value)
+        assertEquals(salary.id.value, afterEmployer.autoSelectedCategoryId?.value)
+        assertFalse(afterEmployer.state.isExpense)
+    }
+
+    @Test
+    fun `applyPayeeLastCategoryAutofill preserves entered sign and never overrides manual, existing, split, or stale state`() {
+        val payeeId = PayeeId(10)
+
+        // Preserves sign when amount is already entered
+        val withAmount = baseState().copy(
+            payeeId = payeeId,
+            primaryAmountText = "25.00",
+            isExpense = true,
+        )
+        val afterWithAmount = applyPayeeLastCategoryAutofill(
+            state = withAmount,
+            expectedPayeeId = payeeId,
+            lastCategoryId = salary.id,
+            autoSelectedCategoryId = null,
+            hasUserTouchedCategory = false,
+        )
+        assertEquals(salary.id.value, afterWithAmount.state.categoryId?.value)
+        assertTrue(afterWithAmount.state.isExpense)
+
+        // Does not override when user already touched category (even if cleared to null)
+        val afterManualClear = applyPayeeLastCategoryAutofill(
+            state = baseState().copy(payeeId = payeeId, categoryId = null),
+            expectedPayeeId = payeeId,
+            lastCategoryId = groceries.id,
+            autoSelectedCategoryId = null,
+            hasUserTouchedCategory = true,
+        )
+        assertNull(afterManualClear.state.categoryId)
+        assertNull(afterManualClear.autoSelectedCategoryId)
+
+        // Does not override an existing transaction's category when editing
+        val editExisting = baseState().copy(
+            isEditMode = true,
+            payeeId = payeeId,
+            categoryId = salary.id,
+        )
+        val afterEdit = applyPayeeLastCategoryAutofill(
+            state = editExisting,
+            expectedPayeeId = payeeId,
+            lastCategoryId = groceries.id,
+            autoSelectedCategoryId = null,
+            hasUserTouchedCategory = false,
+        )
+        assertEquals(salary.id.value, afterEdit.state.categoryId?.value)
+        assertNull(afterEdit.autoSelectedCategoryId)
+
+        // Skips split mode, transfer mode, stale payee, and unknown category
+        val splitState = baseState().copy(payeeId = payeeId, isSplitMode = true)
+        assertEquals(
+            PayeeCategoryAutofillResult(splitState, null),
+            applyPayeeLastCategoryAutofill(splitState, payeeId, groceries.id, null, false),
+        )
+
+        val transferState = baseState().copy(mode = TransactionEditorMode.TRANSFER, payeeId = payeeId)
+        assertEquals(
+            PayeeCategoryAutofillResult(transferState, null),
+            applyPayeeLastCategoryAutofill(transferState, payeeId, groceries.id, null, false),
+        )
+
+        val stalePayeeState = baseState().copy(payeeId = PayeeId(99))
+        assertEquals(
+            PayeeCategoryAutofillResult(stalePayeeState, null),
+            applyPayeeLastCategoryAutofill(stalePayeeState, payeeId, groceries.id, null, false),
+        )
+
+        val unknownCategoryState = baseState().copy(payeeId = payeeId)
+        assertEquals(
+            PayeeCategoryAutofillResult(unknownCategoryState, null),
+            applyPayeeLastCategoryAutofill(unknownCategoryState, payeeId, CategoryId(999), null, false),
+        )
+    }
 }
