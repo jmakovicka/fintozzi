@@ -159,6 +159,12 @@ dependencies {
         implementation(libs.androidx.appcompat) {
             because("Upgrade transitive appcompat from ML Kit (1.6.1) to drop its SearchView R8 keep rule")
         }
+        ksp(libs.kotlin.metadata.jvm) {
+            because("Hilt 2.61 pulls kotlin-metadata-jvm 2.3.21 which only supports Kotlin metadata up to 2.4.0")
+        }
+        kspAndroidTest(libs.kotlin.metadata.jvm) {
+            because("Hilt 2.61 pulls kotlin-metadata-jvm 2.3.21 which only supports Kotlin metadata up to 2.4.0")
+        }
     }
 
     testImplementation(libs.junit.jupiter)
