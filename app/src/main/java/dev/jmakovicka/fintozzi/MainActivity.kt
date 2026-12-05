@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            pendingDeepLink.value = ScheduledNotificationDeepLink.resolveNavKey(intent)
+            pendingDeepLink.value = resolveDeepLink(intent)
             FintozziNotificationListenerService.requestRebindIfGranted(this)
         }
         enableEdgeToEdge()
@@ -103,10 +103,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        ScheduledNotificationDeepLink.resolveNavKey(intent)?.let { target ->
+        resolveDeepLink(intent)?.let { target ->
             pendingDeepLink.value = target
         }
     }
+
+    private fun resolveDeepLink(intent: Intent?): NavKey? =
+        LauncherShortcutDeepLink.resolveNavKey(intent)
+            ?: ScheduledNotificationDeepLink.resolveNavKey(intent)
 }
 
 @Composable

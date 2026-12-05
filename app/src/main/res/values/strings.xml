@@ -1,6 +1,12 @@
 <resources>
     <string name="app_name">Fintozzi</string>
 
+    <!-- Home screen launcher shortcuts -->
+    <string name="shortcut_new_transaction_short">Transaction</string>
+    <string name="shortcut_new_transaction_long">New transaction</string>
+    <string name="shortcut_new_transfer_short">Transfer</string>
+    <string name="shortcut_new_transfer_long">New transfer</string>
+
     <!-- Top-level navigation destinations -->
     <string name="nav_accounts">Accounts</string>
     <string name="nav_blotter">Blotter</string>

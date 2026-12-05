@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_transaction"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_transaction"
+        android:shortcutShortLabel="@string/shortcut_new_transaction_short"
+        android:shortcutLongLabel="@string/shortcut_new_transaction_long">
+        <intent
+            android:action="dev.jmakovicka.fintozzi.action.NEW_TRANSACTION"
+            android:targetPackage="dev.jmakovicka.fintozzi.debug"
+            android:targetClass="dev.jmakovicka.fintozzi.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_transfer"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_transfer"
+        android:shortcutShortLabel="@string/shortcut_new_transfer_short"
+        android:shortcutLongLabel="@string/shortcut_new_transfer_long">
+        <intent
+            android:action="dev.jmakovicka.fintozzi.action.NEW_TRANSFER"
+            android:targetPackage="dev.jmakovicka.fintozzi.debug"
+            android:targetClass="dev.jmakovicka.fintozzi.MainActivity" />
+    </shortcut>
+</shortcuts>
