@@ -6,7 +6,7 @@ finance tracker to Android of today.
 This file contains the main points for new contributors and AI assistants
 
 ## Repository Overview
--   **Porting Reference Guide**: [`doc/financisto-porting-guide.md`](./doc/financisto-porting-guide.md) documents the original Financisto architecture, UI screens, control flow, backup import compatibility rules, and bookkeeping invariants, with links into the sibling `../financisto` checkout. **Consult this guide before porting or designing any screen or feature.**
+-   **Architecture & Domain Reference**: [`doc/architecture.md`](./doc/architecture.md) documents the current application architecture, Navigation 3 layout, Room 3 data model, domain & bookkeeping invariants, backup/restore compatibility rules, and background subsystems. **Consult this document before making architectural, schema, or bookkeeping changes.**
 -   **Source Code**: `app/src/main/java/dev/jmakovicka/fintozzi/` contains the primary application source code, organized by layer and feature:
     -   `db/` — Room 3 database, entities, DAOs (`suspend` and `Flow`), views, and type converters.
     -   `data/` — Pure-Kotlin domain logic, calculators, formatters, codecs, and rate clients (`account/`, `attribute/`, `backup/`, `blotter/`, `budget/`, `category/`, `common/`, `csv/`, `currency/`, `format/`, `preferences/`, `rates/`, `reports/`, `totals/`, `transaction/`) kept free of Android dependencies for fast JVM unit testing.
