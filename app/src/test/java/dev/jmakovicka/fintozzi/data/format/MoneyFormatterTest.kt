@@ -261,5 +261,8 @@ class MoneyFormatterTest {
         assertEquals("1234.567", MoneyFormatter.formatCanonicalDecimal(money))
         assertEquals(BigDecimal("1234.567"), MoneyFormatter.toBigDecimal(money))
         assertEquals(1234.567, MoneyFormatter.toMajorUnits(money), 1e-12)
+        assertEquals(money, MoneyFormatter.parseMoney("1,234.567", kwd))
+        assertEquals(Money.zero(kwd), MoneyFormatter.parseMoney("  ", kwd))
+        assertNull(MoneyFormatter.parseMoney("abc", kwd))
     }
 }

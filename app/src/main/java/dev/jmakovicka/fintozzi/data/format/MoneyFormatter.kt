@@ -255,6 +255,15 @@ object MoneyFormatter {
     )
 
     /**
+     * Parses [rawInput] into a [Money] value at [currency]'s storage scale.
+     * Blank input returns [Money.zero]; malformed or overflowing input returns `null`.
+     */
+    fun parseMoney(
+        rawInput: String,
+        currency: Currency,
+    ): Money? = parseAmountToMinorUnits(rawInput, currency)?.let { Money(it, currency) }
+
+    /**
      * Parses a user-entered decimal amount string into minor units at [storageDecimals] precision
      * (`amount * 10^storageDecimals`).
      * Blank input returns [Amount.ZERO]; malformed or overflowing input returns `null`.
