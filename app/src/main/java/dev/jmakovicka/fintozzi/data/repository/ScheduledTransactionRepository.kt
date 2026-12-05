@@ -98,7 +98,11 @@ class ScheduledTransactionRepository @Inject constructor(
                     timeZone = timeZone,
                 )
 
-                if (plan.dueOccurrences.isEmpty() && plan.lastRecurrenceUpdates.isEmpty()) {
+                if (
+                    plan.dueOccurrences.isEmpty() &&
+                    plan.lastRecurrenceUpdates.isEmpty() &&
+                    plan.expiredScheduleIdsToDelete.isEmpty()
+                ) {
                     return@immediateTransaction emptyList<PostedScheduledTransaction>() to plan.nextWakeUpInstant
                 }
 
@@ -175,6 +179,13 @@ class ScheduledTransactionRepository @Inject constructor(
                         lastRecurrence = updatedLastRecurrence,
                         updateDatetime = now,
                     )
+                }
+
+                if (plan.expiredScheduleIdsToDelete.isNotEmpty()) {
+                    for (chunk in plan.expiredScheduleIdsToDelete.chunked(SQLITE_BIND_CHUNK_SIZE)) {
+                        transactionDao.deleteSplitsByParentIds(chunk)
+                        transactionDao.deleteByIds(chunk)
+                    }
                 }
 
                 createdList to plan.nextWakeUpInstant

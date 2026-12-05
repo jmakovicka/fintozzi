@@ -963,6 +963,8 @@
     <string name="scheduled_recurrence_none">Does not repeat (one-time)</string>
     <string name="scheduled_notify_label">Notify when executed</string>
     <string name="scheduled_notify_subtitle">Show a notification when this scheduled transaction runs</string>
+    <string name="scheduled_delete_after_expired_label">Delete after expired</string>
+    <string name="scheduled_delete_after_expired_subtitle">Automatically remove this schedule after its final occurrence</string>
 
     <string name="scheduled_recur_sheet_title">Recurrence</string>
     <string name="scheduled_recur_apply">Apply</string>

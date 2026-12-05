@@ -132,12 +132,23 @@ class BackupParser(
 
         // 8. Transactions (parents first, then split children with template type propagation)
         val rawTransactions = grouped[BackupProtocol.ENTITY_TRANSACTION].orEmpty()
+        val rawTransactionAttributes = grouped[BackupProtocol.ENTITY_TRANSACTION_ATTRIBUTE].orEmpty()
+        val legacyDeleteAfterExpiredIds = rawTransactionAttributes
+            .mapNotNull { row ->
+                if (row["attribute_id"]?.toLongOrNull() != LEGACY_DELETE_AFTER_EXPIRED_ATTRIBUTE_ID) {
+                    return@mapNotNull null
+                }
+                if (!row.booleanValue("value", false)) return@mapNotNull null
+                row.positiveLong("transaction_id")?.let(::TransactionId)
+            }
+            .toSet()
         val transactions = parseTransactions(
             rows = rawTransactions,
             accountIds = accountIds,
             categoryIds = categoryIds,
             payeeIds = payeeIds,
             currencyIds = currencyIds,
+            legacyDeleteAfterExpiredIds = legacyDeleteAfterExpiredIds,
             isLegacy = isLegacy,
         )
         val transactionIds = transactions.mapTo(HashSet()) { it.id }
@@ -168,8 +179,8 @@ class BackupParser(
             }
         }.distinct()
 
-        // 9. TransactionAttributes (skips system attributes like attribute_id = -1)
-        val transactionAttributes = grouped[BackupProtocol.ENTITY_TRANSACTION_ATTRIBUTE].orEmpty()
+        // 9. TransactionAttributes (skips system attributes like attribute_id = -1, mapped above onto Transaction.deleteAfterExpired)
+        val transactionAttributes = rawTransactionAttributes
             .mapNotNull { row ->
                 val transactionId = row.positiveLong("transaction_id")?.let(::TransactionId)
                     ?.takeIf { it in transactionIds } ?: return@mapNotNull null
@@ -660,10 +671,12 @@ class BackupParser(
         categoryIds: Set<CategoryId>,
         payeeIds: Set<PayeeId>,
         currencyIds: Set<CurrencyId>,
+        legacyDeleteAfterExpiredIds: Set<TransactionId>,
         isLegacy: Boolean,
     ): List<Transaction> {
         val parsed = rows.mapNotNull { row ->
             val id = row.entityId() ?: return@mapNotNull null
+            val txId = TransactionId(id)
             val fromAccountId = row.positiveLong("from_account_id")?.let(::AccountId)
                 ?.takeIf { it in accountIds }
                 ?: return@mapNotNull null
@@ -685,8 +698,12 @@ class BackupParser(
             val rawParentId = row.positiveLong("parent_id")?.let(::TransactionId)
                 ?.takeIf { it.value != id }
 
+            val deleteAfterExpired = transactionType == TransactionType.SCHEDULED &&
+                rawParentId == null &&
+                (row.booleanValue("delete_after_expired", false) || txId in legacyDeleteAfterExpiredIds)
+
             Transaction(
-                id = TransactionId(id),
+                id = txId,
                 fromAccountId = fromAccountId,
                 toAccountId = toAccountId,
                 categoryId = categoryId,
@@ -699,6 +716,7 @@ class BackupParser(
                 templateName = row["template_name"],
                 recurrence = row["recurrence"],
                 notificationOptions = row["notification_options"],
+                deleteAfterExpired = deleteAfterExpired,
                 status = parseTransactionStatus(row["status"]),
                 lastRecurrence = row["last_recurrence"]?.toLongOrNull()
                     ?.takeUnless { isLegacy && it == 0L },
@@ -981,6 +999,8 @@ class BackupParser(
     }
 
     companion object {
+        private const val LEGACY_DELETE_AFTER_EXPIRED_ATTRIBUTE_ID = -1L
+
         private val LEGACY_CARD_TYPES = setOf(
             "VISA",
             "VISA_ELECTRON",

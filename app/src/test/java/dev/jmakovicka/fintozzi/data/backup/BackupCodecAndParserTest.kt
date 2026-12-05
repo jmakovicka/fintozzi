@@ -1441,6 +1441,76 @@ class BackupCodecAndParserTest {
     }
 
     @Test
+    fun `maps legacy attribute_id -1 DELETE_AFTER_EXPIRED and round-trips native delete_after_expired`() {
+        val legacyBackup = """
+            PACKAGE:ru.orangesoftware.financisto
+            VERSION_CODE:100
+            VERSION_NAME:1.7.3
+            DATABASE_VERSION:225
+            #START
+            ${"$"}ENTITY:currency
+            _id:1
+            name:EUR
+            title:Euro
+            symbol:€
+            is_default:1
+            ${"$$"}
+            ${"$"}ENTITY:account
+            _id:10
+            title:Checking
+            currency_id:1
+            total_amount:0
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:200
+            from_account_id:10
+            from_amount:-5000
+            datetime:1780293600000
+            is_template:2
+            status:UR
+            ${"$$"}
+            ${"$"}ENTITY:transactions
+            _id:201
+            from_account_id:10
+            from_amount:-3000
+            datetime:1780293600000
+            is_template:2
+            status:UR
+            ${"$$"}
+            ${"$"}ENTITY:transaction_attribute
+            transaction_id:200
+            attribute_id:-1
+            value:true
+            ${"$$"}
+            ${"$"}ENTITY:transaction_attribute
+            transaction_id:201
+            attribute_id:-1
+            value:false
+            ${"$$"}
+            #END
+        """.trimIndent()
+
+        val parsed = parser.parse(ByteArrayInputStream(legacyBackup.toByteArray(StandardCharsets.UTF_8)))
+        assertTrue(parsed.snapshot.transactionAttributes.isEmpty())
+        val tx200 = parsed.snapshot.transactions.first { it.id.value == 200L }
+        val tx201 = parsed.snapshot.transactions.first { it.id.value == 201L }
+        assertTrue(tx200.deleteAfterExpired)
+        assertFalse(tx201.deleteAfterExpired)
+
+        // Native Fintozzi round-trip preserves deleteAfterExpired
+        val out = ByteArrayOutputStream()
+        serializer.write(
+            outputStream = out,
+            snapshot = parsed.snapshot,
+            header = BackupHeader(packageName = "dev.jmakovicka.fintozzi"),
+            useGzip = false,
+        )
+        val reparsed = parser.parse(ByteArrayInputStream(out.toByteArray()))
+        assertTrue(reparsed.snapshot.transactions.first { it.id.value == 200L }.deleteAfterExpired)
+        assertFalse(reparsed.snapshot.transactions.first { it.id.value == 201L }.deleteAfterExpired)
+    }
+
+    @Test
     fun `rejects non-backup input with BackupFormatException`() {
         val invalid = ByteArrayInputStream("hello world".toByteArray(StandardCharsets.UTF_8))
         assertThrows(BackupFormatException::class.java) {

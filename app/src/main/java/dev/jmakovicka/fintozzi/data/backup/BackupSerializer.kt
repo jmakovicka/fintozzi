@@ -140,6 +140,7 @@ class BackupSerializer {
             putOptional("template_name", t.templateName)
             putOptional("recurrence", t.recurrence)
             putOptional("notification_options", t.notificationOptions)
+            putBool("delete_after_expired", t.deleteAfterExpired)
             put("status", t.status.code)
             putOptional("last_recurrence", t.lastRecurrence)
             putOptional("payee_id", t.payeeId?.value)

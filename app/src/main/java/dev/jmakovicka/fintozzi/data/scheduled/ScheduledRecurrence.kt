@@ -139,6 +139,16 @@ data class ScheduledRecurrence(
     val isRecurring: Boolean
         get() = frequency.isRecurring
 
+    val canExpire: Boolean
+        get() = when {
+            !isRecurring -> true
+            frequency == ScheduledFrequency.GEEKY -> {
+                val parsed = parseGeekyRRule(geekyRRule)
+                parsed != null && (parsed.count != null || parsed.untilDate != null)
+            }
+            else -> until != ScheduledUntil.INDEFINITELY
+        }
+
     val startDateTime: LocalDateTime
         get() = LocalDateTime(startDate, LocalTime(startTime.hour, startTime.minute, 0))
 

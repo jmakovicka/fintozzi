@@ -103,6 +103,7 @@ import dev.jmakovicka.fintozzi.data.receipt.ReceiptScanStage
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledUntil
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
@@ -316,6 +317,7 @@ internal fun TransactionEditScreen(
             }
             viewModel.onNotifyOnExecutionChanged(enabled)
         },
+        onDeleteAfterExpiredChanged = viewModel::onDeleteAfterExpiredChanged,
         onFromAccountSelected = viewModel::onFromAccountSelected,
         onToAccountSelected = viewModel::onToAccountSelected,
         onPayeeSelected = viewModel::onPayeeSelected,
@@ -379,6 +381,7 @@ internal fun TransactionEditScreenContent(
     onTemplateNameChanged: (String) -> Unit,
     onScheduledRecurrenceChanged: (ScheduledRecurrence?) -> Unit = {},
     onNotifyOnExecutionChanged: (Boolean) -> Unit = {},
+    onDeleteAfterExpiredChanged: (Boolean) -> Unit = {},
     onFromAccountSelected: (AccountId) -> Unit,
     onToAccountSelected: (AccountId) -> Unit,
     onPayeeSelected: (PayeeId?) -> Unit,
@@ -698,12 +701,27 @@ internal fun TransactionEditScreenContent(
                                 border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                LabeledSwitchRow(
-                                    title = stringResource(R.string.scheduled_notify_label),
-                                    summary = stringResource(R.string.scheduled_notify_subtitle),
-                                    checked = uiState.notifyOnExecution,
-                                    onCheckedChange = onNotifyOnExecutionChanged,
-                                )
+                                Column {
+                                    LabeledSwitchRow(
+                                        title = stringResource(R.string.scheduled_notify_label),
+                                        summary = stringResource(R.string.scheduled_notify_subtitle),
+                                        checked = uiState.notifyOnExecution,
+                                        onCheckedChange = onNotifyOnExecutionChanged,
+                                    )
+                                    if (uiState.canDeleteAfterExpired) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            thickness = Dp.Hairline,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                        )
+                                        LabeledSwitchRow(
+                                            title = stringResource(R.string.scheduled_delete_after_expired_label),
+                                            summary = stringResource(R.string.scheduled_delete_after_expired_subtitle),
+                                            checked = uiState.deleteAfterExpired,
+                                            onCheckedChange = onDeleteAfterExpiredChanged,
+                                        )
+                                    }
+                                }
                             }
                             HorizontalDivider(
                                 thickness = Dp.Hairline,
@@ -2270,8 +2288,11 @@ private fun TransactionEditScheduledPreview() {
                         startTime = LocalTime(9, 0),
                         monthlyPattern = ScheduledMonthlyPattern.EVERY_NTH_DAY,
                         monthlyDayOfMonth = 1,
+                        until = ScheduledUntil.EXACTLY_TIMES,
+                        exactCount = 12,
                     ),
                     notifyOnExecution = true,
+                    deleteAfterExpired = true,
                     accounts = listOf(previewChecking, previewEuroCard),
                     currencies = listOf(previewUsd, previewEur),
                     categories = categories,

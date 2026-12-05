@@ -27,6 +27,7 @@ import dev.jmakovicka.fintozzi.db.entities.AttributeId
 import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
@@ -291,5 +292,54 @@ class ScheduledTransactionsRepositoryTest {
         assertFalse(restoreReport.normalNotifiable.isNotEmpty())
         assertEquals(Amount(-47_000L), accountDao.getById(checkingId)?.totalAmount)
         assertEquals(Amount(15_000L), accountDao.getById(savingsId)?.totalAmount)
+    }
+
+    @Test
+    fun deleteAfterExpiredRemovesOneTimeSplitScheduleAfterPosting() = runBlocking {
+        val utc = TimeZone.UTC
+        val usdId = CurrencyId(
+            currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
+        )
+        val checkingId = AccountId(
+            accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = usdId)),
+        )
+        val foodId = CategoryId(
+            categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
+        )
+        val june1 = LocalDateTime(2026, 6, 1, 9, 0, 0).toInstant(utc)
+
+        val oneTimeSplitId = transactionRepository.saveTransaction(
+            TransactionDraftForSave(
+                fromAccountId = checkingId,
+                fromAmount = Amount(-5_000L),
+                datetime = june1,
+                type = TransactionType.SCHEDULED,
+                note = "One-time split bill",
+                deleteAfterExpired = true,
+                splits = listOf(
+                    SplitDraftForSave(categoryId = foodId, fromAmount = Amount(-3_000L)),
+                    SplitDraftForSave(categoryId = foodId, fromAmount = Amount(-2_000L)),
+                ),
+            ),
+            now = t1,
+        )
+
+        val report = scheduledTransactionRepository.executeDueScheduledTransactions(
+            now = LocalDateTime(2026, 6, 1, 9, 5, 0).toInstant(utc),
+            mode = ScheduledExecutionMode.NORMAL,
+            timeZone = utc,
+        )
+
+        assertEquals(1, report.postedTransactions.size)
+        val postedId = report.postedTransactions.single().createdTransactionId
+        val postedParent = transactionDao.getTransaction(postedId)!!
+        assertEquals(TransactionType.REGULAR, postedParent.type)
+        assertFalse(postedParent.deleteAfterExpired)
+        assertEquals(2, transactionDao.getSplitsForTransaction(postedId).size)
+        assertEquals(Amount(-5_000L), accountDao.getById(checkingId)?.totalAmount)
+
+        // Original scheduled parent and its split children were removed atomically
+        assertEquals(null, transactionDao.getTransaction(oneTimeSplitId))
+        assertTrue(transactionDao.getSplitsForTransaction(oneTimeSplitId).isEmpty())
     }
 }

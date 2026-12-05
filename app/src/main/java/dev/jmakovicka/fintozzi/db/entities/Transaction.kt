@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.db.entities
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -72,6 +73,7 @@ data class Transaction(
     val templateName: String? = null,
     val recurrence: String? = null,
     val notificationOptions: String? = null,
+    @ColumnInfo(defaultValue = "0") val deleteAfterExpired: Boolean = false,
     val status: TransactionStatus = TransactionStatus.UNRECONCILED,
     val lastRecurrence: Long? = null,
     val payeeId: PayeeId? = null,

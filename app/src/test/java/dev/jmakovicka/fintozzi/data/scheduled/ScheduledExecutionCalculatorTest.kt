@@ -32,6 +32,7 @@ class ScheduledExecutionCalculatorTest {
         lastRecurrence: Long? = null,
         status: TransactionStatus = TransactionStatus.UNRECONCILED,
         notificationOptions: String? = null,
+        deleteAfterExpired: Boolean = false,
         type: TransactionType = TransactionType.SCHEDULED,
         parentId: TransactionId? = null,
     ): Transaction = Transaction(
@@ -42,6 +43,7 @@ class ScheduledExecutionCalculatorTest {
         type = type,
         recurrence = recurrence,
         notificationOptions = notificationOptions,
+        deleteAfterExpired = deleteAfterExpired,
         status = status,
         lastRecurrence = lastRecurrence,
         parentId = parentId,
@@ -300,5 +302,107 @@ class ScheduledExecutionCalculatorTest {
 
         assertTrue(plan.dueOccurrences.isEmpty())
         assertEquals(instant(2026, 6, 15, 8, 0), plan.nextWakeUpInstant)
+    }
+
+    @Test
+    fun `deleteAfterExpired marks expired one-time and finite recurring schedules for deletion`() {
+        val scheduledAt = instant(2026, 6, 10, 9, 0)
+        val oneTime = scheduledTx(
+            id = 40L,
+            datetime = scheduledAt,
+            deleteAfterExpired = true,
+        )
+
+        // Before due: keep schedule intact
+        val beforeOneTime = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(oneTime),
+            now = instant(2026, 6, 10, 8, 59),
+            timeZone = utc,
+        )
+        assertTrue(beforeOneTime.dueOccurrences.isEmpty())
+        assertTrue(beforeOneTime.expiredScheduleIdsToDelete.isEmpty())
+        assertEquals(scheduledAt, beforeOneTime.nextWakeUpInstant)
+
+        // When due: post occurrence and mark schedule for deletion
+        val dueOneTime = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(oneTime),
+            now = instant(2026, 6, 10, 9, 5),
+            timeZone = utc,
+        )
+        assertEquals(1, dueOneTime.dueOccurrences.size)
+        assertEquals(listOf(TransactionId(40L)), dueOneTime.expiredScheduleIdsToDelete)
+        assertTrue(dueOneTime.lastRecurrenceUpdates.isEmpty())
+        assertNull(dueOneTime.nextWakeUpInstant)
+
+        // Already-executed one-time schedule with deleteAfterExpired is also cleaned up without reposting
+        val alreadyRun = oneTime.copy(lastRecurrence = scheduledAt.toEpochMilliseconds())
+        val cleanupPlan = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(alreadyRun),
+            now = instant(2026, 6, 11, 9, 0),
+            timeZone = utc,
+        )
+        assertTrue(cleanupPlan.dueOccurrences.isEmpty())
+        assertEquals(listOf(TransactionId(40L)), cleanupPlan.expiredScheduleIdsToDelete)
+
+        // Finite recurring schedule (2 times): kept after 1st occurrence, deleted after 2nd
+        val twoTimesWire = ScheduledRecurrence(
+            frequency = ScheduledFrequency.DAILY,
+            startDate = LocalDate(2026, 6, 1),
+            startTime = LocalTime(9, 0),
+            interval = 1,
+            until = ScheduledUntil.EXACTLY_TIMES,
+            exactCount = 2,
+        ).toWireStringOrNull()
+        val finiteRecurring = scheduledTx(
+            id = 41L,
+            datetime = instant(2026, 6, 1, 9, 0),
+            recurrence = twoTimesWire,
+            deleteAfterExpired = true,
+        )
+
+        val run1 = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(finiteRecurring),
+            now = instant(2026, 6, 1, 9, 5),
+            timeZone = utc,
+        )
+        assertEquals(listOf(instant(2026, 6, 1, 9, 0)), run1.dueOccurrences.map { it.occurrenceDatetime })
+        assertTrue(run1.expiredScheduleIdsToDelete.isEmpty())
+        assertEquals(
+            instant(2026, 6, 1, 9, 0).toEpochMilliseconds(),
+            run1.lastRecurrenceUpdates[TransactionId(41L)],
+        )
+        assertEquals(instant(2026, 6, 2, 9, 0), run1.nextWakeUpInstant)
+
+        val run2 = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(
+                finiteRecurring.copy(lastRecurrence = run1.lastRecurrenceUpdates[TransactionId(41L)]),
+            ),
+            now = instant(2026, 6, 2, 9, 5),
+            timeZone = utc,
+        )
+        assertEquals(listOf(instant(2026, 6, 2, 9, 0)), run2.dueOccurrences.map { it.occurrenceDatetime })
+        assertEquals(listOf(TransactionId(41L)), run2.expiredScheduleIdsToDelete)
+        assertTrue(run2.lastRecurrenceUpdates.isEmpty())
+        assertNull(run2.nextWakeUpInstant)
+
+        // Indefinite schedule never deletes
+        val indefinite = scheduledTx(
+            id = 42L,
+            datetime = instant(2026, 6, 1, 9, 0),
+            recurrence = ScheduledRecurrence(
+                frequency = ScheduledFrequency.DAILY,
+                startDate = LocalDate(2026, 6, 1),
+                startTime = LocalTime(9, 0),
+                until = ScheduledUntil.INDEFINITELY,
+            ).toWireStringOrNull(),
+            deleteAfterExpired = true,
+        )
+        val indefiniteRun = ScheduledExecutionCalculator.computePlan(
+            scheduledTransactions = listOf(indefinite),
+            now = instant(2026, 6, 1, 9, 5),
+            timeZone = utc,
+        )
+        assertTrue(indefiniteRun.expiredScheduleIdsToDelete.isEmpty())
+        assertEquals(instant(2026, 6, 2, 9, 0), indefiniteRun.nextWakeUpInstant)
     }
 }

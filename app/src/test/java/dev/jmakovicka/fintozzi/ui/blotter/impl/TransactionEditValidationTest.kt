@@ -23,6 +23,7 @@ import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledFrequency
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledMonthlyPattern
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledRecurrence
+import dev.jmakovicka.fintozzi.data.scheduled.ScheduledUntil
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import kotlinx.datetime.LocalDate
@@ -379,14 +380,36 @@ class TransactionEditValidationTest {
             scheduledRecurrence = recurrence,
             hasEditedRecurrence = true,
             notifyOnExecution = true,
+            deleteAfterExpired = true,
         )
         assertFalse(recurringState.isDateTimeEnabled)
+        assertFalse(recurringState.canDeleteAfterExpired)
         assertTrue(recurringState.canDeleteScheduled)
         assertTrue(recurringState.canDeleteInEditor)
         assertFalse(recurringState.canDeleteTemplate)
         val recurringResult = validateTransactionEditState(recurringState) as TransactionValidationResult.Valid
         assertEquals(recurrence.toWireStringOrNull(), recurringResult.draft.preservedRecurrence)
         assertNull(recurringResult.draft.preservedNotificationOptions)
+        assertFalse(recurringResult.draft.deleteAfterExpired)
+
+        // One-time and finite recurring schedules allow and persist deleteAfterExpired
+        val oneTimeDeleteState = oneTimeState.copy(deleteAfterExpired = true)
+        assertTrue(oneTimeDeleteState.canDeleteAfterExpired)
+        val oneTimeDeleteResult =
+            validateTransactionEditState(oneTimeDeleteState) as TransactionValidationResult.Valid
+        assertTrue(oneTimeDeleteResult.draft.deleteAfterExpired)
+
+        val finiteRecurringState = recurringState.copy(
+            scheduledRecurrence = recurrence.copy(
+                until = ScheduledUntil.EXACTLY_TIMES,
+                exactCount = 6,
+            ),
+            deleteAfterExpired = true,
+        )
+        assertTrue(finiteRecurringState.canDeleteAfterExpired)
+        val finiteRecurringResult =
+            validateTransactionEditState(finiteRecurringState) as TransactionValidationResult.Valid
+        assertTrue(finiteRecurringResult.draft.deleteAfterExpired)
     }
 
     @Test

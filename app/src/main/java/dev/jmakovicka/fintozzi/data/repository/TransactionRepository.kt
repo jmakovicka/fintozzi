@@ -83,6 +83,7 @@ data class TransactionDraftForSave(
     val preservedRecurrence: String? = null,
     val preservedNotificationOptions: String? = null,
     val preservedLastRecurrence: Long? = null,
+    val deleteAfterExpired: Boolean = false,
 )
 
 data class CreatedFromTemplate(
@@ -224,6 +225,7 @@ class TransactionRepository @Inject constructor(
             },
             recurrence = draft.preservedRecurrence,
             notificationOptions = draft.preservedNotificationOptions,
+            deleteAfterExpired = draft.type == TransactionType.SCHEDULED && draft.deleteAfterExpired,
             status = draft.status,
             lastRecurrence = draft.preservedLastRecurrence,
             payeeId = draft.payeeId,

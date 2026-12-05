@@ -146,6 +146,7 @@ internal data class PreservedScheduledFields(
     val recurrence: String? = null,
     val notificationOptions: String? = null,
     val lastRecurrence: Long? = null,
+    val deleteAfterExpired: Boolean = false,
 )
 
 internal enum class ReceiptScanFeedback {
@@ -208,6 +209,7 @@ internal data class TransactionEditUiState(
     val splitEditor: SplitEditorDialogState? = null,
     val scheduledRecurrence: ScheduledRecurrence? = null,
     val notifyOnExecution: Boolean = true,
+    val deleteAfterExpired: Boolean = false,
     val hasEditedRecurrence: Boolean = false,
     val preservedScheduledFields: PreservedScheduledFields = PreservedScheduledFields(),
     // Reference data
@@ -254,6 +256,9 @@ internal data class TransactionEditUiState(
 
     val isScheduled: Boolean
         get() = transactionType == TransactionType.SCHEDULED
+
+    val canDeleteAfterExpired: Boolean
+        get() = isScheduled && (scheduledRecurrence == null || scheduledRecurrence.canExpire)
 
     val canDeleteTemplate: Boolean
         get() = isEditMode && isTemplate && editingTransactionId != TransactionId(0)
@@ -643,6 +648,11 @@ internal fun validateTransactionEditState(
     } else {
         preserved.notificationOptions
     }
+    val finalDeleteAfterExpired = if (state.isScheduled) {
+        state.canDeleteAfterExpired && state.deleteAfterExpired
+    } else {
+        preserved.deleteAfterExpired
+    }
 
     return TransactionValidationResult.Valid(
         draft = TransactionDraftForSave(
@@ -666,6 +676,7 @@ internal fun validateTransactionEditState(
             preservedRecurrence = finalRecurrence,
             preservedNotificationOptions = finalNotificationOptions,
             preservedLastRecurrence = preserved.lastRecurrence,
+            deleteAfterExpired = finalDeleteAfterExpired,
         ),
     )
 }
@@ -1220,6 +1231,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     splits = splitDrafts,
                     scheduledRecurrence = parsedRecurrence,
                     notifyOnExecution = initialNotifyOnExecution,
+                    deleteAfterExpired = tx.deleteAfterExpired,
                     hasEditedRecurrence = false,
                     preservedScheduledFields = tx.toPreservedScheduledFields(),
                     accounts = filterVisibleAccounts(
@@ -1344,6 +1356,10 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onNotifyOnExecutionChanged(enabled: Boolean) {
         _uiState.update { it.copy(notifyOnExecution = enabled) }
+    }
+
+    fun onDeleteAfterExpiredChanged(enabled: Boolean) {
+        _uiState.update { it.copy(deleteAfterExpired = enabled) }
     }
 
     fun onFromAccountSelected(accountId: AccountId) {
@@ -2455,6 +2471,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                     splitEditor = null,
                                     scheduledRecurrence = null,
                                     notifyOnExecution = true,
+                                    deleteAfterExpired = false,
                                     hasEditedRecurrence = false,
                                     templateNameError = false,
                                     fromAccountError = false,
@@ -2699,6 +2716,7 @@ private fun Transaction.toPreservedScheduledFields(): PreservedScheduledFields =
         recurrence = recurrence,
         notificationOptions = notificationOptions,
         lastRecurrence = lastRecurrence,
+        deleteAfterExpired = deleteAfterExpired,
     )
 
 private fun filterVisibleAccounts(

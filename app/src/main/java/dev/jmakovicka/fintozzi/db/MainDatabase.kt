@@ -101,7 +101,7 @@ abstract class MainDatabase : RoomDatabase() {
     abstract fun transactionTagDao(): TransactionTagDao
 
     companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
 
         val MIGRATION_1_2: Migration = Migration(1, 2) { connection ->
             connection.execSQL("ALTER TABLE `Payee` ADD COLUMN `aliases` TEXT")
@@ -154,9 +154,16 @@ abstract class MainDatabase : RoomDatabase() {
             )
         }
 
+        val MIGRATION_3_4: Migration = Migration(3, 4) { connection ->
+            connection.execSQL(
+                "ALTER TABLE `Transaction` ADD COLUMN `deleteAfterExpired` INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
+            MIGRATION_3_4,
         )
 
         fun build(context: Context): MainDatabase {

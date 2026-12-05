@@ -39,6 +39,7 @@ data class DueScheduledOccurrence(
 data class ScheduledExecutionPlan(
     val dueOccurrences: List<DueScheduledOccurrence>,
     val lastRecurrenceUpdates: Map<TransactionId, Long>,
+    val expiredScheduleIdsToDelete: List<TransactionId> = emptyList(),
     val nextWakeUpInstant: Instant?,
 )
 
@@ -75,6 +76,7 @@ object ScheduledExecutionCalculator {
 
         val collectedDue = ArrayList<DueScheduledOccurrence>()
         val lastRecurrenceUpdates = LinkedHashMap<TransactionId, Long>()
+        val expiredScheduleIdsToDelete = ArrayList<TransactionId>()
         var earliestNextWakeUp: Instant? = null
 
         fun recordNextWakeUp(candidate: Instant?) {
@@ -97,7 +99,12 @@ object ScheduledExecutionCalculator {
                 val txMillis = tx.datetime.toEpochMilliseconds()
                 if (txMillis <= 0L) continue
                 val alreadyExecuted = tx.lastRecurrence != null && tx.lastRecurrence >= txMillis
-                if (alreadyExecuted) continue
+                if (alreadyExecuted) {
+                    if (tx.deleteAfterExpired) {
+                        expiredScheduleIdsToDelete.add(tx.id)
+                    }
+                    continue
+                }
 
                 if (tx.datetime <= now) {
                     val overdueMillis = (now.toEpochMilliseconds() - txMillis).coerceAtLeast(0L)
@@ -112,7 +119,11 @@ object ScheduledExecutionCalculator {
                             notifyEnabled = notifyEnabled,
                         ),
                     )
-                    lastRecurrenceUpdates[tx.id] = txMillis.coerceAtLeast(1L)
+                    if (tx.deleteAfterExpired) {
+                        expiredScheduleIdsToDelete.add(tx.id)
+                    } else {
+                        lastRecurrenceUpdates[tx.id] = txMillis.coerceAtLeast(1L)
+                    }
                 } else {
                     recordNextWakeUp(tx.datetime)
                 }
@@ -145,7 +156,6 @@ object ScheduledExecutionCalculator {
                         } else {
                             lastDueMillis.coerceAtLeast(1L)
                         }
-                        lastRecurrenceUpdates[tx.id] = updatedLastRecurrence
 
                         val treatAsRestoredBatch = mode == ScheduledExecutionMode.RESTORE_MISSED ||
                             dueDates.size > 1
@@ -166,14 +176,39 @@ object ScheduledExecutionCalculator {
                         }
 
                         val afterLast = Instant.fromEpochMilliseconds(updatedLastRecurrence + 1L)
-                        recordNextWakeUp(parsed.nextOccurrence(afterInclusive = afterLast, timeZone = timeZone))
+                        val nextOccurrence = parsed.nextOccurrence(
+                            afterInclusive = afterLast,
+                            timeZone = timeZone,
+                        )
+                        if (nextOccurrence == null && tx.deleteAfterExpired) {
+                            expiredScheduleIdsToDelete.add(tx.id)
+                        } else {
+                            lastRecurrenceUpdates[tx.id] = updatedLastRecurrence
+                            recordNextWakeUp(nextOccurrence)
+                        }
                     } else {
                         val afterNow = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + 1L)
                         val nextLowerBound = if (lowerBound > afterNow) lowerBound else afterNow
-                        recordNextWakeUp(parsed.nextOccurrence(afterInclusive = nextLowerBound, timeZone = timeZone))
+                        val nextOccurrence = parsed.nextOccurrence(
+                            afterInclusive = nextLowerBound,
+                            timeZone = timeZone,
+                        )
+                        if (nextOccurrence == null && tx.deleteAfterExpired) {
+                            expiredScheduleIdsToDelete.add(tx.id)
+                        } else {
+                            recordNextWakeUp(nextOccurrence)
+                        }
                     }
                 } else {
-                    recordNextWakeUp(parsed.nextOccurrence(afterInclusive = lowerBound, timeZone = timeZone))
+                    val nextOccurrence = parsed.nextOccurrence(
+                        afterInclusive = lowerBound,
+                        timeZone = timeZone,
+                    )
+                    if (nextOccurrence == null && tx.deleteAfterExpired) {
+                        expiredScheduleIdsToDelete.add(tx.id)
+                    } else {
+                        recordNextWakeUp(nextOccurrence)
+                    }
                 }
             }
         }
@@ -197,6 +232,7 @@ object ScheduledExecutionCalculator {
         return ScheduledExecutionPlan(
             dueOccurrences = orderedDue,
             lastRecurrenceUpdates = lastRecurrenceUpdates,
+            expiredScheduleIdsToDelete = expiredScheduleIdsToDelete,
             nextWakeUpInstant = earliestNextWakeUp,
         )
     }
