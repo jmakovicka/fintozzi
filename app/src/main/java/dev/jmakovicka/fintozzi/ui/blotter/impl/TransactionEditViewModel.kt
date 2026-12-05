@@ -12,6 +12,7 @@ import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.rates.ExchangeRateDownloadService
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptAutofillMapper
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptExtractionOutcome
 import dev.jmakovicka.fintozzi.data.receipt.ReceiptPromptBuilder
@@ -76,6 +77,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
@@ -136,6 +138,8 @@ internal data class SplitEditorDialogState(
     val sameAccountError: Boolean = false,
     val fromAmountError: Boolean = false,
     val toAmountError: Boolean = false,
+    val isDownloadingRate: Boolean = false,
+    val rateDownloadError: String? = null,
 )
 
 internal data class PreservedScheduledFields(
@@ -229,6 +233,8 @@ internal data class TransactionEditUiState(
     val isReceiptScanSupported: Boolean = false,
     val receiptScanStage: ReceiptScanStage? = null,
     val receiptScanFeedback: ReceiptScanFeedback? = null,
+    val isDownloadingRate: Boolean = false,
+    val rateDownloadError: String? = null,
     val conversionTransferHint: TransferConversionHint? = null,
 ) {
     val isScanningReceipt: Boolean
@@ -668,6 +674,7 @@ internal fun validateTransactionEditState(
 internal class TransactionEditViewModel @AssistedInject constructor(
     private val transactionRepository: TransactionRepository,
     private val appPreferencesStore: AppPreferencesStore,
+    private val exchangeRateDownloadService: ExchangeRateDownloadService,
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
     private val accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
@@ -697,6 +704,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     private val receiptScannerSession: ReceiptScannerSession = receiptScannerSessionFactory.create()
     private var receiptScanJob: Job? = null
+    private var mainRateDownloadJob: Job? = null
+    private var splitRateDownloadJob: Job? = null
     private var nextLocalSplitId: Long = -1L
 
     private val effectiveUpdateBalanceMode: Boolean = editingTransactionId == null && isUpdateBalanceMode
@@ -774,6 +783,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         receiptScanJob?.cancel()
+        mainRateDownloadJob?.cancel()
+        splitRateDownloadJob?.cancel()
         receiptScannerSession.close()
     }
 
@@ -1287,6 +1298,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onModeSelected(mode: TransactionEditorMode) {
         if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode == mode) return
+        cancelMainRateDownload()
         val contextAccountId = preselectedAccountId?.let(::AccountId)
         _uiState.update { state -> applyModeSelection(state, mode, contextAccountId) }
         maybeFetchExchangeRateForMain()
@@ -1322,10 +1334,24 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onFromAccountSelected(accountId: AccountId) {
         var didChange = false
+        var pairChanged = false
         _uiState.update { state ->
+            val prevPair = state.multiCurrencyPair
             val updated = applyFromAccountSelection(state, accountId)
             if (updated !== state) didChange = true
-            updated
+            val nextPair = updated.multiCurrencyPair
+            if (prevPair?.first?.id != nextPair?.first?.id || prevPair?.second?.id != nextPair?.second?.id) {
+                pairChanged = true
+            }
+            if (pairChanged) {
+                updated.copy(isDownloadingRate = false, rateDownloadError = null)
+            } else {
+                updated
+            }
+        }
+        if (pairChanged) {
+            mainRateDownloadJob?.cancel()
+            mainRateDownloadJob = null
         }
         if (didChange && !_uiState.value.isUpdateBalanceMode) {
             maybeFetchExchangeRateForMain()
@@ -1334,10 +1360,24 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onToAccountSelected(accountId: AccountId) {
         var didChange = false
+        var pairChanged = false
         _uiState.update { state ->
+            val prevPair = state.multiCurrencyPair
             val updated = applyToAccountSelection(state, accountId)
             if (updated !== state) didChange = true
-            updated
+            val nextPair = updated.multiCurrencyPair
+            if (prevPair?.first?.id != nextPair?.first?.id || prevPair?.second?.id != nextPair?.second?.id) {
+                pairChanged = true
+            }
+            if (pairChanged) {
+                updated.copy(isDownloadingRate = false, rateDownloadError = null)
+            } else {
+                updated
+            }
+        }
+        if (pairChanged) {
+            mainRateDownloadJob?.cancel()
+            mainRateDownloadJob = null
         }
         if (didChange) {
             maybeFetchExchangeRateForMain()
@@ -1411,6 +1451,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
     fun onOriginalCurrencySelected(currencyId: CurrencyId?) {
         if (_uiState.value.isUpdateBalanceMode || _uiState.value.mode != TransactionEditorMode.TRANSACTION) return
+        var currencyChanged = false
         _uiState.update { state ->
             val accountCurrencyId = state.fromAccountCurrency?.id
             val effectiveCurrencyId = if (currencyId == null || currencyId == accountCurrencyId) {
@@ -1419,6 +1460,9 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 currencyId
             }
             if (effectiveCurrencyId == null) {
+                if (state.originalCurrencyId != null) {
+                    currencyChanged = true
+                }
                 val carryAmount = if (state.isMultiCurrency && state.secondaryAmountText.isNotBlank()) {
                     state.secondaryAmountText
                 } else {
@@ -1430,20 +1474,31 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     secondaryAmountText = "",
                     rateText = "",
                     secondaryAmountError = false,
+                    isDownloadingRate = false,
+                    rateDownloadError = null,
                 )
             } else {
-                val currencyChanged = state.originalCurrencyId != effectiveCurrencyId
+                val changed = state.originalCurrencyId != effectiveCurrencyId
+                if (changed) {
+                    currencyChanged = true
+                }
                 state.copy(
                     originalCurrencyId = effectiveCurrencyId,
-                    secondaryAmountText = if (currencyChanged && state.primaryAmountText.isNotBlank()) {
+                    secondaryAmountText = if (changed && state.primaryAmountText.isNotBlank()) {
                         ""
                     } else {
                         state.secondaryAmountText
                     },
-                    rateText = if (currencyChanged) "" else state.rateText,
+                    rateText = if (changed) "" else state.rateText,
                     secondaryAmountError = false,
+                    isDownloadingRate = if (changed) false else state.isDownloadingRate,
+                    rateDownloadError = if (changed) null else state.rateDownloadError,
                 )
             }
+        }
+        if (currencyChanged) {
+            mainRateDownloadJob?.cancel()
+            mainRateDownloadJob = null
         }
         maybeFetchExchangeRateForMain()
     }
@@ -1578,6 +1633,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 rateText = cleaned,
                 secondaryAmountText = nextSecondary,
                 secondaryAmountError = false,
+                rateDownloadError = null,
                 conversionTransferHint = if (state.mode == TransactionEditorMode.TRANSFER) {
                     null
                 } else {
@@ -1585,6 +1641,83 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 },
             )
         }
+    }
+
+    fun downloadRateForMain() {
+        val current = _uiState.value
+        if (current.isLoading || current.isSaving || current.isDeleting || current.isDownloadingRate) return
+        val (fromCurrency, toCurrency) = current.multiCurrencyPair ?: return
+        val targetDate = resolveRateDownloadDate(
+            transactionType = current.transactionType,
+            datetime = current.datetime,
+        )
+
+        mainRateDownloadJob?.cancel()
+        _uiState.update { it.copy(isDownloadingRate = true, rateDownloadError = null) }
+        mainRateDownloadJob = viewModelScope.launch {
+            try {
+                val downloaded = exchangeRateDownloadService.downloadSingleRate(
+                    fromCurrency = fromCurrency,
+                    toCurrency = toCurrency,
+                    date = targetDate,
+                )
+                val rate = downloaded.rate
+                if (downloaded.isSuccess && rate != null) {
+                    _uiState.update { state ->
+                        applyDownloadedRateToMain(
+                            state = state,
+                            expectedFromCurrencyId = fromCurrency.id,
+                            expectedToCurrencyId = toCurrency.id,
+                            rate = rate,
+                        )
+                    }
+                } else {
+                    _uiState.update { state ->
+                        val pairMatches = state.multiCurrencyPair?.let { (curFrom, curTo) ->
+                            curFrom.id == fromCurrency.id && curTo.id == toCurrency.id
+                        } == true
+                        state.copy(
+                            isDownloadingRate = false,
+                            rateDownloadError = if (pairMatches) downloaded.errorMessage.orEmpty() else null,
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                _uiState.update { it.copy(isDownloadingRate = false) }
+                throw ce
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    val pairMatches = state.multiCurrencyPair?.let { (curFrom, curTo) ->
+                        curFrom.id == fromCurrency.id && curTo.id == toCurrency.id
+                    } == true
+                    state.copy(
+                        isDownloadingRate = false,
+                        rateDownloadError = if (pairMatches) e.message.orEmpty() else null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearRateDownloadError() {
+        _uiState.update { it.copy(rateDownloadError = null) }
+    }
+
+    private fun cancelMainRateDownload() {
+        mainRateDownloadJob?.cancel()
+        mainRateDownloadJob = null
+        _uiState.update { state ->
+            if (state.isDownloadingRate || state.rateDownloadError != null) {
+                state.copy(isDownloadingRate = false, rateDownloadError = null)
+            } else {
+                state
+            }
+        }
+    }
+
+    private fun cancelSplitRateDownload() {
+        splitRateDownloadJob?.cancel()
+        splitRateDownloadJob = null
     }
 
     fun onNoteChanged(note: String) {
@@ -1606,6 +1739,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     fun onAddSplitClick(asTransfer: Boolean) {
         val state = _uiState.value
         if (asTransfer && !state.canAddSplitTransfer) return
+        cancelSplitRateDownload()
 
         val unsplit = state.unsplitAmount
         val localId = nextLocalSplitId--
@@ -1637,6 +1771,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     fun onEditSplitClick(localId: Long) {
         val state = _uiState.value
         val split = state.splits.firstOrNull { it.localId == localId } ?: return
+        cancelSplitRateDownload()
         val primaryCurrency = state.primaryCurrency
         val toCurrency = split.toAccountId?.let { id ->
             state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
@@ -1776,6 +1911,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
     }
 
     fun onDismissSplitEditor() {
+        cancelSplitRateDownload()
         _uiState.update { it.copy(splitEditor = null) }
     }
 
@@ -1811,6 +1947,10 @@ internal class TransactionEditViewModel @AssistedInject constructor(
 
         val currencyChanged = sameCurrency || prevToCurrency?.id != newToCurrency?.id
 
+        if (currencyChanged) {
+            cancelSplitRateDownload()
+        }
+
         _uiState.update { current ->
             val currentEditor = current.splitEditor ?: return@update current
             current.copy(
@@ -1821,6 +1961,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     toAccountError = false,
                     sameAccountError = false,
                     toAmountError = false,
+                    isDownloadingRate = if (currencyChanged) false else currentEditor.isDownloadingRate,
+                    rateDownloadError = if (currencyChanged) null else currentEditor.rateDownloadError,
                 ),
             )
         }
@@ -1972,8 +2114,103 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                     rateText = cleaned,
                     toAmountText = nextTo,
                     toAmountError = false,
+                    rateDownloadError = null,
                 ),
             )
+        }
+    }
+
+    fun downloadRateForSplit() {
+        val state = _uiState.value
+        val editor = state.splitEditor ?: return
+        if (!editor.isTransfer || editor.isDownloadingRate) return
+        val fromCurrency = state.fromAccountCurrency ?: return
+        val toCurrency = editor.toAccountId?.let { id ->
+            state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+                state.currencies.firstOrNull { it.id == cid }
+            }
+        } ?: return
+        if (fromCurrency.id == toCurrency.id) return
+
+        val editorLocalId = editor.localId
+        val targetDate = resolveRateDownloadDate(
+            transactionType = state.transactionType,
+            datetime = state.datetime,
+        )
+
+        splitRateDownloadJob?.cancel()
+        _uiState.update { current ->
+            val currentEditor = current.splitEditor ?: return@update current
+            if (currentEditor.localId != editorLocalId) return@update current
+            current.copy(
+                splitEditor = currentEditor.copy(
+                    isDownloadingRate = true,
+                    rateDownloadError = null,
+                ),
+            )
+        }
+
+        splitRateDownloadJob = viewModelScope.launch {
+            try {
+                val downloaded = exchangeRateDownloadService.downloadSingleRate(
+                    fromCurrency = fromCurrency,
+                    toCurrency = toCurrency,
+                    date = targetDate,
+                )
+                val rate = downloaded.rate
+                if (downloaded.isSuccess && rate != null) {
+                    _uiState.update { current ->
+                        applyDownloadedRateToSplit(
+                            state = current,
+                            expectedEditorLocalId = editorLocalId,
+                            expectedFromCurrencyId = fromCurrency.id,
+                            expectedToCurrencyId = toCurrency.id,
+                            rate = rate,
+                        )
+                    }
+                } else {
+                    _uiState.update { current ->
+                        val currentEditor = current.splitEditor ?: return@update current
+                        if (currentEditor.localId != editorLocalId) return@update current
+                        val currentToCurrencyId = currentEditor.toAccountId?.let { id ->
+                            current.accounts.firstOrNull { it.id == id }?.currencyId
+                        }
+                        val pairMatches = currentEditor.isTransfer &&
+                            current.fromAccountCurrency?.id == fromCurrency.id &&
+                            currentToCurrencyId == toCurrency.id
+                        current.copy(
+                            splitEditor = currentEditor.copy(
+                                isDownloadingRate = false,
+                                rateDownloadError = if (pairMatches) downloaded.errorMessage.orEmpty() else null,
+                            ),
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                _uiState.update { current ->
+                    val currentEditor = current.splitEditor ?: return@update current
+                    if (currentEditor.localId != editorLocalId) return@update current
+                    current.copy(splitEditor = currentEditor.copy(isDownloadingRate = false))
+                }
+                throw ce
+            } catch (e: Exception) {
+                _uiState.update { current ->
+                    val currentEditor = current.splitEditor ?: return@update current
+                    if (currentEditor.localId != editorLocalId) return@update current
+                    val currentToCurrencyId = currentEditor.toAccountId?.let { id ->
+                        current.accounts.firstOrNull { it.id == id }?.currencyId
+                    }
+                    val pairMatches = currentEditor.isTransfer &&
+                        current.fromAccountCurrency?.id == fromCurrency.id &&
+                        currentToCurrencyId == toCurrency.id
+                    current.copy(
+                        splitEditor = currentEditor.copy(
+                            isDownloadingRate = false,
+                            rateDownloadError = if (pairMatches) e.message.orEmpty() else null,
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -2070,6 +2307,7 @@ internal class TransactionEditViewModel @AssistedInject constructor(
             attributes = if (editor.isTransfer) emptyMap() else editor.attributeValues,
         )
 
+        cancelSplitRateDownload()
         _uiState.update { current ->
             val exists = current.splits.any { it.localId == savedItem.localId }
             val updatedSplits = if (exists) {
@@ -2108,6 +2346,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                 }
             }
             is TransactionValidationResult.Valid -> {
+                cancelMainRateDownload()
+                cancelSplitRateDownload()
                 _uiState.update { it.copy(isSaving = true) }
                 viewModelScope.launch {
                     try {
@@ -2148,6 +2388,8 @@ internal class TransactionEditViewModel @AssistedInject constructor(
                                     secondaryAmountError = false,
                                     splitsEmptyError = false,
                                     unsplitAmountError = false,
+                                    isDownloadingRate = false,
+                                    rateDownloadError = null,
                                     conversionTransferHint = null,
                                 )
                             }
@@ -3007,6 +3249,167 @@ internal fun applySplitCategorySelection(
             categoryId = categoryId,
             isExpense = nextIsExpense,
             attributeValues = nextAttrs,
+        ),
+    )
+}
+
+internal fun resolveRateDownloadDate(
+    transactionType: TransactionType,
+    datetime: Instant,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    now: Instant = Clock.System.now(),
+): LocalDate {
+    if (transactionType == TransactionType.TEMPLATE || datetime.toEpochMilliseconds() <= 0L) {
+        return now.toLocalDateTime(timeZone).date
+    }
+    return datetime.toLocalDateTime(timeZone).date
+}
+
+internal fun applyDownloadedRateToMain(
+    state: TransactionEditUiState,
+    expectedFromCurrencyId: CurrencyId,
+    expectedToCurrencyId: CurrencyId,
+    rate: Double,
+): TransactionEditUiState {
+    val pair = state.multiCurrencyPair
+    if (
+        !rate.isFinite() ||
+        rate <= 0.0 ||
+        pair == null ||
+        pair.first.id != expectedFromCurrencyId ||
+        pair.second.id != expectedToCurrencyId
+    ) {
+        return state.copy(isDownloadingRate = false)
+    }
+
+    val (fromCurrency, toCurrency) = pair
+    val formattedRate = ExchangeRateMath.formatRateForInput(rate)
+    val parsedPrimary = MoneyFormatter.parseMoney(
+        state.primaryAmountText,
+        fromCurrency,
+    )?.takeIf { it.isPositive }
+    val parsedSecondary = MoneyFormatter.parseMoney(
+        state.secondaryAmountText,
+        toCurrency,
+    )?.takeIf { it.isPositive }
+
+    var nextPrimary = state.primaryAmountText
+    var nextSecondary = state.secondaryAmountText
+    var updatedPrimary = false
+    var updatedSecondary = false
+
+    if (parsedPrimary != null) {
+        val computedSecondary = ExchangeRateMath.calculateTarget(
+            from = parsedPrimary,
+            toCurrency = toCurrency,
+            rate = rate,
+            targetSign = 1,
+        )
+        nextSecondary = MoneyFormatter.formatEditableAmount(computedSecondary)
+        updatedSecondary = true
+    } else if (parsedSecondary != null) {
+        val inverseRate = (1.0 / rate).takeIf { it.isFinite() && it > 0.0 }
+        if (inverseRate != null) {
+            val computedPrimary = ExchangeRateMath.calculateTarget(
+                from = parsedSecondary,
+                toCurrency = fromCurrency,
+                rate = inverseRate,
+                targetSign = 1,
+            )
+            nextPrimary = MoneyFormatter.formatEditableAmount(computedPrimary)
+            updatedPrimary = true
+        }
+    }
+
+    return state.copy(
+        rateText = formattedRate,
+        primaryAmountText = nextPrimary,
+        secondaryAmountText = nextSecondary,
+        primaryAmountError = if (updatedPrimary) false else state.primaryAmountError,
+        secondaryAmountError = if (updatedSecondary) false else state.secondaryAmountError,
+        isDownloadingRate = false,
+        rateDownloadError = null,
+        conversionTransferHint = if (state.mode == TransactionEditorMode.TRANSFER) {
+            null
+        } else {
+            state.conversionTransferHint
+        },
+    )
+}
+
+internal fun applyDownloadedRateToSplit(
+    state: TransactionEditUiState,
+    expectedEditorLocalId: Long,
+    expectedFromCurrencyId: CurrencyId,
+    expectedToCurrencyId: CurrencyId,
+    rate: Double,
+): TransactionEditUiState {
+    val editor = state.splitEditor ?: return state
+    if (editor.localId != expectedEditorLocalId) return state
+
+    val fromCurrency = state.fromAccountCurrency
+    val toCurrency = editor.toAccountId?.let { id ->
+        state.accounts.firstOrNull { it.id == id }?.currencyId?.let { cid ->
+            state.currencies.firstOrNull { it.id == cid }
+        }
+    }
+    if (
+        !rate.isFinite() ||
+        rate <= 0.0 ||
+        !editor.isTransfer ||
+        fromCurrency?.id != expectedFromCurrencyId ||
+        toCurrency?.id != expectedToCurrencyId
+    ) {
+        return state.copy(splitEditor = editor.copy(isDownloadingRate = false))
+    }
+
+    val formattedRate = ExchangeRateMath.formatRateForInput(rate)
+    val parsedFrom = MoneyFormatter.parseMoney(
+        editor.fromAmountText,
+        fromCurrency,
+    )?.takeIf { it.isPositive }
+    val parsedTo = MoneyFormatter.parseMoney(
+        editor.toAmountText,
+        toCurrency,
+    )?.takeIf { it.isPositive }
+
+    var nextFrom = editor.fromAmountText
+    var nextTo = editor.toAmountText
+    var updatedFrom = false
+    var updatedTo = false
+
+    if (parsedFrom != null) {
+        val computedTo = ExchangeRateMath.calculateTarget(
+            from = parsedFrom,
+            toCurrency = toCurrency,
+            rate = rate,
+            targetSign = 1,
+        )
+        nextTo = MoneyFormatter.formatEditableAmount(computedTo)
+        updatedTo = true
+    } else if (parsedTo != null) {
+        val inverseRate = (1.0 / rate).takeIf { it.isFinite() && it > 0.0 }
+        if (inverseRate != null) {
+            val computedFrom = ExchangeRateMath.calculateTarget(
+                from = parsedTo,
+                toCurrency = fromCurrency,
+                rate = inverseRate,
+                targetSign = 1,
+            )
+            nextFrom = MoneyFormatter.formatEditableAmount(computedFrom)
+            updatedFrom = true
+        }
+    }
+
+    return state.copy(
+        splitEditor = editor.copy(
+            rateText = formattedRate,
+            fromAmountText = nextFrom,
+            toAmountText = nextTo,
+            fromAmountError = if (updatedFrom) false else editor.fromAmountError,
+            toAmountError = if (updatedTo) false else editor.toAmountError,
+            isDownloadingRate = false,
+            rateDownloadError = null,
         ),
     )
 }

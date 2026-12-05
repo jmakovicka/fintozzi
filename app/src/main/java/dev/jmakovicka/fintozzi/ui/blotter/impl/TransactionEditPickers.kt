@@ -30,10 +30,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -127,6 +129,9 @@ internal fun ExchangeRateSection(
     toCurrency: Currency,
     onRateChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isDownloadingRate: Boolean = false,
+    onDownloadRateClick: (() -> Unit)? = null,
+    downloadErrorMessage: String? = null,
 ) {
     val focusManager = LocalFocusManager.current
     var showCalculator by remember { mutableStateOf(false) }
@@ -156,20 +161,11 @@ internal fun ExchangeRateSection(
             OutlinedTextField(
                 value = rateText,
                 onValueChange = onRateChanged,
+                enabled = !isDownloadingRate,
                 label = { Text(rateLabel) },
                 placeholder = { Text("1.00000") },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 singleLine = true,
-                supportingText = if (rateInfoText != null) {
-                    {
-                        Text(
-                            text = rateInfoText,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                } else {
-                    null
-                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Next,
@@ -177,11 +173,37 @@ internal fun ExchangeRateSection(
                 modifier = Modifier.weight(1f),
             )
 
+            if (onDownloadRateClick != null) {
+                FilledTonalIconButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onDownloadRateClick()
+                    },
+                    enabled = !isDownloadingRate,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .size(48.dp),
+                ) {
+                    if (isDownloadingRate) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = stringResource(R.string.exchange_rate_download_single),
+                        )
+                    }
+                }
+            }
+
             FilledTonalIconButton(
                 onClick = {
                     focusManager.clearFocus()
                     showCalculator = true
                 },
+                enabled = !isDownloadingRate,
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .size(48.dp),
@@ -191,6 +213,24 @@ internal fun ExchangeRateSection(
                     contentDescription = stringResource(R.string.transaction_edit_calculator),
                 )
             }
+        }
+
+        if (rateInfoText != null) {
+            Text(
+                text = rateInfoText,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+
+        if (downloadErrorMessage != null) {
+            Text(
+                text = downloadErrorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
     }
 
@@ -1422,6 +1462,7 @@ internal fun SplitEditorBottomSheet(
     onExpenseSignChanged: (Boolean) -> Unit,
     onToAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
+    onDownloadRateClick: () -> Unit = {},
     onTagsSelected: (Set<TagId>) -> Unit,
     onNoteChanged: (String) -> Unit,
     onAttributeValueChanged: (AttributeId, String?) -> Unit,
@@ -1627,11 +1668,20 @@ internal fun SplitEditorBottomSheet(
                             onAmountChanged = onToAmountChanged,
                             showSignToggle = false,
                         )
+                        val splitRateErrorMessage = editor.rateDownloadError?.let { raw ->
+                            val detail = raw.ifBlank {
+                                stringResource(R.string.exchange_rate_download_unknown_error)
+                            }
+                            stringResource(R.string.exchange_rate_download_single_error, detail)
+                        }
                         ExchangeRateSection(
                             rateText = editor.rateText,
                             fromCurrency = primaryCurrency,
                             toCurrency = toCurrency,
                             onRateChanged = onRateChanged,
+                            isDownloadingRate = editor.isDownloadingRate,
+                            onDownloadRateClick = onDownloadRateClick,
+                            downloadErrorMessage = splitRateErrorMessage,
                         )
                     }
                 } else {

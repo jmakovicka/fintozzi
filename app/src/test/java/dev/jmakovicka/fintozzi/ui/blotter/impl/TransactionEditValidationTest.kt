@@ -27,6 +27,7 @@ import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.ui.blotter.api.TransactionEditorMode
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -790,5 +791,173 @@ class TransactionEditValidationTest {
         assertEquals(savingsUsd.id, sameCurrencyFrom.fromAccountId)
         assertEquals("90.00", sameCurrencyFrom.secondaryAmountText)
         assertEquals("0.9", sameCurrencyFrom.rateText)
+    }
+
+    @Test
+    fun `resolveRateDownloadDate uses transaction date for regular and scheduled entries and today for templates`() {
+        val txInstant = Instant.parse("2025-03-15T10:00:00Z")
+        val fallbackNow = Instant.parse("2026-04-02T12:00:00Z")
+
+        assertEquals(
+            LocalDate(2025, 3, 15),
+            resolveRateDownloadDate(
+                transactionType = TransactionType.REGULAR,
+                datetime = txInstant,
+                timeZone = TimeZone.UTC,
+                now = fallbackNow,
+            ),
+        )
+        assertEquals(
+            LocalDate(2025, 3, 15),
+            resolveRateDownloadDate(
+                transactionType = TransactionType.SCHEDULED,
+                datetime = txInstant,
+                timeZone = TimeZone.UTC,
+                now = fallbackNow,
+            ),
+        )
+        assertEquals(
+            LocalDate(2026, 4, 2),
+            resolveRateDownloadDate(
+                transactionType = TransactionType.TEMPLATE,
+                datetime = txInstant,
+                timeZone = TimeZone.UTC,
+                now = fallbackNow,
+            ),
+        )
+        assertEquals(
+            LocalDate(2026, 4, 2),
+            resolveRateDownloadDate(
+                transactionType = TransactionType.REGULAR,
+                datetime = Instant.fromEpochMilliseconds(0L),
+                timeZone = TimeZone.UTC,
+                now = fallbackNow,
+            ),
+        )
+    }
+
+    @Test
+    fun `applyDownloadedRateToMain updates rate and recalculates amounts while ignoring stale pairs`() {
+        val transferWithPrimary = baseState().copy(
+            mode = TransactionEditorMode.TRANSFER,
+            fromAccountId = checkingUsd.id,
+            toAccountId = cardEur.id,
+            primaryAmountText = "100.00",
+            secondaryAmountText = "90.00",
+            rateText = "0.9",
+            secondaryAmountError = true,
+            isDownloadingRate = true,
+            rateDownloadError = "previous error",
+            conversionTransferHint = TransferConversionHint(foreignCurrencyId = eur.id, foreignAmountText = "90.00"),
+        )
+
+        val updated = applyDownloadedRateToMain(
+            state = transferWithPrimary,
+            expectedFromCurrencyId = usd.id,
+            expectedToCurrencyId = eur.id,
+            rate = 0.85,
+        )
+        assertEquals("0.85", updated.rateText)
+        assertEquals("100.00", updated.primaryAmountText)
+        assertEquals("85.00", updated.secondaryAmountText)
+        assertFalse(updated.secondaryAmountError)
+        assertFalse(updated.isDownloadingRate)
+        assertNull(updated.rateDownloadError)
+        assertNull(updated.conversionTransferHint)
+
+        // When primary is blank and secondary is entered, recomputes primary using inverse rate
+        val transferWithSecondaryOnly = transferWithPrimary.copy(
+            primaryAmountText = "",
+            secondaryAmountText = "85.00",
+            primaryAmountError = true,
+        )
+        val inverseUpdated = applyDownloadedRateToMain(
+            state = transferWithSecondaryOnly,
+            expectedFromCurrencyId = usd.id,
+            expectedToCurrencyId = eur.id,
+            rate = 0.85,
+        )
+        assertEquals("0.85", inverseUpdated.rateText)
+        assertEquals("100.00", inverseUpdated.primaryAmountText)
+        assertEquals("85.00", inverseUpdated.secondaryAmountText)
+        assertFalse(inverseUpdated.primaryAmountError)
+
+        // Stale currency pair is ignored (only clears downloading flag)
+        val staleResult = applyDownloadedRateToMain(
+            state = transferWithPrimary,
+            expectedFromCurrencyId = eur.id,
+            expectedToCurrencyId = usd.id,
+            rate = 1.25,
+        )
+        assertEquals("0.9", staleResult.rateText)
+        assertEquals("90.00", staleResult.secondaryAmountText)
+        assertFalse(staleResult.isDownloadingRate)
+    }
+
+    @Test
+    fun `applyDownloadedRateToSplit updates split transfer rate and rejects stale editor state`() {
+        val splitState = baseState().copy(
+            mode = TransactionEditorMode.TRANSACTION,
+            fromAccountId = checkingUsd.id,
+            isSplitMode = true,
+            splitEditor = SplitEditorDialogState(
+                localId = -1L,
+                isTransfer = true,
+                toAccountId = cardEur.id,
+                fromAmountText = "200.00",
+                toAmountText = "180.00",
+                rateText = "0.9",
+                toAmountError = true,
+                isDownloadingRate = true,
+                rateDownloadError = "network error",
+            ),
+        )
+
+        val updated = applyDownloadedRateToSplit(
+            state = splitState,
+            expectedEditorLocalId = -1L,
+            expectedFromCurrencyId = usd.id,
+            expectedToCurrencyId = eur.id,
+            rate = 0.92,
+        )
+        val editor = updated.splitEditor!!
+        assertEquals("0.92", editor.rateText)
+        assertEquals("200.00", editor.fromAmountText)
+        assertEquals("184.00", editor.toAmountText)
+        assertFalse(editor.toAmountError)
+        assertFalse(editor.isDownloadingRate)
+        assertNull(editor.rateDownloadError)
+
+        // When fromAmount is blank and toAmount is entered, recomputes fromAmount via inverse rate
+        val inverseState = splitState.copy(
+            splitEditor = splitState.splitEditor!!.copy(
+                fromAmountText = "",
+                toAmountText = "92.00",
+                fromAmountError = true,
+            ),
+        )
+        val inverseUpdated = applyDownloadedRateToSplit(
+            state = inverseState,
+            expectedEditorLocalId = -1L,
+            expectedFromCurrencyId = usd.id,
+            expectedToCurrencyId = eur.id,
+            rate = 0.92,
+        )
+        val inverseEditor = inverseUpdated.splitEditor!!
+        assertEquals("100.00", inverseEditor.fromAmountText)
+        assertEquals("92.00", inverseEditor.toAmountText)
+        assertFalse(inverseEditor.fromAmountError)
+
+        // Stale split editor localId leaves current editor untouched
+        val staleLocalId = applyDownloadedRateToSplit(
+            state = splitState,
+            expectedEditorLocalId = -99L,
+            expectedFromCurrencyId = usd.id,
+            expectedToCurrencyId = eur.id,
+            rate = 0.5,
+        )
+        val staleEditor = staleLocalId.splitEditor!!
+        assertEquals("0.9", staleEditor.rateText)
+        assertTrue(staleEditor.isDownloadingRate)
     }
 }

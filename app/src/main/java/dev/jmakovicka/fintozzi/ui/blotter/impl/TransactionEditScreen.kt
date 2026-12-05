@@ -284,6 +284,18 @@ internal fun TransactionEditScreen(
         snackbarHostState.showSnackbar(message = resources.getString(messageRes))
     }
 
+    LaunchedEffect(uiState.rateDownloadError) {
+        val rawError = uiState.rateDownloadError ?: return@LaunchedEffect
+        val detail = rawError.ifBlank {
+            resources.getString(R.string.exchange_rate_download_unknown_error)
+        }
+        viewModel.clearRateDownloadError()
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = resources.getString(R.string.exchange_rate_download_single_error, detail),
+        )
+    }
+
     TransactionEditScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -314,6 +326,7 @@ internal fun TransactionEditScreen(
         onExpenseSignChanged = viewModel::onExpenseSignChanged,
         onSecondaryAmountChanged = viewModel::onSecondaryAmountChanged,
         onRateChanged = viewModel::onRateChanged,
+        onDownloadRateClick = viewModel::downloadRateForMain,
         onNoteChanged = viewModel::onNoteChanged,
         onTagsSelected = viewModel::onTagsSelected,
         onAttributeValueChanged = viewModel::onAttributeValueChanged,
@@ -330,6 +343,7 @@ internal fun TransactionEditScreen(
         onSplitExpenseSignChanged = viewModel::onSplitExpenseSignChanged,
         onSplitToAmountChanged = viewModel::onSplitToAmountChanged,
         onSplitRateChanged = viewModel::onSplitRateChanged,
+        onSplitDownloadRateClick = viewModel::downloadRateForSplit,
         onSplitTagsSelected = viewModel::onSplitTagsSelected,
         onSplitNoteChanged = viewModel::onSplitNoteChanged,
         onSplitAttributeValueChanged = viewModel::onSplitAttributeValueChanged,
@@ -397,6 +411,8 @@ internal fun TransactionEditScreenContent(
     onSaveSplit: () -> Unit,
     onDismissSplitEditor: () -> Unit,
     modifier: Modifier = Modifier,
+    onDownloadRateClick: () -> Unit = {},
+    onSplitDownloadRateClick: () -> Unit = {},
     onCreateNewPayee: (initialTitle: String?) -> Unit = {},
     onCreateNewCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
     onCreateNewSplitCategory: (initialType: CategoryType?, initialTitle: String?) -> Unit = { _, _ -> },
@@ -708,6 +724,7 @@ internal fun TransactionEditScreenContent(
                                 onExpenseSignChanged = onExpenseSignChanged,
                                 onSecondaryAmountChanged = onSecondaryAmountChanged,
                                 onRateChanged = onRateChanged,
+                                onDownloadRateClick = onDownloadRateClick,
                                 onAddSplitClick = onAddSplitClick,
                                 onEditSplitClick = onEditSplitClick,
                                 onDeleteSplitClick = onDeleteSplitClick,
@@ -727,6 +744,7 @@ internal fun TransactionEditScreenContent(
                                 onPrimaryAmountChanged = onPrimaryAmountChanged,
                                 onSecondaryAmountChanged = onSecondaryAmountChanged,
                                 onRateChanged = onRateChanged,
+                                onDownloadRateClick = onDownloadRateClick,
                             )
                         }
 
@@ -932,6 +950,7 @@ internal fun TransactionEditScreenContent(
             onExpenseSignChanged = onSplitExpenseSignChanged,
             onToAmountChanged = onSplitToAmountChanged,
             onRateChanged = onSplitRateChanged,
+            onDownloadRateClick = onSplitDownloadRateClick,
             onTagsSelected = onSplitTagsSelected,
             onNoteChanged = onSplitNoteChanged,
             onAttributeValueChanged = onSplitAttributeValueChanged,
@@ -1160,6 +1179,7 @@ private fun TransactionModeFields(
     onExpenseSignChanged: (Boolean) -> Unit,
     onSecondaryAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
+    onDownloadRateClick: () -> Unit,
     onAddSplitClick: (Boolean) -> Unit,
     onEditSplitClick: (Long) -> Unit,
     onDeleteSplitClick: (Long) -> Unit,
@@ -1293,6 +1313,8 @@ private fun TransactionModeFields(
             fromCurrency = primaryCurrency,
             toCurrency = secondaryCurrency,
             onRateChanged = onRateChanged,
+            isDownloadingRate = uiState.isDownloadingRate,
+            onDownloadRateClick = onDownloadRateClick,
         )
     }
 
@@ -1407,6 +1429,7 @@ private fun TransferModeFields(
     onPrimaryAmountChanged: (String) -> Unit,
     onSecondaryAmountChanged: (String) -> Unit,
     onRateChanged: (String) -> Unit,
+    onDownloadRateClick: () -> Unit,
 ) {
     // 1. Account from
     EntitySelectorField(
@@ -1485,6 +1508,8 @@ private fun TransferModeFields(
             fromCurrency = primaryCurrency,
             toCurrency = secondaryCurrency,
             onRateChanged = onRateChanged,
+            isDownloadingRate = uiState.isDownloadingRate,
+            onDownloadRateClick = onDownloadRateClick,
         )
     }
 
