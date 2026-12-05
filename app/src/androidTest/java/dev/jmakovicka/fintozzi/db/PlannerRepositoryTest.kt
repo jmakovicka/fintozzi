@@ -193,7 +193,7 @@ class PlannerRepositoryTest {
         // Net EUR = (+100 - 60) + (+100 * 0.9) = +130.00 EUR (transfer excluded from net total)
         assertTrue(breakdown.homeTotal is HomeTotalSummary.Value)
         val homeTotal = breakdown.homeTotal as HomeTotalSummary.Value
-        assertEquals(eurId, homeTotal.currency.id)
-        assertEquals(Amount(130_00L), homeTotal.amount)
+        assertEquals(eurId, homeTotal.money.currency.id)
+        assertEquals(Amount(130_00L), homeTotal.money.amount)
     }
 }

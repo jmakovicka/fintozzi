@@ -24,6 +24,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.runBlocking
@@ -462,7 +463,7 @@ class TransactionsTotalCalculatorTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = expectedGlobalUsd, currency = currencies[usdId]!!),
+            BlotterTotalResult.Value(Money(expectedGlobalUsd, currencies[usdId]!!)),
             actualGlobalUsd,
         )
 
@@ -505,8 +506,7 @@ class TransactionsTotalCalculatorTest {
         assertEquals(0, cashSummary.needsConversionCount)
         assertEquals(
             BlotterTotalResult.Value(
-                amount = blotterRepository.getAccountBalance(usdId, cashId)!!,
-                currency = currencies[usdId]!!,
+                Money(blotterRepository.getAccountBalance(usdId, cashId)!!, currencies[usdId]!!),
             ),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = BlotterFilterCriteria(accountId = cashId),
@@ -520,8 +520,7 @@ class TransactionsTotalCalculatorTest {
         // 3. Single-account Bank blotter in native currency (EUR): pure SQL fast path (0 rows needing conversion)
         assertEquals(
             BlotterTotalResult.Value(
-                amount = blotterRepository.getAccountBalance(eurId, bankId)!!,
-                currency = currencies[eurId]!!,
+                Money(blotterRepository.getAccountBalance(eurId, bankId)!!, currencies[eurId]!!),
             ),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = BlotterFilterCriteria(accountId = bankId),
@@ -546,7 +545,7 @@ class TransactionsTotalCalculatorTest {
         )
         assertEquals(expectedBreakdown, globalBreakdown)
         assertEquals(
-            HomeTotalSummary.Value(amount = expectedGlobalUsd, currency = currencies[usdId]!!),
+            HomeTotalSummary.Value(Money(expectedGlobalUsd, currencies[usdId]!!)),
             globalBreakdown.homeTotal,
         )
         assertEquals(2, globalBreakdown.entries.size)

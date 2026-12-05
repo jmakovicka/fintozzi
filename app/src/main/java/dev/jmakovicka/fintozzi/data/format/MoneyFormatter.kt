@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.format
 
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -21,6 +22,8 @@ object MoneyFormatter {
         currency: Currency?,
     ): BigDecimal = toBigDecimal(amount, Currency.storageDecimalsOf(currency))
 
+    fun toBigDecimal(money: Money): BigDecimal = toBigDecimal(money.amount, money.currency)
+
     fun toMajorUnits(
         amount: Amount,
         storageDecimals: Int = Currency.DEFAULT_DECIMALS,
@@ -30,6 +33,8 @@ object MoneyFormatter {
         amount: Amount,
         currency: Currency?,
     ): Double = toMajorUnits(amount, Currency.storageDecimalsOf(currency))
+
+    fun toMajorUnits(money: Money): Double = toMajorUnits(money.amount, money.currency)
 
     /**
      * Converts a major-unit [BigDecimal] to scaled minor units at [storageDecimals] using
@@ -91,6 +96,20 @@ object MoneyFormatter {
         amount: Amount,
         currency: Currency?,
     ): String = formatCanonicalDecimal(amount, Currency.storageDecimalsOf(currency))
+
+    fun formatCanonicalDecimal(money: Money): String =
+        formatCanonicalDecimal(money.amount, money.currency)
+
+    fun formatAmount(
+        money: Money,
+        addPlus: Boolean = false,
+        locale: Locale = Locale.getDefault(),
+    ): String = formatAmount(
+        amount = money.amount,
+        currency = money.currency,
+        addPlus = addPlus,
+        locale = locale,
+    )
 
     fun formatAmount(
         amount: Amount,
@@ -205,6 +224,9 @@ object MoneyFormatter {
         decimals = currency?.decimals,
         storageDecimals = storageDecimals,
     )
+
+    fun formatEditableAmount(money: Money): String =
+        formatEditableAmount(amount = money.amount, currency = money.currency)
 
     fun formatEditableAmount(
         amount: Amount,

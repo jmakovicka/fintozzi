@@ -604,8 +604,8 @@ internal class BlotterViewModel @AssistedInject constructor(
                         BlotterTotalResult.Empty -> null
                         BlotterTotalResult.MissingExchangeRate -> BlotterTotalUiModel.MissingRate
                         is BlotterTotalResult.Value -> BlotterTotalUiModel.Value(
-                            formattedAmount = MoneyFormatter.formatAmount(result.amount, result.currency),
-                            tone = BlotterAmountTone.ofAmount(result.amount),
+                            formattedAmount = MoneyFormatter.formatAmount(result.money),
+                            tone = BlotterAmountTone.ofAmount(result.money.amount),
                         )
                     }
                 }

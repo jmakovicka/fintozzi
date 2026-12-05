@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -221,6 +222,34 @@ class BlotterFormattingTest {
                 fromCurrency = eur,
                 toBalance = null,
                 toCurrency = usd,
+                locale = Locale.US,
+            ),
+        )
+    }
+
+    @Test
+    fun `Money overloads format regular, transfer, and balance values`() {
+        assertEquals(
+            "+$20.00 (+18.50 €)",
+            BlotterFormatting.formatRegularAmount(
+                from = Money(Amount(1_850), eur),
+                original = Money(Amount(2_000), usd),
+                locale = Locale.US,
+            ),
+        )
+        assertEquals(
+            "100.00 € » $108.50",
+            BlotterFormatting.formatTransferAmount(
+                from = Money(Amount(-10_000), eur),
+                to = Money(Amount(10_850), usd),
+                locale = Locale.US,
+            ),
+        )
+        assertEquals(
+            "1,200.00 € » $850.00",
+            BlotterFormatting.formatTransferBalance(
+                fromBalance = Money(Amount(120_000), eur),
+                toBalance = Money(Amount(85_000), usd),
                 locale = Locale.US,
             ),
         )

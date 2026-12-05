@@ -21,6 +21,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -51,7 +52,7 @@ data class BlotterFilter(
 
 sealed interface BlotterTotalResult {
     data object Empty : BlotterTotalResult
-    data class Value(val amount: Amount, val currency: Currency) : BlotterTotalResult
+    data class Value(val money: Money) : BlotterTotalResult
     data object MissingExchangeRate : BlotterTotalResult
 }
 
@@ -329,7 +330,7 @@ class BlotterRepository @Inject constructor(
         if (entries.isEmpty()) {
             return CurrencyTotalsBreakdown(
                 entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+                homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
             )
         }
 
@@ -420,7 +421,7 @@ class BlotterRepository @Inject constructor(
         )
         if (summary.rowCount == 0) return BlotterTotalResult.Empty
         if (summary.needsConversionCount == 0) {
-            return BlotterTotalResult.Value(amount = summary.directSum, currency = targetCurrency)
+            return BlotterTotalResult.Value(Money(summary.directSum, targetCurrency))
         }
 
         val conversionRows = fetchConversionRows(
@@ -438,8 +439,7 @@ class BlotterRepository @Inject constructor(
         ) ?: return BlotterTotalResult.MissingExchangeRate
 
         return BlotterTotalResult.Value(
-            amount = summary.directSum + convertedSum,
-            currency = targetCurrency,
+            Money(summary.directSum + convertedSum, targetCurrency),
         )
     }
 
@@ -496,7 +496,7 @@ class BlotterRepository @Inject constructor(
         if (includedSummaries.isEmpty()) {
             return CurrencyTotalsBreakdown(
                 entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+                homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
             )
         }
 
@@ -777,7 +777,7 @@ class BlotterRepository @Inject constructor(
             if (included.isEmpty()) {
                 return CurrencyTotalsBreakdown(
                     entries = emptyList(),
-                    homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+                    homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
                 )
             }
 
@@ -786,15 +786,14 @@ class BlotterRepository @Inject constructor(
                 .map { (currencyId, group) ->
                     val currency = currencies[currencyId]
                         ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
-                    val nativeSum = group.sumOfAmount { it.side.nativeAmount }
+                    val nativeTotal = Money(group.sumOfAmount { it.side.nativeAmount }, currency)
                     val isHome = currencyId == homeCurrency.id
                     if (isHome) {
                         CurrencyTotalEntry(
-                            currency = currency,
-                            amount = nativeSum,
+                            total = nativeTotal,
                             itemCount = group.size,
                             isHomeCurrency = true,
-                            convertedAmount = nativeSum,
+                            convertedTotal = Money(nativeTotal.amount, homeCurrency),
                             exchangeRate = null,
                         )
                     } else {
@@ -816,11 +815,10 @@ class BlotterRepository @Inject constructor(
                             convertedSum += converted
                         }
                         CurrencyTotalEntry(
-                            currency = currency,
-                            amount = nativeSum,
+                            total = nativeTotal,
                             itemCount = group.size,
                             isHomeCurrency = false,
-                            convertedAmount = if (allConverted) convertedSum else null,
+                            convertedTotal = if (allConverted) Money(convertedSum, homeCurrency) else null,
                             exchangeRate = null,
                         )
                     }
@@ -896,14 +894,14 @@ class BlotterRepository @Inject constructor(
                 val currencyId = summary.nativeCurrencyId ?: return@mapNotNull null
                 val currency = currencies[currencyId]
                     ?: CurrencyTotalsBreakdown.fallbackCurrency(currencyId)
+                val nativeTotal = Money(summary.nativeSum, currency)
                 val isHome = currencyId == homeCurrency.id
                 if (isHome) {
                     CurrencyTotalEntry(
-                        currency = currency,
-                        amount = summary.nativeSum,
+                        total = nativeTotal,
                         itemCount = summary.itemCount,
                         isHomeCurrency = true,
-                        convertedAmount = summary.nativeSum,
+                        convertedTotal = Money(summary.nativeSum, homeCurrency),
                         exchangeRate = null,
                     )
                 } else {
@@ -919,11 +917,10 @@ class BlotterRepository @Inject constructor(
                         )?.let { summary.directConvertedSum + it }
                     }
                     CurrencyTotalEntry(
-                        currency = currency,
-                        amount = summary.nativeSum,
+                        total = nativeTotal,
                         itemCount = summary.itemCount,
                         isHomeCurrency = false,
-                        convertedAmount = convertedAmount,
+                        convertedTotal = convertedAmount?.let { Money(it, homeCurrency) },
                         exchangeRate = null,
                     )
                 }

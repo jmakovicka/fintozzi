@@ -5,7 +5,9 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
+import dev.jmakovicka.fintozzi.db.entities.sumOfMoney
 import kotlinx.datetime.LocalDate
 
 object TotalsCalculatorUtils {
@@ -122,7 +124,7 @@ object TotalsCalculatorUtils {
         if (items.isEmpty()) {
             return CurrencyTotalsBreakdown(
                 entries = emptyList(),
-                homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+                homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
             )
         }
 
@@ -132,35 +134,32 @@ object TotalsCalculatorUtils {
             .map { (currencyId, group) ->
                 val currency = currencies[currencyId]
                     ?: fallbackCurrencyProvider(currencyId, group)
-                val nativeAmount = group.sumOfAmount(amountSelector)
+                val nativeTotal = Money(group.sumOfAmount(amountSelector), currency)
                 val isHome = currencyId == homeCurrency.id
                 if (isHome) {
                     CurrencyTotalEntry(
-                        currency = currency,
-                        amount = nativeAmount,
+                        total = nativeTotal,
                         itemCount = group.size,
                         isHomeCurrency = true,
-                        convertedAmount = nativeAmount,
+                        convertedTotal = Money(nativeTotal.amount, homeCurrency),
                         exchangeRate = null,
                     )
                 } else {
                     val rate = findLatestRate(latestRates, currencyId, homeCurrency.id)
-                    val convertedAmount = rate?.let { r ->
-                        group.sumOfAmount {
-                            ExchangeRateMath.convertAmount(
-                                fromAmount = amountSelector(it),
-                                rate = r,
-                                fromCurrency = currency,
+                    val convertedTotal = rate?.let { r ->
+                        group.sumOfMoney(homeCurrency) {
+                            ExchangeRateMath.convert(
+                                from = Money(amountSelector(it), currency),
                                 toCurrency = homeCurrency,
+                                rate = r,
                             )
                         }
                     }
                     CurrencyTotalEntry(
-                        currency = currency,
-                        amount = nativeAmount,
+                        total = nativeTotal,
                         itemCount = group.size,
                         isHomeCurrency = false,
-                        convertedAmount = convertedAmount,
+                        convertedTotal = convertedTotal,
                         exchangeRate = rate,
                     )
                 }

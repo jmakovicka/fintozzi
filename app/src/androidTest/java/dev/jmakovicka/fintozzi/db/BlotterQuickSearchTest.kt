@@ -24,6 +24,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Tag
@@ -246,7 +247,7 @@ class BlotterQuickSearchTest {
             searchQuery = "groceries",
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-3_700L), currency = storedEur),
+            BlotterTotalResult.Value(Money(Amount(-3_700L), storedEur)),
             groceriesTotal,
         )
     }
@@ -331,7 +332,7 @@ class BlotterQuickSearchTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-12_500L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-12_500L), storedUsd)),
             total,
         )
 
@@ -505,7 +506,7 @@ class BlotterQuickSearchTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-35_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-35_000L), storedUsd)),
             total,
         )
     }
@@ -590,7 +591,7 @@ class BlotterQuickSearchTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-6_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-6_000L), storedUsd)),
             total,
         )
 
@@ -715,7 +716,7 @@ class BlotterQuickSearchTest {
             ).map { it.transaction.id },
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-1_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-1_000L), storedUsd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = exactFoodCriteria,
                 expandedCategoryIds = exactFoodIds,
@@ -767,7 +768,7 @@ class BlotterQuickSearchTest {
             ),
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-10_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-10_000L), storedUsd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = noCategoryCriteria,
                 expandedCategoryIds = emptySet(),
@@ -799,7 +800,7 @@ class BlotterQuickSearchTest {
             ).map { it.transaction.id }.toSet(),
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-11_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-11_000L), storedUsd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = unionCriteria,
                 expandedCategoryIds = unionIds,
@@ -938,7 +939,7 @@ class BlotterQuickSearchTest {
             ),
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-12_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-12_000L), storedUsd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = noPayeeCriteria,
                 expandedCategoryIds = emptySet(),
@@ -980,7 +981,7 @@ class BlotterQuickSearchTest {
             ).map { it.transaction.id }.toSet(),
         )
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-18_000L), currency = storedUsd),
+            BlotterTotalResult.Value(Money(Amount(-18_000L), storedUsd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = unionCriteria,
                 expandedCategoryIds = emptySet(),
@@ -1225,7 +1226,7 @@ class BlotterQuickSearchTest {
         assertEquals(setOf(txJpy1500.id), searchIds("1500"))
         assertEquals(emptySet<Any>(), searchIds("15", BlotterFilterCriteria(accountId = jpyAccountId)))
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-1_500L), currency = storedJpy),
+            BlotterTotalResult.Value(Money(Amount(-1_500L), storedJpy)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = BlotterFilterCriteria(accountId = jpyAccountId),
                 expandedCategoryIds = emptySet(),
@@ -1237,7 +1238,7 @@ class BlotterQuickSearchTest {
         )
         assertEquals(setOf(txKwd.id), searchIds("1.235"))
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-1_235L), currency = storedKwd),
+            BlotterTotalResult.Value(Money(Amount(-1_235L), storedKwd)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = BlotterFilterCriteria(accountId = kwdAccountId),
                 expandedCategoryIds = emptySet(),
@@ -1251,7 +1252,7 @@ class BlotterQuickSearchTest {
         // Split parent total ("40") matches split parent AND sums both split children (-40.00)
         assertEquals(setOf(txSplitParent.id), searchIds("40", eurOnly))
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-4_000L), currency = storedEur),
+            BlotterTotalResult.Value(Money(Amount(-4_000L), storedEur)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = eurOnly,
                 expandedCategoryIds = emptySet(),
@@ -1265,7 +1266,7 @@ class BlotterQuickSearchTest {
         // Split child amount ("12") finds split parent in normal blotter and sums matching child (-12.00)
         assertEquals(setOf(txSplitParent.id), searchIds("12", eurOnly))
         assertEquals(
-            BlotterTotalResult.Value(amount = Amount(-1_200L), currency = storedEur),
+            BlotterTotalResult.Value(Money(Amount(-1_200L), storedEur)),
             blotterRepository.getFilteredBlotterTotal(
                 criteria = eurOnly,
                 expandedCategoryIds = emptySet(),

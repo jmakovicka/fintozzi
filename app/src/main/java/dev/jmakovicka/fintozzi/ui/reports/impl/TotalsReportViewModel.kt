@@ -19,9 +19,9 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
-import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.Money
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +43,7 @@ internal data class TotalsReportUiState(
     val selection: TotalsSeriesSelection = TotalsSeriesSelection.TotalNetWorth,
     val range: TotalsTimeRange = TotalsTimeRange.ONE_YEAR,
     val chartData: TotalsChartData = TotalsChartData.empty(),
-    val netWorthAmount: Amount? = null,
-    val netWorthCurrency: Currency? = null,
+    val netWorth: Money? = null,
     val includedActiveAccountCount: Int = 0,
     val accounts: List<TotalsAccountOption> = emptyList(),
 )
@@ -147,19 +146,14 @@ internal class TotalsReportViewModel @Inject constructor(
                     currencies = currencyMap,
                     exchangeRates = snapshot.exchangeRates,
                 )
-                val (netWorthAmount, netWorthCurrency) = when (homeTotal) {
-                    is AccountsTotalResult.Value -> homeTotal.amount to homeTotal.currency
-                    is AccountsTotalResult.MissingExchangeRate -> null to homeTotal.homeCurrency
-                    AccountsTotalResult.Empty -> null to null
-                }
+                val netWorth = (homeTotal as? AccountsTotalResult.Value)?.money
 
                 TotalsReportUiState(
                     isLoading = false,
                     selection = effectiveSelection,
                     range = snapshot.range,
                     chartData = chartData,
-                    netWorthAmount = netWorthAmount,
-                    netWorthCurrency = netWorthCurrency,
+                    netWorth = netWorth,
                     includedActiveAccountCount = reportAccounts.count { it.isActive && it.isIncludeIntoTotals },
                     accounts = accountOptions,
                 )

@@ -100,16 +100,16 @@ data class TotalsBreakdownUiState(
 fun CurrencyTotalsBreakdown.toUiState(): TotalsBreakdownUiState {
     val homeCurrency = when (val summary = homeTotal) {
         HomeTotalSummary.Unavailable -> null
-        is HomeTotalSummary.Value -> summary.currency
+        is HomeTotalSummary.Value -> summary.money.currency
         is HomeTotalSummary.MissingExchangeRates -> summary.homeCurrency
     }
 
     val homeCard = when (val summary = homeTotal) {
         HomeTotalSummary.Unavailable -> null
         is HomeTotalSummary.Value -> HomeTotalCardUiModel.Value(
-            currencyCode = summary.currency.name,
-            formattedAmount = MoneyFormatter.formatAmount(summary.amount, summary.currency),
-            sign = AmountSign.of(summary.amount),
+            currencyCode = summary.money.currency.name,
+            formattedAmount = MoneyFormatter.formatAmount(summary.money),
+            sign = AmountSign.of(summary.money.amount),
         )
         is HomeTotalSummary.MissingExchangeRates -> HomeTotalCardUiModel.MissingRates(
             homeCurrencyCode = summary.homeCurrency.name,
@@ -120,8 +120,8 @@ fun CurrencyTotalsBreakdown.toUiState(): TotalsBreakdownUiState {
     val uiItems = entries.map { entry ->
         val currencyCode = entry.currency.name.trim().ifEmpty { "#${entry.currency.id.value}" }
         val currencyTitle = entry.currency.title.trim()
-        val formattedConverted = if (!entry.isHomeCurrency && entry.convertedAmount != null && homeCurrency != null) {
-            MoneyFormatter.formatAmount(entry.convertedAmount, homeCurrency)
+        val formattedConverted = if (!entry.isHomeCurrency && entry.convertedTotal != null) {
+            MoneyFormatter.formatAmount(entry.convertedTotal)
         } else {
             null
         }
@@ -137,12 +137,12 @@ fun CurrencyTotalsBreakdown.toUiState(): TotalsBreakdownUiState {
             currencyTitle = currencyTitle,
             currencySymbol = entry.currency.symbol.trim(),
             isHomeCurrency = entry.isHomeCurrency,
-            formattedAmount = MoneyFormatter.formatAmount(entry.amount, entry.currency),
+            formattedAmount = MoneyFormatter.formatAmount(entry.total),
             amountSign = AmountSign.of(entry.amount),
             itemCount = entry.itemCount,
             formattedConvertedAmount = formattedConverted,
             formattedExchangeRate = formattedRate,
-            isMissingExchangeRate = !entry.isHomeCurrency && entry.convertedAmount == null,
+            isMissingExchangeRate = !entry.isHomeCurrency && entry.convertedTotal == null,
             homeCurrencyCode = homeCurrency?.name,
         )
     }

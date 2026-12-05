@@ -67,6 +67,7 @@ import dev.jmakovicka.fintozzi.db.entities.AccountType
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.ui.account.impl.icon
 import dev.jmakovicka.fintozzi.ui.account.impl.labelRes
 import dev.jmakovicka.fintozzi.ui.common.AmountSign
@@ -277,15 +278,14 @@ internal fun TotalsReportScreenContent(
                             uiState.includedActiveAccountCount,
                             uiState.includedActiveAccountCount,
                         ),
-                        formattedBalance = uiState.netWorthAmount?.let { amount ->
+                        formattedBalance = uiState.netWorth?.let { money ->
                             MoneyFormatter.formatAmount(
-                                amount = amount,
-                                currency = uiState.netWorthCurrency,
+                                money = money,
                                 locale = locale,
                             )
                         } ?: stringResource(R.string.account_total_not_available),
-                        balanceColor = uiState.netWorthAmount?.let { amount ->
-                            amountColor(AmountSign.of(amount))
+                        balanceColor = uiState.netWorth?.let { money ->
+                            amountColor(AmountSign.of(money.amount))
                         } ?: MaterialTheme.colorScheme.error,
                         selected = uiState.selection is TotalsSeriesSelection.TotalNetWorth,
                         onClick = onSelectTotalNetWorth,
@@ -581,8 +581,7 @@ internal val previewTotalsReportState: TotalsReportUiState = run {
             hasMissingExchangeRates = false,
             includedAccountCount = 2,
         ),
-        netWorthAmount = Amount(4_650_000L),
-        netWorthCurrency = eur,
+        netWorth = Money(Amount(4_650_000L), eur),
         includedActiveAccountCount = 2,
         accounts = listOf(
             TotalsAccountOption(bank, eur, includedInNetWorth = true),

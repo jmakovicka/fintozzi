@@ -90,8 +90,8 @@ internal class AccountViewModel @Inject constructor(
         ) {
             AccountsTotalResult.Empty -> null
             is AccountsTotalResult.Value -> AccountsTotalUiModel.Value(
-                formattedAmount = MoneyFormatter.formatAmount(result.amount, result.currency),
-                sign = AmountSign.of(result.amount),
+                formattedAmount = MoneyFormatter.formatAmount(result.money),
+                sign = AmountSign.of(result.money.amount),
             )
             is AccountsTotalResult.MissingExchangeRate -> AccountsTotalUiModel.MissingRate(
                 homeCurrencyName = result.homeCurrency.name,

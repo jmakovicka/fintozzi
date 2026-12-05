@@ -140,8 +140,8 @@ internal class BudgetsViewModel @Inject constructor(
             when (val summary = totalBreakdown.homeTotal) {
                 HomeTotalSummary.Unavailable -> null
                 is HomeTotalSummary.Value -> BudgetsTotalUiModel.Value(
-                    formattedAmount = MoneyFormatter.formatAmount(summary.amount, summary.currency),
-                    sign = AmountSign.of(summary.amount),
+                    formattedAmount = MoneyFormatter.formatAmount(summary.money),
+                    sign = AmountSign.of(summary.money.amount),
                 )
                 is HomeTotalSummary.MissingExchangeRates -> BudgetsTotalUiModel.MissingRate
             }

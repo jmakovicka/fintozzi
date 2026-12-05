@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -128,24 +129,24 @@ class TotalsBreakdownTest {
         // CZK: +250_000 (transfer from EUR -10_000, isFromAccount=false -> -fromAmount = +10_000 EUR)
         // USD: +20_000 - 5_000 = +15_000 (converted: +18_000 + -4_200 = +13_800 EUR)
         // Home total = -10_000 + 10_000 + 13_800 = +13_800
-        assertEquals(HomeTotalSummary.Value(amount = Amount(13_800L), currency = eur), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(Money(Amount(13_800L), eur)), breakdown.homeTotal)
         assertEquals(listOf("EUR", "CZK", "USD"), breakdown.entries.map { it.currency.name })
 
         val eurRow = breakdown.entries[0]
         assertTrue(eurRow.isHomeCurrency)
-        assertEquals(Amount(-10_000L), eurRow.amount)
+        assertEquals(Money(Amount(-10_000L), eur), eurRow.total)
         assertEquals(1, eurRow.itemCount)
 
         val czkRow = breakdown.entries[1]
         assertFalse(czkRow.isHomeCurrency)
-        assertEquals(Amount(250_000L), czkRow.amount)
-        assertEquals(Amount(10_000L), czkRow.convertedAmount)
+        assertEquals(Money(Amount(250_000L), czk), czkRow.total)
+        assertEquals(Money(Amount(10_000L), eur), czkRow.convertedTotal)
         assertEquals(1, czkRow.itemCount)
 
         val usdRow = breakdown.entries[2]
         assertFalse(usdRow.isHomeCurrency)
-        assertEquals(Amount(15_000L), usdRow.amount)
-        assertEquals(Amount(13_800L), usdRow.convertedAmount)
+        assertEquals(Money(Amount(15_000L), usd), usdRow.total)
+        assertEquals(Money(Amount(13_800L), eur), usdRow.convertedTotal)
         assertEquals(2, usdRow.itemCount)
     }
 
@@ -171,11 +172,11 @@ class TotalsBreakdownTest {
             breakdown.homeTotal,
         )
         val czkRow = breakdown.entries.first { it.currency.id == czk.id }
-        assertEquals(Amount(25_000L), czkRow.amount)
-        assertNull(czkRow.convertedAmount)
+        assertEquals(Money(Amount(25_000L), czk), czkRow.total)
+        assertNull(czkRow.convertedTotal)
 
         val usdRow = breakdown.entries.first { it.currency.id == usd.id }
-        assertEquals(Amount(9_000L), usdRow.convertedAmount)
+        assertEquals(Money(Amount(9_000L), eur), usdRow.convertedTotal)
     }
 
     @Test
@@ -217,8 +218,8 @@ class TotalsBreakdownTest {
         assertEquals(Amount(7_000L), usdRow.amount)
         assertEquals(2, usdRow.itemCount)
         // Converted to EUR: (-4_000 * 0.9 = -3_600) + (+10_000 from EUR side of transfer) = +6_400
-        assertEquals(Amount(6_400L), usdRow.convertedAmount)
-        assertEquals(HomeTotalSummary.Value(amount = Amount(6_400L), currency = eur), breakdown.homeTotal)
+        assertEquals(Money(Amount(6_400L), eur), usdRow.convertedTotal)
+        assertEquals(HomeTotalSummary.Value(Money(Amount(6_400L), eur)), breakdown.homeTotal)
     }
 
     @Test
@@ -245,7 +246,7 @@ class TotalsBreakdownTest {
         )
 
         assertTrue(breakdown.entries.isEmpty())
-        assertEquals(HomeTotalSummary.Value(amount = Amount.ZERO, currency = eur), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(Money.zero(eur)), breakdown.homeTotal)
     }
 
     @Test
@@ -286,27 +287,24 @@ class TotalsBreakdownTest {
         val breakdown = CurrencyTotalsBreakdown(
             entries = listOf(
                 CurrencyTotalEntry(
-                    currency = eur,
-                    amount = Amount(10_000L),
+                    total = Money(Amount(10_000L), eur),
                     itemCount = 2,
                     isHomeCurrency = true,
-                    convertedAmount = Amount(10_000L),
+                    convertedTotal = Money(Amount(10_000L), eur),
                     exchangeRate = null,
                 ),
                 CurrencyTotalEntry(
-                    currency = usd,
-                    amount = Amount(-5_000L),
+                    total = Money(Amount(-5_000L), usd),
                     itemCount = 1,
                     isHomeCurrency = false,
-                    convertedAmount = Amount(-4_500L),
+                    convertedTotal = Money(Amount(-4_500L), eur),
                     exchangeRate = 0.9,
                 ),
                 CurrencyTotalEntry(
-                    currency = czk,
-                    amount = Amount(2_500L),
+                    total = Money(Amount(2_500L), czk),
                     itemCount = 3,
                     isHomeCurrency = false,
-                    convertedAmount = null,
+                    convertedTotal = null,
                     exchangeRate = null,
                 ),
             ),
@@ -415,7 +413,7 @@ class TotalsBreakdownTest {
             reportsOnly = true,
         )
 
-        assertEquals(HomeTotalSummary.Value(Amount(-350_00L), eur), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(Money(Amount(-350_00L), eur)), breakdown.homeTotal)
         assertEquals(1, breakdown.entries.size)
         assertEquals(2, breakdown.entries.single().itemCount)
     }
@@ -498,10 +496,10 @@ class TotalsBreakdownTest {
         }
 
         val usdEntry = missingBreakdown.entries.first { it.currency.id == usd.id }
-        assertEquals(Amount(-75_00L), usdEntry.amount)
-        assertEquals(Amount(-60_00L), usdEntry.convertedAmount)
+        assertEquals(Money(Amount(-75_00L), usd), usdEntry.total)
+        assertEquals(Money(Amount(-60_00L), eur), usdEntry.convertedTotal)
         val czkEntry = missingBreakdown.entries.first { it.currency.id == czk.id }
-        assertNull(czkEntry.convertedAmount)
+        assertNull(czkEntry.convertedTotal)
         assertEquals(
             HomeTotalSummary.MissingExchangeRates(homeCurrency = eur, missingCurrencies = listOf(czk)),
             missingBreakdown.homeTotal,
@@ -521,7 +519,7 @@ class TotalsBreakdownTest {
         }
         // EUR 100 + USD (-20 + -40) + CZK (-20) = +20 EUR
         assertEquals(
-            HomeTotalSummary.Value(amount = Amount(20_00L), currency = eur),
+            HomeTotalSummary.Value(Money(Amount(20_00L), eur)),
             completeBreakdown.homeTotal,
         )
     }

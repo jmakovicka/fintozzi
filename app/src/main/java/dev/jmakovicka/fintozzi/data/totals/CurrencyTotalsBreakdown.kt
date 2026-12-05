@@ -3,14 +3,14 @@ package dev.jmakovicka.fintozzi.data.totals
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
-import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
+import dev.jmakovicka.fintozzi.db.entities.Money
+import dev.jmakovicka.fintozzi.db.entities.sumOfMoney
 
 sealed interface HomeTotalSummary {
     data object Unavailable : HomeTotalSummary
 
     data class Value(
-        val amount: Amount,
-        val currency: Currency,
+        val money: Money,
     ) : HomeTotalSummary
 
     data class MissingExchangeRates(
@@ -20,13 +20,15 @@ sealed interface HomeTotalSummary {
 }
 
 data class CurrencyTotalEntry(
-    val currency: Currency,
-    val amount: Amount,
+    val total: Money,
     val itemCount: Int,
     val isHomeCurrency: Boolean,
-    val convertedAmount: Amount? = null,
+    val convertedTotal: Money? = null,
     val exchangeRate: Double? = null,
-)
+) {
+    val currency: Currency get() = total.currency
+    val amount: Amount get() = total.amount
+}
 
 data class CurrencyTotalsBreakdown(
     val entries: List<CurrencyTotalEntry>,
@@ -56,7 +58,7 @@ data class CurrencyTotalsBreakdown(
         ): CurrencyTotalsBreakdown {
             val sorted = entries.sortedWith(ENTRY_COMPARATOR)
             val missingCurrencies = sorted
-                .filter { !it.isHomeCurrency && it.convertedAmount == null }
+                .filter { !it.isHomeCurrency && it.convertedTotal == null }
                 .map { it.currency }
 
             val homeTotal = if (missingCurrencies.isNotEmpty()) {
@@ -66,8 +68,9 @@ data class CurrencyTotalsBreakdown(
                 )
             } else {
                 HomeTotalSummary.Value(
-                    amount = sorted.sumOfAmount { it.convertedAmount ?: Amount.ZERO },
-                    currency = homeCurrency,
+                    money = sorted.sumOfMoney(homeCurrency) {
+                        it.convertedTotal ?: Money.zero(homeCurrency)
+                    },
                 )
             }
 

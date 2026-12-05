@@ -16,6 +16,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryType
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -348,8 +349,7 @@ class BudgetCalculatorTest {
             ),
         )
         val homeValue = withRate.homeTotal as HomeTotalSummary.Value
-        assertEquals(Amount(310_00L), homeValue.amount)
-        assertEquals(usd.id, homeValue.currency.id)
+        assertEquals(Money(Amount(310_00L), usd), homeValue.money)
         assertEquals(2, withRate.entries.size)
 
         // Without exchange rate -> MissingExchangeRates
@@ -429,18 +429,17 @@ class BudgetCalculatorTest {
 
         assertEquals(2, breakdown.entries.size)
         val usdEntry = breakdown.entries.single { it.currency.id == usd.id }
-        assertEquals(Amount(-40_00L), usdEntry.amount)
+        assertEquals(Money(Amount(-40_00L), usd), usdEntry.total)
         assertEquals(1, usdEntry.itemCount)
-        assertEquals(Amount(-40_00L), usdEntry.convertedAmount)
+        assertEquals(Money(Amount(-40_00L), usd), usdEntry.convertedTotal)
 
         val eurEntry = breakdown.entries.single { it.currency.id == eur.id }
-        assertEquals(Amount(-50_00L), eurEntry.amount)
+        assertEquals(Money(Amount(-50_00L), eur), eurEntry.total)
         assertEquals(2, eurEntry.itemCount)
-        assertEquals(Amount(-55_00L), eurEntry.convertedAmount)
+        assertEquals(Money(Amount(-55_00L), usd), eurEntry.convertedTotal)
 
         val homeTotal = breakdown.homeTotal as HomeTotalSummary.Value
-        assertEquals(Amount(-95_00L), homeTotal.amount)
-        assertEquals(usd.id, homeTotal.currency.id)
+        assertEquals(Money(Amount(-95_00L), usd), homeTotal.money)
 
         // Without exchange rate -> MissingExchangeRates
         val missingRateBreakdown = BudgetCalculator.calculateBlotterTotalsBreakdown(

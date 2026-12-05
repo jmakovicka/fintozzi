@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Money
 import java.util.Locale
 
 object BlotterFormatting {
@@ -58,6 +59,18 @@ object BlotterFormatting {
     }
 
     fun formatRegularAmount(
+        from: Money,
+        original: Money? = null,
+        locale: Locale = Locale.getDefault(),
+    ): String = formatRegularAmount(
+        fromAmount = from.amount,
+        fromCurrency = from.currency,
+        originalFromAmount = original?.amount ?: Amount.ZERO,
+        originalCurrency = original?.currency,
+        locale = locale,
+    )
+
+    fun formatRegularAmount(
         fromAmount: Amount,
         fromCurrency: Currency?,
         originalFromAmount: Amount,
@@ -82,6 +95,18 @@ object BlotterFormatting {
             primary
         }
     }
+
+    fun formatTransferAmount(
+        from: Money,
+        to: Money,
+        locale: Locale = Locale.getDefault(),
+    ): String = formatTransferAmount(
+        fromAmount = from.amount,
+        fromCurrency = from.currency,
+        toAmount = to.amount,
+        toCurrency = to.currency,
+        locale = locale,
+    )
 
     fun formatTransferAmount(
         fromAmount: Amount,
@@ -114,6 +139,18 @@ object BlotterFormatting {
             "$fromText$TRANSFER_DELIMITER$toText"
         }
     }
+
+    fun formatTransferBalance(
+        fromBalance: Money?,
+        toBalance: Money?,
+        locale: Locale = Locale.getDefault(),
+    ): String? = formatTransferBalance(
+        fromBalance = fromBalance?.amount,
+        fromCurrency = fromBalance?.currency,
+        toBalance = toBalance?.amount,
+        toCurrency = toBalance?.currency,
+        locale = locale,
+    )
 
     fun formatTransferBalance(
         fromBalance: Amount?,

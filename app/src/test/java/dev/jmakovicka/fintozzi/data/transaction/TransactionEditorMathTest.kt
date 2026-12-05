@@ -7,6 +7,9 @@ import dev.jmakovicka.fintozzi.db.entities.AttributeType
 import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
+import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -181,5 +184,20 @@ class TransactionEditorMathTest {
             attributes = listOf(attrRoot),
         )
         assertEquals(listOf(attrRoot), cyclicResolved)
+    }
+
+    @Test
+    fun `Money exchange rate helpers convert and derive rates across decimal scales`() {
+        val usd = Currency(id = CurrencyId(1), name = "USD", title = "US Dollar", symbol = "$", decimals = 2)
+        val kwd = Currency(id = CurrencyId(2), name = "KWD", title = "Kuwaiti Dinar", symbol = "KD", decimals = 3)
+        val jpy = Currency(id = CurrencyId(3), name = "JPY", title = "Japanese Yen", symbol = "¥", decimals = 0)
+
+        val tenUsd = Money(Amount(10_00L), usd)
+        val kwdConverted = ExchangeRateMath.convert(tenUsd, kwd, rate = 0.307)
+        assertEquals(Money(Amount(3_070L), kwd), kwdConverted)
+        assertEquals(0.307, ExchangeRateMath.calculateRate(tenUsd, kwdConverted)!!, 1e-6)
+
+        val negJpy = ExchangeRateMath.calculateTarget(tenUsd, jpy, rate = 150.0, targetSign = -1)
+        assertEquals(Money(Amount(-1_500L), jpy), negJpy)
     }
 }

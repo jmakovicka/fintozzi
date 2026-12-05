@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.format
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -240,5 +241,25 @@ class MoneyFormatterTest {
         assertEquals(Amount(12_34L), MoneyFormatter.rescaleAmount(Amount(12_34L), fromDecimals = 2, toDecimals = 2))
         assertEquals(Amount.ZERO, MoneyFormatter.rescaleAmount(Amount.ZERO, fromDecimals = 2, toDecimals = 8))
         assertNull(MoneyFormatter.rescaleAmount(Amount(Long.MAX_VALUE), fromDecimals = 2, toDecimals = 3))
+    }
+
+    @Test
+    fun `Money overloads mirror amount-and-currency formatting and conversions`() {
+        val kwd = Currency(
+            id = CurrencyId(4),
+            name = "KWD",
+            title = "Kuwaiti Dinar",
+            symbol = "KD",
+            decimals = 3,
+            symbolFormat = SymbolFormat.RIGHT_SPACE,
+        )
+        val money = Money(Amount(1_234_567L), kwd)
+
+        assertEquals("1,234.567 KD", MoneyFormatter.formatAmount(money, locale = Locale.US))
+        assertEquals("+1,234.567 KD", MoneyFormatter.formatAmount(money, addPlus = true, locale = Locale.US))
+        assertEquals("1234.567", MoneyFormatter.formatEditableAmount(money))
+        assertEquals("1234.567", MoneyFormatter.formatCanonicalDecimal(money))
+        assertEquals(BigDecimal("1234.567"), MoneyFormatter.toBigDecimal(money))
+        assertEquals(1234.567, MoneyFormatter.toMajorUnits(money), 1e-12)
     }
 }

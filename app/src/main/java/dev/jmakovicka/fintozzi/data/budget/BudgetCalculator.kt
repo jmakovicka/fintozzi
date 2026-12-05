@@ -17,6 +17,7 @@ import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.Tag
 import dev.jmakovicka.fintozzi.db.entities.TagId
 import dev.jmakovicka.fintozzi.db.entities.TransactionId
@@ -335,7 +336,7 @@ object BudgetCalculator {
             return if (homeCurrency != null) {
                 CurrencyTotalsBreakdown(
                     entries = emptyList(),
-                    homeTotal = HomeTotalSummary.Value(amount = Amount.ZERO, currency = homeCurrency),
+                    homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
                 )
             } else {
                 CurrencyTotalsBreakdown.EMPTY

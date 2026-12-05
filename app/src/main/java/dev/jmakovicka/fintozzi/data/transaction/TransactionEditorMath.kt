@@ -7,6 +7,7 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryAttribute
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.db.entities.Money
 import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -80,6 +81,13 @@ object ExchangeRateMath {
         toDecimals = Currency.storageDecimalsOf(toCurrency),
     )
 
+    fun calculateRate(from: Money, to: Money): Double? = calculateRate(
+        fromAmount = from.amount,
+        toAmount = to.amount,
+        fromCurrency = from.currency,
+        toCurrency = to.currency,
+    )
+
     /**
      * Converts [fromAmount] (stored at [fromDecimals]) into minor units at [toDecimals] using
      * major-unit exchange [rate] (`1 fromCurrency = rate toCurrency`), preserving sign.
@@ -109,6 +117,24 @@ object ExchangeRateMath {
         rate = rate,
         fromDecimals = Currency.storageDecimalsOf(fromCurrency),
         toDecimals = Currency.storageDecimalsOf(toCurrency),
+    )
+
+    /**
+     * Converts [from] into [toCurrency] using major-unit exchange [rate]
+     * (`1 from.currency = rate toCurrency`), preserving sign.
+     */
+    fun convert(
+        from: Money,
+        toCurrency: Currency,
+        rate: Double,
+    ): Money = Money(
+        amount = convertAmount(
+            fromAmount = from.amount,
+            rate = rate,
+            fromCurrency = from.currency,
+            toCurrency = toCurrency,
+        ),
+        currency = toCurrency,
     )
 
     /**
@@ -144,6 +170,22 @@ object ExchangeRateMath {
         targetSign = targetSign,
         fromDecimals = Currency.storageDecimalsOf(fromCurrency),
         toDecimals = Currency.storageDecimalsOf(toCurrency),
+    )
+
+    fun calculateTarget(
+        from: Money,
+        toCurrency: Currency,
+        rate: Double,
+        targetSign: Int,
+    ): Money = Money(
+        amount = calculateTargetAmount(
+            fromAmount = from.amount,
+            rate = rate,
+            targetSign = targetSign,
+            fromCurrency = from.currency,
+            toCurrency = toCurrency,
+        ),
+        currency = toCurrency,
     )
 
     fun parseRate(raw: String): Double? {

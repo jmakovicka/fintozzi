@@ -801,7 +801,7 @@ class AccountTest {
             exchangeRates = emptyList(),
         )
         assertTrue(totalWhileClosed is AccountsTotalResult.Value)
-        assertEquals(Amount.ZERO, (totalWhileClosed as AccountsTotalResult.Value).amount)
+        assertEquals(Amount.ZERO, (totalWhileClosed as AccountsTotalResult.Value).money.amount)
 
         val reopenTime = Instant.fromEpochMilliseconds(9_000L)
         assertTrue(accountRepository.setAccountActive(cash1, isActive = true, now = reopenTime))
@@ -818,7 +818,7 @@ class AccountTest {
             exchangeRates = emptyList(),
         )
         assertTrue(totalAfterReopen is AccountsTotalResult.Value)
-        assertEquals(Amount(2_500L), (totalAfterReopen as AccountsTotalResult.Value).amount)
+        assertEquals(Amount(2_500L), (totalAfterReopen as AccountsTotalResult.Value).money.amount)
 
         assertFalse(accountRepository.setAccountActive(AccountId(999_999L), isActive = false))
     }

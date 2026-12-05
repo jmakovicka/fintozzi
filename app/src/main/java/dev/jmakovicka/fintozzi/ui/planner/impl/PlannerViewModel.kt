@@ -118,11 +118,10 @@ internal class PlannerViewModel @Inject constructor(
                 val totalUiModel = when (val home = forecast.totalsBreakdown.homeTotal) {
                     is HomeTotalSummary.Value -> PlannerTotalUiModel.Value(
                         formattedAmount = MoneyFormatter.formatAmount(
-                            amount = home.amount,
-                            currency = home.currency,
+                            money = home.money,
                             addPlus = true,
                         ),
-                        sign = AmountSign.of(home.amount),
+                        sign = AmountSign.of(home.money.amount),
                     )
                     is HomeTotalSummary.MissingExchangeRates -> PlannerTotalUiModel.MissingRate
                     HomeTotalSummary.Unavailable -> null
