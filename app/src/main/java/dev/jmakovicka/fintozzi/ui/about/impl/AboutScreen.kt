@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -180,6 +181,7 @@ private fun AboutTabContent(
     modifier: Modifier = Modifier,
 ) {
     val repositoryUrl = stringResource(R.string.about_repository_url)
+    val privacyPolicyUrl = stringResource(R.string.about_privacy_policy_url)
 
     Column(
         modifier = modifier
@@ -300,6 +302,40 @@ private fun AboutTabContent(
                     },
                 ) {
                     Text(text = stringResource(R.string.about_source_code_label))
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = Dp.Hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+
+                ListItem(
+                    onClick = { onOpenUrl(privacyPolicyUrl) },
+                    colors = transparentColors,
+                    verticalAlignment = Alignment.CenterVertically,
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Default.PrivacyTip,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = privacyPolicyUrl,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.about_privacy_policy_label))
                 }
 
                 HorizontalDivider(

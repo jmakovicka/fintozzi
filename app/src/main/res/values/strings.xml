@@ -1193,11 +1193,13 @@
     <string name="about_tab_license">License</string>
     <string name="about_version_format">Version %1$s</string>
     <string name="about_tagline">Financisto, rewritten for the next decade.</string>
-    <string name="about_description">A local-first personal finance tracker for Android inspired by Financisto, keeping its multi-currency bookkeeping depth and no-cloud ownership—rebuilt from scratch for modern Android.\n\nTrack accounts, transfers, split transactions, budgets, and cash-flow forecasts. Explore net worth and spending reports, automate scheduled entries and local backups, and restore Financisto .backup files or import/export CSV.\n\nAll data stays on your device with zero telemetry; network access is used only to fetch exchange rates.</string>
+    <string name="about_description">A local-first personal finance tracker for Android inspired by Financisto, keeping its multi-currency bookkeeping depth and no-cloud ownership—rebuilt from scratch for modern Android.\n\nTrack accounts, transfers, split transactions, budgets, and cash-flow forecasts. Explore net worth and spending reports, automate scheduled entries and local backups, and restore Financisto .backup files or import/export CSV.\n\nYour financial data stays on your device with no developer servers or ads; optional network access fetches exchange rates and supports on-device ML Kit receipt scanning.</string>
     <string name="about_author_label">Author</string>
     <string name="about_author_name">Jindřich Makovička</string>
     <string name="about_source_code_label">Source code</string>
     <string name="about_repository_url">https://github.com/jmakovicka/fintozzi</string>
+    <string name="about_privacy_policy_label">Privacy policy</string>
+    <string name="about_privacy_policy_url">https://github.com/jmakovicka/fintozzi/blob/main/doc/privacy.md</string>
     <string name="about_license_summary">GNU General Public License v2.0</string>
 
     <!-- Initial setup guide -->
