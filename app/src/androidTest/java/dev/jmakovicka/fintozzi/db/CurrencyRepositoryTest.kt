@@ -87,7 +87,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun firstCurrencyBecomesDefaultAndMakeDefaultTransfersFlag() = runBlocking {
+    fun `first currency becomes default and make default transfers flag`() = runBlocking {
         val czkId = currencyRepository.createFromPreset(
             CurrencyPreset(
                 code = "CZK",
@@ -141,7 +141,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun updateCurrencyPreservesMetadataAndCanSwitchDefault() = runBlocking {
+    fun `update currency preserves metadata and can switch default`() = runBlocking {
         val id1 = currencyRepository.createCurrency(
             CurrencyEditableFields(
                 title = "Euro",
@@ -196,7 +196,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun deleteCurrencyDeletesUnusedAndBlocksWhenReferenced() = runBlocking {
+    fun `delete currency deletes unused and blocks when referenced`() = runBlocking {
         val eurId = currencyRepository.createCurrency(
             CurrencyEditableFields(
                 title = "Euro",
@@ -304,7 +304,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun updatingOrDeletingDefaultCurrencyPreservesDefaultInvariant() = runBlocking {
+    fun `updating or deleting default currency preserves default invariant`() = runBlocking {
         val czkId = currencyRepository.createCurrency(
             CurrencyEditableFields(
                 title = "Czech Koruna",
@@ -356,7 +356,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun updatingCurrencyDecimalsAtomicallyRescalesAmountsAndRebuildsBalances() = runBlocking {
+    fun `updating currency decimals atomically rescales amounts and rebuilds balances`() = runBlocking {
         val kwdFields = CurrencyEditableFields(
             title = "Kuwaiti Dinar",
             code = "KWD",
@@ -498,7 +498,7 @@ class CurrencyRepositoryTest {
     }
 
     @Test
-    fun updatingCurrencyDecimalsReturnsOverflowWithoutMutatingDatabase() = runBlocking {
+    fun `updating currency decimals returns overflow without mutating database`() = runBlocking {
         val fields = CurrencyEditableFields(
             title = "Test Coin",
             code = "TST",

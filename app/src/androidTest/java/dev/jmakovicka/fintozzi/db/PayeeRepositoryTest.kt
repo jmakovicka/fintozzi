@@ -76,7 +76,7 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrdered() = runBlocking {
+    fun `create update and observe ordered`() = runBlocking {
         val albertId = PayeeId(
             payeeDao.insert(
                 Payee(
@@ -113,7 +113,7 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun observeUsageCountAndDeleteClearsTransactionPayeeViaForeignKey() = runBlocking {
+    fun `observe usage count and delete clears transaction payee via foreign key`() = runBlocking {
         val payeeId = payeeRepository.createPayee(title = "Supermarket", now = t0)
 
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
@@ -147,7 +147,7 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun deleteOrphanPayeesRemovesOnlyPayeesWithoutTransactions() = runBlocking {
+    fun `delete orphan payees removes only payees without transactions`() = runBlocking {
         val usedActiveId = payeeRepository.createPayee(title = "Used Active", isActive = true, now = t0)
         val usedInactiveId = payeeRepository.createPayee(title = "Used Inactive", isActive = false, now = t0)
         val orphanActiveId = payeeRepository.createPayee(title = "Orphan Active", isActive = true, now = t0)
@@ -179,7 +179,7 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun getMostRecentlyUsedActiveOrdersByLatestRegularTransactionAndRespectsLimit() = runBlocking {
+    fun `get most recently used active orders by latest regular transaction and respects limit`() = runBlocking {
         val t2 = Instant.fromEpochMilliseconds(1_700_000_120_000L)
         val t3 = Instant.fromEpochMilliseconds(1_700_000_180_000L)
 
@@ -225,7 +225,7 @@ class PayeeRepositoryTest {
     }
 
     @Test
-    fun aliasesPersistAndMatchInFindOrCreateAndLastCategoryLookup() = runBlocking {
+    fun `aliases persist and match in find or create and last category lookup`() = runBlocking {
         val payeeId = payeeRepository.createPayee(
             title = "Albert",
             aliases = "  ALBERT #42 \nAlbert Online\nalbert #42\n",

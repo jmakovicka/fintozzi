@@ -58,7 +58,7 @@ class BudgetEditValidationTest {
     )
 
     @Test
-    fun validCurrencyScopeSpendingBudget_passesAndProducesPositiveAmount() {
+    fun `valid currency scope spending budget passes and produces positive amount`() {
         val result = validateBudgetEditState(baseState())
 
         assertTrue(result.isValid)
@@ -72,7 +72,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun validAccountScopeSavingBudget_negatesAmountAndResolvesAccountCurrency() {
+    fun `valid account scope saving budget negates amount and resolves account currency`() {
         val state = baseState().copy(
             selectedScope = BudgetScope.AccountScope(checking.id),
             isSavingBudget = true,
@@ -89,7 +89,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun missingScope_setsScopeError() {
+    fun `missing scope sets scope error`() {
         val result = validateBudgetEditState(baseState().copy(selectedScope = null))
 
         assertFalse(result.isValid)
@@ -97,7 +97,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun blankAmount_parsesAsZeroAndIsValid() {
+    fun `blank amount parses as zero and is valid`() {
         val result = validateBudgetEditState(baseState().copy(amountText = ""))
 
         assertTrue(result.isValid)
@@ -105,7 +105,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun invalidOrNegativeAmount_setsAmountError() {
+    fun `invalid or negative amount sets amount error`() {
         val nonNumeric = validateBudgetEditState(baseState().copy(amountText = "abc"))
         assertFalse(nonNumeric.isValid)
         assertTrue(nonNumeric.amountError)
@@ -116,7 +116,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun stopDateBeforeStartDate_setsRecurrenceError() {
+    fun `stop date before start date sets recurrence error`() {
         val state = baseState().copy(
             recurrence = BudgetRecurrence(
                 interval = BudgetRecurInterval.NO_RECUR,
@@ -132,7 +132,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun recurringTimesOutOfRange_setsRecurrenceError() {
+    fun `recurring times out of range sets recurrence error`() {
         val zeroTimes = validateBudgetEditState(
             baseState().copy(
                 recurrence = BudgetRecurrence(
@@ -163,7 +163,7 @@ class BudgetEditValidationTest {
     }
 
     @Test
-    fun showTagField_hiddenWhenTagsEmpty_visibleWhenTagsPresent() {
+    fun `show tag field is hidden when tags empty and visible when tags present`() {
         assertFalse(baseState().copy(tags = emptyList()).showTagField)
         assertTrue(
             baseState().copy(

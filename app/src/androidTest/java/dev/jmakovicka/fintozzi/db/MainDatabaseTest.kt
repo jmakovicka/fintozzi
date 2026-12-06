@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainDatabaseTest {
     @Test
-    fun createDatabase() {
+    fun `creates database`() {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
 
         MainDatabase.build(appContext)

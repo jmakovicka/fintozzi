@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 class ExchangeRateProviderTest {
 
     @Test
-    fun fromStorageKeyResolvesCanonicalLegacyAndFallbackValues() {
+    fun `from storage key resolves canonical legacy and fallback values`() {
         assertEquals(ExchangeRateProvider.FREE_CURRENCY, ExchangeRateProvider.fromStorageKey("free_currency"))
         assertEquals(ExchangeRateProvider.FREE_CURRENCY, ExchangeRateProvider.fromStorageKey("FREE_CURRENCY"))
         assertEquals(ExchangeRateProvider.FREE_CURRENCY, ExchangeRateProvider.fromStorageKey("freeCurrency"))
@@ -22,7 +22,7 @@ class ExchangeRateProviderTest {
     }
 
     @Test
-    fun allProvidersHaveUniqueKeysAndHttpsBaseUrls() {
+    fun `all providers have unique keys and HTTPS base URLs`() {
         val keys = ExchangeRateProvider.entries.map { it.storageKey }
         assertEquals(keys.size, keys.toSet().size)
         for (provider in ExchangeRateProvider.entries) {

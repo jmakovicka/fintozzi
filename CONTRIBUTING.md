@@ -73,6 +73,7 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
     -   Never pass an empty collection to SQL `IN (:ids)` in a `@Query`; guard it with a boolean parameter (`:hasFilter = 0 OR col IN (:ids)`) and a non-empty sentinel list, and chunk large `IN (:ids)` lists (e.g. `SQLITE_BIND_CHUNK_SIZE = 500`).
     -   Avoid adding unconditional `LEFT OUTER JOIN`s to hot blotter/count/totals queries for rarely active optional filters (such as numeric amount search); keep optional metadata lookups inside short-circuited correlated primary-key subqueries or dedicated query paths so common unfiltered queries stay lean.
     -   Follow the [Database Schema Changes & Migrations](#database-schema-changes--migrations) workflow whenever modifying Room entities, indexes, or foreign keys.
+-   **Test naming**: Name all `@Test` functions in both `app/src/test/` and `app/src/androidTest/` using Kotlin backticks with space-separated words describing the behavior under test (e.g. `` fun `should update account total when credit transaction is added`() ``) rather than `camelCase` or underscore-separated identifiers.
 -   **Formatting & verification**: Run the Android Studio formatter (`Code -> Reformat Code`) and verify with Gradle before committing. Note: run compilation tasks (`./gradlew :app:assembleDebug :app:compileDebugAndroidTestKotlin`) and test/lint tasks (`./gradlew :app:testDebugUnitTest :app:lintDebug`) in separate invocations to avoid intermittent KSP/Lint races in `lintAnalyzeDebugAndroidTest`.
 
 

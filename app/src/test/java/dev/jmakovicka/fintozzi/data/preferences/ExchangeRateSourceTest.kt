@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 class ExchangeRateSourceTest {
 
     @Test
-    fun fromStorageKeyResolvesCanonicalLegacyAndFallbackValues() {
+    fun `from storage key resolves canonical legacy and fallback values`() {
         assertEquals(
             ExchangeRateSource.EXCHANGE_RATES,
             ExchangeRateSource.fromStorageKey("exchange_rates"),
@@ -50,7 +50,7 @@ class ExchangeRateSourceTest {
     }
 
     @Test
-    fun allSourcesHaveUniqueStorageKeys() {
+    fun `all sources have unique storage keys`() {
         val keys = ExchangeRateSource.entries.map { it.storageKey }
         assertEquals(keys.size, keys.toSet().size)
     }

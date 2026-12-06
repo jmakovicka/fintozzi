@@ -88,7 +88,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun createAndUpdateInheritsAndPropagatesTypeAndAttributes() = runBlocking {
+    fun `create and update inherits and propagates type and attributes`() = runBlocking {
         val attr1 = AttributeId(attributeDao.insert(Attribute(type = AttributeType.TEXT, title = "Note")))
         val attr2 = AttributeId(attributeDao.insert(Attribute(type = AttributeType.CHECKBOX, title = "Receipt")))
 
@@ -149,7 +149,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun reorderAndSortOperationsUpdateSiblingSortOrders() = runBlocking {
+    fun `reorder and sort operations update sibling sort orders`() = runBlocking {
         val cId = categoryRepository.createCategory(
             CategoryEditableFields("Charlie", null, CategoryType.EXPENSE, emptyList()),
             now = t0,
@@ -189,7 +189,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun deleteCategoryRemovesSubtreeAndReliesOnForeignKeys() = runBlocking {
+    fun `delete category removes subtree and relies on foreign keys`() = runBlocking {
         val attrId = AttributeId(attributeDao.insert(Attribute(type = AttributeType.TEXT, title = "Store")))
         val foodId = categoryRepository.createCategory(
             CategoryEditableFields("Food", null, CategoryType.EXPENSE, listOf(attrId)),
@@ -231,7 +231,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun recentlyUsedCategoriesRanksByFrequencyAndRecencyScopedByAccountAndGlobal() = runBlocking {
+    fun `recently used categories ranks by frequency and recency scoped by account and global`() = runBlocking {
         val now = t0 + 100.days
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val walletId = AccountId(
@@ -320,7 +320,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun recentlyUsedCategoriesUnionsSixtyDayWindowWithRecentTransactionLimitWithoutDoubleCounting() = runBlocking {
+    fun `recently used categories unions sixty day window with recent transaction limit without double counting`() = runBlocking {
         val now = t0 + 200.days
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(

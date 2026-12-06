@@ -83,7 +83,7 @@ class PlannerRepositoryTest {
     }
 
     @Test
-    fun plannerProjectsFutureRegularAndScheduledEntriesAndComputesHomeCurrencyTotals() = runBlocking {
+    fun `planner projects future regular and scheduled entries and computes home currency totals`() = runBlocking {
         val eurId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)))
         val usdId = CurrencyId(currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$")))
         exchangeRateDao.insert(

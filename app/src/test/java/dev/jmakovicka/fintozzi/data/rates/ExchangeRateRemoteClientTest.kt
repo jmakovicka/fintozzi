@@ -35,7 +35,7 @@ class ExchangeRateRemoteClientTest {
     // region FreeCurrencyRemoteClient
 
     @Test
-    fun freeCurrencyFetchRateParsesNumericAndStringValues() = runBlocking {
+    fun `FreeCurrency fetch rate parses numeric and string values`() = runBlocking {
         val calls = mutableListOf<Pair<String, String>>()
         val api = object : FreeCurrencyApi {
             override suspend fun getRates(
@@ -69,7 +69,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun freeCurrencyFetchRateRejectsMissingOrZeroRate() = runBlocking {
+    fun `FreeCurrency fetch rate rejects missing or zero rate`() = runBlocking {
         val api = object : FreeCurrencyApi {
             override suspend fun getRates(
                 toCodes: String,
@@ -94,7 +94,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun freeCurrencyFetchRateFormatsHttpErrorBodyAndIoException() = runBlocking {
+    fun `FreeCurrency fetch rate formats HTTP error body and IOException`() = runBlocking {
         val httpApi = object : FreeCurrencyApi {
             override suspend fun getRates(
                 toCodes: String,
@@ -127,7 +127,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun freeCurrencyFetchRateRethrowsCancellationException() {
+    fun `FreeCurrency fetch rate rethrows CancellationException`() {
         val api = object : FreeCurrencyApi {
             override suspend fun getRates(
                 toCodes: String,
@@ -147,7 +147,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun freeCurrencyFetchAllRatesBatchesTargetsPerBase() = runBlocking {
+    fun `FreeCurrency fetch all rates batches targets per base`() = runBlocking {
         val calls = mutableListOf<Pair<String, String>>()
         val api = object : FreeCurrencyApi {
             override suspend fun getRates(
@@ -181,7 +181,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun freeCurrencyFetchAllRatesFallsBackPerPairOnHttp440() = runBlocking {
+    fun `FreeCurrency fetch all rates falls back per pair on HTTP 440`() = runBlocking {
         val calls = mutableListOf<Pair<String, String>>()
         val api = object : FreeCurrencyApi {
             override suspend fun getRates(
@@ -239,7 +239,7 @@ class ExchangeRateRemoteClientTest {
     // region FrankfurterRemoteClient
 
     @Test
-    fun frankfurterFetchRateRoutesLatestVsHistoricalAndUsesResponseDate() = runBlocking {
+    fun `Frankfurter fetch rate routes latest vs historical and uses response date`() = runBlocking {
         val calls = mutableListOf<Triple<String, String, String?>>()
         val api = object : FrankfurterApi {
             override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
@@ -290,7 +290,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterFetchRateHandlesHttp422InvalidCurrencyAndHttp404NotFound() = runBlocking {
+    fun `Frankfurter fetch rate handles HTTP 422 invalid currency and HTTP 404 not found`() = runBlocking {
         val api = object : FrankfurterApi {
             override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
                 if (base == "XXX") {
@@ -325,7 +325,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterFetchRateRethrowsCancellationException() {
+    fun `Frankfurter fetch rate rethrows CancellationException`() {
         val api = object : FrankfurterApi {
             override suspend fun getRate(base: String, quote: String, date: String?): FrankfurterRate {
                 throw CancellationException("Cancelled")
@@ -346,7 +346,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterFetchAllRatesBatchesQuotesAndMarksOmittedAsUnavailable() = runBlocking {
+    fun `Frankfurter fetch all rates batches quotes and marks omitted as unavailable`() = runBlocking {
         val batchCalls = mutableListOf<Pair<String, String?>>()
         val singleCalls = mutableListOf<Pair<String, String>>()
         val api = object : FrankfurterApi {
@@ -418,7 +418,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterFetchAllRatesFallsBackPerTargetOnBatchHttp422() = runBlocking {
+    fun `Frankfurter fetch all rates falls back per target on batch HTTP 422`() = runBlocking {
         val batchCalls = mutableListOf<Pair<String, String?>>()
         val singleCalls = mutableListOf<Pair<String, String>>()
         val api = object : FrankfurterApi {
@@ -472,7 +472,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun frankfurterV2ResponsesDeserializeLiveApiPayloads() {
+    fun `Frankfurter v2 responses deserialize live API payloads`() {
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true
@@ -499,7 +499,7 @@ class ExchangeRateRemoteClientTest {
     // region FloatRatesRemoteClient
 
     @Test
-    fun floatRatesFetchRateComputesUsdAndCrossCurrencyRates() = runBlocking {
+    fun `FloatRates fetch rate computes USD and cross-currency rates`() = runBlocking {
         val feed = mapOf(
             "eur" to FloatRatesEntry(code = "EUR", rate = 0.91324, inverseRate = 1.09500),
             "czk" to FloatRatesEntry(code = "CZK", rate = 22.3125, inverseRate = 0.044818),
@@ -524,7 +524,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun floatRatesFetchAllRatesUsesSingleRequestAndHandlesUnsupportedCurrencies() = runBlocking {
+    fun `FloatRates fetch all rates uses single request and handles unsupported currencies`() = runBlocking {
         var callCount = 0
         val feed = mapOf(
             "eur" to FloatRatesEntry(code = "EUR", rate = 0.9, inverseRate = 1.111111),
@@ -557,7 +557,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun floatRatesPropagatesCancellationAndFormatsErrors() {
+    fun `FloatRates propagates cancellation and formats errors`() {
         val cancelApi = object : FloatRatesApi {
             override suspend fun getDailyUsdRates(): Map<String, FloatRatesEntry> {
                 throw CancellationException("cancelled")
@@ -581,7 +581,7 @@ class ExchangeRateRemoteClientTest {
     }
 
     @Test
-    fun floatRatesResponseDeserializesLiveApiPayload() {
+    fun `FloatRates response deserializes live API payload`() {
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true

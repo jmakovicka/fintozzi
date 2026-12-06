@@ -108,7 +108,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun testCanInsertTransaction() = runBlocking {
+    fun `can insert transaction`() = runBlocking {
         val transactions = transactionDao.getAll()
         assertEquals(0, transactions.size)
     }
@@ -138,7 +138,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun updateTransactionStatus_clearsAndReconcilesRegularAndSplitTransactions() = runBlocking {
+    fun `update transaction status clears and reconciles regular and split transactions`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
@@ -210,7 +210,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun duplicateTransaction_duplicatesRegularTransferAndSplitTransactionsWithAttributesAndBalances() = runBlocking {
+    fun `duplicate transaction duplicates regular transfer and split transactions with attributes and balances`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(
@@ -397,7 +397,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun saveAsTemplate_copiesRegularTransferAndSplitAsTemplatesWithoutChangingBalancesOrBlotter() = runBlocking {
+    fun `save as template copies regular transfer and split as templates without changing balances or blotter`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(
@@ -548,7 +548,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun createTransactionFromTemplate_observesTemplatesAndCreatesRegularTransactionsWithBalances() = runBlocking {
+    fun `create transaction from template observes templates and creates regular transactions with balances`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
@@ -666,7 +666,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun saveAndDuplicate_preservesTransferInSplitDirectionAndBalances() = runBlocking {
+    fun `save and duplicate preserves transfer-in split direction and balances`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(
@@ -732,7 +732,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun findLatestHistoricalRate_supportsTransfersForeignExpensesDecimalsAndIgnoresTemplatesAndZero() = runBlocking {
+    fun `find latest historical rate supports transfers foreign expenses decimals and ignores templates and zero`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(
@@ -824,7 +824,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun findLatestExchangeRate_respectsPreferredSourceAndFallsBackWhenMissing() = runBlocking {
+    fun `find latest exchange rate respects preferred source and falls back when missing`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(
@@ -903,7 +903,7 @@ class TransactionDaoTest {
     }
 
     @Test
-    fun saveTransaction_convertsExistingTransactionToTransferAndBackWithAccurateBalances() = runBlocking {
+    fun `save transaction converts existing transaction to transfer and back with accurate balances`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(

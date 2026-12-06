@@ -62,7 +62,7 @@ class BudgetDaoTest {
     }
 
     @Test
-    fun observeBudgetBlotter_matchesSubcategoriesSplitsAndExcludesSplitParents() = runTest {
+    fun `observe budget blotter matches subcategories splits and excludes split parents`() = runTest {
         val currencyIds = createCurrencies(
             db.currencyDao(),
             listOf(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
@@ -129,7 +129,7 @@ class BudgetDaoTest {
     }
 
     @Test
-    fun deleteBudgetOneEntry_andDeleteBudgetAllEntries_handleRecurringSeries() = runTest {
+    fun `delete budget one entry and delete budget all entries handle recurring series`() = runTest {
         val currencyIds = createCurrencies(
             db.currencyDao(),
             listOf(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
@@ -181,7 +181,7 @@ class BudgetDaoTest {
     }
 
     @Test
-    fun saveBudget_singleNonRecurring_insertsBudgetAndJoinRows() = runTest {
+    fun `save single non-recurring budget inserts budget and join rows`() = runTest {
         val currencyIds = createCurrencies(
             db.currencyDao(),
             listOf(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
@@ -235,7 +235,7 @@ class BudgetDaoTest {
     }
 
     @Test
-    fun saveBudget_recurringAndEditFromChild_replacesSeriesAndCopiesRelationsToEveryEntry() = runTest {
+    fun `save recurring budget and edit from child replaces series and copies relations to every entry`() = runTest {
         val currencyIds = createCurrencies(
             db.currencyDao(),
             listOf(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),

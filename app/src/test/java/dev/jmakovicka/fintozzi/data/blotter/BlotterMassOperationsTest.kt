@@ -14,7 +14,7 @@ class BlotterMassOperationsTest {
     private val allIds = listOf(id1, id2, id3)
 
     @Test
-    fun emptyStateSelectsNothing() {
+    fun `empty state selects nothing`() {
         val state = BlotterMassSelectionState.EMPTY
         assertFalse(state.isSelected(id1))
         assertEquals(0, state.selectedCount(3))
@@ -23,7 +23,7 @@ class BlotterMassOperationsTest {
     }
 
     @Test
-    fun togglingIndividualItemsTracksCountAndEffectiveAllSelected() {
+    fun `toggling individual items tracks count and effective all selected`() {
         var state = BlotterMassSelectionState.EMPTY
             .toggle(id1)
             .toggle(id3)
@@ -48,7 +48,7 @@ class BlotterMassOperationsTest {
     }
 
     @Test
-    fun selectAllUsesInvertedSetForExclusions() {
+    fun `select all uses inverted set for exclusions`() {
         var state = BlotterMassSelectionState.EMPTY.selectAll()
         assertTrue(state.isSelected(id1))
         assertTrue(state.isSelected(id2))
@@ -80,7 +80,7 @@ class BlotterMassOperationsTest {
     }
 
     @Test
-    fun zeroTotalCountClampsCountsSafely() {
+    fun `zero total count clamps counts safely`() {
         val selected = BlotterMassSelectionState.EMPTY.selectAll()
         assertEquals(0, selected.selectedCount(0))
         assertFalse(selected.isAllEffectivelySelected(0))

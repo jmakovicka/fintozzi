@@ -103,7 +103,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun quickSearchMatchesAcrossFieldsSplitsFiltersAndTotals() = runBlocking {
+    fun `quick search matches across fields splits filters and totals`() = runBlocking {
         val eur = Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)
         val currencyId = CurrencyId(currencyDao.insert(eur))
         val storedEur = eur.copy(id = currencyId)
@@ -254,7 +254,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun currencyFilterIncludesTransactionsMatchingOriginalCurrency() = runBlocking {
+    fun `currency filter includes transactions matching original currency`() = runBlocking {
         val eur = Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)
         val eurId = CurrencyId(currencyDao.insert(eur))
         val storedEur = eur.copy(id = eurId)
@@ -356,7 +356,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun reportAndDrillDownExcludeNonReportAccountsAndCountTransfersIntoThem() = runBlocking {
+    fun `report and drill down exclude non-report accounts and count transfers into them`() = runBlocking {
         val usdId = CurrencyId(
             currencyDao.insert(
                 Currency(
@@ -513,7 +513,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun multiSelectStatusFilterMatchesSelectedStatusesAcrossBlotterAndReports() = runBlocking {
+    fun `multi-select status filter matches selected statuses across blotter and reports`() = runBlocking {
         val usdId = CurrencyId(
             currencyDao.insert(
                 Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
@@ -615,7 +615,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun categoryFilterSupportsIncludeSubCategoriesToggleAndNoCategory() = runBlocking {
+    fun `category filter supports include subcategories toggle and no category`() = runBlocking {
         val usdId = CurrencyId(
             currencyDao.insert(
                 Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
@@ -831,7 +831,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun payeeFilterSupportsNoPayeeAndUnionWithSelectedPayees() = runBlocking {
+    fun `payee filter supports no payee and union with selected payees`() = runBlocking {
         val usdId = CurrencyId(
             currencyDao.insert(
                 Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
@@ -1013,7 +1013,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun quickSearchMatchesAmountsRangesCurrenciesSplitsAndTextTogether() = runBlocking {
+    fun `quick search matches amounts ranges currencies splits and text together`() = runBlocking {
         val eurId = CurrencyId(
             currencyDao.insert(
                 Currency(name = "EUR", title = "Euro", symbol = "€", decimals = 2, isDefault = true),
@@ -1288,7 +1288,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun quickSearchMatchesPayeeAliases() = runBlocking {
+    fun `quick search matches payee aliases`() = runBlocking {
         val usdId = CurrencyId(
             currencyDao.insert(
                 Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true),
@@ -1323,7 +1323,7 @@ class BlotterQuickSearchTest {
     }
 
     @Test
-    fun futureTransactionCountMatchesIndexOfFirstOnOrBeforeTodayRow() = runBlocking {
+    fun `future transaction count matches index of first on or before today row`() = runBlocking {
         val tz = TimeZone.UTC
         val refToday = LocalDate(2025, 6, 15)
         val endOfTodayExclusive = refToday.plus(1, DateTimeUnit.DAY).atStartOfDayIn(tz)

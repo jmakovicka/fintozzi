@@ -43,7 +43,7 @@ class CategoryTreeHelperTest {
     private val all = listOf(organic, dining, transport, food, salary, groceries)
 
     @Test
-    fun buildVisibleHierarchyRespectsExpandedIdsAndTracksCounts() {
+    fun `build visible hierarchy respects expanded IDs and tracks counts`() {
         // Collapsed: only top-level categories in sortOrder
         val collapsed = CategoryTreeHelper.buildVisibleHierarchy(
             categories = all,
@@ -98,7 +98,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun collectSubtreeIdsIncludesDescendantsAndHandlesCycles() {
+    fun `collect subtree IDs includes descendants and handles cycles`() {
         assertEquals(
             setOf(food.id, groceries.id, dining.id, organic.id),
             CategoryTreeHelper.collectSubtreeIds(food.id, all).toSet(),
@@ -113,7 +113,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun selectableParentsExcludesSelfAndDescendants() {
+    fun `selectable parents excludes self and descendants`() {
         val forFood = CategoryTreeHelper.selectableParents(all, editingCategoryId = food.id)
         assertEquals(listOf(salary.id, transport.id), forFood.map { it.category.id })
 
@@ -128,7 +128,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun formatCategoryPathBuildsRootToNodeBreadcrumb() {
+    fun `format category path builds root to node breadcrumb`() {
         assertNull(CategoryTreeHelper.formatCategoryPath(null, all))
         assertEquals("Food", CategoryTreeHelper.formatCategoryPath(food.id, all))
         assertEquals("Food › Groceries › Organic", CategoryTreeHelper.formatCategoryPath(organic.id, all))
@@ -136,7 +136,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun inheritedAttributesAggregatesAncestorAttributes() {
+    fun `inherited attributes aggregates ancestor attributes`() {
         val receipt = Attribute(id = AttributeId(1), type = AttributeType.CHECKBOX, title = "Receipt")
         val store = Attribute(id = AttributeId(2), type = AttributeType.TEXT, title = "Store")
         val links = listOf(
@@ -163,7 +163,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun canReorderChecksWhetherAnySiblingGroupHasAtLeastTwoItems() {
+    fun `can reorder checks whether any sibling group has at least two items`() {
         assertFalse(CategoryTreeHelper.canReorder(emptyList()))
         assertFalse(CategoryTreeHelper.canReorder(listOf(food)))
         // Single linear chain: Food -> Groceries -> Organic (each parent has 1 child)
@@ -175,7 +175,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun hierarchyBoundsAndParentResolutionWorkAcrossNestedSubtrees() {
+    fun `hierarchy bounds and parent resolution work across nested subtrees`() {
         val visible = CategoryTreeHelper.buildVisibleHierarchy(
             categories = all,
             expandedIds = setOf(food.id, groceries.id),
@@ -208,7 +208,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun collapseSubtreeAndMoveVisibleNodeWithinSiblingsHandleBlocksAndBounds() {
+    fun `collapse subtree and move visible node within siblings handle blocks and bounds`() {
         val visible = CategoryTreeHelper.buildVisibleHierarchy(
             categories = all,
             expandedIds = setOf(food.id, groceries.id),
@@ -249,7 +249,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun applyOptimisticSiblingOrdersReordersRootAndNestedGroupsPreservingSubtrees() {
+    fun `apply optimistic sibling orders reorders root and nested groups preserving subtrees`() {
         val visible = CategoryTreeHelper.buildVisibleHierarchy(
             categories = all,
             expandedIds = setOf(food.id, groceries.id),
@@ -273,7 +273,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun sortAllByTitleReindexesEverySiblingGroupAlphabetically() {
+    fun `sort all by title reindexes every sibling group alphabetically`() {
         val updates = CategoryTreeHelper.sortAllByTitle(all)
         // Roots: Food (0), Salary (1), Transport (2)
         assertEquals(0, updates[food.id])
@@ -287,7 +287,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun buildDisambiguatedNamesReturnsPlainTitlesWhenAllNamesAreUnique() {
+    fun `build disambiguated names returns plain titles when all names are unique`() {
         assertTrue(CategoryTreeHelper.buildDisambiguatedNames(emptyList()).isEmpty())
 
         val names = CategoryTreeHelper.buildDisambiguatedNames(all)
@@ -300,7 +300,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun buildDisambiguatedNamesAddsImmediateParentForDuplicateSubcategories() {
+    fun `build disambiguated names adds immediate parent for duplicate subcategories`() {
         val living = Category(id = CategoryId(10), title = "Living")
         val livingTravel = Category(id = CategoryId(11), title = "Travel", parentId = living.id)
         val funRoot = Category(id = CategoryId(12), title = "Fun")
@@ -318,7 +318,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun buildDisambiguatedNamesUsesMinimumAncestorsForMultiLevelAndPartialCollisions() {
+    fun `build disambiguated names uses minimum ancestors for multi-level and partial collisions`() {
         val personal = Category(id = CategoryId(20), title = "Personal")
         val personalTransport = Category(id = CategoryId(21), title = "Transport", parentId = personal.id)
         val personalFuel = Category(id = CategoryId(22), title = "Fuel", parentId = personalTransport.id)
@@ -359,7 +359,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun buildDisambiguatedNamesHandlesRootVsChildCaseSensitivityShorterPathsDuplicateSiblingsAndCycles() {
+    fun `build disambiguated names handles root vs child case sensitivity shorter paths duplicate siblings and cycles`() {
         // Root vs child with case/whitespace differences
         val rootTravel = Category(id = CategoryId(30), title = "Travel")
         val funRoot = Category(id = CategoryId(31), title = "Fun")
@@ -398,7 +398,7 @@ class CategoryTreeHelperTest {
     }
 
     @Test
-    fun selectableParentsPopulatesDisambiguatedDisplayTitles() {
+    fun `selectable parents populates disambiguated display titles`() {
         val living = Category(id = CategoryId(10), title = "Living", sortOrder = 0)
         val livingTravel = Category(id = CategoryId(11), title = "Travel", parentId = living.id, sortOrder = 0)
         val funRoot = Category(id = CategoryId(12), title = "Fun", sortOrder = 1)

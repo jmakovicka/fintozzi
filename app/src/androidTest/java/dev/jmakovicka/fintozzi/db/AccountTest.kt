@@ -774,7 +774,7 @@ class AccountTest {
     }
 
     @Test
-    fun setAccountActive_closesAndReopensAccountPreservingBalanceAndTotals() = runBlocking {
+    fun `should close and reopen account preserving balance and totals`() = runBlocking {
         val cash1 = accountIds["Cash1"]!!
         transactionDao.insertTransaction(
             Transaction(
@@ -824,7 +824,7 @@ class AccountTest {
     }
 
     @Test
-    fun updateBalanceAdjustmentTransaction_reachesExactTargetBalance() = runBlocking {
+    fun `should reach exact target balance when updating balance adjustment transaction`() = runBlocking {
         val cash1 = accountIds["Cash1"]!!
         transactionDao.insertTransaction(
             Transaction(
@@ -866,7 +866,7 @@ class AccountTest {
     }
 
     @Test
-    fun reorderAccountsPersistsDescendingSortOrderAndSurvivesAccountEdit() = runBlocking {
+    fun `should persist descending sort order when reordering accounts and survive account edit`() = runBlocking {
         val cash1 = accountIds["Cash1"]!!
         val cash2 = accountIds["Cash2"]!!
         val cash3 = accountIds["Cash3"]!!

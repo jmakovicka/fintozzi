@@ -88,7 +88,7 @@ class ExchangeRateRepositoryTest {
     )
 
     @Test
-    fun saveRateStoresBothDirectionsAndObservesNewestFirst() = runBlocking {
+    fun `save rate stores both directions and observes newest first`() = runBlocking {
         val (eurId, czkId) = insertSampleCurrencies()
         val olderDate = LocalDate(2026, 10, 15)
         val newerDate = LocalDate(2026, 11, 24)
@@ -115,7 +115,7 @@ class ExchangeRateRepositoryTest {
     }
 
     @Test
-    fun editingRateDateMovesBothDirectionsAndOverwritesTargetDate() = runBlocking {
+    fun `editing rate date moves both directions and overwrites target date`() = runBlocking {
         val (eurId, czkId) = insertSampleCurrencies()
         val dateA = LocalDate(2026, 11, 1)
         val dateB = LocalDate(2026, 11, 10)
@@ -141,7 +141,7 @@ class ExchangeRateRepositoryTest {
     }
 
     @Test
-    fun deleteRateRemovesBothDirectionsAndOneSidedRowStillResolves() = runBlocking {
+    fun `delete rate removes both directions and one-sided row still resolves`() = runBlocking {
         val (eurId, czkId) = insertSampleCurrencies()
         val date = LocalDate(2026, 11, 20)
 
@@ -168,7 +168,7 @@ class ExchangeRateRepositoryTest {
     }
 
     @Test
-    fun saveRatesPersistsAllDirectAndInversePairsAtomically() = runBlocking {
+    fun `save rates persists all direct and inverse pairs atomically`() = runBlocking {
         val (eurId, czkId) = insertSampleCurrencies()
         val d1 = LocalDate(2026, 11, 1)
         val d2 = LocalDate(2026, 11, 2)

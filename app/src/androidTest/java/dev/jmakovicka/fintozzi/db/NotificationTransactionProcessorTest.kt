@@ -71,7 +71,7 @@ class NotificationTransactionProcessorTest {
     }
 
     @Test
-    fun matchesCardNumberSubstringPayeeAliasRememberedCategoryAndTag() = runBlocking {
+    fun `matches card number substring payee alias remembered category and tag`() = runBlocking {
         preferencesStore.setNotificationDefaultStatus(TransactionStatus.PENDING)
         preferencesStore.setNotificationSaveBodyToNote(true)
 
@@ -137,7 +137,7 @@ class NotificationTransactionProcessorTest {
     }
 
     @Test
-    fun supportsForeignCurrencyTransferDisabledRuleAndGroupSummaryFlag() = runBlocking {
+    fun `supports foreign currency transfer disabled rule and group summary flag`() = runBlocking {
         preferencesStore.setNotificationDefaultStatus(TransactionStatus.UNRECONCILED)
         preferencesStore.setNotificationSaveBodyToNote(false)
 
@@ -225,7 +225,7 @@ class NotificationTransactionProcessorTest {
     }
 
     @Test
-    fun googleWalletSpecializationMatchesAccountsAliasesAndFallsBackToTemplates() = runBlocking {
+    fun `Google Wallet specialization matches accounts aliases and falls back to templates`() = runBlocking {
         preferencesStore.setNotificationSaveBodyToNote(false)
         preferencesStore.setNotificationSpecializationEnabled(GoogleWalletSpecialization.ID, false)
 

@@ -91,7 +91,7 @@ class AttributeRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrderedExcludesSystemAttributes() = runBlocking {
+    fun `create update and observe ordered excludes system attributes`() = runBlocking {
         // Legacy Financisto system attribute with negative ID should be excluded from user list
         attributeDao.insert(
             Attribute(
@@ -151,7 +151,7 @@ class AttributeRepositoryTest {
     }
 
     @Test
-    fun observeUsageCountsAndCascadeDeleteToCategoriesAndTransactions() = runBlocking {
+    fun `observe usage counts and cascade delete to categories and transactions`() = runBlocking {
         val attrId = attributeRepository.createAttribute(
             AttributeEditableFields(
                 title = "Odometer",

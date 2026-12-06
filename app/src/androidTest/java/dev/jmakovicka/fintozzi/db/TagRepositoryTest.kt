@@ -95,7 +95,7 @@ class TagRepositoryTest {
     }
 
     @Test
-    fun createUpdateAndObserveOrderedPreservesColor() = runBlocking {
+    fun `create update and observe ordered preserves color`() = runBlocking {
         val homeId = TagId(
             tagDao.insert(
                 Tag(
@@ -146,7 +146,7 @@ class TagRepositoryTest {
     }
 
     @Test
-    fun observeUsageCountsAndDeleteAppliesForeignKeyCascades() = runBlocking {
+    fun `observe usage counts and delete applies foreign key cascades`() = runBlocking {
         val tagId = tagRepository.createTag(title = "Vacation", color = 0xFF039BE5.toInt(), now = t0)
 
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))

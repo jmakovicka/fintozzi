@@ -17,7 +17,7 @@ class ExchangeRatePairHelperTest {
     private val usd = Currency(id = CurrencyId(3L), name = "USD", title = "US dollar", symbol = "$", isDefault = false)
 
     @Test
-    fun isValidRateRejectsNonPositiveAndOverflowingReciprocals() {
+    fun `is valid rate rejects non-positive and overflowing reciprocals`() {
         assertTrue(ExchangeRatePairHelper.isValidRate(25.25))
         assertTrue(ExchangeRatePairHelper.isValidRate(0.00001))
         assertFalse(ExchangeRatePairHelper.isValidRate(0.0))
@@ -28,7 +28,7 @@ class ExchangeRatePairHelperTest {
     }
 
     @Test
-    fun resolvePairHistoryDeduplicatesPrefersDirectAndFallsBackToReciprocal() {
+    fun `resolve pair history deduplicates prefers direct and falls back to reciprocal`() {
         val d1 = LocalDate(2026, 10, 1)
         val d2 = LocalDate(2026, 11, 1)
         val d3 = LocalDate(2026, 11, 20)
@@ -55,7 +55,7 @@ class ExchangeRatePairHelperTest {
     }
 
     @Test
-    fun resolveRateForDatePrefersDirectOverReciprocal() {
+    fun `resolve rate for date prefers direct over reciprocal`() {
         val date = LocalDate(2026, 11, 24)
         val rows = listOf(
             CurrencyExchangeRate(czk.id, eur.id, date, 0.04),
@@ -70,7 +70,7 @@ class ExchangeRatePairHelperTest {
     }
 
     @Test
-    fun resolveInitialPairUsesHomeCurrencyAndHandlesUpdates() {
+    fun `resolve initial pair uses home currency and handles updates`() {
         assertNull(ExchangeRatePairHelper.resolveInitialPair(emptyList(), null, null))
         assertNull(ExchangeRatePairHelper.resolveInitialPair(listOf(czk), null, null))
 
@@ -88,7 +88,7 @@ class ExchangeRatePairHelperTest {
     }
 
     @Test
-    fun selectingOppositeSideSwapsPairToKeepDistinct() {
+    fun `selecting opposite side swaps pair to keep distinct`() {
         val list = listOf(czk, eur, usd)
 
         // Selecting From = EUR when currently (CZK, EUR) swaps to (EUR, CZK)

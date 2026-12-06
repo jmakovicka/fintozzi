@@ -98,7 +98,7 @@ class CsvExportRepositoryTest {
         LocalDateTime(LocalDate(2026, month, day), LocalTime(hour, minute, second)).toInstant(utc)
 
     @Test
-    fun exportsRegularTransactionsFilteredByPeriodAndExcludesTemplatesAndScheduled() = runBlocking {
+    fun `exports regular transactions filtered by period and excludes templates and scheduled`() = runBlocking {
         val epoch = kotlin.time.Instant.fromEpochMilliseconds(0)
         val usdId = CurrencyId(
             currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),

@@ -104,7 +104,7 @@ class CsvImportRepositoryTest {
     }
 
     @Test
-    fun importsTransactionsAutoCreatesEntitiesAndRebuildsRunningBalances() = runBlocking {
+    fun `imports transactions auto-creates entities and rebuilds running balances`() = runBlocking {
         val eurId = CurrencyId(
             currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
         )
@@ -217,7 +217,7 @@ class CsvImportRepositoryTest {
     }
 
     @Test
-    fun failedImportDoesNotPersistAnyPartialData() = runBlocking {
+    fun `failed import does not persist any partial data`() = runBlocking {
         val eurId = CurrencyId(
             currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
         )
@@ -259,7 +259,7 @@ class CsvImportRepositoryTest {
     }
 
     @Test
-    fun pairsUnambiguousOppositeTransactionsIntoTransfersAndRebuildsBalances() = runBlocking {
+    fun `pairs unambiguous opposite transactions into transfers and rebuilds balances`() = runBlocking {
         val eurId = CurrencyId(
             currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
         )
@@ -393,7 +393,7 @@ class CsvImportRepositoryTest {
     }
 
     @Test
-    fun observeActiveAccountsMatchesAccountsScreenSortOrder() = runBlocking {
+    fun `observe active accounts matches accounts screen sort order`() = runBlocking {
         val eurId = CurrencyId(
             currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = true)),
         )

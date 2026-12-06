@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 class AttributeModelsTest {
 
     @Test
-    fun parseAndNormalizeListValuesTrimAndDropEmptyEntries() {
+    fun `parse and normalize list values trim and drop empty entries`() {
         assertEquals(emptyList<String>(), AttributeValueCodec.parseListOptions(null))
         assertEquals(emptyList<String>(), AttributeValueCodec.parseListOptions("  ; ; "))
         assertEquals(
@@ -27,7 +27,7 @@ class AttributeModelsTest {
     }
 
     @Test
-    fun encodeListOptionsTrimsStripsDelimitersAndDropsBlankEntries() {
+    fun `encode list options trims strips delimiters and drops blank entries`() {
         assertNull(AttributeValueCodec.encodeListOptions(emptyList()))
         assertNull(AttributeValueCodec.encodeListOptions(listOf("", "   ", ";")))
         assertEquals(
@@ -38,7 +38,7 @@ class AttributeModelsTest {
     }
 
     @Test
-    fun checkboxLabelsParseEncodeAndValidatePartialInput() {
+    fun `checkbox labels parse encode and validate partial input`() {
         assertEquals("" to "", AttributeValueCodec.parseCheckboxLabels(null))
         assertEquals("Attached" to "Missing", AttributeValueCodec.parseCheckboxLabels(" Attached ; Missing "))
         assertEquals("OnlyYes" to "", AttributeValueCodec.parseCheckboxLabels("OnlyYes"))
@@ -54,7 +54,7 @@ class AttributeModelsTest {
     }
 
     @Test
-    fun parseCheckboxDefaultAcceptsTrueAndOneOnly() {
+    fun `parse checkbox default accepts true and one only`() {
         assertTrue(AttributeValueCodec.parseCheckboxDefault("true"))
         assertTrue(AttributeValueCodec.parseCheckboxDefault(" TRUE "))
         assertTrue(AttributeValueCodec.parseCheckboxDefault("1"))
@@ -65,7 +65,7 @@ class AttributeModelsTest {
     }
 
     @Test
-    fun formatDefaultValueUsesCustomCheckboxLabelsOrFallbacks() {
+    fun `format default value uses custom checkbox labels or fallbacks`() {
         val customChecked = Attribute(
             id = AttributeId(1L),
             type = AttributeType.CHECKBOX,
@@ -123,7 +123,7 @@ class AttributeModelsTest {
     }
 
     @Test
-    fun editableFieldsNormalizedEnforcesTypeRules() {
+    fun `editable fields normalized enforces type rules`() {
         val textNormalized = AttributeEditableFields(
             title = "  Order ID  ",
             type = AttributeType.TEXT,

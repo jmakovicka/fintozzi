@@ -83,7 +83,7 @@ class DeleteActionsTest {
     }
 
     @Test
-    fun deleteAccount_orphansTransfersAndSplitTransfersAndCleansSplitsAndAttributes() = runBlocking {
+    fun `delete account orphans transfers and split transfers and cleans splits and attributes`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
@@ -245,7 +245,7 @@ class DeleteActionsTest {
     }
 
     @Test
-    fun deleteTransaction_redirectsSplitChildToParentAndRevertsAllAccountBalances() = runBlocking {
+    fun `delete transaction redirects split child to parent and reverts all account balances`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),
@@ -310,7 +310,7 @@ class DeleteActionsTest {
     }
 
     @Test
-    fun deleteAccount_handlesTransferInSplitsWhenDeletingParentOrSourceAccount() = runBlocking {
+    fun `delete account handles transfer-in splits when deleting parent or source account`() = runBlocking {
         val currencyIds = createCurrencies(
             currencyDao,
             listOf(Currency(title = "Euro", name = "EUR", symbol = "€")),

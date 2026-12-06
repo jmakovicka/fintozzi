@@ -66,7 +66,7 @@ class NotificationTemplateRepositoryTest {
     }
 
     @Test
-    fun findActiveMatchingSupportsLikeWildcardPackageNamePriorityAndActiveToggle() = runBlocking {
+    fun `find active matching supports LIKE wildcard package name priority and active toggle`() = runBlocking {
         val idPackage = repository.save(
             NotificationTemplate(
                 title = "com.example.bank",
@@ -126,7 +126,7 @@ class NotificationTemplateRepositoryTest {
     }
 
     @Test
-    fun deletingReferencedEntitiesSetsTemplateForeignKeysToNull() = runBlocking {
+    fun `deleting referenced entities sets template foreign keys to null`() = runBlocking {
         val usdId = CurrencyId(currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$")))
         val accountId = AccountId(accountDao.insert(Account(title = "Card", creationDatetime = t0, currencyId = usdId)))
         val categoryId = CategoryId(categoryDao.insert(Category(title = "Food")))

@@ -96,7 +96,7 @@ class MassOperationsRepositoryTest {
     }
 
     @Test
-    fun massUpdateStatusResolvesSplitChildrenAndDeduplicatesParents() = runBlocking {
+    fun `mass update status resolves split children and deduplicates parents`() = runBlocking {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(
             accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = currencyId)),
@@ -166,7 +166,7 @@ class MassOperationsRepositoryTest {
     }
 
     @Test
-    fun massDeleteRemovesSplitsAttributesAndRebuildsAffectedRunningBalances() = runBlocking {
+    fun `mass delete removes splits attributes and rebuilds affected running balances`() = runBlocking {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val checkingId = AccountId(
             accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = currencyId)),
@@ -250,7 +250,7 @@ class MassOperationsRepositoryTest {
     }
 
     @Test
-    fun getFilteredBlotterTransactionIdsMatchesFilterAndExpandsSplits() = runBlocking {
+    fun `get filtered blotter transaction IDs matches filter and expands splits`() = runBlocking {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(
             accountDao.insert(Account(title = "Wallet", creationDatetime = t1, currencyId = currencyId)),

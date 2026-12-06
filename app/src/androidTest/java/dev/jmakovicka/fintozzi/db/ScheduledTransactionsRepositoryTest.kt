@@ -105,7 +105,7 @@ class ScheduledTransactionsRepositoryTest {
     }
 
     @Test
-    fun scheduledTransactionCrudAndPostNowKeepBalancesIsolated() = runBlocking {
+    fun `scheduled transaction CRUD and post now keep balances isolated`() = runBlocking {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(
             accountDao.insert(
@@ -169,7 +169,7 @@ class ScheduledTransactionsRepositoryTest {
     }
 
     @Test
-    fun executeDueScheduledTransactionsPostsSplitsAttributesUpdatesBalancesAndIsIdempotent() = runBlocking {
+    fun `execute due scheduled transactions posts splits attributes updates balances and is idempotent`() = runBlocking {
         val utc = TimeZone.UTC
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val checkingId = AccountId(
@@ -295,7 +295,7 @@ class ScheduledTransactionsRepositoryTest {
     }
 
     @Test
-    fun deleteAfterExpiredRemovesOneTimeSplitScheduleAfterPosting() = runBlocking {
+    fun `delete after expired removes one-time split schedule after posting`() = runBlocking {
         val utc = TimeZone.UTC
         val usdId = CurrencyId(
             currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),

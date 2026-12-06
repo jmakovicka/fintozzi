@@ -96,7 +96,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun restoresLegacyFinancistoBackupAndRoundTripsNativeBackup() {
+    fun `restores legacy Financisto backup and round-trips native backup`() {
         runBlocking {
             // Seed pre-existing data that must be cleanly replaced on restore
             val oldCurrencyIds = createCurrencies(
@@ -272,7 +272,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun invalidBackupDoesNotWipeExistingDatabase() {
+    fun `invalid backup does not wipe existing database`() {
         runBlocking {
             val currencyIds = createCurrencies(
                 currencyDao,
@@ -293,7 +293,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun exportsTransactionsChronologicallyWithSplitChildrenFollowingParent() {
+    fun `exports transactions chronologically with split children following parent`() {
         runBlocking {
             val currencyIds = createCurrencies(
                 currencyDao,
