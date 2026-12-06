@@ -56,6 +56,18 @@ import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
     device = Devices.TABLET,
     showSystemUi = true,
 )
+@Preview(
+    name = "Tablet 7in Dark",
+    device = "spec:width=1920px,height=1080px,dpi=280",
+    showSystemUi = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Preview(
+    name = "Tablet 10in Dark",
+    device = "spec:width=2560px,height=1440px,dpi=320",
+    showSystemUi = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
 annotation class PlayStorePreviewDevices
 
 @Composable
