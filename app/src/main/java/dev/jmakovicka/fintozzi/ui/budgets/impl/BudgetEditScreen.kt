@@ -281,8 +281,8 @@ internal fun BudgetEditScreenContent(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(scrollState)
                         .imePadding()
+                        .verticalScroll(scrollState)
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

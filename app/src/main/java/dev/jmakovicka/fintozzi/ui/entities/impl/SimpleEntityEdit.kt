@@ -275,8 +275,8 @@ internal fun SimpleEntityEditScreenContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
