@@ -404,6 +404,15 @@ class TotalsBreakdownTest {
                 fromIncludeIntoReports = true,
                 toIncludeIntoReports = true,
             ),
+            // Regular expense on account excluded from totals but included in reports -> included (-60)
+            sampleEntry(
+                id = 6L,
+                fromAccountId = 4L,
+                fromCurrencyId = eur.id,
+                fromAmount = -60_00L,
+                fromIncludeIntoTotals = false,
+                fromIncludeIntoReports = true,
+            ),
         )
 
         val breakdown = BlotterRepository.calculateTotalsBreakdown(
@@ -413,9 +422,9 @@ class TotalsBreakdownTest {
             reportsOnly = true,
         )
 
-        assertEquals(HomeTotalSummary.Value(Money(Amount(-350_00L), eur)), breakdown.homeTotal)
+        assertEquals(HomeTotalSummary.Value(Money(Amount(-410_00L), eur)), breakdown.homeTotal)
         assertEquals(1, breakdown.entries.size)
-        assertEquals(2, breakdown.entries.single().itemCount)
+        assertEquals(3, breakdown.entries.single().itemCount)
     }
 
     @Test

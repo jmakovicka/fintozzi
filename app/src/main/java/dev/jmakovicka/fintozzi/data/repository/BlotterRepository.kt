@@ -742,7 +742,7 @@ class BlotterRepository @Inject constructor(
         ): IncludedBlotterSide? {
             val tx = entry.transaction
             if (reportsOnly) {
-                if (!entry.fromAccount.isIncludeIntoTotals || !entry.fromAccount.isIncludeIntoReports) {
+                if (!entry.fromAccount.isIncludeIntoReports) {
                     return null
                 }
                 if (tx.toAccountId != null && entry.toAccount!!.isIncludeIntoReports) {

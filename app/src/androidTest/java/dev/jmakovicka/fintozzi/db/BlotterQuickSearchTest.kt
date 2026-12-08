@@ -401,6 +401,17 @@ class BlotterQuickSearchTest {
                 ),
             ),
         )
+        val reportsOnlyAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Tracked Cashbox",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoTotals = false,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
         val catFood = CategoryId(
             categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)),
         )
@@ -410,6 +421,7 @@ class BlotterQuickSearchTest {
         val t3 = Instant.fromEpochMilliseconds(1_740_000_020_000L)
         val t4 = Instant.fromEpochMilliseconds(1_740_000_030_000L)
         val t5 = Instant.fromEpochMilliseconds(1_740_000_040_000L)
+        val t6 = Instant.fromEpochMilliseconds(1_740_000_050_000L)
 
         // Regular expense on main account -> included (-100)
         val txMainExpense = transactionDao.insertTransaction(
@@ -459,6 +471,15 @@ class BlotterQuickSearchTest {
                 datetime = t5,
             ),
         )
+        // Regular expense on account excluded from totals but included in reports -> included (-60)
+        val txReportsOnlyAccountExpense = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = reportsOnlyAccountId,
+                categoryId = catFood,
+                fromAmount = Amount(-6_000L),
+                datetime = t6,
+            ),
+        )
 
         val reportRows = blotterDao.getFilteredTransactionsForReport(
             periodStart = null,
@@ -476,7 +497,7 @@ class BlotterQuickSearchTest {
             statuses = BlotterRepository.SENTINEL_STATUSES,
         )
         assertEquals(
-            setOf(txMainExpense.id, txTransferIntoEnvelope.id),
+            setOf(txMainExpense.id, txTransferIntoEnvelope.id, txReportsOnlyAccountExpense.id),
             reportRows.map { it.id }.toSet(),
         )
 
@@ -494,8 +515,11 @@ class BlotterQuickSearchTest {
             expandedCategoryIds = emptySet(),
             today = today,
         )
-        assertEquals(listOf(txTransferIntoEnvelope.id, txMainExpense.id), pageIds)
-        assertEquals(2, count)
+        assertEquals(
+            listOf(txReportsOnlyAccountExpense.id, txTransferIntoEnvelope.id, txMainExpense.id),
+            pageIds,
+        )
+        assertEquals(3, count)
 
         val accountsMap = accountDao.getAll().associateBy { it.id }
         val currenciesMap = mapOf(usdId to storedUsd)
@@ -507,7 +531,7 @@ class BlotterQuickSearchTest {
             today = today,
         )
         assertEquals(
-            BlotterTotalResult.Value(Money(Amount(-35_000L), storedUsd)),
+            BlotterTotalResult.Value(Money(Amount(-41_000L), storedUsd)),
             total,
         )
     }

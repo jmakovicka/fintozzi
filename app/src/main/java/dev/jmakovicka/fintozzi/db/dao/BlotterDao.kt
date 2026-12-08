@@ -134,7 +134,6 @@ interface BlotterDao {
 
         private const val V_REPORTS_ONLY_WHERE = """
             (:reportsOnly = 0 OR (
-                a1.isIncludeIntoTotals = 1 AND
                 a1.isIncludeIntoReports = 1 AND
                 (`Transaction`.toAccountId IS NULL OR a2.isIncludeIntoReports = 0)
             ))
@@ -765,7 +764,6 @@ interface BlotterDao {
         WHERE
             $V_FILTERED_BLOTTER_COMMON AND
             `Transaction`.isSplitParent = 0 AND
-            a1.isIncludeIntoTotals = 1 AND
             a1.isIncludeIntoReports = 1 AND
             (:includeTransfers = 1 OR `Transaction`.toAccountId IS NULL OR a2.isIncludeIntoReports = 0) AND
             (:accountId IS NULL OR `Transaction`.fromAccountId = :accountId)
