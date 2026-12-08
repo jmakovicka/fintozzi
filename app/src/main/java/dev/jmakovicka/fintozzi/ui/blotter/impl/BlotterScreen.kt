@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.blotter.impl
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -200,6 +201,10 @@ internal fun BlotterScreen(
     var pendingMassOperation by remember { mutableStateOf<BlotterMassOperation?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+
+    BackHandler(enabled = !isMassOperationsMode && isSearchVisible) {
+        viewModel.closeSearch()
+    }
 
     LaunchedEffect(viewModel) {
         var snackbarJob: Job? = null

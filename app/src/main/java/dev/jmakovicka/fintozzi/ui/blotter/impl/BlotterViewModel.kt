@@ -717,6 +717,11 @@ internal class BlotterViewModel @AssistedInject constructor(
         }
     }
 
+    fun closeSearch() {
+        _isSearchVisible.value = false
+        _searchQuery.value = ""
+    }
+
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
