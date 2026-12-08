@@ -7,6 +7,14 @@
 
 Fintozzi is a local-first personal finance tracker for Android inspired by [Financisto](https://github.com/dsolonenko/financisto). It keeps the depth, multi-currency bookkeeping precision, and no-cloud ownership of the original—rebuilt from scratch with **Kotlin**, **Jetpack Compose**, **Material 3**, **Room 3**, **Navigation 3**, **Hilt**, and **WorkManager**.
 
+## Testing the app
+* Join the tester Google Group first (required to unlock Play Store access):
+https://groups.google.com/g/fintozzi-testers/
+* Opt in to the test:
+  - On the web (recommended first): https://play.google.com/apps/testing/dev.jmakovicka.fintozzi
+  - On Android: https://play.google.com/store/apps/details?id=dev.jmakovicka.fintozzi
+* Optional: Download a [demo backup file](doc/demo.backup)
+
 ## Screenshots
 
 <table>
