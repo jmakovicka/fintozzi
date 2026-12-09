@@ -1,5 +1,5 @@
 [versions]
-appVersion = "2026.12.09"
+appVersion = "2026.12.10"
 
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -31,8 +31,8 @@ documentfile = "1.1.0"
 truth = "1.4.5"
 vico = "3.4.0"
 screenshot = "0.0.1-alpha17"
-mlkitGenaiPrompt = "1.0.0-beta5"
-mlkitGenaiSchemaCompiler = "1.0.0-alpha2"
+mlkitGenaiPrompt = "1.0.0"
+mlkitGenaiSchemaCompiler = "1.0.0"
 mlkitTextRecognition = "19.0.2"
 mlkitDocumentScanner = "16.0.0"
 

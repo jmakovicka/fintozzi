@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.genai.common.DownloadStatus
+import com.google.mlkit.genai.common.ExperimentalGenAiApi
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.prompt.Feature
@@ -284,6 +285,7 @@ internal class MlKitReceiptScannerSession(
         }
     }
 
+    @OptIn(ExperimentalGenAiApi::class)
     private suspend fun extractWithGeminiNano(
         model: GenerativeModel,
         rawOcrText: String,
@@ -392,6 +394,7 @@ internal class MlKitReceiptScannerSession(
         }
     }
 
+    @OptIn(ExperimentalGenAiApi::class)
     private fun buildRequest(
         ocrText: String,
         context: ReceiptPromptContext,
@@ -450,6 +453,7 @@ internal class MlKitReceiptScannerSession(
         }
     }
 
+    @OptIn(ExperimentalGenAiApi::class)
     private suspend fun <T : Any> safeCountTypedTokens(
         model: GenerativeModel,
         request: com.google.mlkit.genai.prompt.GenerateTypedContentRequest<T>,
