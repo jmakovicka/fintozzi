@@ -87,9 +87,10 @@ class NotificationTransactionNotifier @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
 
-        runCatching {
+        try {
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: Exception) {
         }
     }
 

@@ -254,8 +254,9 @@ internal fun PreferencesScreen(
         onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
         onFiscalYearStartSelected = viewModel::onFiscalYearStartSelected,
         onOpenNotificationSettings = {
-            runCatching {
+            try {
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
             }
         },
         onOpenNotificationTemplates = onOpenNotificationTemplates,

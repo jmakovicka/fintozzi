@@ -482,11 +482,17 @@ internal class MlKitReceiptScannerSession(
         if (!closed.compareAndSet(false, true)) return
         synchronized(this) {
             modelInstance?.let {
-                runCatching { it.close() }
+                try {
+                    it.close()
+                } catch (_: Exception) {
+                }
             }
             modelInstance = null
             textRecognizerInstance?.let {
-                runCatching { it.close() }
+                try {
+                    it.close()
+                } catch (_: Exception) {
+                }
             }
             textRecognizerInstance = null
         }

@@ -179,7 +179,10 @@ class BackupRepository @Inject constructor(
                 }
             }
         } catch (e: Exception) {
-            runCatching { newDocument.delete() }
+            try {
+                newDocument.delete()
+            } catch (_: Exception) {
+            }
             throw e
         }
 

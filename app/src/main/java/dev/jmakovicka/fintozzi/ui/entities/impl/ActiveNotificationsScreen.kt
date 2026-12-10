@@ -159,8 +159,9 @@ internal fun ActiveNotificationsScreen(
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onOpenNotificationSettings = {
-            runCatching {
+            try {
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
             }
         },
         onCreateTemplate = onCreateTemplate,

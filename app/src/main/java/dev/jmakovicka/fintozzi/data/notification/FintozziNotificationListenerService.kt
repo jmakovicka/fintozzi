@@ -129,12 +129,13 @@ class FintozziNotificationListenerService : NotificationListenerService() {
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to toggle notification listener component", e)
-                runCatching {
+                try {
                     pm.setComponentEnabledSetting(
                         componentName,
                         PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                         PackageManager.DONT_KILL_APP,
                     )
+                } catch (_: Exception) {
                 }
             }
             try {

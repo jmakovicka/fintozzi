@@ -33,6 +33,9 @@ To maintain consistency, we adhere to the official Kotlin and Android coding con
 -   **Coroutines & lifecycle**:
     -   Always rethrow `CancellationException` when catching `Exception` inside `suspend` functions or ViewModel coroutines so structured cancellation is never swallowed.
     -   Collect `StateFlow` in Compose using `collectAsStateWithLifecycle()` rather than `collectAsState()`.
+-   **Return-value checking & `runCatching`**:
+    -   Do not use bare `runCatching { ... }` to swallow exceptions for fire-and-forget side effects (such as closing resources, launching intents, or posting notifications): Kotlin's return-value checker flags the discarded `Result` (`RETURN_VALUE_NOT_USED` / `RETURN_VALUE_NOT_USED_COERCION`), and `runCatching` catches `Throwable` (including `Error` and `CancellationException`). Use an explicit `try { ... } catch (_: Exception) {}` block (rethrowing `CancellationException` in `suspend` contexts) unless you actually consume the returned `Result` (e.g., `.getOrNull()`, `.onFailure { ... }`).
+    -   When calling a stdlib must-use function such as `Comparable.compareTo` inside `assertThrows(...)` where the return value is intentionally discarded, consume it explicitly (e.g., `.let {}`) to avoid `RETURN_VALUE_NOT_USED_COERCION` warnings.
 -   **Shared data-layer utilities**:
     -   Annotate repositories with `@Singleton` when injected across ViewModels/screens.
     -   Reuse `TotalsCalculatorUtils` (`resolveHomeCurrency`, `resolveLatestRate`, `selectValidRate`, `convertAmount`, `resolveDisplayCurrency`), `HistoricalRateTable` (date-ordered historical exchange-rate lookup across multi-day ranges), and `CurrencyTotalsBreakdown.fromEntries(...)` in `data/totals/` for multi-currency totals and exchange-rate conversions instead of duplicating currency/rate lookup logic.

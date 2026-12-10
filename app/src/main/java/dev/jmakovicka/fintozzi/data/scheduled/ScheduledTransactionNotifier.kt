@@ -148,9 +148,10 @@ class ScheduledTransactionNotifier @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
-        runCatching {
+        try {
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: Exception) {
         }
     }
 
@@ -179,9 +180,10 @@ class ScheduledTransactionNotifier @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
-        runCatching {
+        try {
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(RESTORED_NOTIFICATION_ID, notification)
+        } catch (_: Exception) {
         }
     }
 

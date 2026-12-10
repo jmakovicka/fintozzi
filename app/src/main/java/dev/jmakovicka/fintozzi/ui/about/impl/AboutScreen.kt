@@ -100,7 +100,12 @@ internal fun AboutScreen(
         versionName = versionName,
         licenseParagraphs = licenseParagraphs,
         onTabSelected = { selectedTab = it },
-        onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+        onOpenUrl = { url ->
+            try {
+                uriHandler.openUri(url)
+            } catch (_: Exception) {
+            }
+        },
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     )

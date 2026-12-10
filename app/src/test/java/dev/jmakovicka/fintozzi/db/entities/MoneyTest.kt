@@ -76,7 +76,7 @@ class MoneyTest {
 
         assertThrows(IllegalArgumentException::class.java) { eurMoney + usdMoney }
         assertThrows(IllegalArgumentException::class.java) { eurMoney - jpyMoney }
-        assertThrows(IllegalArgumentException::class.java) { eurMoney.compareTo(usdMoney) }
+        assertThrows(IllegalArgumentException::class.java) { eurMoney.compareTo(usdMoney).let {} }
         assertThrows(IllegalArgumentException::class.java) { eurMoney + rescaledEur }
     }
 
