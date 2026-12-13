@@ -40,6 +40,7 @@ data class ProcessedNotificationTransaction(
     val specialization: NotificationSpecialization? = null,
     val fromAccount: Account,
     val fromCurrency: Currency?,
+    val toCurrency: Currency? = null,
     val originalCurrency: Currency?,
     val payeeTitle: String?,
     val categoryId: CategoryId?,
@@ -324,37 +325,18 @@ class NotificationTransactionProcessor @Inject constructor(
         val currencyById = allCurrencies.associateBy { it.id }
         val fromCurrency = currencyById[fromAccount.currencyId]
         val toCurrency = toAccount?.let { currencyById[it.currencyId] }
-        val matchedForeignCurrency = currencyCode?.let { code ->
+        val matchedCurrency = currencyCode?.let { code ->
             allCurrencies.firstOrNull { it.name.trim().equals(code, ignoreCase = true) }
-        }?.takeIf { fromCurrency != null && it.id != fromCurrency.id }
-
-        val sign = if (isIncome) 1L else -1L
-        val originalCurrencyId = matchedForeignCurrency?.id
-        val originalFromAmount: Amount
-        val fromAmount: Amount
-        if (matchedForeignCurrency != null) {
-            val scaledOriginal = runCatching {
-                NotificationTemplateMatcher.scaleToMinorUnits(price, matchedForeignCurrency.storageDecimals)
-            }.getOrNull() ?: return null
-            originalFromAmount = Amount(sign * scaledOriginal)
-            fromAmount = Amount.ZERO
-        } else {
-            val scaledFrom = runCatching {
-                NotificationTemplateMatcher.scaleToMinorUnits(price, Currency.storageDecimalsOf(fromCurrency))
-            }.getOrNull() ?: return null
-            originalFromAmount = Amount.ZERO
-            fromAmount = Amount(sign * scaledFrom)
         }
 
-        val toAmount = if (toAccount != null) {
-            val toSign = -sign
-            val scaledTo = runCatching {
-                NotificationTemplateMatcher.scaleToMinorUnits(price, Currency.storageDecimalsOf(toCurrency))
-            }.getOrNull() ?: return null
-            Amount(toSign * scaledTo)
-        } else {
-            Amount.ZERO
-        }
+        val resolvedAmounts = resolveTransactionAmounts(
+            price = price,
+            isIncome = isIncome,
+            fromCurrency = fromCurrency,
+            toCurrency = toCurrency,
+            matchedCurrency = matchedCurrency,
+            isTransfer = toAccount != null,
+        ) ?: return null
 
         val newTransaction = Transaction(
             fromAccountId = fromAccount.id,
@@ -362,10 +344,10 @@ class NotificationTransactionProcessor @Inject constructor(
             categoryId = if (toAccount != null) null else categoryId,
             payeeId = payeeId,
             note = note,
-            fromAmount = fromAmount,
-            toAmount = toAmount,
-            originalCurrencyId = originalCurrencyId,
-            originalFromAmount = originalFromAmount,
+            fromAmount = resolvedAmounts.fromAmount,
+            toAmount = resolvedAmounts.toAmount,
+            originalCurrencyId = resolvedAmounts.originalCurrency?.id,
+            originalFromAmount = resolvedAmounts.originalFromAmount,
             datetime = txDatetime,
             updateDatetime = now,
             status = status,
@@ -393,7 +375,8 @@ class NotificationTransactionProcessor @Inject constructor(
             specialization = specialization,
             fromAccount = fromAccount,
             fromCurrency = fromCurrency,
-            originalCurrency = matchedForeignCurrency,
+            toCurrency = toCurrency,
+            originalCurrency = resolvedAmounts.originalCurrency,
             payeeTitle = payeeTitle,
             categoryId = inserted.categoryId,
         )
@@ -482,8 +465,144 @@ class NotificationTransactionProcessor @Inject constructor(
             ?: ordered.firstOrNull { it.title.trim().equals(trimmed, ignoreCase = true) }
     }
 
+    internal data class ResolvedAmounts(
+        val fromAmount: Amount,
+        val toAmount: Amount,
+        val originalCurrency: Currency?,
+        val originalFromAmount: Amount,
+    )
+
     companion object {
         private const val TAG = "NotificationTxProcessor"
         private const val MIN_SUBSTRING_TITLE_LENGTH = 3
+
+        /**
+         * Computes transaction leg amounts for regular and transfer notification entries.
+         *
+         * Transfers never populate [ResolvedAmounts.originalCurrency] / [ResolvedAmounts.originalFromAmount].
+         * For cross-currency transfers, only the leg whose currency matches the notification
+         * currency (or `fromCurrency` when unspecified) is populated; a third currency matching
+         * neither transfer leg returns `null` rather than crediting an unrelated currency 1:1.
+         */
+        internal fun resolveTransactionAmounts(
+            price: BigDecimal,
+            isIncome: Boolean,
+            fromCurrency: Currency?,
+            toCurrency: Currency?,
+            matchedCurrency: Currency?,
+            isTransfer: Boolean,
+        ): ResolvedAmounts? {
+            val sign = if (isIncome) 1L else -1L
+            if (!isTransfer) {
+                val foreignCurrency = matchedCurrency?.takeIf {
+                    fromCurrency != null && it.id != fromCurrency.id
+                }
+                return if (foreignCurrency != null) {
+                    val scaledOriginal = runCatching {
+                        NotificationTemplateMatcher.scaleToMinorUnits(
+                            price = price,
+                            decimals = foreignCurrency.storageDecimals,
+                        )
+                    }.getOrNull() ?: return null
+                    ResolvedAmounts(
+                        fromAmount = Amount.ZERO,
+                        toAmount = Amount.ZERO,
+                        originalCurrency = foreignCurrency,
+                        originalFromAmount = Amount(sign * scaledOriginal),
+                    )
+                } else {
+                    val scaledFrom = runCatching {
+                        NotificationTemplateMatcher.scaleToMinorUnits(
+                            price = price,
+                            decimals = Currency.storageDecimalsOf(fromCurrency),
+                        )
+                    }.getOrNull() ?: return null
+                    ResolvedAmounts(
+                        fromAmount = Amount(sign * scaledFrom),
+                        toAmount = Amount.ZERO,
+                        originalCurrency = null,
+                        originalFromAmount = Amount.ZERO,
+                    )
+                }
+            }
+
+            val sameAccountCurrency = fromCurrency == null ||
+                toCurrency == null ||
+                fromCurrency.id == toCurrency.id
+
+            if (matchedCurrency != null && fromCurrency != null && toCurrency != null) {
+                return when {
+                    sameAccountCurrency && matchedCurrency.id == fromCurrency.id -> {
+                        val scaled = runCatching {
+                            NotificationTemplateMatcher.scaleToMinorUnits(
+                                price = price,
+                                decimals = fromCurrency.storageDecimals,
+                            )
+                        }.getOrNull() ?: return null
+                        ResolvedAmounts(
+                            fromAmount = Amount(sign * scaled),
+                            toAmount = Amount(-sign * scaled),
+                            originalCurrency = null,
+                            originalFromAmount = Amount.ZERO,
+                        )
+                    }
+                    !sameAccountCurrency && matchedCurrency.id == fromCurrency.id -> {
+                        val scaledFrom = runCatching {
+                            NotificationTemplateMatcher.scaleToMinorUnits(
+                                price = price,
+                                decimals = fromCurrency.storageDecimals,
+                            )
+                        }.getOrNull() ?: return null
+                        ResolvedAmounts(
+                            fromAmount = Amount(sign * scaledFrom),
+                            toAmount = Amount.ZERO,
+                            originalCurrency = null,
+                            originalFromAmount = Amount.ZERO,
+                        )
+                    }
+                    !sameAccountCurrency && matchedCurrency.id == toCurrency.id -> {
+                        val scaledTo = runCatching {
+                            NotificationTemplateMatcher.scaleToMinorUnits(
+                                price = price,
+                                decimals = toCurrency.storageDecimals,
+                            )
+                        }.getOrNull() ?: return null
+                        ResolvedAmounts(
+                            fromAmount = Amount.ZERO,
+                            toAmount = Amount(-sign * scaledTo),
+                            originalCurrency = null,
+                            originalFromAmount = Amount.ZERO,
+                        )
+                    }
+                    else -> null
+                }
+            }
+
+            val scaledFrom = runCatching {
+                NotificationTemplateMatcher.scaleToMinorUnits(
+                    price = price,
+                    decimals = Currency.storageDecimalsOf(fromCurrency),
+                )
+            }.getOrNull() ?: return null
+
+            val toAmount = if (sameAccountCurrency) {
+                val scaledTo = runCatching {
+                    NotificationTemplateMatcher.scaleToMinorUnits(
+                        price = price,
+                        decimals = Currency.storageDecimalsOf(toCurrency),
+                    )
+                }.getOrNull() ?: return null
+                Amount(-sign * scaledTo)
+            } else {
+                Amount.ZERO
+            }
+
+            return ResolvedAmounts(
+                fromAmount = Amount(sign * scaledFrom),
+                toAmount = toAmount,
+                originalCurrency = null,
+                originalFromAmount = Amount.ZERO,
+            )
+        }
     }
 }

@@ -14,6 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledNotificationDeepLink
+import dev.jmakovicka.fintozzi.db.entities.Amount
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,8 +35,20 @@ class NotificationTransactionNotifier @Inject constructor(
 
         val tx = processed.transaction
         val isForeign = processed.originalCurrency != null
-        val displayAmount = if (isForeign) tx.originalFromAmount else tx.fromAmount
-        val displayCurrency = if (isForeign) processed.originalCurrency else processed.fromCurrency
+        val useToLeg = !isForeign &&
+            tx.toAccountId != null &&
+            tx.fromAmount == Amount.ZERO &&
+            processed.toCurrency != null
+        val displayAmount = when {
+            isForeign -> tx.originalFromAmount
+            useToLeg -> tx.toAmount
+            else -> tx.fromAmount
+        }
+        val displayCurrency = when {
+            isForeign -> processed.originalCurrency
+            useToLeg -> processed.toCurrency
+            else -> processed.fromCurrency
+        }
         val formattedAmount = MoneyFormatter.formatAmount(
             amount = displayAmount,
             currency = displayCurrency,
