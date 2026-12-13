@@ -167,10 +167,9 @@ data class BlotterFilterCriteria(
     val sortOrder: BlotterSortOrder = BlotterSortOrder.NEWER_TO_OLDER,
     /**
      * When `true` (set on blotter drill-downs opened from Reports), restricts results to the same
-     * report account scope: transactions whose `fromAccount` has both `isIncludeIntoTotals` and
-     * `isIncludeIntoReports` enabled, excluding transfers whose target account is also included
-     * in reports (while keeping transfers into report-excluded accounts as expenses of the source
-     * account).
+     * report account scope: transactions whose `fromAccount` has `isIncludeIntoReports` enabled,
+     * excluding transfers whose target account is also included in reports (while keeping transfers
+     * into report-excluded accounts as expenses of the source account).
      */
     val reportsOnly: Boolean = false,
 ) {
