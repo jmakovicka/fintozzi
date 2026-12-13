@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
@@ -38,6 +39,7 @@ class FintozziNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        isConnected.set(true)
         Log.d(TAG, "onListenerConnected")
         notificationCache.clear()
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
@@ -48,6 +50,7 @@ class FintozziNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        isConnected.set(false)
         Log.d(TAG, "onListenerDisconnected")
         notificationCache.clear()
     }
@@ -65,6 +68,7 @@ class FintozziNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        isConnected.set(false)
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -102,18 +106,21 @@ class FintozziNotificationListenerService : NotificationListenerService() {
     companion object {
         private const val TAG = "FintozziNotifListener"
 
+        private val isConnected = AtomicBoolean(false)
+
         /** Whether the user has granted Notification Access to Fintozzi in system settings. */
         fun isAccessGranted(context: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(context)
                 .contains(context.packageName)
 
         /**
-         * Requests Android to rebind the notification listener if access is already granted.
-         * Toggling the component enabled state recovers OEM builds (such as HyperOS) that leave
-         * the listener unbound after an APK update even while access remains granted.
+         * Requests Android to rebind the notification listener if access is already granted and
+         * the listener is not currently connected. Toggling the component enabled state recovers
+         * OEM builds (such as HyperOS) that leave the listener unbound after an APK update even
+         * while access remains granted.
          */
         fun requestRebindIfGranted(context: Context) {
-            if (!isAccessGranted(context)) return
+            if (!isAccessGranted(context) || isConnected.get()) return
             val componentName = ComponentName(context, FintozziNotificationListenerService::class.java)
             val pm = context.packageManager
             try {
