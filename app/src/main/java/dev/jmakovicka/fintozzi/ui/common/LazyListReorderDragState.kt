@@ -277,7 +277,7 @@ internal fun ReorderDragHandle(
 
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(48.dp)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
