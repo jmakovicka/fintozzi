@@ -165,6 +165,14 @@ class NotificationTransactionProcessor @Inject constructor(
                 ?.takeIf { it.id != fromAccount.id }
         }
 
+        val prepared = prepareAmounts(
+            price = parsed.amount,
+            isIncome = parsed.isIncome,
+            currencyCode = parsed.currencyCode,
+            fromAccount = fromAccount,
+            toAccount = toAccount,
+        ) ?: return null
+
         val resolvedPayee = parsed.payeeName
             ?.trim()
             ?.takeIf(String::isNotEmpty)
@@ -190,9 +198,7 @@ class NotificationTransactionProcessor @Inject constructor(
             ?: now
 
         return persistTransaction(
-            price = parsed.amount,
-            isIncome = parsed.isIncome,
-            currencyCode = parsed.currencyCode,
+            prepared = prepared,
             fromAccount = fromAccount,
             toAccount = toAccount,
             categoryId = resolvedCategoryId,
@@ -253,6 +259,14 @@ class NotificationTransactionProcessor @Inject constructor(
                 allAccounts = allAccounts,
             )
 
+            val prepared = prepareAmounts(
+                price = price,
+                isIncome = template.isIncome,
+                currencyCode = match.currencyCode,
+                fromAccount = fromAccount,
+                toAccount = toAccount,
+            ) ?: continue
+
             val resolvedPayee = when {
                 match.payeeText != null -> payeeRepository.findOrCreateByTitleOrAlias(match.payeeText, now = now)
                 template.payeeId != null -> payeeRepository.getPayee(template.payeeId)
@@ -279,10 +293,8 @@ class NotificationTransactionProcessor @Inject constructor(
                 saveBodyToNote = settings.saveBodyToNote,
             )
 
-            val created = persistTransaction(
-                price = price,
-                isIncome = template.isIncome,
-                currencyCode = match.currencyCode,
+            return persistTransaction(
+                prepared = prepared,
                 fromAccount = fromAccount,
                 toAccount = toAccount,
                 categoryId = if (toAccount != null) null else resolvedCategoryId,
@@ -296,18 +308,50 @@ class NotificationTransactionProcessor @Inject constructor(
                 template = template,
                 specialization = null,
             )
-            if (created != null) {
-                return created
-            }
         }
 
         return null
     }
 
-    private suspend fun persistTransaction(
+    private data class PreparedTransactionAmounts(
+        val fromCurrency: Currency?,
+        val toCurrency: Currency?,
+        val amounts: ResolvedAmounts,
+    )
+
+    private suspend fun prepareAmounts(
         price: BigDecimal,
         isIncome: Boolean,
         currencyCode: String?,
+        fromAccount: Account,
+        toAccount: Account?,
+    ): PreparedTransactionAmounts? {
+        val allCurrencies = currencyDao.getAll()
+        val currencyById = allCurrencies.associateBy { it.id }
+        val fromCurrency = currencyById[fromAccount.currencyId]
+        val toCurrency = toAccount?.let { currencyById[it.currencyId] }
+        val matchedCurrency = currencyCode?.let { code ->
+            allCurrencies.firstOrNull { it.name.trim().equals(code, ignoreCase = true) }
+        }
+
+        val amounts = resolveTransactionAmounts(
+            price = price,
+            isIncome = isIncome,
+            fromCurrency = fromCurrency,
+            toCurrency = toCurrency,
+            matchedCurrency = matchedCurrency,
+            isTransfer = toAccount != null,
+        ) ?: return null
+
+        return PreparedTransactionAmounts(
+            fromCurrency = fromCurrency,
+            toCurrency = toCurrency,
+            amounts = amounts,
+        )
+    }
+
+    private suspend fun persistTransaction(
+        prepared: PreparedTransactionAmounts,
         fromAccount: Account,
         toAccount: Account?,
         categoryId: CategoryId?,
@@ -320,23 +364,8 @@ class NotificationTransactionProcessor @Inject constructor(
         now: Instant,
         template: NotificationTemplate?,
         specialization: NotificationSpecialization?,
-    ): ProcessedNotificationTransaction? {
-        val allCurrencies = currencyDao.getAll()
-        val currencyById = allCurrencies.associateBy { it.id }
-        val fromCurrency = currencyById[fromAccount.currencyId]
-        val toCurrency = toAccount?.let { currencyById[it.currencyId] }
-        val matchedCurrency = currencyCode?.let { code ->
-            allCurrencies.firstOrNull { it.name.trim().equals(code, ignoreCase = true) }
-        }
-
-        val resolvedAmounts = resolveTransactionAmounts(
-            price = price,
-            isIncome = isIncome,
-            fromCurrency = fromCurrency,
-            toCurrency = toCurrency,
-            matchedCurrency = matchedCurrency,
-            isTransfer = toAccount != null,
-        ) ?: return null
+    ): ProcessedNotificationTransaction {
+        val resolvedAmounts = prepared.amounts
 
         val newTransaction = Transaction(
             fromAccountId = fromAccount.id,
@@ -374,8 +403,8 @@ class NotificationTransactionProcessor @Inject constructor(
             template = template,
             specialization = specialization,
             fromAccount = fromAccount,
-            fromCurrency = fromCurrency,
-            toCurrency = toCurrency,
+            fromCurrency = prepared.fromCurrency,
+            toCurrency = prepared.toCurrency,
             originalCurrency = resolvedAmounts.originalCurrency,
             payeeTitle = payeeTitle,
             categoryId = inserted.categoryId,
