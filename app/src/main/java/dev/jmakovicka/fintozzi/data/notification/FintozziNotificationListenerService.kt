@@ -3,7 +3,9 @@ package dev.jmakovicka.fintozzi.data.notification
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -112,6 +114,14 @@ class FintozziNotificationListenerService : NotificationListenerService() {
         fun isAccessGranted(context: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(context)
                 .contains(context.packageName)
+
+        /** Opens the Android Notification Access system settings screen. */
+        fun openAccessSettings(context: Context) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+            }
+        }
 
         /**
          * Requests Android to rebind the notification listener if access is already granted and

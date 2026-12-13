@@ -1,7 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.preferences.impl
 
-import android.content.Intent
-import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -95,8 +93,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.notification.FintozziNotificationListenerService
@@ -111,6 +107,7 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
 import dev.jmakovicka.fintozzi.ui.common.displayNameRes
+import dev.jmakovicka.fintozzi.ui.common.rememberNotificationAccessGranted
 import dev.jmakovicka.fintozzi.ui.common.statusLabelRes
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.isoDayNumber
@@ -179,17 +176,7 @@ internal fun PreferencesScreen(
     val resources = LocalResources.current
     val context = LocalContext.current
     var pendingEnableAfterFolderPick by remember { mutableStateOf(false) }
-    var isNotificationAccessGranted by remember {
-        mutableStateOf(FintozziNotificationListenerService.isAccessGranted(context))
-    }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val granted = FintozziNotificationListenerService.isAccessGranted(context)
-        isNotificationAccessGranted = granted
-        if (granted) {
-            FintozziNotificationListenerService.requestRebindIfGranted(context)
-        }
-    }
+    val isNotificationAccessGranted = rememberNotificationAccessGranted()
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -254,10 +241,7 @@ internal fun PreferencesScreen(
         onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
         onFiscalYearStartSelected = viewModel::onFiscalYearStartSelected,
         onOpenNotificationSettings = {
-            try {
-                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            } catch (_: Exception) {
-            }
+            FintozziNotificationListenerService.openAccessSettings(context)
         },
         onOpenNotificationTemplates = onOpenNotificationTemplates,
         onNotificationDefaultStatusSelected = viewModel::onNotificationDefaultStatusSelected,
