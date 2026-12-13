@@ -35,16 +35,6 @@ interface AccountDao {
 
     @Query(
         """
-        SELECT id FROM Account
-        WHERE :numberNeedle != ''
-          AND INSTR(LOWER(COALESCE(number, '')), LOWER(:numberNeedle)) > 0
-        ORDER BY isActive DESC, sortOrder DESC, id ASC
-        """,
-    )
-    suspend fun findIdsByNumberSubstring(numberNeedle: String): List<AccountId>
-
-    @Query(
-        """
         UPDATE Account
         SET
             totalAmount = :totalAmount,

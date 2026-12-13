@@ -3,10 +3,8 @@ package dev.jmakovicka.fintozzi.data.notification
 import android.util.Log
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
-import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecialization
 import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecializationRegistry
-import dev.jmakovicka.fintozzi.data.notification.specialization.SpecializedAccountHint
 import dev.jmakovicka.fintozzi.data.notification.specialization.SpecializedParsedTransaction
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.NotificationTemplateRepository
@@ -18,7 +16,6 @@ import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
-import dev.jmakovicka.fintozzi.db.entities.AccountId
 import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
@@ -147,9 +144,10 @@ class NotificationTransactionProcessor @Inject constructor(
         }
 
         val allAccounts = accountDao.getAll()
-        val fromAccount = resolveSpecializedAccount(
+        val fromAccount = NotificationAccountResolver.resolveSpecializedAccount(
             hint = parsed.accountHint,
             allAccounts = allAccounts,
+            onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
         )
         if (fromAccount == null) {
             Log.w(
@@ -161,8 +159,11 @@ class NotificationTransactionProcessor @Inject constructor(
         }
 
         val toAccount = parsed.toAccountHint?.let { toHint ->
-            resolveSpecializedAccount(hint = toHint, allAccounts = allAccounts)
-                ?.takeIf { it.id != fromAccount.id }
+            NotificationAccountResolver.resolveSpecializedAccount(
+                hint = toHint,
+                allAccounts = allAccounts,
+                onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
+            )?.takeIf { it.id != fromAccount.id }
         }
 
         val prepared = prepareAmounts(
@@ -241,18 +242,19 @@ class NotificationTransactionProcessor @Inject constructor(
             }
 
             val allAccounts = accountDao.getAll()
-            val fromAccount = resolveFromAccount(
+            val fromAccount = NotificationAccountResolver.resolveFromAccount(
                 accountName = match.accountName,
                 accountDigits = match.accountDigits,
                 fallbackAccountId = template.accountId,
                 allAccounts = allAccounts,
+                onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
             )
             if (fromAccount == null) {
                 Log.w(TAG, "Template ${template.id.value} matched but no source account could be resolved")
                 continue
             }
 
-            val toAccount = resolveToAccount(
+            val toAccount = NotificationAccountResolver.resolveToAccount(
                 transferToAccountName = match.transferToAccountName,
                 fallbackToAccountId = template.toAccountId,
                 fromAccountId = fromAccount.id,
@@ -411,87 +413,8 @@ class NotificationTransactionProcessor @Inject constructor(
         )
     }
 
-    /**
-     * Resolves an account for a [NotificationSpecialization] matching financisto-holo's priority:
-     * 1. Card last-4 substring match on `Account.number`
-     * 2. Exact, then case-insensitive match on `Account.title`
-     * 3. Card label substring match on `Account.number`
-     * 4. Account title (length >= 3) contained in the card label (when enabled by the hint)
-     */
-    private suspend fun resolveSpecializedAccount(
-        hint: SpecializedAccountHint,
-        allAccounts: List<Account>,
-    ): Account? {
-        val last4 = hint.cardLast4?.trim()?.takeIf(String::isNotEmpty)
-        if (last4 != null) {
-            findFirstAccountByNumberSubstring(last4, allAccounts)?.let { return it }
-        }
-
-        val label = hint.accountLabel?.trim()?.takeIf(String::isNotEmpty) ?: return null
-
-        findAccountByTitle(label, allAccounts)?.let { return it }
-
-        findFirstAccountByNumberSubstring(label, allAccounts)?.let { return it }
-
-        if (hint.matchLabelAsTitleSubstring) {
-            val labelLower = label.lowercase()
-            val ordered = allAccounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
-            ordered.firstOrNull { account ->
-                val title = account.title.trim()
-                title.length >= MIN_SUBSTRING_TITLE_LENGTH && labelLower.contains(title.lowercase())
-            }?.let { return it }
-        }
-
-        return null
-    }
-
-    private suspend fun resolveFromAccount(
-        accountName: String?,
-        accountDigits: String?,
-        fallbackAccountId: AccountId?,
-        allAccounts: List<Account>,
-    ): Account? {
-        if (!accountName.isNullOrBlank()) {
-            findAccountByTitle(accountName, allAccounts)?.let { return it }
-        }
-        if (!accountDigits.isNullOrBlank()) {
-            findFirstAccountByNumberSubstring(accountDigits, allAccounts)?.let { return it }
-        }
-        return fallbackAccountId?.let { id -> allAccounts.firstOrNull { it.id == id } }
-    }
-
-    private suspend fun findFirstAccountByNumberSubstring(
-        needle: String,
-        allAccounts: List<Account>,
-    ): Account? {
-        val matchedIds = accountDao.findIdsByNumberSubstring(needle)
-        if (matchedIds.isEmpty()) return null
-        if (matchedIds.size > 1) {
-            Log.w(TAG, "Multiple accounts match card number substring '$needle'; using first")
-        }
-        val firstId = matchedIds.first()
-        return allAccounts.firstOrNull { it.id == firstId }
-    }
-
-    private fun resolveToAccount(
-        transferToAccountName: String?,
-        fallbackToAccountId: AccountId?,
-        fromAccountId: AccountId,
-        allAccounts: List<Account>,
-    ): Account? {
-        val candidate = transferToAccountName
-            ?.takeIf(String::isNotBlank)
-            ?.let { findAccountByTitle(it, allAccounts) }
-            ?: fallbackToAccountId?.let { id -> allAccounts.firstOrNull { it.id == id } }
-        return candidate?.takeIf { it.id != fromAccountId }
-    }
-
-    private fun findAccountByTitle(name: String, allAccounts: List<Account>): Account? {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return null
-        val ordered = allAccounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
-        return ordered.firstOrNull { it.title.trim() == trimmed }
-            ?: ordered.firstOrNull { it.title.trim().equals(trimmed, ignoreCase = true) }
+    private fun logAmbiguousNumberMatch(needle: String, matches: List<Account>) {
+        Log.w(TAG, "Multiple accounts (${matches.size}) match card number substring '$needle'; using first")
     }
 
     internal data class ResolvedAmounts(
@@ -503,7 +426,6 @@ class NotificationTransactionProcessor @Inject constructor(
 
     companion object {
         private const val TAG = "NotificationTxProcessor"
-        private const val MIN_SUBSTRING_TITLE_LENGTH = 3
 
         /**
          * Computes transaction leg amounts for regular and transfer notification entries.

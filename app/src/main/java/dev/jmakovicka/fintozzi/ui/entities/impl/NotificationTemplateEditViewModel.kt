@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
+import dev.jmakovicka.fintozzi.data.notification.NotificationAccountResolver
 import dev.jmakovicka.fintozzi.data.notification.NotificationTemplateMatcher
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.repository.NotificationTemplateRepository
@@ -457,17 +458,17 @@ internal class NotificationTemplateEditViewModel @AssistedInject constructor(
             return PatternTestResult(matched = true, invalidPrice = true)
         }
 
-        val fromAccount = resolveFromAccount(
+        val fromAccount = NotificationAccountResolver.resolveFromAccount(
             accountName = match.accountName,
             accountDigits = match.accountDigits,
             fallbackAccountId = form.accountId,
-            accounts = refs.accounts,
+            allAccounts = refs.accounts,
         )
-        val toAccount = resolveToAccount(
+        val toAccount = NotificationAccountResolver.resolveToAccount(
             transferToAccountName = match.transferToAccountName,
             fallbackToAccountId = form.toAccountId,
             fromAccountId = fromAccount?.id,
-            accounts = refs.accounts,
+            allAccounts = refs.accounts,
         )
 
         val currencyById = refs.currencies.associateBy { it.id }
@@ -543,44 +544,6 @@ internal class NotificationTemplateEditViewModel @AssistedInject constructor(
             currencyCode = match.currencyCode ?: displayCurrency?.name,
             note = resolvedNote,
         )
-    }
-
-    private fun resolveFromAccount(
-        accountName: String?,
-        accountDigits: String?,
-        fallbackAccountId: AccountId?,
-        accounts: List<Account>,
-    ): Account? {
-        if (!accountName.isNullOrBlank()) {
-            val byName = accounts.firstOrNull {
-                it.title.trim().equals(accountName.trim(), ignoreCase = true)
-            }
-            if (byName != null) return byName
-        }
-        if (!accountDigits.isNullOrBlank()) {
-            val needle = accountDigits.trim()
-            val byNumber = accounts.firstOrNull { acc ->
-                acc.number?.contains(needle, ignoreCase = true) == true
-            }
-            if (byNumber != null) return byNumber
-        }
-        return fallbackAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
-    }
-
-    private fun resolveToAccount(
-        transferToAccountName: String?,
-        fallbackToAccountId: AccountId?,
-        fromAccountId: AccountId?,
-        accounts: List<Account>,
-    ): Account? {
-        val candidate = if (!transferToAccountName.isNullOrBlank()) {
-            accounts.firstOrNull {
-                it.title.trim().equals(transferToAccountName.trim(), ignoreCase = true)
-            }
-        } else {
-            fallbackToAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
-        }
-        return candidate?.takeIf { it.id != fromAccountId }
     }
 
     @AssistedFactory
