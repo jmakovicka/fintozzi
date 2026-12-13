@@ -1327,6 +1327,10 @@
     <string name="notification_template_edit_payee_none">Extract from {{e}} or none</string>
     <string name="notification_template_edit_tag_label">Tag</string>
     <string name="notification_template_edit_tag_none">Extract from {{r}} or none</string>
+    <string name="notification_template_edit_account_no_matches">No matching accounts</string>
+    <string name="notification_template_edit_category_no_matches">No matching categories</string>
+    <string name="notification_template_edit_payee_no_matches">No matching payees</string>
+    <string name="notification_template_edit_tag_no_matches">No matching tags</string>
     <string name="notification_template_edit_note_label">Note template (optional)</string>
     <string name="notification_template_edit_note_placeholder">Use {{t}} to insert extracted text</string>
 

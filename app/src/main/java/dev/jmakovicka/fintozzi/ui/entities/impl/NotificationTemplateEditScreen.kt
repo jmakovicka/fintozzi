@@ -939,36 +939,51 @@ private fun AccountPickerSheet(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "none") {
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.notification_template_edit_account_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    if (query.isBlank()) {
+                        item(key = "none") {
+                            PickerOptionRow(
+                                title = noneLabel,
+                                supporting = null,
+                                selected = selectedId == null,
+                                onClick = { onSelect(null) },
+                            )
+                        }
+                    }
+                    items(
+                        items = filtered,
+                        key = { it.id.value },
+                    ) { option ->
+                        val supporting = listOfNotNull(
+                            option.currencyCode,
+                            option.number?.let { "#$it" },
+                        ).joinToString(" · ").takeIf(String::isNotEmpty)
                         PickerOptionRow(
-                            title = noneLabel,
-                            supporting = null,
-                            selected = selectedId == null,
-                            onClick = { onSelect(null) },
+                            title = option.title,
+                            supporting = supporting,
+                            selected = option.id == selectedId,
+                            onClick = { onSelect(option.id) },
                         )
                     }
-                }
-                items(
-                    items = filtered,
-                    key = { it.id.value },
-                ) { option ->
-                    val supporting = listOfNotNull(
-                        option.currencyCode,
-                        option.number?.let { "#$it" },
-                    ).joinToString(" · ").takeIf(String::isNotEmpty)
-                    PickerOptionRow(
-                        title = option.title,
-                        supporting = supporting,
-                        selected = option.id == selectedId,
-                        onClick = { onSelect(option.id) },
-                    )
                 }
             }
         }
@@ -1018,34 +1033,49 @@ private fun CategoryPickerSheet(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "none") {
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.notification_template_edit_category_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    if (query.isBlank()) {
+                        item(key = "none") {
+                            PickerOptionRow(
+                                title = noneLabel,
+                                supporting = null,
+                                selected = selectedId == null,
+                                onClick = { onSelect(null) },
+                            )
+                        }
+                    }
+                    items(
+                        items = filtered,
+                        key = { it.category.id.value },
+                    ) { node ->
+                        val indent = if (query.isBlank()) (node.depth * 16).dp else 0.dp
                         PickerOptionRow(
-                            title = noneLabel,
+                            title = if (query.isBlank()) node.category.title else node.displayTitle,
                             supporting = null,
-                            selected = selectedId == null,
-                            onClick = { onSelect(null) },
+                            selected = node.category.id == selectedId,
+                            leadingPadding = indent,
+                            onClick = { onSelect(node.category.id) },
                         )
                     }
-                }
-                items(
-                    items = filtered,
-                    key = { it.category.id.value },
-                ) { node ->
-                    val indent = if (query.isBlank()) (node.depth * 16).dp else 0.dp
-                    PickerOptionRow(
-                        title = if (query.isBlank()) node.category.title else node.displayTitle,
-                        supporting = null,
-                        selected = node.category.id == selectedId,
-                        leadingPadding = indent,
-                        onClick = { onSelect(node.category.id) },
-                    )
                 }
             }
         }
@@ -1091,32 +1121,47 @@ private fun PayeePickerSheet(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "none") {
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.notification_template_edit_payee_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    if (query.isBlank()) {
+                        item(key = "none") {
+                            PickerOptionRow(
+                                title = noneLabel,
+                                supporting = null,
+                                selected = selectedId == null,
+                                onClick = { onSelect(null) },
+                            )
+                        }
+                    }
+                    items(
+                        items = filtered,
+                        key = { it.id.value },
+                    ) { option ->
                         PickerOptionRow(
-                            title = noneLabel,
-                            supporting = null,
-                            selected = selectedId == null,
-                            onClick = { onSelect(null) },
+                            title = option.title,
+                            supporting = option.aliasesSummary,
+                            selected = option.id == selectedId,
+                            onClick = { onSelect(option.id) },
                         )
                     }
-                }
-                items(
-                    items = filtered,
-                    key = { it.id.value },
-                ) { option ->
-                    PickerOptionRow(
-                        title = option.title,
-                        supporting = option.aliasesSummary,
-                        selected = option.id == selectedId,
-                        onClick = { onSelect(option.id) },
-                    )
                 }
             }
         }
@@ -1161,32 +1206,47 @@ private fun TagPickerSheet(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                if (query.isBlank()) {
-                    item(key = "none") {
+            if (query.isNotBlank() && filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.notification_template_edit_tag_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    if (query.isBlank()) {
+                        item(key = "none") {
+                            PickerOptionRow(
+                                title = noneLabel,
+                                supporting = null,
+                                selected = selectedId == null,
+                                onClick = { onSelect(null) },
+                            )
+                        }
+                    }
+                    items(
+                        items = filtered,
+                        key = { it.id.value },
+                    ) { option ->
                         PickerOptionRow(
-                            title = noneLabel,
+                            title = option.title,
                             supporting = null,
-                            selected = selectedId == null,
-                            onClick = { onSelect(null) },
+                            selected = option.id == selectedId,
+                            onClick = { onSelect(option.id) },
                         )
                     }
-                }
-                items(
-                    items = filtered,
-                    key = { it.id.value },
-                ) { option ->
-                    PickerOptionRow(
-                        title = option.title,
-                        supporting = null,
-                        selected = option.id == selectedId,
-                        onClick = { onSelect(option.id) },
-                    )
                 }
             }
         }
