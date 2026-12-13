@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -94,23 +95,23 @@ import dev.jmakovicka.fintozzi.ui.theme.LocalFintozziColors
 
 private data class PlaceholderChipSpec(
     val token: String,
-    val shortLabel: String,
+    @param:StringRes val labelRes: Int,
 )
 
 private val QuickPlaceholders = listOf(
-    PlaceholderChipSpec("{{p}}", "{{p}} amount"),
-    PlaceholderChipSpec("{{a}}", "{{a}} card"),
-    PlaceholderChipSpec("{{e}}", "{{e}} payee"),
-    PlaceholderChipSpec("{{*}}", "{{*}} any"),
-    PlaceholderChipSpec("{{t}}", "{{t}} note"),
-    PlaceholderChipSpec("{{u}}", "{{u}} text"),
-    PlaceholderChipSpec("{{c}}", "{{c}} account"),
-    PlaceholderChipSpec("{{x}}", "{{x}} to acct"),
-    PlaceholderChipSpec("{{f}}", "{{f}} curr"),
-    PlaceholderChipSpec("{{r}}", "{{r}} tag"),
-    PlaceholderChipSpec("{{g}}", "{{g}} time"),
-    PlaceholderChipSpec("{{b}}", "{{b}} bal"),
-    PlaceholderChipSpec("{{d}}", "{{d}} date"),
+    PlaceholderChipSpec("{{p}}", R.string.notification_template_placeholder_amount),
+    PlaceholderChipSpec("{{a}}", R.string.notification_template_placeholder_card),
+    PlaceholderChipSpec("{{e}}", R.string.notification_template_placeholder_payee),
+    PlaceholderChipSpec("{{*}}", R.string.notification_template_placeholder_any),
+    PlaceholderChipSpec("{{t}}", R.string.notification_template_placeholder_note),
+    PlaceholderChipSpec("{{u}}", R.string.notification_template_placeholder_text),
+    PlaceholderChipSpec("{{c}}", R.string.notification_template_placeholder_account),
+    PlaceholderChipSpec("{{x}}", R.string.notification_template_placeholder_to_account),
+    PlaceholderChipSpec("{{f}}", R.string.notification_template_placeholder_currency),
+    PlaceholderChipSpec("{{r}}", R.string.notification_template_placeholder_tag),
+    PlaceholderChipSpec("{{g}}", R.string.notification_template_placeholder_time),
+    PlaceholderChipSpec("{{b}}", R.string.notification_template_placeholder_balance),
+    PlaceholderChipSpec("{{d}}", R.string.notification_template_placeholder_date),
 )
 
 private enum class TemplatePickerSheet {
@@ -389,7 +390,7 @@ internal fun NotificationTemplateEditScreenContent(
                                 onClick = { insertPlaceholder(chip.token) },
                                 label = {
                                     Text(
-                                        text = chip.shortLabel,
+                                        text = "${chip.token} ${stringResource(chip.labelRes)}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = FontFamily.Monospace,
                                         ),
