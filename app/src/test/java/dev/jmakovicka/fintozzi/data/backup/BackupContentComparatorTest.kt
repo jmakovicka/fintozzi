@@ -71,32 +71,51 @@ class BackupContentComparatorTest {
     @Test
     fun `matches identical gzipped and plain backup streams`() {
         val snapshot = sampleSnapshot()
-        val expected = serializeUncompressed(snapshot)
-        val gzipped = serializeGzipped(snapshot)
+        val expectedPlain = serializeUncompressed(snapshot)
+        val expectedGzipped = serializeGzipped(snapshot)
 
         assertTrue(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
-                existingBackupStream = ByteArrayInputStream(gzipped),
+                expectedBackupBytes = expectedGzipped,
+                existingBackupStream = ByteArrayInputStream(expectedGzipped),
             ),
         )
         assertTrue(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
-                existingBackupStream = ByteArrayInputStream(expected),
+                expectedBackupBytes = expectedGzipped,
+                existingBackupStream = ByteArrayInputStream(expectedPlain),
+            ),
+        )
+        assertTrue(
+            BackupContentComparator.isIdenticalContent(
+                expectedBackupBytes = expectedPlain,
+                existingBackupStream = ByteArrayInputStream(expectedGzipped),
+            ),
+        )
+        assertTrue(
+            BackupContentComparator.isIdenticalContent(
+                expectedBackupBytes = expectedPlain,
+                existingBackupStream = ByteArrayInputStream(expectedPlain),
             ),
         )
     }
 
     @Test
     fun `detects single-field difference in serialized backup`() {
-        val expected = serializeUncompressed(sampleSnapshot(note = "Coffee"))
+        val expectedGzipped = serializeGzipped(sampleSnapshot(note = "Coffee"))
         val modifiedGzipped = serializeGzipped(sampleSnapshot(note = "Espresso"))
+        val modifiedPlain = serializeUncompressed(sampleSnapshot(note = "Espresso"))
 
         assertFalse(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
+                expectedBackupBytes = expectedGzipped,
                 existingBackupStream = ByteArrayInputStream(modifiedGzipped),
+            ),
+        )
+        assertFalse(
+            BackupContentComparator.isIdenticalContent(
+                expectedBackupBytes = expectedGzipped,
+                existingBackupStream = ByteArrayInputStream(modifiedPlain),
             ),
         )
     }
@@ -104,22 +123,25 @@ class BackupContentComparatorTest {
     @Test
     fun `detects length mismatches and empty streams`() {
         val expected = "hello world".encodeToByteArray()
+        val expectedGzipped = ByteArrayOutputStream().apply {
+            GZIPOutputStream(this).use { it.write(expected) }
+        }.toByteArray()
 
         assertFalse(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
+                expectedBackupBytes = expectedGzipped,
                 existingBackupStream = ByteArrayInputStream(ByteArray(0)),
             ),
         )
         assertFalse(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
+                expectedBackupBytes = expectedGzipped,
                 existingBackupStream = ByteArrayInputStream("hello".encodeToByteArray()),
             ),
         )
         assertFalse(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
+                expectedBackupBytes = expectedGzipped,
                 existingBackupStream = ByteArrayInputStream("hello world!".encodeToByteArray()),
             ),
         )
@@ -129,8 +151,40 @@ class BackupContentComparatorTest {
         }.toByteArray()
         assertFalse(
             BackupContentComparator.isIdenticalContent(
-                expectedUncompressedBytes = expected,
+                expectedBackupBytes = expectedGzipped,
                 existingBackupStream = ByteArrayInputStream(longerGzipped),
+            ),
+        )
+    }
+
+    @Test
+    fun `compares multi-buffer payloads with unequal chunk reads`() {
+        val payload = ByteArray(25_000) { i -> ((i * 31) and 0xFF).toByte() }
+        val gzipped = ByteArrayOutputStream().apply {
+            GZIPOutputStream(this).use { it.write(payload) }
+        }.toByteArray()
+
+        // Force tiny, misaligned reads on existingBackupStream to verify cursor handling.
+        val chunkedPlainStream = object : java.io.FilterInputStream(ByteArrayInputStream(payload)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(len, 13))
+        }
+        assertTrue(
+            BackupContentComparator.isIdenticalContent(
+                expectedBackupBytes = gzipped,
+                existingBackupStream = chunkedPlainStream,
+            ),
+        )
+
+        val modifiedPayload = payload.copyOf().also { it[24_999] = (it[24_999].toInt() xor 1).toByte() }
+        val chunkedModifiedStream = object : java.io.FilterInputStream(ByteArrayInputStream(modifiedPayload)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(len, 17))
+        }
+        assertFalse(
+            BackupContentComparator.isIdenticalContent(
+                expectedBackupBytes = gzipped,
+                existingBackupStream = chunkedModifiedStream,
             ),
         )
     }

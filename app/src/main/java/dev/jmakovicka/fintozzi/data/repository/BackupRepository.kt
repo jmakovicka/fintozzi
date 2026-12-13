@@ -27,7 +27,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
-import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -130,7 +129,7 @@ class BackupRepository @Inject constructor(
                 "Backup folder is no longer accessible. Please select it again in Preferences.",
             )
 
-        val uncompressedBytes = serializeCurrentDatabaseUncompressed()
+        val compressedBytes = serializeCurrentDatabaseCompressed()
 
         val existingEntries = listBackupEntriesInFolder(folderUri)
 
@@ -143,7 +142,7 @@ class BackupRepository @Inject constructor(
             val isIdentical = try {
                 context.contentResolver.openInputStream(latestEntry.uriString.toUri())?.use { input ->
                     BackupContentComparator.isIdenticalContent(
-                        expectedUncompressedBytes = uncompressedBytes,
+                        expectedBackupBytes = compressedBytes,
                         existingBackupStream = input,
                     )
                 } ?: false
@@ -174,9 +173,7 @@ class BackupRepository @Inject constructor(
             val outputStream = context.contentResolver.openOutputStream(newDocument.uri)
                 ?: throw IOException("Unable to open destination backup file for writing.")
             outputStream.use { rawOut ->
-                GZIPOutputStream(rawOut).use { gzipOut ->
-                    gzipOut.write(uncompressedBytes)
-                }
+                rawOut.write(compressedBytes)
             }
         } catch (e: Exception) {
             try {
@@ -192,14 +189,14 @@ class BackupRepository @Inject constructor(
         )
     }
 
-    private suspend fun serializeCurrentDatabaseUncompressed(): ByteArray {
+    private suspend fun serializeCurrentDatabaseCompressed(): ByteArray {
         val snapshot = backupDao.readAllData()
-        val buffer = ByteArrayOutputStream(64 * 1024)
+        val buffer = ByteArrayOutputStream(16 * 1024)
         serializer.write(
             outputStream = buffer,
             snapshot = snapshot,
             header = createBackupHeader(),
-            useGzip = false,
+            useGzip = true,
         )
         return buffer.toByteArray()
     }
