@@ -36,7 +36,8 @@ interface AccountDao {
     @Query(
         """
         SELECT id FROM Account
-        WHERE number LIKE '%' || :numberNeedle || '%'
+        WHERE :numberNeedle != ''
+          AND INSTR(LOWER(COALESCE(number, '')), LOWER(:numberNeedle)) > 0
         ORDER BY isActive DESC, sortOrder DESC, id ASC
         """,
     )
