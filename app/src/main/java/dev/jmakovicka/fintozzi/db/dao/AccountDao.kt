@@ -37,7 +37,7 @@ interface AccountDao {
         """
         SELECT id FROM Account
         WHERE number LIKE '%' || :numberNeedle || '%'
-        ORDER BY isActive DESC, sortOrder ASC, id ASC
+        ORDER BY isActive DESC, sortOrder DESC, id ASC
         """,
     )
     suspend fun findIdsByNumberSubstring(numberNeedle: String): List<AccountId>

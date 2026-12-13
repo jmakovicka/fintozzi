@@ -3,6 +3,7 @@ package dev.jmakovicka.fintozzi.data.notification
 import android.util.Log
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecialization
 import dev.jmakovicka.fintozzi.data.notification.specialization.NotificationSpecializationRegistry
 import dev.jmakovicka.fintozzi.data.notification.specialization.SpecializedAccountHint
@@ -422,11 +423,7 @@ class NotificationTransactionProcessor @Inject constructor(
 
         if (hint.matchLabelAsTitleSubstring) {
             val labelLower = label.lowercase()
-            val ordered = allAccounts.sortedWith(
-                compareByDescending<Account> { it.isActive }
-                    .thenBy { it.sortOrder }
-                    .thenBy { it.id.value },
-            )
+            val ordered = allAccounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
             ordered.firstOrNull { account ->
                 val title = account.title.trim()
                 title.length >= MIN_SUBSTRING_TITLE_LENGTH && labelLower.contains(title.lowercase())
@@ -480,11 +477,7 @@ class NotificationTransactionProcessor @Inject constructor(
     private fun findAccountByTitle(name: String, allAccounts: List<Account>): Account? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
-        val ordered = allAccounts.sortedWith(
-            compareByDescending<Account> { it.isActive }
-                .thenBy { it.sortOrder }
-                .thenBy { it.id.value },
-        )
+        val ordered = allAccounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR)
         return ordered.firstOrNull { it.title.trim() == trimmed }
             ?: ordered.firstOrNull { it.title.trim().equals(trimmed, ignoreCase = true) }
     }

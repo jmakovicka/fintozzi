@@ -9,6 +9,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.CategoryTreeNode
+import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.notification.NotificationTemplateMatcher
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
@@ -189,11 +190,7 @@ internal class NotificationTemplateEditViewModel @AssistedInject constructor(
         tagDao.observeAll(),
     ) { accounts, currencies, categories, payees, tags ->
         ReferenceData(
-            accounts = accounts.sortedWith(
-                compareByDescending<Account> { it.isActive }
-                    .thenBy { it.sortOrder }
-                    .thenBy { it.id.value },
-            ),
+            accounts = accounts.sortedWith(EntityFilterUtils.ACCOUNT_COMPARATOR),
             currencies = currencies,
             categoryNodes = BlotterFilterUtils.flattenCategoryTree(categories),
             payees = payees.sortedWith(
