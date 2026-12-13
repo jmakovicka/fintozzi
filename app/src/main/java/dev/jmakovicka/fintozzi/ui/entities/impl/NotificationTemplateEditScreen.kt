@@ -550,40 +550,68 @@ internal fun NotificationTemplateEditScreenContent(
     }
 
     when (activePicker) {
-        TemplatePickerSheet.ACCOUNT -> {
-            AccountPickerSheet(
-                title = stringResource(R.string.notification_template_edit_account_label),
-                noneLabel = stringResource(R.string.notification_template_edit_account_none),
-                accounts = uiState.accounts,
-                selectedId = uiState.selectedAccountId,
-                onSelect = { id ->
-                    activePicker = null
-                    onAccountSelected(id)
+        TemplatePickerSheet.ACCOUNT,
+        TemplatePickerSheet.TO_ACCOUNT,
+        -> {
+            val isToAccount = activePicker == TemplatePickerSheet.TO_ACCOUNT
+            SearchableTemplatePickerSheet(
+                title = stringResource(
+                    if (isToAccount) {
+                        R.string.notification_template_edit_to_account_label
+                    } else {
+                        R.string.notification_template_edit_account_label
+                    },
+                ),
+                noneLabel = stringResource(
+                    if (isToAccount) {
+                        R.string.notification_template_edit_to_account_none
+                    } else {
+                        R.string.notification_template_edit_account_none
+                    },
+                ),
+                noMatchesLabel = stringResource(R.string.notification_template_edit_account_no_matches),
+                items = if (isToAccount) {
+                    uiState.accounts.filter { it.id != uiState.selectedAccountId }
+                } else {
+                    uiState.accounts
                 },
-                onDismiss = { activePicker = null },
-            )
-        }
-
-        TemplatePickerSheet.TO_ACCOUNT -> {
-            AccountPickerSheet(
-                title = stringResource(R.string.notification_template_edit_to_account_label),
-                noneLabel = stringResource(R.string.notification_template_edit_to_account_none),
-                accounts = uiState.accounts.filter { it.id != uiState.selectedAccountId },
-                selectedId = uiState.selectedToAccountId,
+                selectedId = if (isToAccount) uiState.selectedToAccountId else uiState.selectedAccountId,
+                idOf = { it.id },
+                keyOf = { it.id.value },
+                primarySearchText = { it.title },
+                secondarySearchText = { listOfNotNull(it.number, it.currencyCode).joinToString(" ") },
+                rowTitle = { option, _ -> option.title },
+                rowSupporting = { option ->
+                    listOfNotNull(
+                        option.currencyCode,
+                        option.number?.let { "#$it" },
+                    ).joinToString(" · ").takeIf(String::isNotEmpty)
+                },
                 onSelect = { id ->
                     activePicker = null
-                    onToAccountSelected(id)
+                    if (isToAccount) onToAccountSelected(id) else onAccountSelected(id)
                 },
                 onDismiss = { activePicker = null },
             )
         }
 
         TemplatePickerSheet.CATEGORY -> {
-            CategoryPickerSheet(
+            SearchableTemplatePickerSheet(
                 title = stringResource(R.string.notification_template_edit_category_label),
                 noneLabel = stringResource(R.string.notification_template_edit_category_none),
-                nodes = uiState.categoryNodes,
+                noMatchesLabel = stringResource(R.string.notification_template_edit_category_no_matches),
+                items = uiState.categoryNodes,
                 selectedId = uiState.selectedCategoryId,
+                idOf = { it.category.id },
+                keyOf = { it.category.id.value },
+                primarySearchText = { it.category.title },
+                secondarySearchText = { it.displayTitle },
+                rowTitle = { node, isSearching ->
+                    if (isSearching) node.displayTitle else node.category.title
+                },
+                rowLeadingPadding = { node, isSearching ->
+                    if (isSearching) 0.dp else (node.depth * 16).dp
+                },
                 onSelect = { id ->
                     activePicker = null
                     onCategorySelected(id)
@@ -593,11 +621,18 @@ internal fun NotificationTemplateEditScreenContent(
         }
 
         TemplatePickerSheet.PAYEE -> {
-            PayeePickerSheet(
+            SearchableTemplatePickerSheet(
                 title = stringResource(R.string.notification_template_edit_payee_label),
                 noneLabel = stringResource(R.string.notification_template_edit_payee_none),
-                payees = uiState.payees,
+                noMatchesLabel = stringResource(R.string.notification_template_edit_payee_no_matches),
+                items = uiState.payees,
                 selectedId = uiState.selectedPayeeId,
+                idOf = { it.id },
+                keyOf = { it.id.value },
+                primarySearchText = { it.title },
+                secondarySearchText = { it.searchKeywords },
+                rowTitle = { option, _ -> option.title },
+                rowSupporting = { option -> option.aliasesSummary },
                 onSelect = { id ->
                     activePicker = null
                     onPayeeSelected(id)
@@ -607,11 +642,16 @@ internal fun NotificationTemplateEditScreenContent(
         }
 
         TemplatePickerSheet.TAG -> {
-            TagPickerSheet(
+            SearchableTemplatePickerSheet(
                 title = stringResource(R.string.notification_template_edit_tag_label),
                 noneLabel = stringResource(R.string.notification_template_edit_tag_none),
-                tags = uiState.tags,
+                noMatchesLabel = stringResource(R.string.notification_template_edit_tag_no_matches),
+                items = uiState.tags,
                 selectedId = uiState.selectedTagId,
+                idOf = { it.id },
+                keyOf = { it.id.value },
+                primarySearchText = { it.title },
+                rowTitle = { option, _ -> option.title },
                 onSelect = { id ->
                     activePicker = null
                     onTagSelected(id)
@@ -901,114 +941,33 @@ private fun TestResultRow(
 }
 
 @Composable
-private fun AccountPickerSheet(
+private fun <T, ID> SearchableTemplatePickerSheet(
     title: String,
     noneLabel: String,
-    accounts: List<AccountPickerOption>,
-    selectedId: AccountId?,
-    onSelect: (AccountId?) -> Unit,
+    noMatchesLabel: String,
+    items: List<T>,
+    selectedId: ID?,
+    idOf: (T) -> ID,
+    keyOf: (T) -> Any,
+    primarySearchText: (T) -> String,
+    secondarySearchText: ((T) -> String?)? = null,
+    rowTitle: (item: T, isSearching: Boolean) -> String,
+    rowSupporting: (T) -> String? = { null },
+    rowLeadingPadding: (item: T, isSearching: Boolean) -> Dp = { _, _ -> 0.dp },
+    onSelect: (ID?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(accounts, query) {
-        FuzzySearchMatcher.filterAndRank(
-            items = accounts,
-            query = query,
-            primaryText = { it.title },
-            secondaryText = { listOfNotNull(it.number, it.currencyCode).joinToString(" ") },
-        )
-    }
-
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-            PickerSearchField(
-                query = query,
-                onQueryChange = { query = it },
-            )
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            if (query.isNotBlank() && filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.notification_template_edit_account_no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    if (query.isBlank()) {
-                        item(key = "none") {
-                            PickerOptionRow(
-                                title = noneLabel,
-                                supporting = null,
-                                selected = selectedId == null,
-                                onClick = { onSelect(null) },
-                            )
-                        }
-                    }
-                    items(
-                        items = filtered,
-                        key = { it.id.value },
-                    ) { option ->
-                        val supporting = listOfNotNull(
-                            option.currencyCode,
-                            option.number?.let { "#$it" },
-                        ).joinToString(" · ").takeIf(String::isNotEmpty)
-                        PickerOptionRow(
-                            title = option.title,
-                            supporting = supporting,
-                            selected = option.id == selectedId,
-                            onClick = { onSelect(option.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryPickerSheet(
-    title: String,
-    noneLabel: String,
-    nodes: List<CategoryTreeNode>,
-    selectedId: CategoryId?,
-    onSelect: (CategoryId?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(nodes, query) {
+    val isSearching = query.isNotBlank()
+    val filtered = remember(items, query) {
         if (query.isBlank()) {
-            nodes
+            items
         } else {
             FuzzySearchMatcher.filterAndRank(
-                items = nodes,
+                items = items,
                 query = query,
-                primaryText = { it.category.title },
-                secondaryText = { it.displayTitle },
+                primaryText = primarySearchText,
+                secondaryText = secondarySearchText,
             )
         }
     }
@@ -1033,7 +992,7 @@ private fun CategoryPickerSheet(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            if (query.isNotBlank() && filtered.isEmpty()) {
+            if (isSearching && filtered.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1041,7 +1000,7 @@ private fun CategoryPickerSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.notification_template_edit_category_no_matches),
+                        text = noMatchesLabel,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1053,7 +1012,7 @@ private fun CategoryPickerSheet(
                         .heightIn(max = 420.dp),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
-                    if (query.isBlank()) {
+                    if (!isSearching) {
                         item(key = "none") {
                             PickerOptionRow(
                                 title = noneLabel,
@@ -1065,186 +1024,15 @@ private fun CategoryPickerSheet(
                     }
                     items(
                         items = filtered,
-                        key = { it.category.id.value },
-                    ) { node ->
-                        val indent = if (query.isBlank()) (node.depth * 16).dp else 0.dp
+                        key = keyOf,
+                    ) { item ->
+                        val itemId = idOf(item)
                         PickerOptionRow(
-                            title = if (query.isBlank()) node.category.title else node.displayTitle,
-                            supporting = null,
-                            selected = node.category.id == selectedId,
-                            leadingPadding = indent,
-                            onClick = { onSelect(node.category.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PayeePickerSheet(
-    title: String,
-    noneLabel: String,
-    payees: List<PayeePickerOption>,
-    selectedId: PayeeId?,
-    onSelect: (PayeeId?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(payees, query) {
-        FuzzySearchMatcher.filterAndRank(
-            items = payees,
-            query = query,
-            primaryText = { it.title },
-            secondaryText = { it.searchKeywords },
-        )
-    }
-
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-            PickerSearchField(
-                query = query,
-                onQueryChange = { query = it },
-            )
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            if (query.isNotBlank() && filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.notification_template_edit_payee_no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    if (query.isBlank()) {
-                        item(key = "none") {
-                            PickerOptionRow(
-                                title = noneLabel,
-                                supporting = null,
-                                selected = selectedId == null,
-                                onClick = { onSelect(null) },
-                            )
-                        }
-                    }
-                    items(
-                        items = filtered,
-                        key = { it.id.value },
-                    ) { option ->
-                        PickerOptionRow(
-                            title = option.title,
-                            supporting = option.aliasesSummary,
-                            selected = option.id == selectedId,
-                            onClick = { onSelect(option.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TagPickerSheet(
-    title: String,
-    noneLabel: String,
-    tags: List<TagPickerOption>,
-    selectedId: TagId?,
-    onSelect: (TagId?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(tags, query) {
-        FuzzySearchMatcher.filterAndRank(
-            items = tags,
-            query = query,
-            primaryText = { it.title },
-        )
-    }
-
-    ExpandedModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-            PickerSearchField(
-                query = query,
-                onQueryChange = { query = it },
-            )
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            if (query.isNotBlank() && filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.notification_template_edit_tag_no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    if (query.isBlank()) {
-                        item(key = "none") {
-                            PickerOptionRow(
-                                title = noneLabel,
-                                supporting = null,
-                                selected = selectedId == null,
-                                onClick = { onSelect(null) },
-                            )
-                        }
-                    }
-                    items(
-                        items = filtered,
-                        key = { it.id.value },
-                    ) { option ->
-                        PickerOptionRow(
-                            title = option.title,
-                            supporting = null,
-                            selected = option.id == selectedId,
-                            onClick = { onSelect(option.id) },
+                            title = rowTitle(item, isSearching),
+                            supporting = rowSupporting(item),
+                            selected = itemId == selectedId,
+                            leadingPadding = rowLeadingPadding(item, isSearching),
+                            onClick = { onSelect(itemId) },
                         )
                     }
                 }
