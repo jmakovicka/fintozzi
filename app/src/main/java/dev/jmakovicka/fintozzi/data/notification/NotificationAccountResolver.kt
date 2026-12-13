@@ -4,6 +4,7 @@ import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.notification.specialization.SpecializedAccountHint
 import dev.jmakovicka.fintozzi.db.entities.Account
 import dev.jmakovicka.fintozzi.db.entities.AccountId
+import java.util.Locale
 
 /**
  * Pure-Kotlin account matcher shared between [NotificationTransactionProcessor] and the template
@@ -43,10 +44,11 @@ object NotificationAccountResolver {
         findFirstByNumberSubstring(label, ordered, onAmbiguousNumberMatch)?.let { return it }
 
         if (hint.matchLabelAsTitleSubstring) {
-            val labelLower = label.lowercase()
+            val labelLower = label.lowercase(Locale.ROOT)
             ordered.firstOrNull { account ->
                 val title = account.title.trim()
-                title.length >= MIN_SUBSTRING_TITLE_LENGTH && labelLower.contains(title.lowercase())
+                title.length >= MIN_SUBSTRING_TITLE_LENGTH &&
+                    labelLower.contains(title.lowercase(Locale.ROOT))
             }?.let { return it }
         }
 

@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.db.entities
 
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
+import java.util.Locale
 import kotlin.time.Instant
 
 @Entity
@@ -25,7 +26,7 @@ fun parsePayeeAliases(raw: String?): List<String> {
     for (line in raw.lineSequence()) {
         val trimmed = line.trim()
         if (trimmed.isEmpty()) continue
-        if (seen.add(trimmed.lowercase())) {
+        if (seen.add(trimmed.lowercase(Locale.ROOT))) {
             result.add(trimmed)
         }
     }

@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.notification.specialization
 
 import dev.jmakovicka.fintozzi.data.notification.NotificationTemplateMatcher
 import java.math.BigDecimal
+import java.util.Locale
 import java.util.regex.Pattern
 
 /**
@@ -187,7 +188,7 @@ object GoogleWalletNotificationParser {
         if (merchant.startsWith("at ", ignoreCase = true)) {
             merchant = merchant.substring(3).trim()
         }
-        if (merchant.isEmpty() || merchant.lowercase() in IGNORED_MERCHANT_TITLES) {
+        if (merchant.isEmpty() || merchant.lowercase(Locale.ROOT) in IGNORED_MERCHANT_TITLES) {
             val matcher = MERCHANT_IN_PAYMENT_LINE.matcher(paymentLine)
             if (matcher.find()) {
                 return matcher.group(1)?.trim()?.takeIf(String::isNotEmpty)
