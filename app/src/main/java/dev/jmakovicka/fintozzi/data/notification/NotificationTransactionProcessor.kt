@@ -143,53 +143,6 @@ class NotificationTransactionProcessor @Inject constructor(
             return null
         }
 
-        val allAccounts = accountDao.getAll()
-        val fromAccount = NotificationAccountResolver.resolveSpecializedAccount(
-            hint = parsed.accountHint,
-            allAccounts = allAccounts,
-            onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
-        )
-        if (fromAccount == null) {
-            Log.w(
-                TAG,
-                "Specialization '${specialization.id}' found no matching account for " +
-                    "label='${parsed.accountHint.accountLabel}', last4='${parsed.accountHint.cardLast4}'; skipping",
-            )
-            return null
-        }
-
-        val toAccount = parsed.toAccountHint?.let { toHint ->
-            NotificationAccountResolver.resolveSpecializedAccount(
-                hint = toHint,
-                allAccounts = allAccounts,
-                onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
-            )?.takeIf { it.id != fromAccount.id }
-        }
-
-        val prepared = prepareAmounts(
-            price = parsed.amount,
-            isIncome = parsed.isIncome,
-            currencyCode = parsed.currencyCode,
-            fromAccount = fromAccount,
-            toAccount = toAccount,
-        ) ?: return null
-
-        val resolvedPayee = parsed.payeeName
-            ?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?.let { payeeRepository.findOrCreateByTitleOrAlias(it, now = now) }
-
-        val resolvedCategoryId = if (toAccount == null) {
-            resolvedPayee?.let { payeeRepository.findLastCategoryId(it.id) }
-        } else {
-            null
-        }
-
-        val resolvedTagId = parsed.tagName
-            ?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?.let { tagRepository.findOrCreateByTitle(it, now = now)?.id }
-
         val resolvedNote = parsed.note?.trim()?.takeIf(String::isNotEmpty)
             ?: if (saveBodyToNote) notification.body.trim().takeIf(String::isNotEmpty) else null
 
@@ -198,21 +151,77 @@ class NotificationTransactionProcessor @Inject constructor(
             ?.let { Instant.fromEpochMilliseconds(it) }
             ?: now
 
-        return persistTransaction(
-            prepared = prepared,
-            fromAccount = fromAccount,
-            toAccount = toAccount,
-            categoryId = resolvedCategoryId,
-            payeeId = resolvedPayee?.id,
-            payeeTitle = resolvedPayee?.title,
-            tagId = resolvedTagId,
-            note = resolvedNote,
-            status = status,
-            txDatetime = txDatetime,
-            now = now,
-            template = null,
-            specialization = specialization,
-        )
+        val result = database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val allAccounts = accountDao.getAll()
+                val fromAccount = NotificationAccountResolver.resolveSpecializedAccount(
+                    hint = parsed.accountHint,
+                    allAccounts = allAccounts,
+                    onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
+                )
+                if (fromAccount == null) {
+                    Log.w(
+                        TAG,
+                        "Specialization '${specialization.id}' found no matching account for " +
+                            "label='${parsed.accountHint.accountLabel}', last4='${parsed.accountHint.cardLast4}'; skipping",
+                    )
+                    return@immediateTransaction null
+                }
+
+                val toAccount = parsed.toAccountHint?.let { toHint ->
+                    NotificationAccountResolver.resolveSpecializedAccount(
+                        hint = toHint,
+                        allAccounts = allAccounts,
+                        onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
+                    )?.takeIf { it.id != fromAccount.id }
+                }
+
+                val prepared = prepareAmounts(
+                    price = parsed.amount,
+                    isIncome = parsed.isIncome,
+                    currencyCode = parsed.currencyCode,
+                    fromAccount = fromAccount,
+                    toAccount = toAccount,
+                ) ?: return@immediateTransaction null
+
+                val resolvedPayee = parsed.payeeName
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty)
+                    ?.let { payeeRepository.findOrCreateByTitleOrAliasInTransaction(it, now = now) }
+
+                val resolvedCategoryId = if (toAccount == null) {
+                    resolvedPayee?.let { payeeRepository.findLastCategoryId(it.id) }
+                } else {
+                    null
+                }
+
+                val resolvedTagId = parsed.tagName
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty)
+                    ?.let { tagRepository.findOrCreateByTitleInTransaction(it, now = now)?.id }
+
+                persistTransactionInTransaction(
+                    prepared = prepared,
+                    fromAccount = fromAccount,
+                    toAccount = toAccount,
+                    categoryId = resolvedCategoryId,
+                    payeeId = resolvedPayee?.id,
+                    payeeTitle = resolvedPayee?.title,
+                    tagId = resolvedTagId,
+                    note = resolvedNote,
+                    status = status,
+                    txDatetime = txDatetime,
+                    now = now,
+                    template = null,
+                    specialization = specialization,
+                )
+            }
+        }
+
+        if (result != null) {
+            Log.i(TAG, "Created transaction ${result.transaction.id.value} from specialization '${specialization.id}'")
+        }
+        return result
     }
 
     private suspend fun processTemplates(
@@ -234,82 +243,125 @@ class NotificationTransactionProcessor @Inject constructor(
         for (template in templates) {
             if (template.matchGroupSummary != isGroupSummary) continue
 
-            val match = NotificationTemplateMatcher.match(template.template, body) ?: continue
-            val price = match.price
-            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
-                Log.w(TAG, "Template ${template.id.value} matched but parsed non-positive price '${match.priceText}'")
+            val initialMatch = NotificationTemplateMatcher.match(template.template, body) ?: continue
+            val initialPrice = initialMatch.price
+            if (initialPrice == null || initialPrice.compareTo(BigDecimal.ZERO) <= 0) {
+                Log.w(
+                    TAG,
+                    "Template ${template.id.value} matched but parsed non-positive price '${initialMatch.priceText}'",
+                )
                 continue
             }
 
-            val allAccounts = accountDao.getAll()
-            val fromAccount = NotificationAccountResolver.resolveFromAccount(
-                accountName = match.accountName,
-                accountDigits = match.accountDigits,
-                fallbackAccountId = template.accountId,
-                allAccounts = allAccounts,
-                onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
-            )
-            if (fromAccount == null) {
-                Log.w(TAG, "Template ${template.id.value} matched but no source account could be resolved")
-                continue
+            val result = database.useWriterConnection { transactor ->
+                transactor.immediateTransaction {
+                    val currentTemplate = templateRepository.getById(template.id)
+                        ?.takeIf { it.isActive && it.matchGroupSummary == isGroupSummary }
+                        ?: return@immediateTransaction null
+
+                    val match = if (currentTemplate.template == template.template) {
+                        initialMatch
+                    } else {
+                        NotificationTemplateMatcher.match(currentTemplate.template, body)
+                            ?: return@immediateTransaction null
+                    }
+                    val price = match.price
+                    if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                        Log.w(
+                            TAG,
+                            "Template ${currentTemplate.id.value} matched but parsed non-positive price '${match.priceText}'",
+                        )
+                        return@immediateTransaction null
+                    }
+
+                    val allAccounts = accountDao.getAll()
+                    val fromAccount = NotificationAccountResolver.resolveFromAccount(
+                        accountName = match.accountName,
+                        accountDigits = match.accountDigits,
+                        fallbackAccountId = currentTemplate.accountId,
+                        allAccounts = allAccounts,
+                        onAmbiguousNumberMatch = ::logAmbiguousNumberMatch,
+                    )
+                    if (fromAccount == null) {
+                        Log.w(
+                            TAG,
+                            "Template ${currentTemplate.id.value} matched but no source account could be resolved",
+                        )
+                        return@immediateTransaction null
+                    }
+
+                    val toAccount = NotificationAccountResolver.resolveToAccount(
+                        transferToAccountName = match.transferToAccountName,
+                        fallbackToAccountId = currentTemplate.toAccountId,
+                        fromAccountId = fromAccount.id,
+                        allAccounts = allAccounts,
+                    )
+
+                    val prepared = prepareAmounts(
+                        price = price,
+                        isIncome = currentTemplate.isIncome,
+                        currencyCode = match.currencyCode,
+                        fromAccount = fromAccount,
+                        toAccount = toAccount,
+                    ) ?: return@immediateTransaction null
+
+                    val resolvedPayee = when {
+                        match.payeeText != null -> payeeRepository.findOrCreateByTitleOrAliasInTransaction(
+                            match.payeeText,
+                            now = now,
+                        )
+                        currentTemplate.payeeId != null -> payeeRepository.getPayee(currentTemplate.payeeId)
+                        else -> null
+                    }
+
+                    val resolvedCategoryId = currentTemplate.categoryId
+                        ?: resolvedPayee?.let { payeeRepository.findLastCategoryId(it.id) }
+
+                    val resolvedTagId = when {
+                        match.tagText != null -> tagRepository.findOrCreateByTitleInTransaction(
+                            match.tagText,
+                            now = now,
+                        )?.id
+                        else -> currentTemplate.tagId
+                    }
+
+                    val txDatetime = match.timestampMillis
+                        ?.takeIf { it > 0L }
+                        ?.let { Instant.fromEpochMilliseconds(it) }
+                        ?: now
+
+                    val resolvedNote = NotificationTemplateMatcher.resolveNote(
+                        templateNote = currentTemplate.note,
+                        matchedText = match.text,
+                        fullBody = body,
+                        saveBodyToNote = settings.saveBodyToNote,
+                    )
+
+                    persistTransactionInTransaction(
+                        prepared = prepared,
+                        fromAccount = fromAccount,
+                        toAccount = toAccount,
+                        categoryId = if (toAccount != null) null else resolvedCategoryId,
+                        payeeId = resolvedPayee?.id,
+                        payeeTitle = resolvedPayee?.title,
+                        tagId = resolvedTagId,
+                        note = resolvedNote,
+                        status = settings.defaultStatus,
+                        txDatetime = txDatetime,
+                        now = now,
+                        template = currentTemplate,
+                        specialization = null,
+                    )
+                }
             }
 
-            val toAccount = NotificationAccountResolver.resolveToAccount(
-                transferToAccountName = match.transferToAccountName,
-                fallbackToAccountId = template.toAccountId,
-                fromAccountId = fromAccount.id,
-                allAccounts = allAccounts,
-            )
-
-            val prepared = prepareAmounts(
-                price = price,
-                isIncome = template.isIncome,
-                currencyCode = match.currencyCode,
-                fromAccount = fromAccount,
-                toAccount = toAccount,
-            ) ?: continue
-
-            val resolvedPayee = when {
-                match.payeeText != null -> payeeRepository.findOrCreateByTitleOrAlias(match.payeeText, now = now)
-                template.payeeId != null -> payeeRepository.getPayee(template.payeeId)
-                else -> null
+            if (result != null) {
+                Log.i(
+                    TAG,
+                    "Created transaction ${result.transaction.id.value} from template ${result.template?.id?.value}",
+                )
+                return result
             }
-
-            val resolvedCategoryId = template.categoryId
-                ?: resolvedPayee?.let { payeeRepository.findLastCategoryId(it.id) }
-
-            val resolvedTagId = when {
-                match.tagText != null -> tagRepository.findOrCreateByTitle(match.tagText, now = now)?.id
-                else -> template.tagId
-            }
-
-            val txDatetime = match.timestampMillis
-                ?.takeIf { it > 0L }
-                ?.let { Instant.fromEpochMilliseconds(it) }
-                ?: now
-
-            val resolvedNote = NotificationTemplateMatcher.resolveNote(
-                templateNote = template.note,
-                matchedText = match.text,
-                fullBody = body,
-                saveBodyToNote = settings.saveBodyToNote,
-            )
-
-            return persistTransaction(
-                prepared = prepared,
-                fromAccount = fromAccount,
-                toAccount = toAccount,
-                categoryId = if (toAccount != null) null else resolvedCategoryId,
-                payeeId = resolvedPayee?.id,
-                payeeTitle = resolvedPayee?.title,
-                tagId = resolvedTagId,
-                note = resolvedNote,
-                status = settings.defaultStatus,
-                txDatetime = txDatetime,
-                now = now,
-                template = template,
-                specialization = null,
-            )
         }
 
         return null
@@ -352,7 +404,7 @@ class NotificationTransactionProcessor @Inject constructor(
         )
     }
 
-    private suspend fun persistTransaction(
+    private suspend fun persistTransactionInTransaction(
         prepared: PreparedTransactionAmounts,
         fromAccount: Account,
         toAccount: Account?,
@@ -385,21 +437,13 @@ class NotificationTransactionProcessor @Inject constructor(
             type = TransactionType.REGULAR,
         )
 
-        val inserted = database.useWriterConnection { transactor ->
-            transactor.immediateTransaction {
-                val savedTx = transactionDao.insertTransaction(newTransaction)
-                if (tagId != null) {
-                    transactionTagDao.insertAll(
-                        TransactionTag(transactionId = savedTx.id, tagId = tagId),
-                    )
-                }
-                savedTx
-            }
+        val inserted = transactionDao.insertTransaction(newTransaction)
+        if (tagId != null) {
+            transactionTagDao.insertAll(
+                TransactionTag(transactionId = inserted.id, tagId = tagId),
+            )
         }
 
-        val sourceDesc = specialization?.let { "specialization '${it.id}'" }
-            ?: "template ${template?.id?.value}"
-        Log.i(TAG, "Created transaction ${inserted.id.value} from $sourceDesc")
         return ProcessedNotificationTransaction(
             transaction = inserted,
             template = template,

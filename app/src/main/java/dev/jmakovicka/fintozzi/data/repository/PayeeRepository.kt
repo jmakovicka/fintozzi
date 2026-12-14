@@ -39,16 +39,26 @@ class PayeeRepository @Inject constructor(
         if (normalizedTitle.isEmpty()) return null
         return database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                matchPayeeByTitleOrAlias(normalizedTitle, payeeDao.getAll())?.let { return@immediateTransaction it }
-                val newPayee = Payee(
-                    title = normalizedTitle,
-                    isActive = true,
-                    updateDatetime = now,
-                )
-                val insertedId = PayeeId(payeeDao.insert(newPayee))
-                newPayee.copy(id = insertedId)
+                findOrCreateByTitleOrAliasInTransaction(normalizedTitle, now = now)
             }
         }
+    }
+
+    /** Must be called inside an active write transaction on [database]. */
+    internal suspend fun findOrCreateByTitleOrAliasInTransaction(
+        name: String,
+        now: Instant = Clock.System.now(),
+    ): Payee? {
+        val normalizedTitle = name.trim().take(MAX_TITLE_LENGTH)
+        if (normalizedTitle.isEmpty()) return null
+        matchPayeeByTitleOrAlias(normalizedTitle, payeeDao.getAll())?.let { return it }
+        val newPayee = Payee(
+            title = normalizedTitle,
+            isActive = true,
+            updateDatetime = now,
+        )
+        val insertedId = PayeeId(payeeDao.insert(newPayee))
+        return newPayee.copy(id = insertedId)
     }
 
     suspend fun findLastCategoryId(payeeId: PayeeId): CategoryId? =

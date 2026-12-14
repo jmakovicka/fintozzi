@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.db
 
+import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -13,6 +14,8 @@ import dev.jmakovicka.fintozzi.data.repository.PayeeRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.PayeeDao
+import dev.jmakovicka.fintozzi.db.dao.TagDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionTagDao
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -50,6 +53,8 @@ class NotificationTransactionProcessorTest {
     @Inject lateinit var currencyDao: CurrencyDao
     @Inject lateinit var accountDao: AccountDao
     @Inject lateinit var categoryDao: CategoryDao
+    @Inject lateinit var payeeDao: PayeeDao
+    @Inject lateinit var tagDao: TagDao
     @Inject lateinit var payeeRepository: PayeeRepository
     @Inject lateinit var transactionDao: TransactionDao
     @Inject lateinit var transactionTagDao: TransactionTagDao
@@ -348,5 +353,71 @@ class NotificationTransactionProcessorTest {
         assertNotNull(fallbackCreated.template)
         assertEquals(namedAccountId, fallbackCreated.transaction.fromAccountId)
         assertEquals(Amount(-4_500L), fallbackCreated.transaction.fromAmount)
+    }
+
+    @Test
+    fun `rolls back auto-created payee and tag when transaction insert fails`() = runBlocking {
+        preferencesStore.setNotificationSpecializationEnabled(GoogleWalletSpecialization.ID, true)
+        preferencesStore.setNotificationSaveBodyToNote(false)
+
+        val usdId = CurrencyId(currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$", decimals = 2)))
+        val cardAccountId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Visa Platinum",
+                    number = "5678",
+                    creationDatetime = t0,
+                    currencyId = usdId,
+                ),
+            ),
+        )
+        templateRepository.save(
+            NotificationTemplate(
+                title = "com.example.bank",
+                description = "Card purchase",
+                template = "Card *{{a}} paid {{p}} at {{e}} #{{r}}",
+            ),
+            now = t0,
+        )
+
+        db.useWriterConnection { transactor ->
+            transactor.usePrepared(
+                "CREATE TRIGGER fail_tx_insert BEFORE INSERT ON `Transaction` " +
+                    "BEGIN SELECT RAISE(ABORT, 'simulated failure'); END",
+            ) { it.step() }
+        }
+
+        val templateFailure = runCatching {
+            processor.processNotification(
+                packageName = "com.example.bank",
+                title = "Bank Alert",
+                body = "Card *5678 paid 12.34 at BrandNewMerchant #BrandNewTag",
+                isGroupSummary = false,
+                now = t1,
+            )
+        }
+        assertNotNull(templateFailure.exceptionOrNull())
+        assertEquals(emptyList<Any>(), payeeDao.getAll())
+        assertEquals(emptyList<Any>(), tagDao.getAll())
+        assertEquals(Amount.ZERO, accountDao.getById(cardAccountId)!!.totalAmount)
+
+        val specializationFailure = runCatching {
+            processor.processNotification(
+                CapturedNotification(
+                    key = "wallet-fail",
+                    packageName = "com.google.android.apps.walletnfcrel",
+                    title = "AnotherNewMerchant",
+                    text = "USD19.99 with Visa Platinum ••5678",
+                    body = "AnotherNewMerchant USD19.99 with Visa Platinum ••5678",
+                    isGroupSummary = false,
+                    postTimeMillis = t1.toEpochMilliseconds(),
+                ),
+                now = t1,
+            )
+        }
+        assertNotNull(specializationFailure.exceptionOrNull())
+        assertEquals(emptyList<Any>(), payeeDao.getAll())
+        assertEquals(emptyList<Any>(), tagDao.getAll())
+        assertEquals(Amount.ZERO, accountDao.getById(cardAccountId)!!.totalAmount)
     }
 }
