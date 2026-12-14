@@ -223,6 +223,9 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @Query("SELECT * FROM `Transaction` WHERE id = :transactionId")
     abstract suspend fun getTransaction(transactionId: TransactionId): Transaction?
 
+    @Query("SELECT * FROM `Transaction` WHERE id IN (:transactionIds)")
+    abstract suspend fun getByIds(transactionIds: List<TransactionId>): List<Transaction>
+
     @Query("SELECT * FROM `Transaction` WHERE parentId = :transactionId ORDER BY id ASC")
     abstract suspend fun getSplitsForTransaction(transactionId: TransactionId): List<Transaction>
 

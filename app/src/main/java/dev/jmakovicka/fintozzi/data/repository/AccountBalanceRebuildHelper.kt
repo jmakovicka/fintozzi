@@ -44,6 +44,21 @@ internal object AccountBalanceRebuildHelper {
             }
         }
 
+        // Split children whose parent belongs to an account outside `accountIds` (such as a
+        // transfer-in split from an affected account into an unaffected parent account) require
+        // their parent row so AccountBalanceRebuilder resolves parentFromAccountId accurately.
+        val missingParentIds = regularTransactionsById.values
+            .mapNotNull { it.parentId }
+            .distinct()
+            .filter { it !in regularTransactionsById }
+        if (missingParentIds.isNotEmpty()) {
+            missingParentIds.chunked(chunkSize).forEach { chunk ->
+                transactionDao.getByIds(chunk).forEach { parent ->
+                    regularTransactionsById[parent.id] = parent
+                }
+            }
+        }
+
         val rebuilt = AccountBalanceRebuilder.rebuild(
             accounts = affectedAccounts,
             transactions = regularTransactionsById.values.toList(),

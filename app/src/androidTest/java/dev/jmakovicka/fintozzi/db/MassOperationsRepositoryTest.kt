@@ -250,6 +250,68 @@ class MassOperationsRepositoryTest {
     }
 
     @Test
+    fun `mass delete preserves surviving transfer-in split whose parent is on another account`() = runBlocking {
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
+        val checkingId = AccountId(
+            accountDao.insert(Account(title = "Checking", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val savingsId = AccountId(
+            accountDao.insert(Account(title = "Savings", creationDatetime = t1, currencyId = currencyId)),
+        )
+        val catId = CategoryId(categoryDao.insert(Category(title = "Fees")))
+
+        // Savings starts with +10_000 at t1
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = savingsId, fromAmount = Amount(10_000L), datetime = t1),
+        )
+        // Checking has a split parent (+2_000) funded by a transfer-in split from Savings (-3_000 -> +3_000)
+        // plus a -1_000 fee split on Checking at t2.
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(fromAccountId = checkingId, fromAmount = Amount(2_000L), datetime = t2),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = savingsId,
+                    toAccountId = checkingId,
+                    fromAmount = Amount(-3_000L),
+                    toAmount = Amount(3_000L),
+                    datetime = t2,
+                ),
+                Transaction(
+                    fromAccountId = checkingId,
+                    categoryId = catId,
+                    fromAmount = Amount(-1_000L),
+                    datetime = t2,
+                ),
+            ),
+        )
+        // Unrelated Savings expense at t3
+        val savingsExpense = transactionDao.insertTransaction(
+            Transaction(fromAccountId = savingsId, categoryId = catId, fromAmount = Amount(-500L), datetime = t3),
+        )
+
+        assertEquals(Amount(2_000L), accountDao.getTotalAmountForAccount(checkingId))
+        assertEquals(Amount(6_500L), accountDao.getTotalAmountForAccount(savingsId))
+
+        // Mass-deleting only savingsExpense rebuilds ONLY Savings (Checking is not an affected account).
+        // The surviving transfer-in split on Checking must still debit Savings by -3_000.
+        assertEquals(1, transactionRepository.massDeleteTransactions(listOf(savingsExpense.id)))
+
+        assertEquals(Amount(2_000L), accountDao.getTotalAmountForAccount(checkingId))
+        assertEquals(Amount(7_000L), accountDao.getTotalAmountForAccount(savingsId))
+        assertEquals(t2, accountDao.getLastTransactionDatetimeForAccount(savingsId))
+        val savingsBalances = runningBalanceDao.getForAccountOrderedUpTo(
+            savingsId,
+            Instant.fromEpochMilliseconds(Long.MAX_VALUE),
+        )
+        assertEquals(listOf(Amount(10_000L), Amount(7_000L)), savingsBalances.map { it.balance })
+
+        // Deleting the split parent afterwards must cleanly restore Savings back to +10_000 (not +13_000).
+        transactionDao.deleteTransaction(splitParent)
+        assertEquals(Amount.ZERO, accountDao.getTotalAmountForAccount(checkingId))
+        assertEquals(Amount(10_000L), accountDao.getTotalAmountForAccount(savingsId))
+    }
+
+    @Test
     fun `get filtered blotter transaction IDs matches filter and expands splits`() = runBlocking {
         val currencyId = CurrencyId(currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€")))
         val accountId = AccountId(
