@@ -11,6 +11,7 @@ import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
 import dev.jmakovicka.fintozzi.data.repository.ExchangeRateRepository
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.di.AppModule
 import kotlinx.coroutines.flow.first
@@ -186,5 +187,24 @@ class ExchangeRateRepositoryTest {
         assertEquals(1.0 / 25.0, exchangeRateRepository.findRate(czkId, eurId, d1)!!, 1e-9)
         assertEquals(25.5, exchangeRateRepository.findRate(eurId, czkId, d2)!!, 0.0)
         assertEquals(1.0 / 25.5, exchangeRateRepository.findRate(czkId, eurId, d2)!!, 1e-9)
+    }
+
+    @Test
+    fun `save rates skips entries referencing deleted currencies without failing valid pairs`() = runBlocking {
+        val (eurId, czkId) = insertSampleCurrencies()
+        val deletedCurrencyId = CurrencyId(999_999L)
+        val date = LocalDate(2026, 11, 5)
+
+        exchangeRateRepository.saveRates(
+            entries = listOf(
+                ExchangeRateEntry(eurId, czkId, date, 25.0),
+                ExchangeRateEntry(eurId, deletedCurrencyId, date, 1.1),
+            ),
+            now = t0,
+        )
+
+        assertEquals(2, exchangeRateDao.getAll().size)
+        assertEquals(25.0, exchangeRateRepository.findRate(eurId, czkId, date)!!, 0.0)
+        assertEquals(1.0 / 25.0, exchangeRateRepository.findRate(czkId, eurId, date)!!, 1e-9)
     }
 }

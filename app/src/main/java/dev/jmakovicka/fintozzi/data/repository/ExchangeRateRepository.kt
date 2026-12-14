@@ -5,6 +5,7 @@ import androidx.room3.useWriterConnection
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRateEntry
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
 import dev.jmakovicka.fintozzi.db.MainDatabase
+import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyExchangeRateDao
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
@@ -19,6 +20,7 @@ import kotlin.time.Instant
 @Singleton
 class ExchangeRateRepository @Inject constructor(
     private val database: MainDatabase,
+    private val currencyDao: CurrencyDao,
     private val exchangeRateDao: CurrencyExchangeRateDao,
 ) {
     fun observeRatesForPair(
@@ -138,7 +140,14 @@ class ExchangeRateRepository @Inject constructor(
 
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                exchangeRateDao.upsertAll(rows)
+                val existingCurrencyIds = currencyDao.getAll().mapTo(HashSet()) { it.id }
+                val validRows = rows.filter { row ->
+                    row.fromCurrencyId in existingCurrencyIds &&
+                        row.toCurrencyId in existingCurrencyIds
+                }
+                if (validRows.isNotEmpty()) {
+                    exchangeRateDao.upsertAll(validRows)
+                }
             }
         }
     }
