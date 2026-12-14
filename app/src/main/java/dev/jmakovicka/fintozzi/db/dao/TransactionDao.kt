@@ -45,7 +45,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
      * transaction.
      */
     @Insert
-    abstract suspend fun insertRawBatch(transactions: List<Transaction>): List<Long>
+    internal abstract suspend fun insertRawBatch(transactions: List<Transaction>): List<Long>
 
     /**
      * Bulk-updates raw [Transaction] rows without updating running balances or account totals.
@@ -54,7 +54,7 @@ abstract class TransactionDao : TransactionSummaryDao() {
      * transaction.
      */
     @Update
-    abstract suspend fun updateRawBatch(transactions: List<Transaction>): Int
+    internal abstract suspend fun updateRawBatch(transactions: List<Transaction>): Int
 
     @Upsert
     protected abstract suspend fun upsert(transaction: Transaction): Long
@@ -144,6 +144,10 @@ abstract class TransactionDao : TransactionSummaryDao() {
     @RoomTransaction
     open suspend fun deleteTransaction(transaction: Transaction): Int {
         val oldTransaction = getTransaction(transaction.id) ?: return 0
+        require(oldTransaction.parentId == null) {
+            "Cannot delete split child ${oldTransaction.id} directly; " +
+                "delete or update its parent ${oldTransaction.parentId} instead."
+        }
         updateAccountBalance(oldTransaction, null)
         upsertSplits(
             parentId = transaction.id,
@@ -161,6 +165,9 @@ abstract class TransactionDao : TransactionSummaryDao() {
         transaction: Transaction,
         splits: List<Transaction> = emptyList()
     ): Transaction {
+        require(transaction.parentId == null) {
+            "Cannot insert split child directly; pass splits to insertTransaction on the parent transaction."
+        }
         checkSplits(transaction, splits)
 
         val transactionToInsert = transaction.copy(isSplitParent = splits.isNotEmpty())
@@ -188,9 +195,16 @@ abstract class TransactionDao : TransactionSummaryDao() {
         transaction: Transaction,
         splits: List<Transaction> = emptyList()
     ): Pair<Transaction, List<Transaction>> {
+        require(transaction.parentId == null) {
+            "Cannot upsert split child directly; pass splits to upsertTransactionWithSplits on the parent transaction."
+        }
         checkSplits(transaction, splits)
 
         val oldTransaction = if (transaction.id != TransactionId(0)) getTransaction(transaction.id) else null
+        require(oldTransaction?.parentId == null) {
+            "Cannot overwrite split child ${oldTransaction?.id} directly; " +
+                "update its parent ${oldTransaction?.parentId} instead."
+        }
         val newTransaction = transaction.copy(isSplitParent = splits.isNotEmpty())
         val newId = TransactionId(upsert(newTransaction))
         val finalTransaction = if (transaction.id == TransactionId(0)) transaction.copy(
@@ -278,11 +292,23 @@ abstract class TransactionDao : TransactionSummaryDao() {
         parentIds: List<TransactionId>,
     ): List<TransactionAccountPair>
 
+    /**
+     * Bulk-deletes split child rows without updating running balances or account totals.
+     * Callers MUST rebuild affected account summaries via
+     * [dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder] within the same database
+     * transaction (unless only non-REGULAR rows are deleted).
+     */
     @Query("DELETE FROM `Transaction` WHERE parentId IN (:parentIds)")
-    abstract suspend fun deleteSplitsByParentIds(parentIds: List<TransactionId>): Int
+    internal abstract suspend fun deleteSplitsByParentIds(parentIds: List<TransactionId>): Int
 
+    /**
+     * Bulk-deletes raw [Transaction] rows without updating running balances or account totals.
+     * Callers MUST rebuild affected account summaries via
+     * [dev.jmakovicka.fintozzi.data.backup.AccountBalanceRebuilder] within the same database
+     * transaction (unless only non-REGULAR rows are deleted).
+     */
     @Query("DELETE FROM `Transaction` WHERE id IN (:parentIds)")
-    abstract suspend fun deleteByIds(parentIds: List<TransactionId>): Int
+    internal abstract suspend fun deleteByIds(parentIds: List<TransactionId>): Int
 
     @Query(
         """

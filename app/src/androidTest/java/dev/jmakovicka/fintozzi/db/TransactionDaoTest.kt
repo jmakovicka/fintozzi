@@ -1007,4 +1007,56 @@ class TransactionDaoTest {
         assertEquals(Amount(8_000L), transactionDao.getAccountRunningBalance(euroCard, t2, laterEurId))
         assertEquals(Amount.ZERO, transactionDao.getAccountRunningBalance(checking, t2, laterEurId))
     }
+
+    @Test
+    fun `deleteTransaction insertTransaction and upsertTransactionWithSplits reject split children`() = runBlocking {
+        val currencyIds = createCurrencies(
+            currencyDao,
+            listOf(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
+        )
+        val accountIds = createAccounts(
+            accountDao,
+            mapOf("Checking" to "USD", "Savings" to "USD"),
+            currencyIds,
+        )
+        val categoryIds = createDefaultCategories(categoryDao)
+        val checking = accountIds["Checking"]!!
+        val savings = accountIds["Savings"]!!
+        val t1 = Instant.parse("2025-05-01T10:00:00Z")
+
+        val splitParent = transactionDao.insertTransaction(
+            Transaction(fromAccountId = checking, fromAmount = Amount(2_000L), datetime = t1),
+            splits = listOf(
+                Transaction(
+                    fromAccountId = savings,
+                    toAccountId = checking,
+                    fromAmount = Amount(-3_000L),
+                    toAmount = Amount(3_000L),
+                    datetime = t1,
+                ),
+                Transaction(
+                    fromAccountId = checking,
+                    categoryId = categoryIds["A"],
+                    fromAmount = Amount(-1_000L),
+                    datetime = t1,
+                ),
+            ),
+        )
+        val transferInChild = transactionDao.getSplitsForTransaction(splitParent.id)
+            .first { it.toAccountId == checking }
+
+        assertTrue(runCatching { transactionDao.deleteTransaction(transferInChild) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { transactionDao.insertTransaction(transferInChild.copy(id = TransactionId(0))) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { transactionDao.upsertTransactionWithSplits(transferInChild) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(
+            runCatching {
+                transactionDao.upsertTransactionWithSplits(transferInChild.copy(parentId = null))
+            }.exceptionOrNull() is IllegalArgumentException,
+        )
+
+        // Balances and split rows remain completely intact
+        assertEquals(Amount(2_000L), accountDao.getTotalAmountForAccount(checking))
+        assertEquals(Amount(-3_000L), accountDao.getTotalAmountForAccount(savings))
+        assertEquals(2, transactionDao.getSplitsForTransaction(splitParent.id).size)
+    }
 }
