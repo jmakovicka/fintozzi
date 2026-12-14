@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import androidx.room3.withReadTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
@@ -163,19 +164,29 @@ class CsvImportRepository @Inject constructor(
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
         now: Instant = Clock.System.now(),
     ): CsvImportSummary = withContext(Dispatchers.IO) {
-        val initialAccount = accountDao.getById(accountId)
-            ?: throw CsvImportException(
-                error = CsvImportError.AccountNotFound(accountId.value),
-                message = "Target account ${accountId.value} not found",
+        val initialSnapshot = database.withReadTransaction {
+            val account = accountDao.getById(accountId)
+                ?: throw CsvImportException(
+                    error = CsvImportError.AccountNotFound(accountId.value),
+                    message = "Target account ${accountId.value} not found",
+                )
+            val currency = currencyDao.getById(account.currencyId)
+                ?: throw IOException("Currency ${account.currencyId.value} not found for account.")
+            val decimalsByKey = currencyDao.getAll()
+                .mapNotNull { curr ->
+                    val key = curr.name.trim().lowercase(Locale.ROOT)
+                    if (key.isEmpty()) null else key to curr.storageDecimals
+                }
+                .toMap()
+            InitialImportSnapshot(
+                account = account,
+                currency = currency,
+                currencyDecimalsByKey = decimalsByKey,
             )
-        val initialCurrency = currencyDao.getById(initialAccount.currencyId)
-            ?: throw IOException("Currency ${initialAccount.currencyId.value} not found for account.")
-        val initialCurrencyDecimalsByKey = currencyDao.getAll()
-            .mapNotNull { currency ->
-                val key = currency.name.trim().lowercase(Locale.ROOT)
-                if (key.isEmpty()) null else key to currency.storageDecimals
-            }
-            .toMap()
+        }
+        val initialAccount = initialSnapshot.account
+        val initialCurrency = initialSnapshot.currency
+        val initialCurrencyDecimalsByKey = initialSnapshot.currencyDecimalsByKey
 
         // Parse and validate the full CSV file before acquiring the SQLite writer lock.
         val parsedRows = CsvTransactionImportParser.parse(
@@ -208,6 +219,44 @@ class CsvImportRepository @Inject constructor(
                     )
                 }
 
+                // Verify account currency and any referenced currency decimal scales did not
+                // change between pre-transaction CSV parsing and acquiring the writer lock.
+                val currentCurrencies = currencyDao.getAll()
+                val currentAccountCurrency = currentCurrencies.firstOrNull { it.id == account.currencyId }
+                    ?: throw IOException("Currency ${account.currencyId.value} not found for account.")
+                if (
+                    account.currencyId != initialAccount.currencyId ||
+                    currentAccountCurrency.storageDecimals != initialCurrency.storageDecimals ||
+                    !currentAccountCurrency.name.trim().equals(initialCurrency.name.trim(), ignoreCase = true)
+                ) {
+                    throw IOException(
+                        "Account currency settings changed during CSV import. Please retry the import.",
+                    )
+                }
+
+                val currencyByKey = HashMap<String, CurrencyId>()
+                val currentDecimalsByKey = HashMap<String, Int>()
+                for (currency in currentCurrencies) {
+                    val key = currency.name.trim().lowercase(Locale.ROOT)
+                    if (key.isNotEmpty()) {
+                        currencyByKey.putIfAbsent(key, currency.id)
+                        currentDecimalsByKey.putIfAbsent(key, currency.storageDecimals)
+                    }
+                }
+
+                for (row in parsedRows) {
+                    if (!row.originalFromAmount.isZero && !row.originalCurrencyName.isNullOrEmpty()) {
+                        val key = row.originalCurrencyName.lowercase(Locale.ROOT)
+                        val parsedDecimals = initialCurrencyDecimalsByKey[key] ?: Currency.DEFAULT_DECIMALS
+                        val currentDecimals = currentDecimalsByKey[key] ?: Currency.DEFAULT_DECIMALS
+                        if (currentDecimals != parsedDecimals) {
+                            throw IOException(
+                                "Currency '${row.originalCurrencyName}' decimals changed during CSV import. Please retry the import.",
+                            )
+                        }
+                    }
+                }
+
                 // Load existing lookup caches.
                 val existingCategories = categoryDao.getAll()
                 val categoryByParentAndKey = HashMap<Pair<CategoryId?, String>, Category>(
@@ -236,14 +285,6 @@ class CsvImportRepository @Inject constructor(
                     val key = tag.title?.trim()?.lowercase(Locale.ROOT)
                     if (!key.isNullOrEmpty()) {
                         tagByKey.putIfAbsent(key, tag.id)
-                    }
-                }
-
-                val currencyByKey = HashMap<String, CurrencyId>()
-                for (currency in currencyDao.getAll()) {
-                    val key = currency.name.trim().lowercase(Locale.ROOT)
-                    if (key.isNotEmpty()) {
-                        currencyByKey.putIfAbsent(key, currency.id)
                     }
                 }
 
@@ -482,6 +523,12 @@ class CsvImportRepository @Inject constructor(
             }
         }
     }
+
+    private data class InitialImportSnapshot(
+        val account: Account,
+        val currency: Currency,
+        val currencyDecimalsByKey: Map<String, Int>,
+    )
 
     private companion object {
         const val BATCH_CHUNK_SIZE = 500

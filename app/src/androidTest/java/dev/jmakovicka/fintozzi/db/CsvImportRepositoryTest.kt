@@ -46,6 +46,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.FilterReader
+import java.io.IOException
 import java.io.StringReader
 import javax.inject.Inject
 import kotlin.time.Instant
@@ -436,5 +438,55 @@ class CsvImportRepositoryTest {
 
         val titles = csvImportRepository.observeActiveAccounts().first().map { it.account.title }
         assertEquals(listOf("Primary", "Alpha", "Beta"), titles)
+    }
+
+    @Test
+    fun `import aborts cleanly when currency decimals change during CSV parsing`() = runBlocking {
+        val eurId = CurrencyId(
+            currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", decimals = 2, isDefault = true)),
+        )
+        val checkingId = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "Checking",
+                    creationDatetime = instant(2026, 1, 1),
+                    currencyId = eurId,
+                ),
+            ),
+        )
+
+        val csv = """
+            date,time,account,amount,currency,original amount,original currency,category,parent,payee,tags,status,note
+            2026-03-10,12:00:00,Checking,-12.50,EUR,,,Food,,Cafe,,CL,Lunch
+        """.trimIndent()
+
+        var mutated = false
+        val mutatingReader = object : FilterReader(StringReader(csv)) {
+            override fun read(cbuf: CharArray, off: Int, len: Int): Int {
+                if (!mutated) {
+                    mutated = true
+                    runBlocking {
+                        val existing = currencyDao.getById(eurId)!!
+                        currencyDao.upsert(existing.copy(decimals = 3))
+                    }
+                }
+                return super.read(cbuf, off, len)
+            }
+        }
+
+        try {
+            csvImportRepository.importFromReader(
+                accountId = checkingId,
+                reader = mutatingReader,
+                timeZone = utc,
+                now = instant(2026, 3, 20, 10),
+            )
+            fail("Expected IOException when account currency decimals changed during parsing")
+        } catch (_: IOException) {
+            // Expected
+        }
+
+        assertTrue(transactionDao.getAll().isEmpty())
+        assertEquals(Amount.ZERO, accountDao.getById(checkingId)!!.totalAmount)
     }
 }
