@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import androidx.room3.withReadTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.backup.AutoBackupFileSelector
 import dev.jmakovicka.fintozzi.data.backup.BackupContentComparator
@@ -47,6 +48,7 @@ sealed interface AutoBackupExecutionResult {
 @Singleton
 class BackupRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    private val database: MainDatabase,
     private val backupDao: BackupDao,
 ) {
     private val parser = BackupParser()
@@ -84,7 +86,7 @@ class BackupRepository @Inject constructor(
 
     suspend fun backupToStream(outputStream: OutputStream, useGzip: Boolean = true) =
         withContext(Dispatchers.IO) {
-            val snapshot = backupDao.readAllData()
+            val snapshot = database.withReadTransaction { backupDao.readAllData() }
             serializer.write(
                 outputStream = outputStream,
                 snapshot = snapshot,
@@ -190,7 +192,7 @@ class BackupRepository @Inject constructor(
     }
 
     private suspend fun serializeCurrentDatabaseCompressed(): ByteArray {
-        val snapshot = backupDao.readAllData()
+        val snapshot = database.withReadTransaction { backupDao.readAllData() }
         val buffer = ByteArrayOutputStream(16 * 1024)
         serializer.write(
             outputStream = buffer,

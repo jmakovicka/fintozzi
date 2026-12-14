@@ -186,8 +186,12 @@ abstract class BackupDao {
     @Insert
     protected abstract suspend fun insertRunningBalances(items: List<RunningBalance>)
 
-    @RoomTransaction
-    open suspend fun readAllData(): BackupSnapshot {
+    /**
+     * Reads all backup tables into a [BackupSnapshot].
+     * Callers MUST execute this inside a read transaction (`database.withReadTransaction`) so
+     * all tables are read from a single consistent snapshot without acquiring the writer lock.
+     */
+    internal suspend fun readAllData(): BackupSnapshot {
         return BackupSnapshot(
             currencies = getAllCurrencies(),
             tags = getAllTags(),
