@@ -187,6 +187,7 @@ class CurrencyRepository @Inject constructor(
     ) {
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
+                currencyDao.getById(currencyId) ?: return@immediateTransaction
                 currencyDao.clearDefault()
                 currencyDao.setDefault(currencyId = currencyId, updateDatetime = now)
             }

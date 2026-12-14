@@ -22,6 +22,7 @@ import dev.jmakovicka.fintozzi.db.entities.Amount
 import dev.jmakovicka.fintozzi.db.entities.Budget
 import dev.jmakovicka.fintozzi.db.entities.BudgetId
 import dev.jmakovicka.fintozzi.db.entities.CurrencyExchangeRate
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.SymbolFormat
 import dev.jmakovicka.fintozzi.db.entities.Transaction
 import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
@@ -537,5 +538,27 @@ class CurrencyRepositoryTest {
         assertEquals(2, currencyRepository.getCurrency(currencyId)!!.decimals)
         assertEquals(hugeAmount, transactionDao.getTransaction(tx.id)!!.fromAmount)
         assertEquals(hugeAmount, accountDao.getById(accountId)!!.totalAmount)
+    }
+
+    @Test
+    fun `makeDefault ignores nonexistent currency and keeps existing default`() = runBlocking {
+        val eurId = currencyRepository.createCurrency(
+            CurrencyEditableFields(
+                title = "Euro",
+                code = "EUR",
+                symbol = "€",
+                decimals = 2,
+                decimalSeparator = CurrencySeparator.PERIOD,
+                groupSeparator = CurrencySeparator.COMMA,
+                symbolFormat = SymbolFormat.RIGHT_SPACE,
+                isDefault = true,
+            ),
+            now = t0,
+        )
+
+        currencyRepository.makeDefault(CurrencyId(999_999L), now = t0)
+
+        assertEquals(true, currencyRepository.getCurrency(eurId)!!.isDefault)
+        assertEquals(1, currencyDao.countDefault())
     }
 }
