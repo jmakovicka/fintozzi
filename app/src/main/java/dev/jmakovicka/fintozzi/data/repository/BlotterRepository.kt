@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.data.repository
 
+import androidx.room3.withReadTransaction
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterCriteria
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
@@ -10,6 +11,7 @@ import dev.jmakovicka.fintozzi.data.totals.HistoricalRateTable
 import dev.jmakovicka.fintozzi.data.totals.HomeTotalSummary
 import dev.jmakovicka.fintozzi.data.totals.TotalsCalculatorUtils
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
+import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.BlotterCurrencyTotalSummaryRow
 import dev.jmakovicka.fintozzi.db.dao.BlotterDao
 import dev.jmakovicka.fintozzi.db.dao.BlotterTotalConversionRow
@@ -30,9 +32,6 @@ import dev.jmakovicka.fintozzi.db.entities.TransactionType
 import dev.jmakovicka.fintozzi.db.entities.sumAmounts
 import dev.jmakovicka.fintozzi.db.entities.sumOfAmount
 import dev.jmakovicka.fintozzi.db.views.BlotterEntry
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -64,7 +63,8 @@ data class BlotterTransactionDetails(
 
 @Singleton
 class BlotterRepository @Inject constructor(
-    private val blotterDao: BlotterDao
+    private val database: MainDatabase,
+    private val blotterDao: BlotterDao,
 ) {
     private data class PreparedBlotterFilter(
         val periodStart: Instant?,
@@ -135,47 +135,42 @@ class BlotterRepository @Inject constructor(
     ): List<TotalByCurrency> {
         val (periodStartInstant, periodEndInstant) = blotterFilter.period.toNullableInstantBounds()
 
-        val sums: List<List<TotalByCurrency>> = coroutineScope {
-            val sumFrom = async {
-                blotterDao.getTransactionsSumByCurrencyFrom(
-                    periodStart = periodStartInstant,
-                    periodEnd = periodEndInstant,
-                    accountId = blotterFilter.accountId,
-                    currencyId = blotterFilter.currencyId,
-                    categoryIds = blotterFilter.categoryIds
-                )
-            }
-            val sumTo = async {
-                blotterDao.getTransactionsSumByCurrencyTo(
-                    periodStart = periodStartInstant,
-                    periodEnd = periodEndInstant,
-                    accountId = blotterFilter.accountId,
-                    currencyId = blotterFilter.currencyId,
-                    categoryIds = blotterFilter.categoryIds
-                )
-            }
-
-            awaitAll(sumFrom, sumTo)
+        val sums: List<TotalByCurrency> = database.withReadTransaction {
+            val sumFrom = blotterDao.getTransactionsSumByCurrencyFrom(
+                periodStart = periodStartInstant,
+                periodEnd = periodEndInstant,
+                accountId = blotterFilter.accountId,
+                currencyId = blotterFilter.currencyId,
+                categoryIds = blotterFilter.categoryIds,
+            )
+            val sumTo = blotterDao.getTransactionsSumByCurrencyTo(
+                periodStart = periodStartInstant,
+                periodEnd = periodEndInstant,
+                accountId = blotterFilter.accountId,
+                currencyId = blotterFilter.currencyId,
+                categoryIds = blotterFilter.categoryIds,
+            )
+            sumFrom + sumTo
         }
 
-        return sums.flatten()
+        return sums
             .groupBy { it.currencyId }
             .map { (currId, transactions) ->
                 TotalByCurrency(currId, transactions.sumOfAmount { it.total })
             }
     }
 
-    suspend fun getAccountBalance(toCurrencyId: CurrencyId, accountId: AccountId): Amount? {
-        val transactions = blotterDao.getTransactionsForAccount(accountId)
+    suspend fun getAccountBalance(toCurrencyId: CurrencyId, accountId: AccountId): Amount? =
+        database.withReadTransaction {
+            val transactions = blotterDao.getTransactionsForAccount(accountId)
+            calculateTotalBalance(toCurrencyId, transactions, accountId)
+        }
 
-        return calculateTotalBalance(toCurrencyId, transactions, accountId)
-    }
-
-    suspend fun getBlotterBalance(toCurrencyId: CurrencyId): Amount? {
-        val transactions = blotterDao.getAllTransactionsExcludeSplits()
-
-        return calculateTotalBalance(toCurrencyId, transactions)
-    }
+    suspend fun getBlotterBalance(toCurrencyId: CurrencyId): Amount? =
+        database.withReadTransaction {
+            val transactions = blotterDao.getAllTransactionsExcludeSplits()
+            calculateTotalBalance(toCurrencyId, transactions)
+        }
 
     suspend fun getFilteredBlotterPage(
         criteria: BlotterFilterCriteria,
@@ -353,17 +348,17 @@ class BlotterRepository @Inject constructor(
     suspend fun calculateEntriesTotalsBreakdown(
         entries: List<BlotterEntry>,
         currencies: Map<CurrencyId, Currency>,
-    ): CurrencyTotalsBreakdown {
+    ): CurrencyTotalsBreakdown = database.withReadTransaction {
         val homeCurrency = resolveHomeCurrency(currencies = currencies)
-            ?: return CurrencyTotalsBreakdown.EMPTY
+            ?: return@withReadTransaction CurrencyTotalsBreakdown.EMPTY
         if (entries.isEmpty()) {
-            return CurrencyTotalsBreakdown(
+            return@withReadTransaction CurrencyTotalsBreakdown(
                 entries = emptyList(),
                 homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
             )
         }
 
-        return calculateBreakdownWithRates(
+        calculateBreakdownWithRates(
             transactions = entries,
             currencies = currencies,
             homeCurrency = homeCurrency,
@@ -371,32 +366,34 @@ class BlotterRepository @Inject constructor(
         )
     }
 
-    suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? {
-        val rawEntry = blotterDao.getBlotterEntryById(transactionId) ?: return null
-        val entry = rawEntry.transaction.parentId?.let { parentId ->
-            blotterDao.getBlotterEntryById(parentId)
-        } ?: rawEntry
+    suspend fun getTransactionDetails(transactionId: TransactionId): BlotterTransactionDetails? =
+        database.withReadTransaction {
+            val rawEntry = blotterDao.getBlotterEntryById(transactionId)
+                ?: return@withReadTransaction null
+            val entry = rawEntry.transaction.parentId?.let { parentId ->
+                blotterDao.getBlotterEntryById(parentId)
+            } ?: rawEntry
 
-        val splits = if (entry.transaction.isSplitParent) {
-            blotterDao.getSplitBlotterEntries(entry.transaction.id)
-        } else {
-            emptyList()
+            val splits = if (entry.transaction.isSplitParent) {
+                blotterDao.getSplitBlotterEntries(entry.transaction.id)
+            } else {
+                emptyList()
+            }
+            val attributes = blotterDao.getAttributesForTransaction(entry.transaction.id)
+
+            BlotterTransactionDetails(
+                entry = entry,
+                splits = splits,
+                attributes = attributes,
+            )
         }
-        val attributes = blotterDao.getAttributesForTransaction(entry.transaction.id)
 
-        return BlotterTransactionDetails(
-            entry = entry,
-            splits = splits,
-            attributes = attributes,
-        )
-    }
-
-    suspend fun getBlotterBalanceInHomeCurrency(): Amount? {
-        val homeCurrency = blotterDao.getHomeCurrency() ?: return null
-        val transactions = blotterDao.getAllTransactionsExcludeSplits()
-
-        return calculateTotalBalance(homeCurrency.id, transactions)
-    }
+    suspend fun getBlotterBalanceInHomeCurrency(): Amount? =
+        database.withReadTransaction {
+            val homeCurrency = blotterDao.getHomeCurrency() ?: return@withReadTransaction null
+            val transactions = blotterDao.getAllTransactionsExcludeSplits()
+            calculateTotalBalance(homeCurrency.id, transactions)
+        }
 
     suspend fun getFilteredBlotterTotal(
         criteria: BlotterFilterCriteria,
@@ -407,7 +404,7 @@ class BlotterRepository @Inject constructor(
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
         fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
-    ): BlotterTotalResult {
+    ): BlotterTotalResult = database.withReadTransaction {
         val preferredCurrency = when {
             criteria.accountId != null -> accounts[criteria.accountId]?.currencyId?.let { currencies[it] }
             criteria.currencyId != null -> currencies[criteria.currencyId]
@@ -416,7 +413,7 @@ class BlotterRepository @Inject constructor(
         val targetCurrency = preferredCurrency
             ?: TotalsCalculatorUtils.findDefaultCurrency(currencies)
             ?: blotterDao.getHomeCurrency()
-            ?: return BlotterTotalResult.Empty
+            ?: return@withReadTransaction BlotterTotalResult.Empty
 
         val filter = prepareFilter(
             criteria = criteria,
@@ -448,9 +445,9 @@ class BlotterRepository @Inject constructor(
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
         )
-        if (summary.rowCount == 0) return BlotterTotalResult.Empty
+        if (summary.rowCount == 0) return@withReadTransaction BlotterTotalResult.Empty
         if (summary.needsConversionCount == 0) {
-            return BlotterTotalResult.Value(Money(summary.directSum, targetCurrency))
+            return@withReadTransaction BlotterTotalResult.Value(Money(summary.directSum, targetCurrency))
         }
 
         val conversionRows = fetchConversionRows(
@@ -465,9 +462,9 @@ class BlotterRepository @Inject constructor(
             targetCurrencyId = targetCurrency.id,
             currencies = currencies,
             rateGetter = rateTable::findRate,
-        ) ?: return BlotterTotalResult.MissingExchangeRate
+        ) ?: return@withReadTransaction BlotterTotalResult.MissingExchangeRate
 
-        return BlotterTotalResult.Value(
+        BlotterTotalResult.Value(
             Money(summary.directSum + convertedSum, targetCurrency),
         )
     }
@@ -481,13 +478,13 @@ class BlotterRepository @Inject constructor(
         searchQuery: String? = null,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
         fiscalYearStart: FiscalYearStart = FiscalYearStart.DEFAULT,
-    ): CurrencyTotalsBreakdown {
+    ): CurrencyTotalsBreakdown = database.withReadTransaction {
         val fallbackCurrencyId = criteria.accountId?.let { accounts[it]?.currencyId }
             ?: criteria.currencyId
         val homeCurrency = resolveHomeCurrency(
             currencies = currencies,
             fallbackCurrencyId = fallbackCurrencyId,
-        ) ?: return CurrencyTotalsBreakdown.EMPTY
+        ) ?: return@withReadTransaction CurrencyTotalsBreakdown.EMPTY
 
         val filter = prepareFilter(
             criteria = criteria,
@@ -519,11 +516,11 @@ class BlotterRepository @Inject constructor(
             includeNoCategory = filter.includeNoCategory,
             includeNoPayee = filter.includeNoPayee,
         )
-        if (summaries.isEmpty()) return CurrencyTotalsBreakdown.EMPTY
+        if (summaries.isEmpty()) return@withReadTransaction CurrencyTotalsBreakdown.EMPTY
 
         val includedSummaries = summaries.filter { it.nativeCurrencyId != null }
         if (includedSummaries.isEmpty()) {
-            return CurrencyTotalsBreakdown(
+            return@withReadTransaction CurrencyTotalsBreakdown(
                 entries = emptyList(),
                 homeTotal = HomeTotalSummary.Value(Money.zero(homeCurrency)),
             )
@@ -550,7 +547,7 @@ class BlotterRepository @Inject constructor(
             HistoricalRateTable.EMPTY
         }
 
-        return assembleTotalsBreakdown(
+        assembleTotalsBreakdown(
             summaries = includedSummaries,
             conversionRowsByCurrency = conversionRowsByCurrency,
             currencies = currencies,

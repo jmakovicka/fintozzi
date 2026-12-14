@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.room3.withReadTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.blotter.BlotterPeriod
 import dev.jmakovicka.fintozzi.data.blotter.toNullableInstantBounds
@@ -9,6 +10,7 @@ import dev.jmakovicka.fintozzi.data.csv.CsvExportDataset
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.data.csv.CsvTransactionExporter
 import dev.jmakovicka.fintozzi.data.preferences.FiscalYearStart
+import dev.jmakovicka.fintozzi.db.MainDatabase
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CategoryDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
@@ -37,6 +39,7 @@ import kotlin.time.Clock
 @Singleton
 class CsvExportRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    private val database: MainDatabase,
     private val accountDao: AccountDao,
     private val currencyDao: CurrencyDao,
     private val categoryDao: CategoryDao,
@@ -107,59 +110,61 @@ class CsvExportRepository @Inject constructor(
             )
             .toNullableInstantBounds(timeZone)
 
-        val topLevelTransactions = transactionDao.getTopLevelTransactionsForExport(
-            periodStart = periodStart,
-            periodEndExclusive = periodEndExclusive,
-        )
+        return database.withReadTransaction {
+            val topLevelTransactions = transactionDao.getTopLevelTransactionsForExport(
+                periodStart = periodStart,
+                periodEndExclusive = periodEndExclusive,
+            )
 
-        val splitParentIds = topLevelTransactions
-            .asSequence()
-            .filter { it.isSplitParent }
-            .map { it.id }
-            .toList()
-        val splitsByParentId: Map<TransactionId, List<Transaction>> = if (splitParentIds.isEmpty()) {
-            emptyMap()
-        } else {
-            splitParentIds
-                .chunked(SQLITE_BIND_CHUNK_SIZE)
-                .flatMap { chunk -> transactionDao.getSplitsForParents(chunk) }
-                .groupBy { it.parentId!! }
-        }
-
-        val allTransactionIds = buildList(topLevelTransactions.size + splitsByParentId.values.sumOf { it.size }) {
-            topLevelTransactions.forEach { add(it.id) }
-            splitsByParentId.values.forEach { splits ->
-                splits.forEach { add(it.id) }
+            val splitParentIds = topLevelTransactions
+                .asSequence()
+                .filter { it.isSplitParent }
+                .map { it.id }
+                .toList()
+            val splitsByParentId: Map<TransactionId, List<Transaction>> = if (splitParentIds.isEmpty()) {
+                emptyMap()
+            } else {
+                splitParentIds
+                    .chunked(SQLITE_BIND_CHUNK_SIZE)
+                    .flatMap { chunk -> transactionDao.getSplitsForParents(chunk) }
+                    .groupBy { it.parentId!! }
             }
-        }
-        val tagIdsByTransactionId: Map<TransactionId, List<TagId>> = if (allTransactionIds.isEmpty()) {
-            emptyMap()
-        } else {
-            allTransactionIds
-                .chunked(SQLITE_BIND_CHUNK_SIZE)
-                .flatMap { chunk -> transactionTagDao.getByTransactionIds(chunk) }
-                .groupBy(
-                    keySelector = { it.transactionId },
-                    valueTransform = { it.tagId },
-                )
-        }
 
-        val accountsById = accountDao.getAll().associateBy { it.id }
-        val currenciesById = currencyDao.getAll().associateBy { it.id }
-        val categoriesById = categoryDao.getAll().associateBy { it.id }
-        val payeesById = payeeDao.getAll().associateBy { it.id }
-        val tagsById = tagDao.getAll().associateBy { it.id }
+            val allTransactionIds = buildList(topLevelTransactions.size + splitsByParentId.values.sumOf { it.size }) {
+                topLevelTransactions.forEach { add(it.id) }
+                splitsByParentId.values.forEach { splits ->
+                    splits.forEach { add(it.id) }
+                }
+            }
+            val tagIdsByTransactionId: Map<TransactionId, List<TagId>> = if (allTransactionIds.isEmpty()) {
+                emptyMap()
+            } else {
+                allTransactionIds
+                    .chunked(SQLITE_BIND_CHUNK_SIZE)
+                    .flatMap { chunk -> transactionTagDao.getByTransactionIds(chunk) }
+                    .groupBy(
+                        keySelector = { it.transactionId },
+                        valueTransform = { it.tagId },
+                    )
+            }
 
-        return CsvExportDataset(
-            topLevelTransactions = topLevelTransactions,
-            splitsByParentId = splitsByParentId,
-            accountsById = accountsById,
-            currenciesById = currenciesById,
-            categoriesById = categoriesById,
-            payeesById = payeesById,
-            tagsById = tagsById,
-            tagIdsByTransactionId = tagIdsByTransactionId,
-        )
+            val accountsById = accountDao.getAll().associateBy { it.id }
+            val currenciesById = currencyDao.getAll().associateBy { it.id }
+            val categoriesById = categoryDao.getAll().associateBy { it.id }
+            val payeesById = payeeDao.getAll().associateBy { it.id }
+            val tagsById = tagDao.getAll().associateBy { it.id }
+
+            CsvExportDataset(
+                topLevelTransactions = topLevelTransactions,
+                splitsByParentId = splitsByParentId,
+                accountsById = accountsById,
+                currenciesById = currenciesById,
+                categoriesById = categoriesById,
+                payeesById = payeesById,
+                tagsById = tagsById,
+                tagIdsByTransactionId = tagIdsByTransactionId,
+            )
+        }
     }
 
     companion object {

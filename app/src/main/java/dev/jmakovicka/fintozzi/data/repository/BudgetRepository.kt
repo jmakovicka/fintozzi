@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import androidx.room3.withReadTransaction
 import dev.jmakovicka.fintozzi.data.budget.BudgetCalculator
 import dev.jmakovicka.fintozzi.data.budget.BudgetComputedItem
 import dev.jmakovicka.fintozzi.data.budget.BudgetRecurrence
@@ -228,30 +229,33 @@ class BudgetRepository @Inject constructor(
         }
 
     suspend fun loadEditorReferenceData(): BudgetEditorReferenceData =
-        BudgetEditorReferenceData(
-            accounts = accountDao.getAll(),
-            currencies = currencyDao.getAll(),
-            categories = categoryDao.getAll(),
-            tags = tagDao.getAll(),
-        )
+        database.withReadTransaction {
+            BudgetEditorReferenceData(
+                accounts = accountDao.getAll(),
+                currencies = currencyDao.getAll(),
+                categories = categoryDao.getAll(),
+                tags = tagDao.getAll(),
+            )
+        }
 
-    suspend fun loadBudgetForEdit(budgetId: BudgetId): LoadedBudgetForEdit? {
-        val clicked = budgetDao.getById(budgetId) ?: return null
-        val root = clicked.parentBudgetId?.let { budgetDao.getById(it) } ?: clicked
-        val categoryIds = budgetCategoryDao.getByBudgetId(root.id).map { it.categoryId }.toSet()
-        val tagIds = budgetTagDao.getByBudgetId(root.id).map { it.tagId }.toSet()
-        val recurrence = BudgetRecurrence.parse(
-            raw = root.recur,
-            fallbackStart = root.startDate,
-            fallbackEnd = root.endDate,
-        )
-        return LoadedBudgetForEdit(
-            rootBudget = root,
-            categoryIds = categoryIds,
-            tagIds = tagIds,
-            isRecurringSeries = clicked.parentBudgetId != null || recurrence.isRecurring,
-        )
-    }
+    suspend fun loadBudgetForEdit(budgetId: BudgetId): LoadedBudgetForEdit? =
+        database.withReadTransaction {
+            val clicked = budgetDao.getById(budgetId) ?: return@withReadTransaction null
+            val root = clicked.parentBudgetId?.let { budgetDao.getById(it) } ?: clicked
+            val categoryIds = budgetCategoryDao.getByBudgetId(root.id).map { it.categoryId }.toSet()
+            val tagIds = budgetTagDao.getByBudgetId(root.id).map { it.tagId }.toSet()
+            val recurrence = BudgetRecurrence.parse(
+                raw = root.recur,
+                fallbackStart = root.startDate,
+                fallbackEnd = root.endDate,
+            )
+            LoadedBudgetForEdit(
+                rootBudget = root,
+                categoryIds = categoryIds,
+                tagIds = tagIds,
+                isRecurringSeries = clicked.parentBudgetId != null || recurrence.isRecurring,
+            )
+        }
 
     suspend fun saveBudget(
         draft: BudgetDraftForSave,

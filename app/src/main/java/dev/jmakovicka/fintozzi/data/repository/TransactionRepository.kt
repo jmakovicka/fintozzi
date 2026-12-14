@@ -2,6 +2,7 @@ package dev.jmakovicka.fintozzi.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import androidx.room3.withReadTransaction
 import dev.jmakovicka.fintozzi.data.preferences.ExchangeRateSource
 import dev.jmakovicka.fintozzi.data.transaction.ExchangeRateMath
 import dev.jmakovicka.fintozzi.db.MainDatabase
@@ -113,34 +114,36 @@ class TransactionRepository @Inject constructor(
      * Loads a transaction (redirecting a split child to its parent, matching Financisto) together
      * with its splits, tags, and transaction attributes.
      */
-    suspend fun loadTransactionForEdit(transactionId: TransactionId): LoadedTransactionForEdit? {
-        val parent = resolveParentTransaction(transactionId) ?: return null
+    suspend fun loadTransactionForEdit(transactionId: TransactionId): LoadedTransactionForEdit? =
+        database.withReadTransaction {
+            val parent = resolveParentTransaction(transactionId)
+                ?: return@withReadTransaction null
 
-        val splits = transactionDao.getSplitsForTransaction(parent.id)
-        val allIds = buildList(splits.size + 1) {
-            add(parent.id)
-            splits.forEach { add(it.id) }
+            val splits = transactionDao.getSplitsForTransaction(parent.id)
+            val allIds = buildList(splits.size + 1) {
+                add(parent.id)
+                splits.forEach { add(it.id) }
+            }
+            val attrsByTxId = transactionAttributeDao.getForTransactions(allIds)
+                .groupBy { it.transactionId }
+                .mapValues { (_, list) -> list.associate { it.attributeId to it.value } }
+            val tagsByTxId = transactionTagDao.getByTransactionIds(allIds)
+                .groupBy({ it.transactionId }, { it.tagId })
+                .mapValues { (_, list) -> list.toSet() }
+
+            LoadedTransactionForEdit(
+                transaction = parent,
+                attributes = attrsByTxId[parent.id].orEmpty(),
+                tagIds = tagsByTxId[parent.id].orEmpty(),
+                splits = splits.map { split ->
+                    LoadedSplitForEdit(
+                        transaction = split,
+                        attributes = attrsByTxId[split.id].orEmpty(),
+                        tagIds = tagsByTxId[split.id].orEmpty(),
+                    )
+                },
+            )
         }
-        val attrsByTxId = transactionAttributeDao.getForTransactions(allIds)
-            .groupBy { it.transactionId }
-            .mapValues { (_, list) -> list.associate { it.attributeId to it.value } }
-        val tagsByTxId = transactionTagDao.getByTransactionIds(allIds)
-            .groupBy({ it.transactionId }, { it.tagId })
-            .mapValues { (_, list) -> list.toSet() }
-
-        return LoadedTransactionForEdit(
-            transaction = parent,
-            attributes = attrsByTxId[parent.id].orEmpty(),
-            tagIds = tagsByTxId[parent.id].orEmpty(),
-            splits = splits.map { split ->
-                LoadedSplitForEdit(
-                    transaction = split,
-                    attributes = attrsByTxId[split.id].orEmpty(),
-                    tagIds = tagsByTxId[split.id].orEmpty(),
-                )
-            },
-        )
-    }
 
     suspend fun findLatestExchangeRate(
         fromCurrencyId: CurrencyId,
