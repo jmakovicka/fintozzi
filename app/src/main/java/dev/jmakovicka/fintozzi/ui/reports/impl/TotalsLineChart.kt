@@ -48,6 +48,7 @@ import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
 import dev.jmakovicka.fintozzi.data.reports.BalancePoint
 import dev.jmakovicka.fintozzi.data.reports.TotalsTimeRange
 import dev.jmakovicka.fintozzi.db.entities.Currency
+import dev.jmakovicka.fintozzi.ui.common.NormalizedXLineDrawingModelInterpolator
 import dev.jmakovicka.fintozzi.ui.common.formatLocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -191,9 +192,12 @@ internal fun TotalsLineChart(
             interpolator = LineCartesianLayer.Interpolator.catmullRom(),
         )
 
+        val drawingModelInterpolator = remember { NormalizedXLineDrawingModelInterpolator() }
+
         val lineLayer = rememberLineCartesianLayer(
             lineProvider = LineCartesianLayer.LineProvider.series(line),
             rangeProvider = rangeProvider,
+            drawingModelInterpolator = drawingModelInterpolator,
         )
 
         val marker = rememberTotalsMarker(valueFormatter = markerValueFormatter)
