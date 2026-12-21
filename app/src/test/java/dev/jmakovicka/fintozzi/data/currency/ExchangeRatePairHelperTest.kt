@@ -85,6 +85,32 @@ class ExchangeRatePairHelperTest {
         // Recovers when previously selected To currency is deleted
         val recovered = ExchangeRatePairHelper.resolveInitialPair(listOf(czk, eur), czk.id, usd.id)
         assertEquals(czk.id to eur.id, recovered)
+
+        // Recovers when previously selected From currency is deleted and To was home currency
+        val recoveredAfterFromDeleted = ExchangeRatePairHelper.resolveInitialPair(
+            currencies = listOf(czk, usd),
+            currentFromId = eur.id,
+            currentToId = czk.id,
+        )
+        assertEquals(czk.id to usd.id, recoveredAfterFromDeleted)
+
+        // Preserves surviving To currency when previously selected From currency is deleted
+        val preservedSurvivingTo = ExchangeRatePairHelper.resolveInitialPair(
+            currencies = listOf(czk, usd),
+            currentFromId = eur.id,
+            currentToId = usd.id,
+        )
+        assertEquals(czk.id to usd.id, preservedSurvivingTo)
+    }
+
+    @Test
+    fun `parse persisted pair validates distinct positive ids`() {
+        assertEquals(czk.id to eur.id, ExchangeRatePairHelper.parsePersistedPair(czk.id.value, eur.id.value))
+        assertNull(ExchangeRatePairHelper.parsePersistedPair(null, eur.id.value))
+        assertNull(ExchangeRatePairHelper.parsePersistedPair(czk.id.value, null))
+        assertNull(ExchangeRatePairHelper.parsePersistedPair(0L, eur.id.value))
+        assertNull(ExchangeRatePairHelper.parsePersistedPair(czk.id.value, -1L))
+        assertNull(ExchangeRatePairHelper.parsePersistedPair(czk.id.value, czk.id.value))
     }
 
     @Test

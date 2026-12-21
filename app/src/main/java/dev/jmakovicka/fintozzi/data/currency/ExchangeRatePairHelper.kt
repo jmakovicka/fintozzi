@@ -115,6 +115,19 @@ object ExchangeRatePairHelper {
     }
 
     /**
+     * Validates a persisted `(fromId, toId)` pair read from preferences, returning `null` if
+     * either ID is missing, non-positive, or identical to the other.
+     */
+    fun parsePersistedPair(
+        fromCurrencyId: Long?,
+        toCurrencyId: Long?,
+    ): Pair<CurrencyId, CurrencyId>? {
+        if (fromCurrencyId == null || toCurrencyId == null) return null
+        if (fromCurrencyId <= 0L || toCurrencyId <= 0L || fromCurrencyId == toCurrencyId) return null
+        return CurrencyId(fromCurrencyId) to CurrencyId(toCurrencyId)
+    }
+
+    /**
      * Resolves a valid distinct `(fromId, toId)` pair from [currencies], preserving valid
      * existing selections. Defaults `from` to the home currency (or first currency) and `to` to
      * the first other currency, matching Financisto's `ExchangeRatesListActivity`.

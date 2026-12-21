@@ -5,8 +5,11 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.backup.AutoBackupScheduleCalculator
+import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
+import dev.jmakovicka.fintozzi.db.entities.CurrencyId
 import dev.jmakovicka.fintozzi.db.entities.TransactionStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +41,7 @@ class AppPreferencesStore @Inject constructor(
     private val autoBackupMutex = Mutex()
     private val notificationSettingsMutex = Mutex()
     private val notificationSpecializationMutex = Mutex()
+    private val lastExchangeRatePairMutex = Mutex()
     private val loadedSpecializationIds = mutableSetOf<String>()
 
     @Volatile
@@ -45,6 +49,12 @@ class AppPreferencesStore @Inject constructor(
 
     @Volatile
     private var isRateSourceLoaded: Boolean = false
+
+    @Volatile
+    private var isLastExchangeRatePairLoaded: Boolean = false
+
+    @Volatile
+    private var lastExchangeRatePair: Pair<CurrencyId, CurrencyId>? = null
 
     @Volatile
     private var isFirstDayOfWeekLoaded: Boolean = false
@@ -126,6 +136,44 @@ class AppPreferencesStore @Inject constructor(
         withContext(Dispatchers.IO) {
             prefs.edit {
                 putString(KEY_EXCHANGE_RATE_SOURCE, source.storageKey)
+            }
+        }
+    }
+
+    fun isLastExchangeRatePairLoaded(): Boolean = isLastExchangeRatePairLoaded
+
+    fun peekLastExchangeRatePair(): Pair<CurrencyId, CurrencyId>? = lastExchangeRatePair
+
+    suspend fun loadLastExchangeRatePair(): Pair<CurrencyId, CurrencyId>? {
+        if (isLastExchangeRatePairLoaded) return lastExchangeRatePair
+        return withContext(Dispatchers.IO) {
+            lastExchangeRatePairMutex.withLock {
+                if (isLastExchangeRatePairLoaded) return@withLock lastExchangeRatePair
+                val loaded = readLastExchangeRatePairFromPrefs()
+                lastExchangeRatePair = loaded
+                isLastExchangeRatePairLoaded = true
+                loaded
+            }
+        }
+    }
+
+    suspend fun setLastExchangeRatePair(
+        fromCurrencyId: CurrencyId,
+        toCurrencyId: CurrencyId,
+    ) {
+        val pair = ExchangeRatePairHelper.parsePersistedPair(
+            fromCurrencyId = fromCurrencyId.value,
+            toCurrencyId = toCurrencyId.value,
+        ) ?: return
+        lastExchangeRatePair = pair
+        isLastExchangeRatePairLoaded = true
+        withContext(NonCancellable + Dispatchers.IO) {
+            lastExchangeRatePairMutex.withLock {
+                val latest = lastExchangeRatePair ?: return@withLock
+                prefs.edit {
+                    putLong(KEY_EXCHANGE_RATE_LAST_FROM_CURRENCY_ID, latest.first.value)
+                    putLong(KEY_EXCHANGE_RATE_LAST_TO_CURRENCY_ID, latest.second.value)
+                }
             }
         }
     }
@@ -529,10 +577,24 @@ class AppPreferencesStore @Inject constructor(
         )
     }
 
+    private fun readLastExchangeRatePairFromPrefs(): Pair<CurrencyId, CurrencyId>? {
+        if (!prefs.contains(KEY_EXCHANGE_RATE_LAST_FROM_CURRENCY_ID) ||
+            !prefs.contains(KEY_EXCHANGE_RATE_LAST_TO_CURRENCY_ID)
+        ) {
+            return null
+        }
+        return ExchangeRatePairHelper.parsePersistedPair(
+            fromCurrencyId = prefs.getLong(KEY_EXCHANGE_RATE_LAST_FROM_CURRENCY_ID, -1L),
+            toCurrencyId = prefs.getLong(KEY_EXCHANGE_RATE_LAST_TO_CURRENCY_ID, -1L),
+        )
+    }
+
     private companion object {
         const val PREFS_NAME = "app_preferences"
         const val KEY_EXCHANGE_RATE_PROVIDER = "exchange_rate_provider"
         const val KEY_EXCHANGE_RATE_SOURCE = "exchange_rate_source"
+        const val KEY_EXCHANGE_RATE_LAST_FROM_CURRENCY_ID = "exchange_rate_last_from_currency_id"
+        const val KEY_EXCHANGE_RATE_LAST_TO_CURRENCY_ID = "exchange_rate_last_to_currency_id"
         const val KEY_FIRST_DAY_OF_WEEK = "first_day_of_week"
         const val KEY_FISCAL_YEAR_START = "fiscal_year_start"
         const val KEY_BACKUP_FOLDER_URI = "database_backup_folder_uri"

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRateEntry
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
 import dev.jmakovicka.fintozzi.data.rates.ExchangeRateDownloadService
 import dev.jmakovicka.fintozzi.data.rates.RatesDownloadSummary
 import dev.jmakovicka.fintozzi.data.repository.CurrencyRepository
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -38,23 +40,48 @@ internal data class ExchangeRateListUiState(
         get() = currencies.size >= 2 && fromCurrency != null && toCurrency != null
 }
 
+private sealed interface PairSelectionState {
+    data object Loading : PairSelectionState
+    data class Loaded(val pair: Pair<CurrencyId, CurrencyId>?) : PairSelectionState
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class ExchangeRateListViewModel @Inject constructor(
     currencyRepository: CurrencyRepository,
     private val exchangeRateRepository: ExchangeRateRepository,
     exchangeRateDownloadService: ExchangeRateDownloadService,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
-    private val _selectedPair = MutableStateFlow<Pair<CurrencyId, CurrencyId>?>(null)
+    private val _selectionState = MutableStateFlow<PairSelectionState>(
+        if (appPreferencesStore.isLastExchangeRatePairLoaded()) {
+            PairSelectionState.Loaded(appPreferencesStore.peekLastExchangeRatePair())
+        } else {
+            PairSelectionState.Loading
+        },
+    )
     private val ratesDownload = RatesDownloadDelegate(viewModelScope, exchangeRateDownloadService)
+
+    init {
+        if (_selectionState.value is PairSelectionState.Loading) {
+            viewModelScope.launch {
+                val loaded = appPreferencesStore.loadLastExchangeRatePair()
+                _selectionState.compareAndSet(
+                    expect = PairSelectionState.Loading,
+                    update = PairSelectionState.Loaded(loaded),
+                )
+            }
+        }
+    }
 
     private val currenciesFlow = currencyRepository.observeAllOrdered()
 
     private val baseStateFlow = combine(
         currenciesFlow,
-        _selectedPair,
-    ) { currencies, currentPair ->
+        _selectionState.filterIsInstance<PairSelectionState.Loaded>(),
+    ) { currencies, selectionState ->
+        val currentPair = selectionState.pair
         val resolvedPair = ExchangeRatePairHelper.resolveInitialPair(
             currencies = currencies,
             currentFromId = currentPair?.first,
@@ -111,7 +138,7 @@ internal class ExchangeRateListViewModel @Inject constructor(
             currentToId = state.toCurrency?.id,
         )
         if (updated != null) {
-            _selectedPair.value = updated
+            updateSelectedPair(updated)
         }
     }
 
@@ -124,7 +151,7 @@ internal class ExchangeRateListViewModel @Inject constructor(
             currentToId = state.toCurrency?.id,
         )
         if (updated != null) {
-            _selectedPair.value = updated
+            updateSelectedPair(updated)
         }
     }
 
@@ -132,7 +159,17 @@ internal class ExchangeRateListViewModel @Inject constructor(
         val state = uiState.value
         val from = state.fromCurrency?.id ?: return
         val to = state.toCurrency?.id ?: return
-        _selectedPair.value = ExchangeRatePairHelper.flipPair(from, to)
+        updateSelectedPair(ExchangeRatePairHelper.flipPair(from, to))
+    }
+
+    private fun updateSelectedPair(pair: Pair<CurrencyId, CurrencyId>) {
+        _selectionState.value = PairSelectionState.Loaded(pair)
+        viewModelScope.launch {
+            appPreferencesStore.setLastExchangeRatePair(
+                fromCurrencyId = pair.first,
+                toCurrencyId = pair.second,
+            )
+        }
     }
 
     fun deleteRate(entry: ExchangeRateEntry) {
