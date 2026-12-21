@@ -39,6 +39,22 @@ private val PayeeListConfig = SimpleEntityListConfig(
         confirmTitleRes = R.string.payee_cleanup_confirm_title,
         confirmMessagePluralRes = R.plurals.payee_cleanup_confirm_message,
     ),
+    mergeConfig = SimpleEntityMergeConfig(
+        selectActionContentDescriptionRes = R.string.payee_merge_select,
+        selectionTitleRes = R.string.payee_merge_selection_title,
+        selectedCountRes = R.string.payee_merge_selected_count,
+        exitSelectionContentDescriptionRes = R.string.payee_merge_exit_selection,
+        clearSelectionContentDescriptionRes = R.string.payee_merge_clear_selection,
+        mergeActionLabelRes = R.string.payee_merge_action,
+        selectHintRes = R.string.payee_merge_select_hint,
+        confirmTitleRes = R.string.payee_merge_confirm_title,
+        keepLabelRes = R.string.payee_merge_keep_label,
+        willDeleteLabelRes = R.string.payee_merge_will_delete_label,
+        reassignedSummaryPluralRes = R.plurals.payee_merge_reassigned_summary,
+        successPluralRes = R.plurals.payee_merge_success,
+        addAsAliasesLabelRes = R.string.payee_merge_add_aliases_label,
+        addAsAliasesSummaryRes = R.string.payee_merge_add_aliases_summary,
+    ),
 )
 
 @Composable
@@ -91,6 +107,42 @@ private fun PayeeListScreenPreview() {
                 onSetActive = { _, _ -> },
                 onDelete = {},
                 onCleanupUnused = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PayeeListSelectionPreview() {
+    FintozziTheme {
+        Surface {
+            SimpleEntityListScreenContent(
+                uiState = SimpleEntityListUiState(
+                    isLoading = false,
+                    items = PREVIEW_PAYEES,
+                    totalCount = PREVIEW_PAYEES.size,
+                    inactiveCount = 1,
+                    unusedCount = 1,
+                    showInactive = true,
+                    isSelectionMode = true,
+                    selectedItems = listOf(PREVIEW_PAYEES[0], PREVIEW_PAYEES[1]),
+                ),
+                config = PayeeListConfig,
+                onNavigateBack = {},
+                onSearchQueryChanged = {},
+                onToggleShowInactive = {},
+                onAdd = {},
+                onEdit = {},
+                onViewTransactions = { _, _ -> },
+                onSetActive = { _, _ -> },
+                onDelete = {},
+                onCleanupUnused = {},
+                onEnterSelectionMode = {},
+                onExitSelectionMode = {},
+                onToggleSelection = {},
+                onClearSelection = {},
+                onMergeSelected = { _, _, _, _ -> },
             )
         }
     }

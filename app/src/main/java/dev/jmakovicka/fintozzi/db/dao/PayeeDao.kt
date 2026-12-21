@@ -111,8 +111,33 @@ interface PayeeDao {
         updateDatetime: Instant,
     )
 
+    @Query("SELECT * FROM Payee WHERE id IN (:payeeIds)")
+    suspend fun getByIds(payeeIds: List<PayeeId>): List<Payee>
+
+    @Query("UPDATE Payee SET aliases = :aliases, updateDatetime = :updateDatetime WHERE id = :payeeId")
+    suspend fun updateAliases(
+        payeeId: PayeeId,
+        aliases: String?,
+        updateDatetime: Instant,
+    )
+
+    @Query("UPDATE `Transaction` SET payeeId = :keepPayeeId WHERE payeeId IN (:sourcePayeeIds)")
+    suspend fun reassignTransactionsPayee(
+        keepPayeeId: PayeeId,
+        sourcePayeeIds: List<PayeeId>,
+    ): Int
+
+    @Query("UPDATE NotificationTemplate SET payeeId = :keepPayeeId WHERE payeeId IN (:sourcePayeeIds)")
+    suspend fun reassignNotificationTemplatesPayee(
+        keepPayeeId: PayeeId,
+        sourcePayeeIds: List<PayeeId>,
+    ): Int
+
     @Query("DELETE FROM Payee WHERE id = :payeeId")
     suspend fun deleteById(payeeId: PayeeId): Int
+
+    @Query("DELETE FROM Payee WHERE id IN (:payeeIds)")
+    suspend fun deleteByIds(payeeIds: List<PayeeId>): Int
 
     @Query(
         """

@@ -1,5 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.entities.impl
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -8,28 +9,42 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -39,15 +54,23 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,8 +81,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,12 +102,15 @@ import dev.jmakovicka.fintozzi.ui.common.LazyColumnFastScrollbar
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
 import dev.jmakovicka.fintozzi.ui.common.SheetActionItem
 import dev.jmakovicka.fintozzi.ui.common.rememberScrollAwareVisibilityState
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Immutable
@@ -106,13 +134,41 @@ internal data class SimpleEntityListUiState(
     val unusedCount: Int = 0,
     val showInactive: Boolean = false,
     val searchQuery: String = "",
+    val isSelectionMode: Boolean = false,
+    val selectedItems: List<SimpleEntityListItem> = emptyList(),
+    val isMerging: Boolean = false,
 )
+
+internal sealed interface SimpleEntityListUiEvent {
+    data class MergeCompleted(
+        val mergedCount: Int,
+        val keepTitle: String,
+    ) : SimpleEntityListUiEvent
+}
 
 @Immutable
 internal data class SimpleEntityCleanupConfig(
     @param:StringRes val actionContentDescriptionRes: Int,
     @param:StringRes val confirmTitleRes: Int,
     @param:PluralsRes val confirmMessagePluralRes: Int,
+)
+
+@Immutable
+internal data class SimpleEntityMergeConfig(
+    @param:StringRes val selectActionContentDescriptionRes: Int,
+    @param:StringRes val selectionTitleRes: Int,
+    @param:StringRes val selectedCountRes: Int,
+    @param:StringRes val exitSelectionContentDescriptionRes: Int,
+    @param:StringRes val clearSelectionContentDescriptionRes: Int,
+    @param:StringRes val mergeActionLabelRes: Int,
+    @param:StringRes val selectHintRes: Int,
+    @param:StringRes val confirmTitleRes: Int,
+    @param:StringRes val keepLabelRes: Int,
+    @param:StringRes val willDeleteLabelRes: Int,
+    @param:PluralsRes val reassignedSummaryPluralRes: Int,
+    @param:PluralsRes val successPluralRes: Int,
+    @param:StringRes val addAsAliasesLabelRes: Int? = null,
+    @param:StringRes val addAsAliasesSummaryRes: Int? = null,
 )
 
 @Immutable
@@ -141,6 +197,13 @@ internal data class SimpleEntityListConfig(
     @param:StringRes val actionDeactivateRes: Int,
     @param:StringRes val actionDeleteRes: Int,
     val cleanupConfig: SimpleEntityCleanupConfig? = null,
+    val mergeConfig: SimpleEntityMergeConfig? = null,
+)
+
+private data class SelectionInternalState(
+    val isSelectionMode: Boolean = false,
+    val selectedIds: List<Long> = emptyList(),
+    val isMerging: Boolean = false,
 )
 
 internal abstract class BaseSimpleEntityListViewModel(
@@ -148,16 +211,22 @@ internal abstract class BaseSimpleEntityListViewModel(
     private val setItemActive: suspend (id: Long, isActive: Boolean) -> Unit,
     private val deleteItem: suspend (id: Long) -> Unit,
     private val deleteUnusedItems: (suspend () -> Unit)? = null,
+    private val mergeItems: (suspend (keepId: Long, mergeIds: List<Long>, includeMergedTitlesAsAliases: Boolean) -> Int)? = null,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val showInactive = MutableStateFlow(false)
+    private val selectionState = MutableStateFlow(SelectionInternalState())
+
+    private val _events = Channel<SimpleEntityListUiEvent>(Channel.BUFFERED)
+    val events: Flow<SimpleEntityListUiEvent> = _events.receiveAsFlow()
 
     val uiState: StateFlow<SimpleEntityListUiState> = combine(
         itemsFlow,
         searchQuery,
         showInactive,
-    ) { allItems, query, includeInactive ->
+        selectionState,
+    ) { allItems, query, includeInactive, selection ->
         val inactiveCount = allItems.count { !it.isActive }
         val unusedCount = allItems.count { it.transactionCount == 0 && it.budgetCount == 0 }
         val visibleByStatus = if (includeInactive) {
@@ -171,6 +240,12 @@ internal abstract class BaseSimpleEntityListViewModel(
             primaryText = { it.title },
             secondaryText = { it.searchKeywords },
         )
+        val itemsById = allItems.associateBy { it.id }
+        val resolvedSelected = if (selection.isSelectionMode) {
+            selection.selectedIds.mapNotNull { itemsById[it] }
+        } else {
+            emptyList()
+        }
         SimpleEntityListUiState(
             isLoading = false,
             items = filtered,
@@ -179,6 +254,9 @@ internal abstract class BaseSimpleEntityListViewModel(
             unusedCount = unusedCount,
             showInactive = includeInactive,
             searchQuery = query,
+            isSelectionMode = selection.isSelectionMode && allItems.size >= 2,
+            selectedItems = resolvedSelected,
+            isMerging = selection.isMerging,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -212,6 +290,67 @@ internal abstract class BaseSimpleEntityListViewModel(
             action()
         }
     }
+
+    fun enterSelectionMode(initialSelectedId: Long? = null) {
+        if (mergeItems == null) return
+        selectionState.value = SelectionInternalState(
+            isSelectionMode = true,
+            selectedIds = initialSelectedId?.let(::listOf).orEmpty(),
+            isMerging = false,
+        )
+    }
+
+    fun exitSelectionMode() {
+        if (selectionState.value.isMerging) return
+        selectionState.value = SelectionInternalState()
+    }
+
+    fun toggleSelection(id: Long) {
+        if (selectionState.value.isMerging) return
+        selectionState.update { state ->
+            if (!state.isSelectionMode) return@update state
+            val updated = if (id in state.selectedIds) {
+                state.selectedIds.filterNot { it == id }
+            } else {
+                state.selectedIds + id
+            }
+            state.copy(selectedIds = updated)
+        }
+    }
+
+    fun clearSelection() {
+        if (selectionState.value.isMerging) return
+        selectionState.update { it.copy(selectedIds = emptyList()) }
+    }
+
+    fun mergeSelected(
+        keepId: Long,
+        mergeIds: List<Long>,
+        keepTitle: String,
+        includeMergedTitlesAsAliases: Boolean,
+    ) {
+        val action = mergeItems ?: return
+        val distinctMergeIds = mergeIds.distinct().filter { it != keepId }
+        if (distinctMergeIds.isEmpty() || selectionState.value.isMerging) return
+
+        selectionState.update { it.copy(isMerging = true) }
+        viewModelScope.launch {
+            val mergedCount = try {
+                action(keepId, distinctMergeIds, includeMergedTitlesAsAliases)
+            } finally {
+                selectionState.update { it.copy(isMerging = false) }
+            }
+            if (mergedCount > 0) {
+                selectionState.value = SelectionInternalState()
+                _events.send(
+                    SimpleEntityListUiEvent.MergeCompleted(
+                        mergedCount = mergedCount,
+                        keepTitle = keepTitle,
+                    ),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -225,6 +364,28 @@ internal fun SimpleEntityListScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(viewModel, config.mergeConfig) {
+        val mergeConfig = config.mergeConfig ?: return@LaunchedEffect
+        viewModel.events.collect { event ->
+            when (event) {
+                is SimpleEntityListUiEvent.MergeCompleted -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = resources.getQuantityString(
+                            mergeConfig.successPluralRes,
+                            event.mergedCount,
+                            event.mergedCount,
+                            event.keepTitle,
+                        ),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            }
+        }
+    }
 
     SimpleEntityListScreenContent(
         uiState = uiState,
@@ -238,6 +399,12 @@ internal fun SimpleEntityListScreen(
         onSetActive = viewModel::setActive,
         onDelete = viewModel::delete,
         onCleanupUnused = if (config.cleanupConfig != null) viewModel::deleteUnused else null,
+        onEnterSelectionMode = if (config.mergeConfig != null) viewModel::enterSelectionMode else null,
+        onExitSelectionMode = viewModel::exitSelectionMode,
+        onToggleSelection = viewModel::toggleSelection,
+        onClearSelection = viewModel::clearSelection,
+        onMergeSelected = viewModel::mergeSelected,
+        snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
 }
@@ -257,39 +424,98 @@ internal fun SimpleEntityListScreenContent(
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onCleanupUnused: (() -> Unit)? = null,
+    onEnterSelectionMode: ((Long?) -> Unit)? = null,
+    onExitSelectionMode: () -> Unit = {},
+    onToggleSelection: (Long) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onMergeSelected: (keepId: Long, mergeIds: List<Long>, keepTitle: String, includeMergedTitlesAsAliases: Boolean) -> Unit = { _, _, _, _ -> },
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val listState = rememberLazyListState()
     val bottomBarVisibility = rememberScrollAwareVisibilityState(listState = listState)
+    val mergeConfig = config.mergeConfig
+    val isSelectionMode = uiState.isSelectionMode && mergeConfig != null
+    val selectedIdSet = remember(uiState.selectedItems) {
+        uiState.selectedItems.mapTo(HashSet()) { it.id }
+    }
 
     var selectedForSheet by remember { mutableStateOf<SimpleEntityListItem?>(null) }
     var pendingDelete by remember { mutableStateOf<SimpleEntityListItem?>(null) }
     var pendingCleanup by remember { mutableStateOf(false) }
+    var pendingMerge by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isSelectionMode && !uiState.isMerging) {
+        onExitSelectionMode()
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.entities_navigate_back),
-                    )
+                if (isSelectionMode) {
+                    IconButton(
+                        onClick = onExitSelectionMode,
+                        enabled = !uiState.isMerging,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(mergeConfig.exitSelectionContentDescriptionRes),
+                        )
+                    }
+                } else {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.entities_navigate_back),
+                        )
+                    }
                 }
             },
             title = {
+                val titleText = if (isSelectionMode) {
+                    if (uiState.selectedItems.isNotEmpty()) {
+                        stringResource(mergeConfig.selectedCountRes, uiState.selectedItems.size)
+                    } else {
+                        stringResource(mergeConfig.selectionTitleRes)
+                    }
+                } else {
+                    stringResource(config.titleRes)
+                }
                 Text(
-                    text = stringResource(config.titleRes),
+                    text = titleText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             actions = {
-                val cleanupConfig = config.cleanupConfig
-                if (cleanupConfig != null && onCleanupUnused != null && !uiState.isLoading && uiState.unusedCount > 0) {
-                    IconButton(onClick = { pendingCleanup = true }) {
-                        Icon(
-                            imageVector = Icons.Default.CleaningServices,
-                            contentDescription = stringResource(cleanupConfig.actionContentDescriptionRes),
-                        )
+                if (isSelectionMode) {
+                    if (uiState.selectedItems.isNotEmpty()) {
+                        IconButton(
+                            onClick = onClearSelection,
+                            enabled = !uiState.isMerging,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Deselect,
+                                contentDescription = stringResource(mergeConfig.clearSelectionContentDescriptionRes),
+                            )
+                        }
+                    }
+                } else {
+                    if (mergeConfig != null && onEnterSelectionMode != null && !uiState.isLoading && uiState.totalCount >= 2) {
+                        IconButton(onClick = { onEnterSelectionMode(null) }) {
+                            Icon(
+                                imageVector = Icons.Default.Checklist,
+                                contentDescription = stringResource(mergeConfig.selectActionContentDescriptionRes),
+                            )
+                        }
+                    }
+                    val cleanupConfig = config.cleanupConfig
+                    if (cleanupConfig != null && onCleanupUnused != null && !uiState.isLoading && uiState.unusedCount > 0) {
+                        IconButton(onClick = { pendingCleanup = true }) {
+                            Icon(
+                                imageVector = Icons.Default.CleaningServices,
+                                contentDescription = stringResource(cleanupConfig.actionContentDescriptionRes),
+                            )
+                        }
                     }
                 }
             },
@@ -350,7 +576,13 @@ internal fun SimpleEntityListScreenContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .nestedScroll(bottomBarVisibility.nestedScrollConnection),
+                .then(
+                    if (isSelectionMode) {
+                        Modifier
+                    } else {
+                        Modifier.nestedScroll(bottomBarVisibility.nestedScrollConnection)
+                    },
+                ),
         ) {
             when {
                 uiState.isLoading -> {
@@ -402,19 +634,35 @@ internal fun SimpleEntityListScreenContent(
                     )
                 }
                 else -> {
+                    val canLongPressSelect =
+                        !isSelectionMode && mergeConfig != null && onEnterSelectionMode != null && uiState.totalCount >= 2
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 88.dp),
+                        contentPadding = PaddingValues(bottom = if (isSelectionMode) 12.dp else 88.dp),
                     ) {
                         itemsIndexed(
                             items = uiState.items,
                             key = { _, item -> item.id },
                         ) { index, item ->
+                            val isSelected = isSelectionMode && item.id in selectedIdSet
                             SimpleEntityListRow(
                                 item = item,
                                 config = config,
-                                onClick = { selectedForSheet = item },
+                                isSelectionMode = isSelectionMode,
+                                isSelected = isSelected,
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        onToggleSelection(item.id)
+                                    } else {
+                                        selectedForSheet = item
+                                    }
+                                },
+                                onLongClick = if (canLongPressSelect) {
+                                    { onEnterSelectionMode(item.id) }
+                                } else {
+                                    null
+                                },
                             )
                             if (index < uiState.items.lastIndex) {
                                 HorizontalDivider(
@@ -428,23 +676,40 @@ internal fun SimpleEntityListScreenContent(
                     LazyColumnFastScrollbar(
                         listState = listState,
                         onDraggingChanged = { dragging ->
-                            if (dragging) bottomBarVisibility.hide()
+                            if (dragging && !isSelectionMode) bottomBarVisibility.hide()
                         },
                     )
                 }
             }
 
-            FloatingBottomBar(
-                visible = bottomBarVisibility.isVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                trailingContent = {
-                    FloatingActionButton(onClick = onAdd) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(config.addContentDescriptionRes),
-                        )
-                    }
-                },
+            if (!isSelectionMode) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 80.dp),
+                )
+                FloatingBottomBar(
+                    visible = bottomBarVisibility.isVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    trailingContent = {
+                        FloatingActionButton(onClick = onAdd) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(config.addContentDescriptionRes),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+        if (isSelectionMode) {
+            SimpleEntityMergeBottomBar(
+                selectedCount = uiState.selectedItems.size,
+                isMerging = uiState.isMerging,
+                mergeConfig = mergeConfig,
+                onMergeClick = { pendingMerge = true },
             )
         }
     }
@@ -550,6 +815,260 @@ internal fun SimpleEntityListScreenContent(
             },
         )
     }
+
+    if (pendingMerge && mergeConfig != null && uiState.selectedItems.size >= 2) {
+        SimpleEntityMergeConfirmDialog(
+            selectedItems = uiState.selectedItems,
+            config = config,
+            mergeConfig = mergeConfig,
+            onDismiss = { pendingMerge = false },
+            onConfirm = { keepId, mergeIds, keepTitle, includeMergedTitlesAsAliases ->
+                pendingMerge = false
+                onMergeSelected(keepId, mergeIds, keepTitle, includeMergedTitlesAsAliases)
+            },
+        )
+    }
+}
+
+@Composable
+private fun SimpleEntityMergeBottomBar(
+    selectedCount: Int,
+    isMerging: Boolean,
+    mergeConfig: SimpleEntityMergeConfig,
+    onMergeClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val canMerge = selectedCount >= 2 && !isMerging
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        tonalElevation = 3.dp,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (isMerging) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                HorizontalDivider(
+                    thickness = Dp.Hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = if (selectedCount < 2) {
+                        stringResource(mergeConfig.selectHintRes)
+                    } else {
+                        stringResource(mergeConfig.selectedCountRes, selectedCount)
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(
+                    onClick = onMergeClick,
+                    enabled = canMerge,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.CallMerge,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = stringResource(mergeConfig.mergeActionLabelRes))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleEntityMergeConfirmDialog(
+    selectedItems: List<SimpleEntityListItem>,
+    config: SimpleEntityListConfig,
+    mergeConfig: SimpleEntityMergeConfig,
+    onDismiss: () -> Unit,
+    onConfirm: (keepId: Long, mergeIds: List<Long>, keepTitle: String, includeMergedTitlesAsAliases: Boolean) -> Unit,
+) {
+    val defaultKeepId = remember(selectedItems) {
+        selectedItems.firstOrNull { it.isActive }?.id ?: selectedItems.first().id
+    }
+    var keepId by remember(selectedItems) { mutableLongStateOf(defaultKeepId) }
+    var includeMergedTitlesAsAliases by remember(selectedItems) { mutableStateOf(true) }
+
+    val keepItem = selectedItems.firstOrNull { it.id == keepId } ?: selectedItems.first()
+    val mergedItems = remember(selectedItems, keepItem.id) {
+        selectedItems.filterNot { it.id == keepItem.id }
+    }
+    val reassignedTxCount = remember(mergedItems) {
+        mergedItems.sumOf { it.transactionCount }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(mergeConfig.confirmTitleRes)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(mergeConfig.keepLabelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                ) {
+                    selectedItems.forEach { item ->
+                        val isSelected = item.id == keepItem.id
+                        val usageSummary = formatSimpleEntityUsageSummary(item = item, config = config)
+                            ?: stringResource(config.usageNoneRes)
+                        val subtitle = if (item.isActive) {
+                            usageSummary
+                        } else {
+                            "${stringResource(config.inactiveBadgeRes)} · $usageSummary"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { keepId = item.id },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    thickness = Dp.Hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(mergeConfig.willDeleteLabelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = mergedItems.joinToString(", ") { it.title },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (reassignedTxCount > 0) {
+                        Text(
+                            text = pluralStringResource(
+                                mergeConfig.reassignedSummaryPluralRes,
+                                reassignedTxCount,
+                                reassignedTxCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                val addAsAliasesLabelRes = mergeConfig.addAsAliasesLabelRes
+                if (addAsAliasesLabelRes != null) {
+                    HorizontalDivider(
+                        thickness = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .toggleable(
+                                value = includeMergedTitlesAsAliases,
+                                onValueChange = { includeMergedTitlesAsAliases = it },
+                                role = Role.Checkbox,
+                            )
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Checkbox(
+                            checked = includeMergedTitlesAsAliases,
+                            onCheckedChange = null,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(addAsAliasesLabelRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            mergeConfig.addAsAliasesSummaryRes?.let { summaryRes ->
+                                Text(
+                                    text = stringResource(summaryRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(
+                        keepItem.id,
+                        mergedItems.map { it.id },
+                        keepItem.title,
+                        mergeConfig.addAsAliasesLabelRes != null && includeMergedTitlesAsAliases,
+                    )
+                },
+            ) {
+                Text(text = stringResource(mergeConfig.mergeActionLabelRes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -620,7 +1139,10 @@ private fun SimpleEntityIconBadge(
 private fun SimpleEntityListRow(
     item: SimpleEntityListItem,
     config: SimpleEntityListConfig,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val isActive = item.isActive
     val usageText = formatSimpleEntityUsageSummary(item = item, config = config)
@@ -630,15 +1152,41 @@ private fun SimpleEntityListRow(
     } else {
         usageText
     }
+    val colors = if (isSelected) {
+        ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+        )
+    } else {
+        ListItemDefaults.colors()
+    }
 
     ListItem(
         onClick = onClick,
+        onLongClick = onLongClick,
+        colors = colors,
         leadingContent = {
-            SimpleEntityIconBadge(
-                icon = config.icon,
-                isActive = isActive,
-                colorArgb = item.colorArgb,
-            )
+            if (isSelectionMode) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = null,
+                    )
+                    SimpleEntityIconBadge(
+                        icon = config.icon,
+                        isActive = isActive,
+                        colorArgb = item.colorArgb,
+                    )
+                }
+            } else {
+                SimpleEntityIconBadge(
+                    icon = config.icon,
+                    isActive = isActive,
+                    colorArgb = item.colorArgb,
+                )
+            }
         },
         supportingContent = {
             Text(

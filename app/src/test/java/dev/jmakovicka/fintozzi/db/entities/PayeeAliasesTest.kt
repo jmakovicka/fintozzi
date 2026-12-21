@@ -59,4 +59,41 @@ class PayeeAliasesTest {
             ),
         )
     }
+
+    @Test
+    fun `mergePayeeAliases combines aliases and merged titles deduplicating case-insensitively`() {
+        val keep = Payee(
+            id = PayeeId(1),
+            title = "Albert",
+            aliases = "ALBERT CZ\nAlbert Shop",
+        )
+        val merged1 = Payee(
+            id = PayeeId(2),
+            title = "ALBERT #42",
+            aliases = "albert cz\nAHOLD CR",
+        )
+        val merged2 = Payee(
+            id = PayeeId(3),
+            title = "albert",
+            aliases = "Albert Online\nahold cr",
+        )
+
+        assertEquals(
+            "ALBERT CZ\nAlbert Shop\nALBERT #42\nAHOLD CR\nAlbert Online",
+            mergePayeeAliases(keep, listOf(merged1, merged2), includeMergedTitles = true),
+        )
+        assertEquals(
+            "ALBERT CZ\nAlbert Shop\nAHOLD CR\nAlbert Online",
+            mergePayeeAliases(keep, listOf(merged1, merged2), includeMergedTitles = false),
+        )
+    }
+
+    @Test
+    fun `mergePayeeAliases returns null when no aliases remain`() {
+        val keep = Payee(id = PayeeId(1), title = "Albert", aliases = null)
+        val merged = Payee(id = PayeeId(2), title = "  albert  ", aliases = "   ")
+
+        assertNull(mergePayeeAliases(keep, listOf(merged), includeMergedTitles = true))
+        assertNull(mergePayeeAliases(keep, listOf(merged), includeMergedTitles = false))
+    }
 }

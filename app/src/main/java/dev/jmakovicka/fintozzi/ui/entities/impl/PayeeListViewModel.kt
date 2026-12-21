@@ -37,4 +37,11 @@ internal class PayeeListViewModel @Inject constructor(
     deleteUnusedItems = {
         payeeRepository.deleteOrphanPayees()
     },
+    mergeItems = { keepId, mergeIds, includeMergedTitlesAsAliases ->
+        payeeRepository.mergePayees(
+            keepPayeeId = PayeeId(keepId),
+            mergePayeeIds = mergeIds.map(::PayeeId),
+            includeMergedTitlesAsAliases = includeMergedTitlesAsAliases,
+        ).mergedPayeeCount
+    },
 )

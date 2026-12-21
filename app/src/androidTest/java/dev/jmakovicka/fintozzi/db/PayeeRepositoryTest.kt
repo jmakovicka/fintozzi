@@ -7,6 +7,7 @@ import dagger.hilt.android.testing.UninstallModules
 import dev.jmakovicka.fintozzi.data.repository.PayeeRepository
 import dev.jmakovicka.fintozzi.db.dao.AccountDao
 import dev.jmakovicka.fintozzi.db.dao.CurrencyDao
+import dev.jmakovicka.fintozzi.db.dao.NotificationTemplateDao
 import dev.jmakovicka.fintozzi.db.dao.PayeeDao
 import dev.jmakovicka.fintozzi.db.dao.TransactionDao
 import dev.jmakovicka.fintozzi.db.entities.Account
@@ -16,6 +17,8 @@ import dev.jmakovicka.fintozzi.db.entities.Category
 import dev.jmakovicka.fintozzi.db.entities.CategoryId
 import dev.jmakovicka.fintozzi.db.entities.Currency
 import dev.jmakovicka.fintozzi.db.entities.CurrencyId
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplate
+import dev.jmakovicka.fintozzi.db.entities.NotificationTemplateId
 import dev.jmakovicka.fintozzi.db.entities.Payee
 import dev.jmakovicka.fintozzi.db.entities.PayeeId
 import dev.jmakovicka.fintozzi.db.entities.Transaction
@@ -61,6 +64,9 @@ class PayeeRepositoryTest {
 
     @Inject
     lateinit var transactionDao: TransactionDao
+
+    @Inject
+    lateinit var notificationTemplateDao: NotificationTemplateDao
 
     private val t0 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
     private val t1 = Instant.fromEpochMilliseconds(1_700_000_060_000L)
@@ -279,5 +285,142 @@ class PayeeRepositoryTest {
             ),
         )
         assertEquals(diningCatId, payeeRepository.findLastCategoryId(payeeId))
+    }
+
+    @Test
+    fun `merge payees reassigns transactions and notification templates merges aliases and deletes sources`() = runBlocking {
+        val keepId = payeeRepository.createPayee(
+            title = "Albert",
+            aliases = "ALBERT CZ",
+            now = t0,
+        )
+        val merge1Id = payeeRepository.createPayee(
+            title = "ALBERT #42",
+            aliases = "AHOLD CR\nalbert cz",
+            now = t0,
+        )
+        val merge2Id = payeeRepository.createPayee(
+            title = "Albert Online",
+            isActive = false,
+            now = t0,
+        )
+        val unrelatedId = payeeRepository.createPayee(title = "Other Store", now = t0)
+
+        val currencyId = CurrencyId(currencyDao.insert(Currency(name = "CZK", title = "Czech Koruna", symbol = "Kč")))
+        val accountId = AccountId(
+            accountDao.insert(
+                Account(title = "Card", creationDatetime = t0, currencyId = currencyId),
+            ),
+        )
+
+        val txKeep = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = keepId, fromAmount = Amount(-1000L), datetime = t0),
+        )
+        val txMerge1 = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = merge1Id, fromAmount = Amount(-2000L), datetime = t0),
+        )
+        val txMerge2Template = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = accountId,
+                payeeId = merge2Id,
+                fromAmount = Amount(-3000L),
+                datetime = t1,
+                type = TransactionType.TEMPLATE,
+                templateName = "Online Groceries",
+            ),
+        )
+        val txUnrelated = transactionDao.insertTransaction(
+            Transaction(fromAccountId = accountId, payeeId = unrelatedId, fromAmount = Amount(-500L), datetime = t1),
+        )
+
+        val tplMergedId = NotificationTemplateId(
+            notificationTemplateDao.insert(
+                NotificationTemplate(
+                    title = "com.example.bank",
+                    template = "Paid {{p}} at {{e}}",
+                    payeeId = merge1Id,
+                    accountId = accountId,
+                ),
+            ),
+        )
+        val tplUnrelatedId = NotificationTemplateId(
+            notificationTemplateDao.insert(
+                NotificationTemplate(
+                    title = "com.example.other",
+                    template = "Paid {{p}}",
+                    payeeId = unrelatedId,
+                    accountId = accountId,
+                ),
+            ),
+        )
+
+        val result = payeeRepository.mergePayees(
+            keepPayeeId = keepId,
+            mergePayeeIds = listOf(keepId, merge1Id, merge2Id, merge1Id),
+            includeMergedTitlesAsAliases = true,
+            now = t1,
+        )
+
+        assertEquals(2, result.mergedPayeeCount)
+        assertEquals(2, result.reassignedTransactionCount)
+        assertEquals(1, result.reassignedTemplateCount)
+
+        // Merged payees deleted; kept & unrelated remain
+        assertNull(payeeRepository.getPayee(merge1Id))
+        assertNull(payeeRepository.getPayee(merge2Id))
+        assertNotNull(payeeRepository.getPayee(unrelatedId))
+
+        val kept = payeeRepository.getPayee(keepId)!!
+        assertEquals("Albert", kept.title)
+        assertEquals("ALBERT CZ\nALBERT #42\nAHOLD CR\nAlbert Online", kept.aliases)
+        assertEquals(t1, kept.updateDatetime)
+
+        // Transactions reassigned accurately
+        assertEquals(keepId, transactionDao.getTransaction(txKeep.id)!!.payeeId)
+        assertEquals(keepId, transactionDao.getTransaction(txMerge1.id)!!.payeeId)
+        assertEquals(keepId, transactionDao.getTransaction(txMerge2Template.id)!!.payeeId)
+        assertEquals(unrelatedId, transactionDao.getTransaction(txUnrelated.id)!!.payeeId)
+
+        // NotificationTemplate reassigned accurately
+        assertEquals(keepId, notificationTemplateDao.getById(tplMergedId)!!.payeeId)
+        assertEquals(unrelatedId, notificationTemplateDao.getById(tplUnrelatedId)!!.payeeId)
+
+        // Usage count updated and alias resolution now maps merged names to kept payee
+        val usageById = payeeRepository.observeAllWithUsage().first().associate { it.payee.id to it.transactionCount }
+        assertEquals(3, usageById[keepId])
+        assertEquals(1, usageById[unrelatedId])
+        assertEquals(keepId, payeeRepository.findByTitleOrAlias("ALBERT #42")?.id)
+        assertEquals(keepId, payeeRepository.findByTitleOrAlias("AHOLD CR")?.id)
+        assertEquals(keepId, payeeRepository.findByTitleOrAlias("Albert Online")?.id)
+    }
+
+    @Test
+    fun `merge payees respects includeMergedTitlesAsAliases false and ignores invalid inputs`() = runBlocking {
+        val keepId = payeeRepository.createPayee(title = "Albert", now = t0)
+        val typoId = payeeRepository.createPayee(title = "Albret", aliases = "ALB-1", now = t0)
+
+        val result = payeeRepository.mergePayees(
+            keepPayeeId = keepId,
+            mergePayeeIds = listOf(typoId),
+            includeMergedTitlesAsAliases = false,
+            now = t1,
+        )
+        assertEquals(1, result.mergedPayeeCount)
+        assertNull(payeeRepository.getPayee(typoId))
+        // Existing alias preserved, typo title omitted
+        assertEquals("ALB-1", payeeRepository.getPayee(keepId)!!.aliases)
+
+        // Edge cases: empty list, self-only, or non-existent target do not delete anything
+        val selfOnly = payeeRepository.mergePayees(keepPayeeId = keepId, mergePayeeIds = listOf(keepId), now = t1)
+        assertEquals(0, selfOnly.mergedPayeeCount)
+        assertNotNull(payeeRepository.getPayee(keepId))
+
+        val missingTarget = payeeRepository.mergePayees(
+            keepPayeeId = PayeeId(999_999L),
+            mergePayeeIds = listOf(keepId),
+            now = t1,
+        )
+        assertEquals(0, missingTarget.mergedPayeeCount)
+        assertNotNull(payeeRepository.getPayee(keepId))
     }
 }

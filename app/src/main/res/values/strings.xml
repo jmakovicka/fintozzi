@@ -844,6 +844,26 @@
         <item quantity="one">Delete %d unused payee with no associated transactions?</item>
         <item quantity="other">Delete %d unused payees with no associated transactions?</item>
     </plurals>
+    <string name="payee_merge_select">Select payees to merge</string>
+    <string name="payee_merge_selection_title">Select payees</string>
+    <string name="payee_merge_selected_count">%1$d selected</string>
+    <string name="payee_merge_exit_selection">Exit selection mode</string>
+    <string name="payee_merge_clear_selection">Clear selection</string>
+    <string name="payee_merge_action">Merge</string>
+    <string name="payee_merge_select_hint">Select at least 2 payees to merge</string>
+    <string name="payee_merge_confirm_title">Merge payees</string>
+    <string name="payee_merge_keep_label">Keep payee</string>
+    <string name="payee_merge_will_delete_label">Merge and delete</string>
+    <plurals name="payee_merge_reassigned_summary">
+        <item quantity="one">%d transaction will be reassigned.</item>
+        <item quantity="other">%d transactions will be reassigned.</item>
+    </plurals>
+    <string name="payee_merge_add_aliases_label">Add merged names as aliases</string>
+    <string name="payee_merge_add_aliases_summary">Match future imports and notifications automatically</string>
+    <plurals name="payee_merge_success">
+        <item quantity="one">Merged %1$d payee into %2$s</item>
+        <item quantity="other">Merged %1$d payees into %2$s</item>
+    </plurals>
     <string name="payee_edit_new_title">New payee</string>
     <string name="payee_edit_title">Edit payee</string>
     <string name="payee_edit_save">Save</string>

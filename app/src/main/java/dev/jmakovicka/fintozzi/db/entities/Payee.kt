@@ -43,3 +43,40 @@ fun Payee.searchableAliasText(): String? =
 
 fun Payee.formattedAliasesSummary(): String? =
     aliasList().takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+/**
+ * Combines aliases from [keepPayee] and [mergedPayees], preserving order and deduplicating
+ * case-insensitively while omitting entries that match [keepPayee]'s own title.
+ *
+ * When [includeMergedTitles] is `true`, each merged payee's title is also added as an alias
+ * so future notification/receipt imports referencing those merchant names resolve to [keepPayee].
+ */
+fun mergePayeeAliases(
+    keepPayee: Payee,
+    mergedPayees: List<Payee>,
+    includeMergedTitles: Boolean = true,
+): String? {
+    val keepTitleKey = keepPayee.title?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)
+    val seen = LinkedHashSet<String>()
+    val result = mutableListOf<String>()
+
+    fun addCandidate(raw: String?) {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return
+        val key = trimmed.lowercase(Locale.ROOT)
+        if (key == keepTitleKey) return
+        if (seen.add(key)) {
+            result.add(trimmed)
+        }
+    }
+
+    keepPayee.aliasList().forEach(::addCandidate)
+    for (merged in mergedPayees) {
+        if (includeMergedTitles) {
+            addCandidate(merged.title)
+        }
+        merged.aliasList().forEach(::addCandidate)
+    }
+
+    return result.takeIf { it.isNotEmpty() }?.joinToString("\n")
+}
