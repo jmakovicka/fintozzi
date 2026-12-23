@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
@@ -64,6 +65,7 @@ internal enum class BlotterQuickAction {
     EDIT,
     DUPLICATE,
     SAVE_AS_TEMPLATE,
+    SUBTOTAL,
     CLEAR,
     RECONCILE,
     DELETE,
@@ -381,6 +383,11 @@ internal fun BlotterActionsSheetContent(
             labelRes = R.string.blotter_action_save_as_template,
             icon = Icons.Default.BookmarkAdd,
             onClick = { onActionClick(BlotterQuickAction.SAVE_AS_TEMPLATE) },
+        )
+        SheetActionItem(
+            labelRes = R.string.blotter_action_subtotal,
+            icon = Icons.Default.Calculate,
+            onClick = { onActionClick(BlotterQuickAction.SUBTOTAL) },
         )
 
         HorizontalDivider(

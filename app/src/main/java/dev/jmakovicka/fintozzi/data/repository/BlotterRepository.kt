@@ -172,6 +172,14 @@ class BlotterRepository @Inject constructor(
             calculateTotalBalance(toCurrencyId, transactions)
         }
 
+    suspend fun getBlotterEntriesByIds(ids: Collection<TransactionId>): List<BlotterEntry> {
+        val distinctIds = ids.distinct()
+        if (distinctIds.isEmpty()) return emptyList()
+        return distinctIds.chunked(SQLITE_BIND_CHUNK_SIZE).flatMap { chunk ->
+            blotterDao.getBlotterEntriesByIds(chunk)
+        }
+    }
+
     suspend fun getFilteredBlotterPage(
         criteria: BlotterFilterCriteria,
         expandedCategoryIds: Set<CategoryId>,
@@ -774,6 +782,7 @@ class BlotterRepository @Inject constructor(
     )
 
     internal companion object {
+        private const val SQLITE_BIND_CHUNK_SIZE = 500
         val SENTINEL_CATEGORY_IDS = listOf(CategoryId(-1))
         val SENTINEL_PAYEE_IDS = listOf(PayeeId(-1))
         val SENTINEL_TAG_IDS = listOf(TagId(-1))

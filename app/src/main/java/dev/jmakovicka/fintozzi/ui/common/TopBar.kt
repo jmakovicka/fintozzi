@@ -32,23 +32,26 @@ fun TopBarTotalPill(
     valueText: String,
     valueColor: Color,
     contentDescription: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .semantics { this.contentDescription = contentDescription },
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            width = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
+    val pillModifier = modifier
+        .defaultMinSize(minHeight = 40.dp)
+        .semantics { this.contentDescription = contentDescription }
+    val shape = RoundedCornerShape(12.dp)
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val border = BorderStroke(
+        width = Dp.Hairline,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+    val content: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(
+                start = 12.dp,
+                end = if (onClick != null) 6.dp else 12.dp,
+                top = 6.dp,
+                bottom = 6.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -63,12 +66,33 @@ fun TopBarTotalPill(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = pillModifier,
+            shape = shape,
+            color = containerColor,
+            border = border,
+            content = content,
+        )
+    } else {
+        Surface(
+            modifier = pillModifier,
+            shape = shape,
+            color = containerColor,
+            border = border,
+            content = content,
+        )
     }
 }

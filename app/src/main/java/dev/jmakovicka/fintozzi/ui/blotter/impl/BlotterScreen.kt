@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -185,6 +186,9 @@ internal fun BlotterScreen(
     val selectedTransactionInfo by viewModel.selectedTransactionInfo.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val isExecutingMassOp by viewModel.isExecutingMassOp.collectAsStateWithLifecycle()
+    val isSubtotalMode by viewModel.isSubtotalMode.collectAsStateWithLifecycle()
+    val subtotalSelectedIds by viewModel.subtotalSelectedIds.collectAsStateWithLifecycle()
+    val subtotal by viewModel.subtotal.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val filterOptions = if (isFilterEnabled) {
         viewModel.filterOptions.collectAsStateWithLifecycle().value
@@ -202,7 +206,11 @@ internal fun BlotterScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    BackHandler(enabled = !isMassOperationsMode && isSearchVisible) {
+    BackHandler(enabled = !isMassOperationsMode && isSubtotalMode) {
+        viewModel.exitSubtotalMode()
+    }
+
+    BackHandler(enabled = !isMassOperationsMode && !isSubtotalMode && isSearchVisible) {
         viewModel.closeSearch()
     }
 
@@ -289,12 +297,19 @@ internal fun BlotterScreen(
         isMassOperationsMode = isMassOperationsMode,
         selection = selection,
         isExecutingMassOp = isExecutingMassOp,
+        isSubtotalMode = isSubtotalMode,
+        subtotalSelectedIds = subtotalSelectedIds,
+        subtotal = subtotal,
         onNavigateBack = onNavigateBack,
         snackbarHostState = snackbarHostState,
         onTransactionClick = viewModel::selectTransaction,
         onToggleSelection = viewModel::toggleSelection,
         onSelectAll = viewModel::selectAll,
         onClearSelection = viewModel::clearSelection,
+        onEnterSubtotalMode = viewModel::enterSubtotalMode,
+        onToggleSubtotalSelection = viewModel::toggleSubtotalSelection,
+        onClearSubtotalSelection = viewModel::clearSubtotalSelection,
+        onExitSubtotalMode = viewModel::exitSubtotalMode,
         onMassOperationClick = { op ->
             if (selection.selectedCount(pagingItems.itemCount) > 0) {
                 pendingMassOperation = op
@@ -346,6 +361,7 @@ internal fun BlotterScreen(
                     BlotterQuickAction.EDIT -> onEditTransactionClick(transactionInfo.id)
                     BlotterQuickAction.DUPLICATE -> viewModel.duplicateTransaction(transactionInfo.id)
                     BlotterQuickAction.SAVE_AS_TEMPLATE -> pendingSaveAsTemplate = transactionInfo
+                    BlotterQuickAction.SUBTOTAL -> viewModel.enterSubtotalMode(transactionInfo.id)
                     BlotterQuickAction.CLEAR -> viewModel.clearTransaction(transactionInfo.id)
                     BlotterQuickAction.RECONCILE -> viewModel.reconcileTransaction(transactionInfo.id)
                     BlotterQuickAction.DELETE -> pendingDeleteTransaction = transactionInfo
@@ -684,6 +700,13 @@ internal fun BlotterScreenContent(
     onSelectAll: () -> Unit = {},
     onClearSelection: () -> Unit = {},
     onMassOperationClick: (BlotterMassOperation) -> Unit = {},
+    isSubtotalMode: Boolean = false,
+    subtotalSelectedIds: Set<TransactionId> = emptySet(),
+    subtotal: BlotterTotalUiModel? = null,
+    onEnterSubtotalMode: (TransactionId) -> Unit = {},
+    onToggleSubtotalSelection: (TransactionId) -> Unit = {},
+    onClearSubtotalSelection: () -> Unit = {},
+    onExitSubtotalMode: () -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     setupSnapshot: SetupBootstrapSnapshot = SetupBootstrapSnapshot.ALL_READY,
@@ -712,8 +735,11 @@ internal fun BlotterScreenContent(
         derivedStateOf { listState.canScrollBackward }
     }
 
-    LaunchedEffect(isSearchVisible) {
-        if (isSearchVisible && searchQuery.isEmpty()) {
+    val isSubtotalActive = !isMassOperationsMode && isSubtotalMode
+    val isSelectionActive = isMassOperationsMode || isSubtotalActive
+
+    LaunchedEffect(isSearchVisible, isSubtotalActive) {
+        if (isSearchVisible && !isSubtotalActive && searchQuery.isEmpty()) {
             searchFocusRequester.requestFocus()
         }
     }
@@ -723,9 +749,9 @@ internal fun BlotterScreenContent(
         itemsBeforeTodayCount = itemsBeforeTodayCount,
         totalItemCount = currentItemCount,
     )
-    val showGoToToday by remember(listState, todayJumpIndex, isMassOperationsMode) {
+    val showGoToToday by remember(listState, todayJumpIndex, isSelectionActive) {
         derivedStateOf {
-            !isMassOperationsMode && shouldShowGoToTodayButton(
+            !isSelectionActive && shouldShowGoToTodayButton(
                 todayJumpIndex = todayJumpIndex,
                 firstVisibleItemIndex = listState.firstVisibleItemIndex,
                 firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
@@ -734,7 +760,7 @@ internal fun BlotterScreenContent(
             )
         }
     }
-    val hasActiveSearch = !isMassOperationsMode && searchQuery.isNotBlank()
+    val hasActiveSearch = !isSelectionActive && searchQuery.isNotBlank()
     val selectedCount = if (isMassOperationsMode) selection.selectedCount(currentItemCount) else 0
     val allEffectivelySelected = isMassOperationsMode && selection.isAllEffectivelySelected(currentItemCount)
 
@@ -744,6 +770,11 @@ internal fun BlotterScreenContent(
         }
     }
     val headingTitle = when {
+        isSubtotalActive && subtotalSelectedIds.isNotEmpty() -> stringResource(
+            R.string.mass_op_selected_count,
+            subtotalSelectedIds.size,
+        )
+        isSubtotalActive -> stringResource(R.string.blotter_subtotal_title)
         isMassOperationsMode && selectedCount > 0 -> stringResource(
             R.string.mass_op_selected_count,
             selectedCount,
@@ -752,13 +783,13 @@ internal fun BlotterScreenContent(
         else -> selectedAccountTitle ?: stringResource(R.string.nav_blotter)
     }
     val isFiltered = isFilterEnabled && filter.isActive
-    val showActiveFilterChips = isFilterEnabled && (filter.isActive || filter.isSortAscending)
+    val showActiveFilterChips = !isSubtotalActive && isFilterEnabled && (filter.isActive || filter.isSortAscending)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .then(
-                if (isMassOperationsMode) {
+                if (isSelectionActive) {
                     Modifier
                 } else {
                     Modifier.nestedScroll(scrollVisibility.nestedScrollConnection)
@@ -767,7 +798,14 @@ internal fun BlotterScreenContent(
     ) {
         TopAppBar(
             navigationIcon = {
-                if (onNavigateBack != null) {
+                if (isSubtotalActive) {
+                    IconButton(onClick = onExitSubtotalMode) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.blotter_subtotal_exit),
+                        )
+                    }
+                } else if (onNavigateBack != null) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -784,7 +822,31 @@ internal fun BlotterScreenContent(
                 )
             },
             actions = {
-                if (isMassOperationsMode) {
+                if (isSubtotalActive) {
+                    if (subtotalSelectedIds.isNotEmpty()) {
+                        IconButton(onClick = onClearSubtotalSelection) {
+                            Icon(
+                                imageVector = Icons.Default.Deselect,
+                                contentDescription = stringResource(R.string.blotter_subtotal_clear),
+                            )
+                        }
+                    }
+                    if (subtotal != null) {
+                        val (valueText, valueColor) = when (subtotal) {
+                            is BlotterTotalUiModel.Value -> subtotal.formattedAmount to blotterAmountColor(subtotal.tone)
+                            BlotterTotalUiModel.MissingRate -> {
+                                stringResource(R.string.account_total_not_available) to MaterialTheme.colorScheme.error
+                            }
+                        }
+                        TopBarTotalPill(
+                            valueText = valueText,
+                            valueColor = valueColor,
+                            contentDescription = stringResource(R.string.blotter_subtotal_content_description),
+                            onClick = null,
+                            modifier = Modifier.padding(start = 4.dp, end = 12.dp),
+                        )
+                    }
+                } else if (isMassOperationsMode) {
                     if (currentItemCount > 0) {
                         IconButton(
                             onClick = {
@@ -827,7 +889,7 @@ internal fun BlotterScreenContent(
                         )
                     }
                 }
-                if (isFilterEnabled) {
+                if (!isSubtotalActive && isFilterEnabled) {
                     IconButton(
                         onClick = onFilterClick,
                         enabled = !isExecutingMassOp,
@@ -860,7 +922,7 @@ internal fun BlotterScreenContent(
                         }
                     }
                 }
-                if (!isMassOperationsMode && total != null) {
+                if (!isSelectionActive && total != null) {
                     val (valueText, valueColor) = when (total) {
                         is BlotterTotalUiModel.Value -> total.formattedAmount to blotterAmountColor(total.tone)
                         BlotterTotalUiModel.MissingRate -> {
@@ -879,7 +941,7 @@ internal fun BlotterScreenContent(
             windowInsets = WindowInsets(0),
         )
 
-        if (!isMassOperationsMode && isSearchVisible) {
+        if (!isSelectionActive && isSearchVisible) {
             PickerSearchField(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
@@ -903,7 +965,7 @@ internal fun BlotterScreenContent(
             )
         }
 
-        if (isScrolled || showActiveFilterChips || (!isMassOperationsMode && isSearchVisible)) {
+        if (isScrolled || showActiveFilterChips || (!isSelectionActive && isSearchVisible)) {
             HorizontalDivider(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -959,28 +1021,37 @@ internal fun BlotterScreenContent(
                         ) { index ->
                             val item = itemAt(index)
                             if (item != null) {
-                                val isSelected = isMassOperationsMode && selection.isSelected(item.id)
+                                val isSelected = when {
+                                    isMassOperationsMode -> selection.isSelected(item.id)
+                                    isSubtotalActive -> item.id in subtotalSelectedIds
+                                    else -> false
+                                }
                                 BlotterListRow(
                                     item = item,
                                     formattedDateTime = formatBlotterDateTime(item.datetime, dateTimeFormatter),
                                     isFuture = item.datetime > now,
                                     onClick = {
-                                        if (isMassOperationsMode) {
-                                            onToggleSelection(item.id)
-                                        } else {
-                                            onTransactionClick(item)
+                                        when {
+                                            isMassOperationsMode -> onToggleSelection(item.id)
+                                            isSubtotalActive -> onToggleSubtotalSelection(item.id)
+                                            else -> onTransactionClick(item)
                                         }
                                     },
-                                    showSelectionCheckbox = isMassOperationsMode,
+                                    onLongClick = if (!isSelectionActive) {
+                                        { onEnterSubtotalMode(item.id) }
+                                    } else {
+                                        null
+                                    },
+                                    showSelectionCheckbox = isSelectionActive,
                                     isSelected = isSelected,
                                 )
                             } else {
-                                BlotterPlaceholderRow(showSelectionCheckbox = isMassOperationsMode)
+                                BlotterPlaceholderRow(showSelectionCheckbox = isSelectionActive)
                             }
                             if (index < lazyItemCount - 1) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(
-                                        start = if (isMassOperationsMode) 60.dp else 26.dp,
+                                        start = if (isSelectionActive) 60.dp else 26.dp,
                                         end = 16.dp,
                                     ),
                                     thickness = Dp.Hairline,
@@ -993,13 +1064,13 @@ internal fun BlotterScreenContent(
                     LazyColumnFastScrollbar(
                         listState = listState,
                         onDraggingChanged = { dragging ->
-                            if (dragging && !isMassOperationsMode) scrollVisibility.hide()
+                            if (dragging && !isSelectionActive) scrollVisibility.hide()
                         },
                     )
                 }
             }
 
-            if (isMassOperationsMode) {
+            if (isSelectionActive) {
                 SnackbarHost(
                     hostState = snackbarHostState,
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -1509,6 +1580,7 @@ private fun BlotterListRow(
     isFuture: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     showSelectionCheckbox: Boolean = false,
     isSelected: Boolean = false,
 ) {
@@ -1545,7 +1617,10 @@ private fun BlotterListRow(
             onValueChange = { onClick() },
         )
     } else {
-        Modifier.clickable(onClick = onClick)
+        Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
     }
 
     Row(
@@ -2149,6 +2224,45 @@ private fun BlotterMassOperationsPreview() {
                     ),
                 ),
                 onNavigateBack = {},
+                onTransactionClick = {},
+                onSearchClick = {},
+                onFilterClick = {},
+                onEditFilterPage = {},
+                onUpdateFilter = {},
+                onClearFilters = {},
+                onTotalClick = {},
+                onNewTransactionClick = {},
+                onNewTransferClick = {},
+                onNewFromTemplateClick = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Subtotal Mode", showBackground = true)
+@Composable
+private fun BlotterSubtotalModePreview() {
+    FintozziTheme(darkTheme = false, dynamicColor = false) {
+        Surface {
+            BlotterScreenContent(
+                itemCount = { previewBlotterItems.size },
+                itemKey = { previewBlotterItems[it].id.value },
+                itemAt = { previewBlotterItems[it] },
+                isInitialLoading = false,
+                total = null,
+                filter = BlotterFilterCriteria.EMPTY,
+                filterOptions = BlotterFilterOptions(),
+                now = previewNow,
+                isFilterEnabled = true,
+                isSubtotalMode = true,
+                subtotalSelectedIds = setOf(
+                    previewBlotterItems[0].id,
+                    previewBlotterItems[1].id,
+                ),
+                subtotal = BlotterTotalUiModel.Value(
+                    formattedAmount = "-154.90 €",
+                    tone = BlotterAmountTone.NEGATIVE,
+                ),
                 onTransactionClick = {},
                 onSearchClick = {},
                 onFilterClick = {},

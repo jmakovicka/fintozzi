@@ -16,6 +16,8 @@ import dev.jmakovicka.fintozzi.data.blotter.BlotterFilterUtils
 import dev.jmakovicka.fintozzi.data.blotter.BlotterFormatting
 import dev.jmakovicka.fintozzi.data.blotter.BlotterMassOperation
 import dev.jmakovicka.fintozzi.data.blotter.BlotterMassSelectionState
+import dev.jmakovicka.fintozzi.data.blotter.BlotterSubtotalCalculator
+import dev.jmakovicka.fintozzi.data.blotter.BlotterSubtotalResult
 import dev.jmakovicka.fintozzi.data.category.CategoryTreeHelper
 import dev.jmakovicka.fintozzi.data.common.EntityFilterUtils
 import dev.jmakovicka.fintozzi.data.format.MoneyFormatter
@@ -365,6 +367,14 @@ internal class BlotterViewModel @AssistedInject constructor(
     private val _isExecutingMassOp = MutableStateFlow(false)
     val isExecutingMassOp: StateFlow<Boolean> = _isExecutingMassOp.asStateFlow()
 
+    private val _isSubtotalMode = MutableStateFlow(false)
+    val isSubtotalMode: StateFlow<Boolean> = _isSubtotalMode.asStateFlow()
+
+    private val _subtotalSelectedIds = MutableStateFlow<Set<TransactionId>>(emptySet())
+    val subtotalSelectedIds: StateFlow<Set<TransactionId>> = _subtotalSelectedIds.asStateFlow()
+
+    private val _subtotalFallbackCurrencyId = MutableStateFlow<CurrencyId?>(null)
+
     private val _uiEvents = MutableSharedFlow<BlotterUiEvent>(extraBufferCapacity = 1)
     val uiEvents: SharedFlow<BlotterUiEvent> = _uiEvents.asSharedFlow()
 
@@ -617,6 +627,67 @@ internal class BlotterViewModel @AssistedInject constructor(
             )
     }
 
+    val subtotal: StateFlow<BlotterTotalUiModel?> = if (isMassOperationsMode) {
+        MutableStateFlow<BlotterTotalUiModel?>(null).asStateFlow()
+    } else {
+        combine(
+            _isSubtotalMode,
+            _subtotalSelectedIds,
+            _subtotalFallbackCurrencyId,
+            blotterRepository.observeGlobalBlotterCount(),
+            combine(currencyDao.observeAll(), currencyExchangeRateDao.observeAll()) { currencies, rates ->
+                currencies to rates
+            },
+        ) { active, selectedIds, fallbackCurrencyId, _, (currencies, exchangeRates) ->
+            if (!active) {
+                null
+            } else {
+                withContext(Dispatchers.Default) {
+                    val entries = blotterRepository.getBlotterEntriesByIds(selectedIds)
+                    if (entries.size < selectedIds.size) {
+                        val existingIds = entries.mapTo(HashSet()) { it.transaction.id }
+                        val pruned = selectedIds.filterTo(LinkedHashSet()) { it in existingIds }
+                        if (pruned.size != selectedIds.size) {
+                            _subtotalSelectedIds.value = pruned
+                        }
+                    }
+                    val viewedAccountId = lockedAccountId ?: _filter.value.accountId
+                    val lastTappedId = selectedIds.lastOrNull()
+                    val resolvedFallback = (
+                        entries.firstOrNull { it.transaction.id == lastTappedId }
+                            ?: entries.firstOrNull()
+                        )?.let { entry ->
+                            BlotterSubtotalCalculator.resolveEntryAmount(entry, viewedAccountId).first
+                        } ?: fallbackCurrencyId
+                    if (resolvedFallback != null && resolvedFallback != _subtotalFallbackCurrencyId.value) {
+                        _subtotalFallbackCurrencyId.value = resolvedFallback
+                    }
+                    when (
+                        val result = BlotterSubtotalCalculator.calculate(
+                            entries = entries,
+                            currencies = currencies.associateBy { it.id },
+                            exchangeRates = exchangeRates,
+                            viewedAccountId = viewedAccountId,
+                            fallbackCurrencyId = resolvedFallback,
+                        )
+                    ) {
+                        BlotterSubtotalResult.Empty -> null
+                        BlotterSubtotalResult.MissingExchangeRate -> BlotterTotalUiModel.MissingRate
+                        is BlotterSubtotalResult.Value -> BlotterTotalUiModel.Value(
+                            formattedAmount = MoneyFormatter.formatAmount(result.money),
+                            tone = BlotterAmountTone.ofAmount(result.money.amount),
+                        )
+                    }
+                }
+            }
+        }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null,
+            )
+    }
+
     val itemsBeforeTodayCount: StateFlow<Int> = if (isMassOperationsMode) {
         MutableStateFlow(0).asStateFlow()
     } else {
@@ -762,6 +833,33 @@ internal class BlotterViewModel @AssistedInject constructor(
     fun clearSelection() {
         if (!isMassOperationsMode || _isExecutingMassOp.value) return
         _selection.value = BlotterMassSelectionState.EMPTY
+    }
+
+    fun enterSubtotalMode(initialTransactionId: TransactionId) {
+        if (isMassOperationsMode) return
+        _isSubtotalMode.value = true
+        _subtotalSelectedIds.value = linkedSetOf(initialTransactionId)
+    }
+
+    fun toggleSubtotalSelection(transactionId: TransactionId) {
+        if (isMassOperationsMode || !_isSubtotalMode.value) return
+        val current = _subtotalSelectedIds.value
+        val updated = LinkedHashSet(current)
+        if (!updated.remove(transactionId)) {
+            updated.add(transactionId)
+        }
+        _subtotalSelectedIds.value = updated
+    }
+
+    fun clearSubtotalSelection() {
+        if (isMassOperationsMode || !_isSubtotalMode.value) return
+        _subtotalSelectedIds.value = emptySet()
+    }
+
+    fun exitSubtotalMode() {
+        _isSubtotalMode.value = false
+        _subtotalSelectedIds.value = emptySet()
+        _subtotalFallbackCurrencyId.value = null
     }
 
     fun executeMassOperation(operation: BlotterMassOperation) {
