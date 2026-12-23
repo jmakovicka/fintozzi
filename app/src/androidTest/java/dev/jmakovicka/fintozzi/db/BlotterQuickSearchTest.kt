@@ -42,6 +42,7 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -1525,5 +1526,202 @@ class BlotterQuickSearchTest {
         )
         assertEquals(1, pastCount)
         assertEquals(txTodaySavings.id, ascPage[pastCount].transaction.id)
+    }
+
+    @Test
+    fun `report blotter calculates running balance from filtered transactions per currency`() = runBlocking {
+        val usdId = CurrencyId(
+            currencyDao.insert(Currency(name = "USD", title = "US Dollar", symbol = "$", isDefault = true)),
+        )
+        val eurId = CurrencyId(
+            currencyDao.insert(Currency(name = "EUR", title = "Euro", symbol = "€", isDefault = false)),
+        )
+
+        val usdChecking = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "USD Checking",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
+        val usdCard = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "USD Card",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
+        val eurChecking = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "EUR Checking",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = eurId,
+                    isIncludeIntoReports = true,
+                ),
+            ),
+        )
+        val usdEnvelope = AccountId(
+            accountDao.insert(
+                Account(
+                    title = "USD Envelope",
+                    creationDatetime = Instant.fromEpochMilliseconds(1_000L),
+                    currencyId = usdId,
+                    isIncludeIntoReports = false,
+                ),
+            ),
+        )
+
+        val catFood = CategoryId(categoryDao.insert(Category(title = "Food", type = CategoryType.EXPENSE)))
+        val catRent = CategoryId(categoryDao.insert(Category(title = "Rent", type = CategoryType.EXPENSE)))
+        val catSalary = CategoryId(categoryDao.insert(Category(title = "Salary", type = CategoryType.INCOME)))
+
+        val t0 = Instant.fromEpochMilliseconds(1_740_000_000_000L)
+        val t1 = Instant.fromEpochMilliseconds(1_740_000_010_000L)
+        val t2 = Instant.fromEpochMilliseconds(1_740_000_020_000L)
+        val t3 = Instant.fromEpochMilliseconds(1_740_000_030_000L)
+        val t4 = Instant.fromEpochMilliseconds(1_740_000_040_000L)
+        val t5 = Instant.fromEpochMilliseconds(1_740_000_050_000L)
+        val t6 = Instant.fromEpochMilliseconds(1_740_000_060_000L)
+
+        // Unrelated opening/salary balances that appear in real account RunningBalance but NOT in Food report
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = usdChecking, categoryId = catSalary, fromAmount = Amount(100_000L), datetime = t0),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = usdCard, categoryId = catSalary, fromAmount = Amount(50_000L), datetime = t0),
+        )
+        transactionDao.insertTransaction(
+            Transaction(fromAccountId = eurChecking, categoryId = catSalary, fromAmount = Amount(20_000L), datetime = t0),
+        )
+
+        // Food transactions across two USD accounts and one EUR account
+        val txFoodUsd1 = transactionDao.insertTransaction(
+            Transaction(fromAccountId = usdChecking, categoryId = catFood, fromAmount = Amount(-1_000L), datetime = t1),
+        )
+        val txFoodEur1 = transactionDao.insertTransaction(
+            Transaction(fromAccountId = eurChecking, categoryId = catFood, fromAmount = Amount(-2_500L), datetime = t2),
+        )
+        val txFoodUsd2 = transactionDao.insertTransaction(
+            Transaction(fromAccountId = usdCard, categoryId = catFood, fromAmount = Amount(-1_500L), datetime = t3),
+        )
+        val txFoodEurRefund = transactionDao.insertTransaction(
+            Transaction(fromAccountId = eurChecking, categoryId = catFood, fromAmount = Amount(500L), datetime = t4),
+        )
+        // Split transaction on USD Checking: only the Food child (-750) matches the Food category filter
+        val splitParent = transactionDao.insertTransaction(
+            transaction = Transaction(
+                fromAccountId = usdChecking,
+                fromAmount = Amount(-3_750L),
+                datetime = t5,
+                isSplitParent = true,
+            ),
+            splits = listOf(
+                Transaction(fromAccountId = usdChecking, categoryId = catFood, fromAmount = Amount(-750L), datetime = t5),
+                Transaction(fromAccountId = usdChecking, categoryId = catRent, fromAmount = Amount(-3_000L), datetime = t5),
+            ),
+        )
+        val foodSplitChild = transactionDao.getSplitsForTransaction(splitParent.id)
+            .single { it.categoryId == catFood }
+
+        // Transfer into report-excluded envelope (included in unfiltered report blotter as USD expense)
+        val txTransferToEnvelope = transactionDao.insertTransaction(
+            Transaction(
+                fromAccountId = usdChecking,
+                toAccountId = usdEnvelope,
+                fromAmount = Amount(-4_000L),
+                toAmount = Amount(4_000L),
+                datetime = t6,
+            ),
+        )
+
+        val today = LocalDate(2025, 3, 1)
+
+        // 1) Category report drill-down (reportsOnly = true, DESC) accumulates per currency from filtered rows only
+        val foodReportDesc = BlotterFilterCriteria(
+            categoryIds = setOf(catFood),
+            reportsOnly = true,
+            sortOrder = BlotterSortOrder.NEWER_TO_OLDER,
+        )
+        val descPage = blotterRepository.getFilteredBlotterPage(
+            criteria = foodReportDesc,
+            expandedCategoryIds = setOf(catFood),
+            today = today,
+            limit = 50,
+            offset = 0,
+        )
+        assertEquals(
+            listOf(
+                foodSplitChild.id to Amount(-3_250L),  // USD: -1000 - 1500 - 750
+                txFoodEurRefund.id to Amount(-2_000L), // EUR: -2500 + 500
+                txFoodUsd2.id to Amount(-2_500L),      // USD: -1000 - 1500
+                txFoodEur1.id to Amount(-2_500L),      // EUR: -2500
+                txFoodUsd1.id to Amount(-1_000L),      // USD: -1000
+            ),
+            descPage.map { it.transaction.id to it.fromAccountBalance },
+        )
+        descPage.forEach { assertNull(it.toAccountBalance) }
+
+        // 2) Pagination (offset > 0) preserves the exact cumulative running balance from older rows
+        val secondPage = blotterRepository.getFilteredBlotterPage(
+            criteria = foodReportDesc,
+            expandedCategoryIds = setOf(catFood),
+            today = today,
+            limit = 2,
+            offset = 2,
+        )
+        assertEquals(
+            listOf(
+                txFoodUsd2.id to Amount(-2_500L),
+                txFoodEur1.id to Amount(-2_500L),
+            ),
+            secondPage.map { it.transaction.id to it.fromAccountBalance },
+        )
+
+        // 3) Ascending sort order (OLDER_TO_NEWER) shows the exact same per-row cumulative balances
+        val ascPage = blotterRepository.getFilteredBlotterPage(
+            criteria = foodReportDesc.copy(sortOrder = BlotterSortOrder.OLDER_TO_NEWER),
+            expandedCategoryIds = setOf(catFood),
+            today = today,
+            limit = 50,
+            offset = 0,
+        )
+        assertEquals(
+            descPage.reversed().map { it.transaction.id to it.fromAccountBalance },
+            ascPage.map { it.transaction.id to it.fromAccountBalance },
+        )
+
+        // 4) Transfer into report-excluded envelope accumulates fromAmount and clears toAccountBalance
+        val allReportPage = blotterRepository.getFilteredBlotterPage(
+            criteria = BlotterFilterCriteria(reportsOnly = true),
+            expandedCategoryIds = emptySet(),
+            today = today,
+            limit = 50,
+            offset = 0,
+        )
+        val transferEntry = allReportPage.single { it.transaction.id == txTransferToEnvelope.id }
+        // USD total across all report-included top-level rows:
+        // +100000 (checking sal) + 50000 (card sal) - 1000 - 1500 - 3750 (split parent) - 4000 (transfer) = 139750
+        assertEquals(Amount(139_750L), transferEntry.fromAccountBalance)
+        assertNull(transferEntry.toAccountBalance)
+
+        // 5) Non-report blotter (reportsOnly = false) keeps each account's actual RunningBalance
+        val regularFoodPage = blotterRepository.getFilteredBlotterPage(
+            criteria = BlotterFilterCriteria(categoryIds = setOf(catFood), reportsOnly = false),
+            expandedCategoryIds = setOf(catFood),
+            today = today,
+            limit = 50,
+            offset = 0,
+        )
+        val regularById = regularFoodPage.associate { it.transaction.id to it.fromAccountBalance }
+        assertEquals(Amount(99_000L), regularById[txFoodUsd1.id])  // USD Checking: 100000 - 1000
+        assertEquals(Amount(48_500L), regularById[txFoodUsd2.id])  // USD Card: 50000 - 1500
+        assertEquals(Amount(17_500L), regularById[txFoodEur1.id])  // EUR Checking: 20000 - 2500
     }
 }

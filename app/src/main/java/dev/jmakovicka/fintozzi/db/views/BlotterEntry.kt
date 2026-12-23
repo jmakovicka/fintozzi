@@ -61,7 +61,7 @@ data class BlotterEntry(
             val type: CategoryType,
         )
 
-        const val V_BLOTTER_ENTRY_COLUMNS = """
+        const val V_BLOTTER_ENTRY_BASE_COLUMNS = """
     `Transaction`.*,
 
     a1.title as from_account_title,
@@ -79,16 +79,26 @@ data class BlotterEntry(
     cat.type as category_type,
 
     (SELECT GROUP_CONCAT(DISTINCT tt.tagId) FROM TransactionTag AS tt WHERE tt.transactionId = `Transaction`.id) as tagIdsCsv,
-    pp.title as payeeTitle,
+    pp.title as payeeTitle
+"""
+
+        const val V_BLOTTER_ENTRY_COLUMNS = """
+    $V_BLOTTER_ENTRY_BASE_COLUMNS,
 
     frb.balance as fromAccountBalance,
     trb.balance as toAccountBalance
 """
 
-        const val V_BLOTTER_ENTRY_COMMON_JOINS = """
+        const val V_BLOTTER_ENTRY_BASE_JOINS = """
     INNER JOIN Account as a1 ON a1.id=`Transaction`.fromAccountId
     LEFT OUTER JOIN `Transaction` as parent_tx ON parent_tx.id=`Transaction`.parentId
     LEFT OUTER JOIN Category as cat ON cat.id=`Transaction`.categoryId
+    LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
+    LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId
+"""
+
+        const val V_BLOTTER_ENTRY_COMMON_JOINS = """
+    $V_BLOTTER_ENTRY_BASE_JOINS
     LEFT OUTER JOIN RunningBalance as frb ON frb.transactionId=(
         CASE
             WHEN `Transaction`.parentId IS NOT NULL
@@ -104,8 +114,6 @@ data class BlotterEntry(
             THEN `Transaction`.parentId
             ELSE `Transaction`.id END
         ) AND trb.accountId=`Transaction`.toAccountId
-    LEFT OUTER JOIN Account as a2 ON a2.id=`Transaction`.toAccountId
-    LEFT OUTER JOIN Payee as pp ON pp.id=`Transaction`.payeeId
 """
     }
 }

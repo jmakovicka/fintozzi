@@ -191,8 +191,8 @@ class BlotterRepository @Inject constructor(
             fiscalYearStart = fiscalYearStart,
         )
 
-        return if (criteria.isSortAscending) {
-            blotterDao.getFilteredBlotterPageAsc(
+        return when {
+            criteria.reportsOnly && criteria.isSortAscending -> blotterDao.getReportBlotterPageAsc(
                 periodStart = filter.periodStart,
                 periodEndExclusive = filter.periodEndExclusive,
                 accountId = filter.accountId,
@@ -212,12 +212,11 @@ class BlotterRepository @Inject constructor(
                 searchPattern = filter.searchPattern,
                 searchAmountMin = filter.searchAmountMin,
                 searchAmountMax = filter.searchAmountMax,
-                reportsOnly = criteria.reportsOnly,
+                reportsOnly = true,
                 includeNoCategory = filter.includeNoCategory,
                 includeNoPayee = filter.includeNoPayee,
             )
-        } else {
-            blotterDao.getFilteredBlotterPage(
+            criteria.reportsOnly -> blotterDao.getReportBlotterPage(
                 periodStart = filter.periodStart,
                 periodEndExclusive = filter.periodEndExclusive,
                 accountId = filter.accountId,
@@ -237,7 +236,55 @@ class BlotterRepository @Inject constructor(
                 searchPattern = filter.searchPattern,
                 searchAmountMin = filter.searchAmountMin,
                 searchAmountMax = filter.searchAmountMax,
-                reportsOnly = criteria.reportsOnly,
+                reportsOnly = true,
+                includeNoCategory = filter.includeNoCategory,
+                includeNoPayee = filter.includeNoPayee,
+            )
+            criteria.isSortAscending -> blotterDao.getFilteredBlotterPageAsc(
+                periodStart = filter.periodStart,
+                periodEndExclusive = filter.periodEndExclusive,
+                accountId = filter.accountId,
+                currencyId = filter.currencyId,
+                hasCategoryFilter = filter.hasCategoryFilter,
+                categoryIds = filter.categoryIds,
+                hasPayeeFilter = filter.hasPayeeFilter,
+                payeeIds = filter.payeeIds,
+                hasTagFilter = filter.hasTagFilter,
+                tagIds = filter.tagIds,
+                notePattern = filter.notePattern,
+                hasStatusFilter = filter.hasStatusFilter,
+                statuses = filter.statuses,
+                expandSplits = criteria.shouldExpandSplits,
+                limit = limit,
+                offset = offset,
+                searchPattern = filter.searchPattern,
+                searchAmountMin = filter.searchAmountMin,
+                searchAmountMax = filter.searchAmountMax,
+                reportsOnly = false,
+                includeNoCategory = filter.includeNoCategory,
+                includeNoPayee = filter.includeNoPayee,
+            )
+            else -> blotterDao.getFilteredBlotterPage(
+                periodStart = filter.periodStart,
+                periodEndExclusive = filter.periodEndExclusive,
+                accountId = filter.accountId,
+                currencyId = filter.currencyId,
+                hasCategoryFilter = filter.hasCategoryFilter,
+                categoryIds = filter.categoryIds,
+                hasPayeeFilter = filter.hasPayeeFilter,
+                payeeIds = filter.payeeIds,
+                hasTagFilter = filter.hasTagFilter,
+                tagIds = filter.tagIds,
+                notePattern = filter.notePattern,
+                hasStatusFilter = filter.hasStatusFilter,
+                statuses = filter.statuses,
+                expandSplits = criteria.shouldExpandSplits,
+                limit = limit,
+                offset = offset,
+                searchPattern = filter.searchPattern,
+                searchAmountMin = filter.searchAmountMin,
+                searchAmountMax = filter.searchAmountMax,
+                reportsOnly = false,
                 includeNoCategory = filter.includeNoCategory,
                 includeNoPayee = filter.includeNoPayee,
             )

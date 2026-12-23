@@ -414,6 +414,41 @@ interface BlotterDao {
                 (originalCurrencyId IS NULL OR originalCurrencyId != :targetCurrencyId)
             )
         """
+
+        // For report drill-down blotters (reportsOnly = 1), compute the running balance from the
+        // filtered transactions themselves (accumulated oldest-to-newest per currency) instead of
+        // showing each account's overall RunningBalance.
+        private const val V_REPORT_BLOTTER = """
+            WITH filtered AS (
+                SELECT
+                    `Transaction`.id AS txId,
+                    `Transaction`.datetime AS txDatetime,
+                    a1.currencyId AS fromCurrencyId,
+                    `Transaction`.fromAmount AS txFromAmount
+                FROM `Transaction`
+                $V_FILTERED_BLOTTER_SEARCH_JOINS
+                WHERE
+                    $V_FILTERED_BLOTTER_PAGE_WHERE AND
+                    $V_FILTERED_BLOTTER_SEARCH_WHERE
+            ),
+            running AS (
+                SELECT
+                    txId,
+                    SUM(txFromAmount) OVER (
+                        PARTITION BY fromCurrencyId
+                        ORDER BY txDatetime ASC, txId ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    ) AS runningBalance
+                FROM filtered
+            )
+            SELECT
+                ${BlotterEntry.V_BLOTTER_ENTRY_BASE_COLUMNS},
+                running.runningBalance AS fromAccountBalance,
+                NULL AS toAccountBalance
+            FROM running
+            INNER JOIN `Transaction` ON `Transaction`.id = running.txId
+            ${BlotterEntry.V_BLOTTER_ENTRY_BASE_JOINS}
+        """
     }
 
     @Query("SELECT * FROM Currency WHERE isDefault = 1 LIMIT 1")
@@ -531,6 +566,72 @@ interface BlotterDao {
         searchAmountMin: Long? = null,
         searchAmountMax: Long? = null,
         reportsOnly: Boolean = false,
+        includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterEntry>
+
+    @Query(
+        """
+        $V_REPORT_BLOTTER
+        ORDER BY `Transaction`.datetime DESC, `Transaction`.id DESC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun getReportBlotterPage(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
+        notePattern: String?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
+        expandSplits: Boolean,
+        limit: Int,
+        offset: Int,
+        searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
+        reportsOnly: Boolean = true,
+        includeNoCategory: Boolean = false,
+        includeNoPayee: Boolean = false,
+        type: TransactionType = TransactionType.REGULAR,
+    ): List<BlotterEntry>
+
+    @Query(
+        """
+        $V_REPORT_BLOTTER
+        ORDER BY `Transaction`.datetime ASC, `Transaction`.id ASC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun getReportBlotterPageAsc(
+        periodStart: Instant?,
+        periodEndExclusive: Instant?,
+        accountId: AccountId?,
+        currencyId: CurrencyId?,
+        hasCategoryFilter: Boolean,
+        categoryIds: List<CategoryId>,
+        hasPayeeFilter: Boolean,
+        payeeIds: List<PayeeId>,
+        hasTagFilter: Boolean,
+        tagIds: List<TagId>,
+        notePattern: String?,
+        hasStatusFilter: Boolean,
+        statuses: List<TransactionStatus>,
+        expandSplits: Boolean,
+        limit: Int,
+        offset: Int,
+        searchPattern: String? = null,
+        searchAmountMin: Long? = null,
+        searchAmountMax: Long? = null,
+        reportsOnly: Boolean = true,
         includeNoCategory: Boolean = false,
         includeNoPayee: Boolean = false,
         type: TransactionType = TransactionType.REGULAR,
