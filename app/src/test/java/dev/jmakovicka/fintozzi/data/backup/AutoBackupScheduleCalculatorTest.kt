@@ -68,6 +68,153 @@ class AutoBackupScheduleCalculatorTest {
     }
 
     @Test
+    fun `post-run next instant stays anchored to preset time after delayed execution`() {
+        val target = AutoBackupTime(6, 0)
+        val delayedRun = LocalDateTime(LocalDate(2026, 12, 1), LocalTime(6, 35, 39)).toInstant(utc)
+        val next = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = target,
+            now = delayedRun,
+            timeZone = utc,
+            minDelayMillis = AutoBackupScheduleCalculator.POST_RUN_MIN_GAP_MILLIS,
+        )
+        assertEquals(
+            LocalDateTime(LocalDate(2026, 12, 2), LocalTime(6, 0)).toInstant(utc),
+            next,
+        )
+    }
+
+    @Test
+    fun `post-run next instant rolls over to tomorrow when run completes shortly before target time`() {
+        val target = AutoBackupTime(6, 0)
+        // E.g. NTP clock adjustment or delayed catch-up run finishing 20 minutes before 06:00
+        val earlyRun = LocalDateTime(LocalDate(2026, 12, 2), LocalTime(5, 40)).toInstant(utc)
+        val next = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = target,
+            now = earlyRun,
+            timeZone = utc,
+            minDelayMillis = AutoBackupScheduleCalculator.POST_RUN_MIN_GAP_MILLIS,
+        )
+        assertEquals(
+            LocalDateTime(LocalDate(2026, 12, 3), LocalTime(6, 0)).toInstant(utc),
+            next,
+        )
+    }
+
+    @Test
+    fun `post-run next instant targets today when catch-up run finishes well before target time`() {
+        val target = AutoBackupTime(6, 0)
+        val catchUpRun = LocalDateTime(LocalDate(2026, 12, 2), LocalTime(3, 30)).toInstant(utc)
+        val next = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = target,
+            now = catchUpRun,
+            timeZone = utc,
+            minDelayMillis = AutoBackupScheduleCalculator.POST_RUN_MIN_GAP_MILLIS,
+        )
+        assertEquals(
+            LocalDateTime(LocalDate(2026, 12, 2), LocalTime(6, 0)).toInstant(utc),
+            next,
+        )
+    }
+
+    @Test
+    fun `post-run next instant respects daylight saving fall-back transition`() {
+        val prague = TimeZone.of("Europe/Prague")
+        // 2026-10-25 falls back from 03:00 CEST to 02:00 CET (25-hour day)
+        val delayedRun = LocalDateTime(LocalDate(2026, 10, 24), LocalTime(6, 20)).toInstant(prague)
+        val next = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = AutoBackupTime(6, 0),
+            now = delayedRun,
+            timeZone = prague,
+            minDelayMillis = AutoBackupScheduleCalculator.POST_RUN_MIN_GAP_MILLIS,
+        )
+        assertEquals(
+            LocalDateTime(LocalDate(2026, 10, 25), LocalTime(6, 0)).toInstant(prague),
+            next,
+        )
+    }
+
+    @Test
+    fun `shouldResyncExistingSchedule returns true when existing work has drifted`() {
+        val now = LocalDateTime(LocalDate(2026, 12, 24), LocalTime(8, 41)).toInstant(utc)
+        val driftedNextRun = LocalDateTime(LocalDate(2026, 12, 25), LocalTime(10, 16))
+            .toInstant(utc)
+            .toEpochMilliseconds()
+
+        assertTrue(
+            AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+                scheduledNextRunMillis = driftedNextRun,
+                targetTime = AutoBackupTime(6, 0),
+                now = now,
+                timeZone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldResyncExistingSchedule returns false when schedule already matches target time`() {
+        val now = LocalDateTime(LocalDate(2026, 12, 24), LocalTime(8, 41)).toInstant(utc)
+        val alignedNextRun = LocalDateTime(LocalDate(2026, 12, 25), LocalTime(6, 0, 15))
+            .toInstant(utc)
+            .toEpochMilliseconds()
+
+        assertFalse(
+            AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+                scheduledNextRunMillis = alignedNextRun,
+                targetTime = AutoBackupTime(6, 0),
+                now = now,
+                timeZone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldResyncExistingSchedule returns false when scheduled work is already due`() {
+        val now = LocalDateTime(LocalDate(2026, 12, 25), LocalTime(6, 5)).toInstant(utc)
+        val overdueRun = LocalDateTime(LocalDate(2026, 12, 25), LocalTime(6, 0))
+            .toInstant(utc)
+            .toEpochMilliseconds()
+
+        assertFalse(
+            AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+                scheduledNextRunMillis = overdueRun,
+                targetTime = AutoBackupTime(6, 0),
+                now = now,
+                timeZone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldResyncExistingSchedule preserves tomorrow anchor when post-run skipped imminent window`() {
+        val now = LocalDateTime(LocalDate(2026, 12, 25), LocalTime(5, 45)).toInstant(utc)
+        val tomorrowRun = LocalDateTime(LocalDate(2026, 12, 26), LocalTime(6, 0))
+            .toInstant(utc)
+            .toEpochMilliseconds()
+
+        assertFalse(
+            AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+                scheduledNextRunMillis = tomorrowRun,
+                targetTime = AutoBackupTime(6, 0),
+                now = now,
+                timeZone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldResyncExistingSchedule returns false when next schedule time is unknown`() {
+        val now = LocalDateTime(LocalDate(2026, 12, 24), LocalTime(8, 41)).toInstant(utc)
+        assertFalse(
+            AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+                scheduledNextRunMillis = Long.MAX_VALUE,
+                targetTime = AutoBackupTime(6, 0),
+                now = now,
+                timeZone = utc,
+            ),
+        )
+    }
+
+    @Test
     fun `startup notice shows failure when enabled with warning on and pending failure`() {
         val failure = AutoBackupFailureNotice(
             errorMessage = "Folder unavailable",

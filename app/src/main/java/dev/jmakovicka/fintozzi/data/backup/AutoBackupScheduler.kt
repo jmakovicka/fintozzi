@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkRequest
+import androidx.work.await
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.common.getWorkManagerOrNull
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupSettings
 import dev.jmakovicka.fintozzi.data.preferences.AutoBackupTime
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -25,10 +28,11 @@ class AutoBackupScheduler @Inject constructor(
      * Synchronizes WorkManager's periodic auto-backup job with [settings].
      *
      * Pass [replaceExisting] = `true` when the user explicitly toggles auto-backup or changes the
-     * scheduled time so the new initial delay takes effect immediately. Pass `false` on app
-     * startup so an already-enqueued periodic schedule is preserved without resetting its timer.
+     * scheduled time so the new target time takes effect immediately. Pass `false` on app startup
+     * or when opening Preferences so an aligned or currently-due schedule is preserved, while a
+     * missing or drifted schedule is re-anchored to [AutoBackupSettings.time].
      */
-    fun syncSchedule(
+    suspend fun syncSchedule(
         settings: AutoBackupSettings,
         replaceExisting: Boolean,
         now: Instant = Clock.System.now(),
@@ -46,37 +50,100 @@ class AutoBackupScheduler @Inject constructor(
         )
     }
 
-    fun scheduleDaily(
+    suspend fun scheduleDaily(
         time: AutoBackupTime,
         replaceExisting: Boolean = true,
         now: Instant = Clock.System.now(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ) {
-        val initialDelayMillis = AutoBackupScheduleCalculator.computeInitialDelayMillis(
+        val workManager = context.getWorkManagerOrNull() ?: return
+        val nextRunMillis = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = time,
+            now = now,
+            timeZone = timeZone,
+        ).toEpochMilliseconds()
+
+        if (replaceExisting) {
+            val request = buildPeriodicRequest(nextRunMillis)
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            ).await()
+            return
+        }
+
+        val existingWork = workManager
+            .getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME)
+            .first()
+            .firstOrNull { !it.state.isFinished }
+
+        if (existingWork == null) {
+            val request = buildPeriodicRequest(nextRunMillis)
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request,
+            ).await()
+            return
+        }
+
+        if (existingWork.state != WorkInfo.State.ENQUEUED || existingWork.runAttemptCount > 0) {
+            return
+        }
+
+        val needsResync = AutoBackupScheduleCalculator.shouldResyncExistingSchedule(
+            scheduledNextRunMillis = existingWork.nextScheduleTimeMillis,
             targetTime = time,
             now = now,
             timeZone = timeZone,
         )
-        val request = buildPeriodicRequest(initialDelayMillis)
-        val policy = if (replaceExisting) {
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        } else {
-            ExistingPeriodicWorkPolicy.KEEP
+        if (needsResync) {
+            val request = buildPeriodicRequest(nextRunMillis)
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            ).await()
         }
+    }
+
+    /**
+     * Re-anchors the active periodic auto-backup job to the next wall-clock occurrence of [time]
+     * after a run finishes. Uses [ExistingPeriodicWorkPolicy.UPDATE] with
+     * `setNextScheduleTimeOverride` so the currently running worker is not cancelled and OS
+     * Doze/JobScheduler delays cannot accumulate drift across days.
+     */
+    suspend fun scheduleNextRunAfterExecution(
+        time: AutoBackupTime,
+        now: Instant = Clock.System.now(),
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ) {
         val workManager = context.getWorkManagerOrNull() ?: return
-        workManager.enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, policy, request)
+        val nextRunMillis = AutoBackupScheduleCalculator.computeNextRunInstant(
+            targetTime = time,
+            now = now,
+            timeZone = timeZone,
+            minDelayMillis = AutoBackupScheduleCalculator.POST_RUN_MIN_GAP_MILLIS,
+        ).toEpochMilliseconds()
+        val request = buildPeriodicRequest(nextRunMillis)
+        workManager.enqueueUniquePeriodicWork(
+            UNIQUE_WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request,
+        ).await()
     }
 
     fun cancel() {
         context.getWorkManagerOrNull()?.cancelUniqueWork(UNIQUE_WORK_NAME)
     }
 
-    private fun buildPeriodicRequest(initialDelayMillis: Long) =
+    private fun buildPeriodicRequest(nextScheduleTimeOverrideMillis: Long) =
         PeriodicWorkRequestBuilder<AutoBackupWorker>(
             repeatInterval = AutoBackupScheduleCalculator.REPEAT_INTERVAL_HOURS,
             repeatIntervalTimeUnit = TimeUnit.HOURS,
         )
-            .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
+            .setNextScheduleTimeOverride(nextScheduleTimeOverrideMillis)
             .setBackoffCriteria(
                 BackoffPolicy.EXPONENTIAL,
                 WorkRequest.MIN_BACKOFF_MILLIS,
