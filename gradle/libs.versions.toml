@@ -1,5 +1,5 @@
 [versions]
-appVersion = "2026.12.23"
+appVersion = "2026.12.25"
 
 agp = "9.6.0-rc01"
 kotlin = "2.5.0"
