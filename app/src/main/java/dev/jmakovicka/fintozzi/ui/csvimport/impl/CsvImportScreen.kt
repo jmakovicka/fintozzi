@@ -1,8 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.csvimport.impl
 
 import android.content.res.Resources
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,6 +78,7 @@ import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.FuzzySearchMatcher
 import dev.jmakovicka.fintozzi.ui.common.PickerSearchField
+import dev.jmakovicka.fintozzi.ui.common.rememberOpenDocumentLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlin.time.Instant
 
@@ -155,13 +154,10 @@ internal fun CsvImportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.selectFile(uri)
-        }
-    }
+    val launchFilePicker = rememberOpenDocumentLauncher(
+        loadInitialUri = viewModel::loadImportInitialUri,
+        onDocumentSelected = viewModel::selectFile,
+    )
 
     CsvImportScreenContent(
         uiState = uiState,
@@ -170,7 +166,7 @@ internal fun CsvImportScreen(
         onToggleCounterAccount = viewModel::toggleCounterAccount,
         onSelectAllCounterAccounts = viewModel::selectAllCounterAccounts,
         onClearCounterAccounts = viewModel::clearCounterAccounts,
-        onPickFileClick = { filePickerLauncher.launch(CSV_MIME_TYPES) },
+        onPickFileClick = { launchFilePicker(CSV_MIME_TYPES) },
         onClearFile = viewModel::clearFile,
         onImportClick = viewModel::startImport,
         onDismissResult = viewModel::dismissResult,

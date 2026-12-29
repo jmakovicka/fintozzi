@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.backup.BackupRestoreSummary
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FilePickerLocation
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import dev.jmakovicka.fintozzi.data.repository.SetupBootstrapRepository
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
@@ -50,9 +52,16 @@ class SetupBootstrapViewModel @Inject constructor(
     setupBootstrapRepository: SetupBootstrapRepository,
     private val backupRepository: BackupRepository,
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val restoreState = MutableStateFlow(RestoreProgressState())
+
+    init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.DATABASE_BACKUP)
+        }
+    }
 
     val uiState: StateFlow<SetupBootstrapUiState> = combine(
         setupBootstrapRepository
@@ -73,10 +82,14 @@ class SetupBootstrapViewModel @Inject constructor(
         initialValue = SetupBootstrapUiState(),
     )
 
+    suspend fun loadBackupInitialUri(): Uri? =
+        appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.DATABASE_BACKUP)
+
     fun restoreDatabase(uri: Uri) {
         if (restoreState.value.isRestoring) return
         viewModelScope.launch {
             restoreState.update { it.copy(isRestoring = true, restoreResult = null) }
+            appPreferencesStore.recordFilePickerLocation(FilePickerLocation.DATABASE_BACKUP, uri)
             val result = try {
                 val summary = backupRepository.restoreFromUri(uri)
                 scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.RESTORE_MISSED)

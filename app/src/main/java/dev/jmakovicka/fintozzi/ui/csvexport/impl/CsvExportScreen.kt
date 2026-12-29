@@ -1,8 +1,6 @@
 package dev.jmakovicka.fintozzi.ui.csvexport.impl
 
 import android.content.res.Resources
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +52,7 @@ import dev.jmakovicka.fintozzi.ui.common.BlotterPeriodSelector
 import dev.jmakovicka.fintozzi.ui.common.EntitySelectorField
 import dev.jmakovicka.fintozzi.ui.common.ExpandedModalBottomSheet
 import dev.jmakovicka.fintozzi.ui.common.formatPeriodLabel
+import dev.jmakovicka.fintozzi.ui.common.rememberCreateDocumentLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
@@ -67,20 +66,18 @@ internal fun CsvExportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv"),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.exportToUri(uri)
-        }
-    }
+    val launchCreateDocument = rememberCreateDocumentLauncher(
+        mimeType = "text/csv",
+        loadInitialUri = viewModel::loadExportInitialUri,
+        onDocumentCreated = viewModel::exportToUri,
+    )
 
     CsvExportScreenContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
         onSelectPeriod = viewModel::selectPeriod,
         onExportClick = {
-            createDocumentLauncher.launch(CsvExportViewModel.generateExportFileName())
+            launchCreateDocument(CsvExportViewModel.generateExportFileName())
         },
         onDismissResult = viewModel::dismissResult,
         modifier = modifier,

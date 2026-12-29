@@ -9,6 +9,7 @@ import dev.jmakovicka.fintozzi.data.blotter.PeriodPreset
 import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
 import dev.jmakovicka.fintozzi.data.csv.CsvExportSummary
 import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FilePickerLocation
 import dev.jmakovicka.fintozzi.data.repository.CsvExportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,15 @@ internal class CsvExportViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CsvExportUiState())
     val uiState: StateFlow<CsvExportUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.CSV_EXPORT)
+        }
+    }
+
+    suspend fun loadExportInitialUri(): Uri? =
+        appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.CSV_EXPORT)
+
     fun selectPeriod(period: BlotterPeriod?) {
         _uiState.update { it.copy(period = period) }
     }
@@ -49,6 +59,7 @@ internal class CsvExportViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true, result = null) }
+            appPreferencesStore.recordFilePickerLocation(FilePickerLocation.CSV_EXPORT, uri)
             val result = try {
                 val firstDayOfWeek = appPreferencesStore.loadFirstDayOfWeek().resolveDayOfWeek()
                 val fiscalYearStart = appPreferencesStore.loadFiscalYearStart()

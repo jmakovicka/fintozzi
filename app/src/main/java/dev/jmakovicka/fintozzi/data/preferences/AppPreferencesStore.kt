@@ -2,7 +2,10 @@ package dev.jmakovicka.fintozzi.data.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jmakovicka.fintozzi.data.backup.AutoBackupScheduleCalculator
 import dev.jmakovicka.fintozzi.data.currency.ExchangeRatePairHelper
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,7 +46,10 @@ class AppPreferencesStore @Inject constructor(
     private val notificationSettingsMutex = Mutex()
     private val notificationSpecializationMutex = Mutex()
     private val lastExchangeRatePairMutex = Mutex()
+    private val filePickerLocationsMutex = Mutex()
     private val loadedSpecializationIds = mutableSetOf<String>()
+    private val loadedFilePickerLocations = ConcurrentHashMap.newKeySet<FilePickerLocation>()
+    private val cachedFilePickerInitialUris = ConcurrentHashMap<FilePickerLocation, String>()
 
     @Volatile
     private var isProviderLoaded: Boolean = false
@@ -577,6 +584,64 @@ class AppPreferencesStore @Inject constructor(
         )
     }
 
+    suspend fun loadFilePickerInitialUri(location: FilePickerLocation): Uri? {
+        val uriString = if (location in loadedFilePickerLocations) {
+            cachedFilePickerInitialUris[location]
+        } else {
+            withContext(Dispatchers.IO) {
+                filePickerLocationsMutex.withLock {
+                    if (location !in loadedFilePickerLocations) {
+                        val loaded = prefs.getString(filePickerInitialUriKey(location), null)
+                            ?.takeIf { it.isNotBlank() }
+                        if (loaded != null) {
+                            cachedFilePickerInitialUris[location] = loaded
+                        } else {
+                            cachedFilePickerInitialUris.remove(location)
+                        }
+                        loadedFilePickerLocations.add(location)
+                        loaded
+                    } else {
+                        cachedFilePickerInitialUris[location]
+                    }
+                }
+            }
+        }
+        return uriString?.let { runCatching { it.toUri() }.getOrNull() }
+    }
+
+    suspend fun recordFilePickerLocation(
+        location: FilePickerLocation,
+        pickedUri: Uri,
+    ) {
+        val resolvedUri = resolveInitialLocationUri(pickedUri)
+        val uriString = resolvedUri.toString().takeIf { it.isNotBlank() } ?: return
+        withContext(NonCancellable + Dispatchers.IO) {
+            filePickerLocationsMutex.withLock {
+                cachedFilePickerInitialUris[location] = uriString
+                loadedFilePickerLocations.add(location)
+                prefs.edit {
+                    putString(filePickerInitialUriKey(location), uriString)
+                }
+            }
+        }
+    }
+
+    private fun resolveInitialLocationUri(pickedUri: Uri): Uri {
+        if (pickedUri.authority == DocumentInitialUriHelper.EXTERNAL_STORAGE_AUTHORITY &&
+            DocumentsContract.isDocumentUri(context, pickedUri)
+        ) {
+            val docId = runCatching { DocumentsContract.getDocumentId(pickedUri) }.getOrNull()
+            val parentDocId = docId?.let(DocumentInitialUriHelper::deriveExternalStorageParentDocumentId)
+            if (parentDocId != null) {
+                return DocumentsContract.buildDocumentUri(
+                    DocumentInitialUriHelper.EXTERNAL_STORAGE_AUTHORITY,
+                    parentDocId,
+                )
+            }
+        }
+        return pickedUri
+    }
+
     private fun readLastExchangeRatePairFromPrefs(): Pair<CurrencyId, CurrencyId>? {
         if (!prefs.contains(KEY_EXCHANGE_RATE_LAST_FROM_CURRENCY_ID) ||
             !prefs.contains(KEY_EXCHANGE_RATE_LAST_TO_CURRENCY_ID)
@@ -619,5 +684,8 @@ class AppPreferencesStore @Inject constructor(
 
         fun specializationStatusKey(specializationId: String): String =
             "notification_spec_${specializationId}_status"
+
+        fun filePickerInitialUriKey(location: FilePickerLocation): String =
+            "file_picker_initial_uri_${location.storageKey}"
     }
 }

@@ -1,7 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.menu.impl
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +42,8 @@ import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import dev.jmakovicka.fintozzi.ui.common.BlockingProgressDialog
 import dev.jmakovicka.fintozzi.ui.common.NavigationMenuRow
 import dev.jmakovicka.fintozzi.ui.common.SectionHeader
+import dev.jmakovicka.fintozzi.ui.common.rememberCreateDocumentLauncher
+import dev.jmakovicka.fintozzi.ui.common.rememberOpenDocumentLauncher
 import dev.jmakovicka.fintozzi.ui.theme.FintozziTheme
 
 internal enum class MenuItem(
@@ -149,22 +149,17 @@ internal fun MenuScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.restoreDatabase(uri)
-        }
-    }
+    val launchRestore = rememberOpenDocumentLauncher(
+        loadInitialUri = viewModel::loadBackupInitialUri,
+        onDocumentSelected = viewModel::restoreDatabase,
+    )
 
-    val backupLauncher = rememberLauncherForActivityResult(
-        // Use application/octet-stream so DocumentsProvider preserves `.backup` without appending `.gz`.
-        contract = ActivityResultContracts.CreateDocument(BackupRepository.BACKUP_MIME_TYPE),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.backupDatabase(uri)
-        }
-    }
+    // Use application/octet-stream so DocumentsProvider preserves `.backup` without appending `.gz`.
+    val launchBackup = rememberCreateDocumentLauncher(
+        mimeType = BackupRepository.BACKUP_MIME_TYPE,
+        loadInitialUri = viewModel::loadBackupInitialUri,
+        onDocumentCreated = viewModel::backupDatabase,
+    )
 
     MenuScreenContent(
         uiState = uiState,
@@ -177,8 +172,8 @@ internal fun MenuScreen(
                 MenuItem.MASS_OPERATIONS -> onOpenMassOperations()
                 MenuItem.SCHEDULED -> onOpenScheduled()
                 MenuItem.PLANNER -> onOpenPlanner()
-                MenuItem.RESTORE -> restoreLauncher.launch(arrayOf("*/*"))
-                MenuItem.BACKUP -> backupLauncher.launch(MenuViewModel.generateBackupFileName())
+                MenuItem.RESTORE -> launchRestore(arrayOf("*/*"))
+                MenuItem.BACKUP -> launchBackup(MenuViewModel.generateBackupFileName())
                 MenuItem.ABOUT -> onOpenAbout()
             }
         },

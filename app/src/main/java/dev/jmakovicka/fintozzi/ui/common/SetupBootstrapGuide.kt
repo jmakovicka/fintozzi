@@ -1,7 +1,5 @@
 package dev.jmakovicka.fintozzi.ui.common
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -63,13 +61,10 @@ fun rememberSetupRestoreLauncher(
     viewModel: SetupBootstrapViewModel,
 ): () -> Unit {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.restoreDatabase(uri)
-        }
-    }
+    val launchRestore = rememberOpenDocumentLauncher(
+        loadInitialUri = viewModel::loadBackupInitialUri,
+        onDocumentSelected = viewModel::restoreDatabase,
+    )
 
     if (uiState.isRestoring) {
         BlockingProgressDialog(message = stringResource(R.string.restore_database_in_progress))
@@ -117,7 +112,7 @@ fun rememberSetupRestoreLauncher(
 
     return {
         if (!uiState.isRestoring) {
-            restoreLauncher.launch(arrayOf("*/*"))
+            launchRestore(arrayOf("*/*"))
         }
     }
 }

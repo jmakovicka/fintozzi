@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.data.csv.CsvImportError
 import dev.jmakovicka.fintozzi.data.csv.CsvImportException
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FilePickerLocation
 import dev.jmakovicka.fintozzi.data.repository.CsvImportAccountOption
 import dev.jmakovicka.fintozzi.data.repository.CsvImportRepository
 import dev.jmakovicka.fintozzi.data.repository.CsvImportSummary
@@ -61,12 +63,16 @@ private fun eligibleCounterAccountsFor(
 @HiltViewModel
 internal class CsvImportViewModel @Inject constructor(
     private val csvImportRepository: CsvImportRepository,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CsvImportUiState())
     val uiState: StateFlow<CsvImportUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.CSV_IMPORT)
+        }
         viewModelScope.launch {
             csvImportRepository.observeActiveAccounts().collect { accounts ->
                 _uiState.update { state ->
@@ -131,6 +137,9 @@ internal class CsvImportViewModel @Inject constructor(
         _uiState.update { it.copy(selectedCounterAccountIds = emptySet()) }
     }
 
+    suspend fun loadImportInitialUri(): Uri? =
+        appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.CSV_IMPORT)
+
     fun selectFile(uri: Uri) {
         _uiState.update {
             it.copy(
@@ -138,6 +147,9 @@ internal class CsvImportViewModel @Inject constructor(
                 selectedFileName = uri.lastPathSegment?.substringAfterLast('/'),
                 result = null,
             )
+        }
+        viewModelScope.launch {
+            appPreferencesStore.recordFilePickerLocation(FilePickerLocation.CSV_IMPORT, uri)
         }
         viewModelScope.launch {
             val resolvedName = csvImportRepository.resolveDisplayName(uri)

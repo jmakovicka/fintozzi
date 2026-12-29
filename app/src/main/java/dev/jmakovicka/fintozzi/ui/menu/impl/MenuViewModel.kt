@@ -8,6 +8,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jmakovicka.fintozzi.R
 import dev.jmakovicka.fintozzi.data.backup.BackupRestoreSummary
 import dev.jmakovicka.fintozzi.data.common.ExportFileNameUtils
+import dev.jmakovicka.fintozzi.data.preferences.AppPreferencesStore
+import dev.jmakovicka.fintozzi.data.preferences.FilePickerLocation
 import dev.jmakovicka.fintozzi.data.repository.BackupRepository
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledExecutionMode
 import dev.jmakovicka.fintozzi.data.scheduled.ScheduledTransactionScheduler
@@ -36,10 +38,20 @@ internal data class MenuUiState(
 internal class MenuViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val scheduledTransactionScheduler: ScheduledTransactionScheduler,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MenuUiState())
     val uiState: StateFlow<MenuUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.DATABASE_BACKUP)
+        }
+    }
+
+    suspend fun loadBackupInitialUri(): Uri? =
+        appPreferencesStore.loadFilePickerInitialUri(FilePickerLocation.DATABASE_BACKUP)
 
     fun restoreDatabase(uri: Uri) {
         if (_uiState.value.isBusy) return
@@ -51,6 +63,7 @@ internal class MenuViewModel @Inject constructor(
                     result = null,
                 )
             }
+            appPreferencesStore.recordFilePickerLocation(FilePickerLocation.DATABASE_BACKUP, uri)
             val result = try {
                 val summary = backupRepository.restoreFromUri(uri)
                 scheduledTransactionScheduler.enqueueImmediateSync(ScheduledExecutionMode.RESTORE_MISSED)
@@ -76,6 +89,7 @@ internal class MenuViewModel @Inject constructor(
                     result = null,
                 )
             }
+            appPreferencesStore.recordFilePickerLocation(FilePickerLocation.DATABASE_BACKUP, uri)
             val result = try {
                 backupRepository.backupToUri(uri)
                 MenuOperationResult.BackupSuccess
