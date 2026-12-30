@@ -61,10 +61,12 @@ https://groups.google.com/g/fintozzi-testers/
 ## Tech Stack
 
 - **UI**: Jetpack Compose, Material 3 (Adaptive Navigation Suite), Vico charts
-- **Navigation**: Jetpack Navigation 3
+- **Navigation**: Jetpack Navigation 3 (with Material 3 Adaptive)
 - **Persistence**: Room 3 (with exported schemas & Paging 3)
 - **DI & Background Work**: Hilt, WorkManager
 - **Networking**: Retrofit + `kotlinx.serialization` (exchange rate providers)
+- **On-Device Receipt Scanning**: Google ML Kit (Document Scanner, Text Recognition, GenAI Prompt API / Gemini Nano)
+- **Testing**: JUnit 5 (Jupiter), Compose UI Tests, Truth, Compose Preview Screenshot Testing
 
 ## Documentation
 
